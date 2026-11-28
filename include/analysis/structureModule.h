@@ -28,12 +28,8 @@ public:
 
     void documentSymbolResponse(const QUrl &documentUrl, const QJsonArray &result);
 
-    bool eventFilter(QObject *watched, QEvent *event) override;
-
 signals:
     void changeModels();
-
-    void clearSelection();
 
     void setFocus(const QUrl &documentUrl, bool status);
 

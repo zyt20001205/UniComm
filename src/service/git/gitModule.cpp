@@ -320,12 +320,17 @@ void GitModule::logGet(const QString &ref) {
             m_log->appendRow(items);
         }
         emit logChanged();
-        if (!result.commits.isEmpty()) showGet(result.commits.first().hash);
     });
 }
 
 // failure -> showErrorDialog()
 void GitModule::showGet(const QString &hash) {
+    if (hash.isEmpty()) {
+        m_show->removeRows(0, m_show->rowCount());
+        emit setCommitDetails({}, {}, {});
+        return;
+    }
+
     m_gitService->showGet(hash).then(this, [this](const GitShowResult &result) {
         if (!result.success) {
             emit showErrorDialog(tr("Git command failed"), result.text());

@@ -32,25 +32,17 @@ Item {
     }
     function filterRefresh() {
         filterModel.invalidate()
-        treeView.selectedRow = -1
+        treeView.selectionModel.clear()
         treeView.contentY = 0
         if (searchField.query.length > 0)
             Qt.callLater(() => treeView.expandRecursively())
-    }
-
-    Connections {
-        target: root.structureModule
-
-        function onClearSelection() {
-            treeView.selectedRow = -1
-        }
     }
 
     SortFilterProxyModel {
         id: filterModel
         recursiveFiltering: true
         onModelChanged: {
-            treeView.selectedRow = -1
+            treeView.selectionModel.clear()
             treeView.contentY = 0
             if (searchField.query.length > 0)
                 Qt.callLater(() => treeView.expandRecursively())
@@ -222,11 +214,15 @@ Item {
             clip: true
             model: root.selectedStructure ? filterModel : null
             reuseItems: false
-            property int selectedRow: -1
-            onModelChanged: {
-                selectedRow = -1
-                contentY = 0
+            acceptedButtons: Qt.NoButton
+            selectionBehavior: TableView.SelectRows
+            selectionMode: TableView.SingleSelection
+            Keys.onEscapePressed: {
+                treeView.selectionModel.clear()
+                toolBar.searchExpanded = false
             }
+            selectionModel: ItemSelectionModel { model: treeView.model }
+            onModelChanged: contentY = 0
 
             ScrollBar.vertical: ScrollBar {
                 id: treeScrollBar
@@ -237,7 +233,7 @@ Item {
                 }
             }
 
-            delegate: Item {
+            delegate: ItemDelegate {
                 id: node
                 implicitWidth: treeView.width; implicitHeight: 24
                 required property bool isTreeNode
@@ -245,33 +241,19 @@ Item {
                 required property bool hasChildren
                 required property int depth
                 required property int row
-                required property string display
+                required property var model
+                required property bool current
                 required property string detail
                 required property int kind
                 required property int startLine
                 required property int startCharacter
 
-                Rectangle {
-                    anchors.fill: parent
-                    radius: 6
-                    color: global.theme.general.backHover
-                    opacity: hoverHandler.hovered ? 1 : 0
-                    Behavior on opacity {
-                        NumberAnimation {
-                            duration: AnimationDuration.Fade
-                        }
-                    }
-                }
+                leftPadding: 11; rightPadding: 6 + treeScrollBar.width
+                topPadding: 0; bottomPadding: 0
+                focusPolicy: Qt.NoFocus
+                highlighted: current
 
-                Rectangle {
-                    anchors.fill: parent
-                    radius: 6
-                    color: treeView.selectedRow === node.row ? global.theme.general.backSelected : "transparent"
-                }
-
-                RowLayout {
-                    anchors.fill: parent
-                    anchors.rightMargin: treeScrollBar.width
+                contentItem: RowLayout {
                     spacing: 0
 
                     Item {
@@ -295,7 +277,7 @@ Item {
 
                             onTapped: {
                                 treeView.forceActiveFocus()
-                                treeView.selectedRow = node.row
+                                treeView.selectionModel.setCurrentIndex(treeView.index(node.row, 0), ItemSelectionModel.ClearAndSelect)
                                 if (node.isTreeNode && node.hasChildren) {
                                     treeView.toggleExpanded(node.row)
                                 }
@@ -316,14 +298,13 @@ Item {
 
                     Label {
                         horizontalAlignment: Text.AlignLeft; verticalAlignment: Text.AlignVCenter
-                        text: node.display
+                        text: node.model.display
                         elide: Text.ElideRight
                         Layout.fillWidth: true; Layout.preferredHeight: 24
                     }
                 }
 
                 HoverHandler {
-                    id: hoverHandler
                     onHoveredChanged: {
                         if (!hovered) {
                             mainTooltip.text = ""
@@ -336,18 +317,13 @@ Item {
                     }
                 }
 
-                TapHandler {
-                    acceptedButtons: Qt.LeftButton
-                    gesturePolicy: TapHandler.DragWithinBounds
-
-                    onTapped: {
-                        treeView.forceActiveFocus()
-                        treeView.selectedRow = node.row
-                        const documentUrl = global.documentModule.focusedUrl
-                        root.structureModule.setFocus(documentUrl, true)
-                        root.structureModule.setIndex(documentUrl, node.startLine, node.startCharacter)
-                        root.structureModule.addMarker(documentUrl, ScintillaMarker.Hint, node.startLine, 1000)
-                    }
+                onClicked: {
+                    treeView.forceActiveFocus()
+                    treeView.selectionModel.setCurrentIndex(treeView.index(node.row, 0), ItemSelectionModel.ClearAndSelect)
+                    const documentUrl = global.documentModule.focusedUrl
+                    root.structureModule.setFocus(documentUrl, true)
+                    root.structureModule.setIndex(documentUrl, node.startLine, node.startCharacter)
+                    root.structureModule.addMarker(documentUrl, ScintillaMarker.Hint, node.startLine, 1000)
                 }
 
                 TapHandler {
@@ -355,8 +331,9 @@ Item {
                     gesturePolicy: TapHandler.DragWithinBounds
 
                     onTapped: {
-                        treeView.selectedRow = node.row
-                        contextMenu.symbolName = node.display
+                        treeView.forceActiveFocus()
+                        treeView.selectionModel.setCurrentIndex(treeView.index(node.row, 0), ItemSelectionModel.ClearAndSelect)
+                        contextMenu.symbolName = node.model.display
                         contextMenu.detail = node.detail
                         contextMenu.popup()
                     }
@@ -365,10 +342,11 @@ Item {
 
             TapHandler {
                 acceptedButtons: Qt.LeftButton
-
                 onTapped: {
-                    treeView.forceActiveFocus()
-                    treeView.selectedRow = -1
+                    if (treeView.cellAtPosition(treeView.contentItem.mapFromItem(treeView, point.position)).y < 0) {
+                        treeView.forceActiveFocus()
+                        treeView.selectionModel.clear()
+                    }
                 }
             }
 

@@ -14,7 +14,6 @@ ExplorerModule::ExplorerModule()
       m_model(new ExplorerModel(this)) {
     setWidget(m_widget);
     m_widget->setAcceptDrops(true);
-    m_widget->installEventFilter(this);
     auto *git = g_globalManager->serviceModuleGet()->gitServiceGet();
     connect(git, &GitService::indexChanged, this, &ExplorerModule::indexUpdate);
     connect(git, &GitService::hasRepoChanged, this, [this, git] {
@@ -63,11 +62,6 @@ void ExplorerModule::scriptDebug(const QUrl &documentUrl) {
 
 void ExplorerModule::documentOpen(const QUrl &documentUrl) {
     emit openDocument(documentUrl);
-}
-
-bool ExplorerModule::eventFilter(QObject *watched, QEvent *event) {
-    if (watched == m_widget && event->type() == QEvent::FocusOut) emit clearSelection();
-    return DockWidget::eventFilter(watched, event);
 }
 
 QHash<int, QByteArray> ExplorerModel::roleNames() const {

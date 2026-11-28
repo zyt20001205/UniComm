@@ -14,11 +14,6 @@ Item {
     required property url modelRootUrl
     anchors.fill: parent
 
-    Connections {
-        target: root.explorerModule
-        function onClearSelection() { treeView.selectedRow = -1 }
-    }
-
     Rectangle {
         anchors.fill: parent
         color: global.theme.general.back
@@ -119,7 +114,10 @@ Item {
             reuseItems: false
             rootIndex: root.modelRootIndex
             Layout.fillWidth: true; Layout.fillHeight: true
-            property int selectedRow: -1
+            selectionBehavior: TableView.SelectRows
+            selectionMode: TableView.SingleSelection
+            selectionModel: ItemSelectionModel { model: treeView.model }
+            Keys.onEscapePressed: treeView.selectionModel.clear()
 
             function nodeAt(position) {
                 const cell = cellAtPosition(contentItem.mapFromItem(treeView, position))
@@ -135,36 +133,28 @@ Item {
                 }
             }
 
-            delegate: Item {
+            delegate: ItemDelegate {
                 id: node
                 implicitWidth: treeView.width; implicitHeight: 24
+                leftPadding: 11; rightPadding: 6 + treeScrollBar.width
+                topPadding: 0; bottomPadding: 0
+                focusPolicy: Qt.NoFocus
+                highlighted: current
                 required property var model
+                required property bool current
                 required property bool expanded
                 required property int depth
                 required property int row
 
                 Rectangle {
+                    parent: node.background
                     anchors.fill: parent
                     radius: 6
-                    color: global.theme.general.backHover
-                    opacity: hoverHandler.hovered && !fileDrag.active ? 1 : 0
-                    Behavior on opacity {
-                        NumberAnimation {
-                            duration: AnimationDuration.Fade
-                        }
-                    }
+                    visible: !node.current && dropArea.directory === node.model.documentUrl.toString()
+                    color: global.theme.general.backSelected
                 }
 
-                Rectangle {
-                    anchors.fill: parent
-                    radius: 6
-                    color: treeView.selectedRow === node.row || dropArea.directory === node.model.documentUrl.toString()
-                        ? global.theme.general.backSelected : "transparent"
-                }
-
-                RowLayout {
-                    anchors.fill: parent
-                    anchors.rightMargin: treeScrollBar.width
+                contentItem: RowLayout {
                     spacing: 0
 
                     Item {
@@ -172,6 +162,7 @@ Item {
                     }
 
                     Item {
+                        id: expander
                         Layout.preferredWidth: 24; Layout.preferredHeight: 24
 
                         IconImage {
@@ -180,18 +171,6 @@ Item {
                             source: node.expanded ? "qrc:/icon/arrowExpand.svg" : "qrc:/icon/arrowCollapse.svg"
                             color: global.theme.general.fore
                             visible: node.model.isDir === true
-                        }
-
-                        TapHandler {
-                            acceptedButtons: Qt.LeftButton
-                            gesturePolicy: TapHandler.DragWithinBounds
-
-                            onTapped: {
-                                treeView.selectedRow = node.row
-                                if (node.model.isDir) {
-                                    treeView.toggleExpanded(node.row)
-                                }
-                            }
                         }
                     }
 
@@ -219,7 +198,6 @@ Item {
                 }
 
                 HoverHandler {
-                    id: hoverHandler
                     enabled: !fileDrag.active
 
                     onHoveredChanged: {
@@ -234,12 +212,17 @@ Item {
                     }
                 }
 
-                TapHandler {
+                MouseArea {
+                    anchors.fill: parent
                     acceptedButtons: Qt.LeftButton
-                    gesturePolicy: TapHandler.DragWithinBounds
 
-                    onTapped: treeView.selectedRow = node.row
-                    onDoubleTapped: {
+                    onClicked: mouse => {
+                        treeView.forceActiveFocus()
+                        treeView.selectionModel.setCurrentIndex(treeView.index(node.row, 0), ItemSelectionModel.ClearAndSelect)
+                        if (node.model.isDir && expander.contains(expander.mapFromItem(node, mouse.x, mouse.y)))
+                            treeView.toggleExpanded(node.row)
+                    }
+                    onDoubleClicked: {
                         if (!node.model.isDir) {
                             root.explorerModule.documentOpen(node.model.documentUrl)
                         }
@@ -264,7 +247,7 @@ Item {
                     sourceUrl = node.model.documentUrl.toString()
                     name = node.model.display
                     icon = node.model.source
-                    treeView.selectedRow = node.row
+                    treeView.selectionModel.setCurrentIndex(treeView.index(node.row, 0), ItemSelectionModel.ClearAndSelect)
                     mainTooltip.text = ""
                     dragPreview.ensurePolished()
                     dragPreview.grabToImage(result => {
@@ -278,7 +261,9 @@ Item {
             TapHandler {
                 acceptedButtons: Qt.LeftButton
 
-                onTapped: treeView.selectedRow = -1
+                onTapped: {
+                    if (!treeView.nodeAt(point.position)) treeView.selectionModel.clear()
+                }
             }
 
             TapHandler {
@@ -287,7 +272,8 @@ Item {
                 onTapped: {
                     const position = parent.mapToGlobal(point.position)
                     const node = treeView.nodeAt(treeView.mapFromItem(parent, point.position))
-                    treeView.selectedRow = node ? node.row : -1
+                    if (node) treeView.selectionModel.setCurrentIndex(treeView.index(node.row, 0), ItemSelectionModel.ClearAndSelect)
+                    else treeView.selectionModel.clear()
                     const localPosition = mainOverlay.mapFromGlobal(position)
                     if (!node) {
                         rootMenu.popup(localPosition.x, localPosition.y)
@@ -344,7 +330,7 @@ Item {
             } else if (event.source === dragPreview) {
                 const prefix = target.endsWith("/") ? target : target + "/"
                 if (global.fileModule.fileRename(fileDrag.sourceUrl, prefix + encodeURIComponent(fileDrag.name))) {
-                    treeView.selectedRow = -1
+                    treeView.selectionModel.clear()
                     event.accept(Qt.CopyAction)
                 } else event.accepted = false
             } else {

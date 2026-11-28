@@ -214,7 +214,7 @@ Item {
 
                     onQueryChanged: {
                         refFilter.invalidate()
-                        branchTreeView.selectedRow = -1
+                        branchTreeView.selectionModel.clear()
                         branchTreeView.contentY = 0
                         Qt.callLater(() => branchTreeView.expandRecursively())
                     }
@@ -224,12 +224,18 @@ Item {
                     id: branchTreeView
                     Layout.fillWidth: true; Layout.fillHeight: true
                     clip: true
+                    acceptedButtons: Qt.NoButton
+                    selectionBehavior: TableView.SelectRows
+                    selectionMode: TableView.SingleSelection
+                    Keys.onEscapePressed: branchTreeView.selectionModel.clear()
                     model: refFilter
                     reuseItems: false
-                    property int selectedRow: -1
-                    readonly property var selectedIndex: selectedRow >= 0 ? index(selectedRow, 0) : null
+                    selectionModel: ItemSelectionModel {
+                        model: refFilter
+                        onCurrentChanged: deleteButton.checked = false
+                    }
+                    readonly property var selectedIndex: currentRow >= 0 ? selectionModel.currentIndex : null
                     readonly property int selectedType: selectedIndex ? refFilter.data(selectedIndex, GitModule.TypeRole) : -1
-                    onSelectedRowChanged: deleteButton.checked = false
 
                     ScrollBar.vertical: ScrollBar {
                         id: treeScrollBar
@@ -240,8 +246,9 @@ Item {
                         }
                     }
 
-                    delegate: Item {
+                    delegate: ItemDelegate {
                         implicitWidth: branchTreeView.width; implicitHeight: 24
+                        required property bool current
                         required property var model
                         required property bool isTreeNode
                         required property bool expanded
@@ -249,27 +256,12 @@ Item {
                         required property int depth
                         required property int row
 
-                        Rectangle {
-                            anchors.fill: parent
-                            radius: 6
-                            color: global.theme.general.backHover
-                            opacity: hoverHandler.hovered ? 1 : 0
-                            Behavior on opacity {
-                                NumberAnimation {
-                                    duration: AnimationDuration.Fade
-                                }
-                            }
-                        }
+                        leftPadding: 11; rightPadding: 6 + treeScrollBar.width
+                        topPadding: 0; bottomPadding: 0
+                        focusPolicy: Qt.NoFocus
+                        highlighted: current
 
-                        Rectangle {
-                            anchors.fill: parent
-                            radius: 6
-                            color: branchTreeView.selectedRow === row ? global.theme.general.backSelected : "transparent"
-                        }
-
-                        RowLayout {
-                            anchors.fill: parent
-                            anchors.rightMargin: treeScrollBar.width
+                        contentItem: RowLayout {
                             spacing: 0
 
                             Item {
@@ -293,7 +285,8 @@ Item {
                                     gesturePolicy: TapHandler.DragWithinBounds
 
                                     onTapped: {
-                                        branchTreeView.selectedRow = row
+                                        branchTreeView.forceActiveFocus()
+                                        branchTreeView.selectionModel.setCurrentIndex(branchTreeView.index(row, 0), ItemSelectionModel.ClearAndSelect)
                                         branchTreeView.toggleExpanded(row)
                                     }
                                 }
@@ -320,7 +313,6 @@ Item {
                         }
 
                         HoverHandler {
-                            id: hoverHandler
                             onHoveredChanged: {
                                 if (!hovered) {
                                     mainTooltip.text = ""
@@ -332,14 +324,12 @@ Item {
                             }
                         }
 
-                        TapHandler {
-                            acceptedButtons: Qt.LeftButton
-                            gesturePolicy: TapHandler.DragWithinBounds
-
-                            onTapped: branchTreeView.selectedRow = row
-                            onDoubleTapped: {
-                                if (!hasChildren) root.gitModule.logGet(model.ref)
-                            }
+                        onClicked: {
+                            branchTreeView.forceActiveFocus()
+                            branchTreeView.selectionModel.setCurrentIndex(branchTreeView.index(row, 0), ItemSelectionModel.ClearAndSelect)
+                        }
+                        onDoubleClicked: {
+                            if (!hasChildren) root.gitModule.logGet(model.ref)
                         }
 
                         TapHandler {
@@ -347,7 +337,8 @@ Item {
                             gesturePolicy: TapHandler.DragWithinBounds
 
                             onTapped: {
-                                branchTreeView.selectedRow = row
+                                branchTreeView.forceActiveFocus()
+                                branchTreeView.selectionModel.setCurrentIndex(branchTreeView.index(row, 0), ItemSelectionModel.ClearAndSelect)
                                 if (!hasChildren && model.type !== GitRefType.Tag) {
                                     branchMenu.ref = model.ref
                                     branchMenu.name = model.display
@@ -361,8 +352,12 @@ Item {
 
                     TapHandler {
                         acceptedButtons: Qt.LeftButton
-
-                        onTapped: branchTreeView.selectedRow = -1
+                        onTapped: {
+                            if (branchTreeView.cellAtPosition(branchTreeView.contentItem.mapFromItem(branchTreeView, point.position)).y < 0) {
+                                branchTreeView.forceActiveFocus()
+                                branchTreeView.selectionModel.clear()
+                            }
+                        }
                     }
                 }
             }
@@ -381,6 +376,7 @@ Item {
                 onQueryChanged: {
                     logFilter.invalidate()
                     tableView.selectedRow = -1
+                    root.gitModule.showGet("")
                     tableView.hoveredRow = -1
                     tableView.contentY = 0
                     canvas.requestPaint()
@@ -516,7 +512,10 @@ Item {
                 TapHandler {
                     acceptedButtons: Qt.LeftButton
 
-                    onTapped: tableView.selectedRow = -1
+                    onTapped: {
+                        tableView.selectedRow = -1
+                        root.gitModule.showGet("")
+                    }
                 }
 
                 Canvas {
@@ -669,6 +668,10 @@ Item {
                 id: showTreeView
                 width: parent.width
                 clip: true
+                acceptedButtons: Qt.NoButton
+                selectionBehavior: TableView.SelectRows
+                selectionMode: TableView.SingleSelection
+                Keys.onEscapePressed: showTreeView.selectionModel.clear()
                 model: root.gitModule.show
                 Layout.fillWidth: true; Layout.fillHeight: true
                 selectionModel: ItemSelectionModel { model: root.gitModule.show }
@@ -685,7 +688,7 @@ Item {
                     }
                 }
 
-                delegate: Item {
+                delegate: ItemDelegate {
                     implicitWidth: showTreeView.width; implicitHeight: 24
                     required property bool isTreeNode
                     required property bool current
@@ -695,27 +698,12 @@ Item {
                     required property int depth
                     required property int row
 
-                    Rectangle {
-                        anchors.fill: parent
-                        radius: 6
-                        color: global.theme.general.backHover
-                        opacity: hoverHandler.hovered ? 1 : 0
-                        Behavior on opacity {
-                            NumberAnimation {
-                                duration: 150
-                            }
-                        }
-                    }
+                    leftPadding: 11; rightPadding: 6 + showScrollBar.width
+                    topPadding: 0; bottomPadding: 0
+                    focusPolicy: Qt.NoFocus
+                    highlighted: current
 
-                    Rectangle {
-                        anchors.fill: parent
-                        radius: 6
-                        color: current ? global.theme.general.backSelected : "transparent"
-                    }
-
-                    RowLayout {
-                        anchors.fill: parent
-                        anchors.rightMargin: showScrollBar.width
+                    contentItem: RowLayout {
                         spacing: 0
 
                         Item {
@@ -738,7 +726,8 @@ Item {
                                 gesturePolicy: TapHandler.DragWithinBounds
 
                                 onTapped: {
-                                    showTreeView.selectionModel.setCurrentIndex(showTreeView.index(row, 0), ItemSelectionModel.NoUpdate)
+                                    showTreeView.forceActiveFocus()
+                                    showTreeView.selectionModel.setCurrentIndex(showTreeView.index(row, 0), ItemSelectionModel.ClearAndSelect)
                                     if (isTreeNode && hasChildren) {
                                         showTreeView.toggleExpanded(row)
                                     }
@@ -768,8 +757,6 @@ Item {
                     }
 
                     HoverHandler {
-                        id: hoverHandler
-
                         onHoveredChanged: {
                             if (!hovered) {
                                 mainTooltip.text = ""
@@ -783,22 +770,24 @@ Item {
                         }
                     }
 
-                    TapHandler {
-                        acceptedButtons: Qt.LeftButton
-                        gesturePolicy: TapHandler.DragWithinBounds
-
-                        onTapped: showTreeView.selectionModel.setCurrentIndex(showTreeView.index(row, 0), ItemSelectionModel.NoUpdate)
-                        onDoubleTapped: {
-                            if (tableView.selectedRow >= 0 && !hasChildren)
-                                root.gitModule.diffShow(tableView.selectedHash(), model.status, model.documentUrl, model.originalUrl)
-                        }
+                    onClicked: {
+                        showTreeView.forceActiveFocus()
+                        showTreeView.selectionModel.setCurrentIndex(showTreeView.index(row, 0), ItemSelectionModel.ClearAndSelect)
+                    }
+                    onDoubleClicked: {
+                        if (tableView.selectedRow >= 0 && !hasChildren)
+                            root.gitModule.diffShow(tableView.selectedHash(), model.status, model.documentUrl, model.originalUrl)
                     }
                 }
 
                 TapHandler {
                     acceptedButtons: Qt.LeftButton
-
-                    onTapped: showTreeView.selectionModel.clearCurrentIndex()
+                    onTapped: {
+                        if (showTreeView.cellAtPosition(showTreeView.contentItem.mapFromItem(showTreeView, point.position)).y < 0) {
+                            showTreeView.forceActiveFocus()
+                            showTreeView.selectionModel.clear()
+                        }
+                    }
                 }
             }
 
@@ -835,19 +824,20 @@ Item {
 
         function onCurrentChanged() {
             root.hasRefs = root.gitModule.refs.rowCount() > 0
-            branchTreeView.selectedRow = -1
+            branchTreeView.selectionModel.clear()
             branchTreeView.expandRecursively()
             if (!root.gitModule.current.length) return
             const matches = refFilter.match(refFilter.index(0, 0), GitModule.RefRole, "refs/heads/" + root.gitModule.current,
                                             1, Qt.MatchExactly | Qt.MatchRecursive)
             if (matches.length) {
                 const row = branchTreeView.rowAtIndex(matches[0])
-                branchTreeView.selectedRow = row
+                branchTreeView.selectionModel.setCurrentIndex(matches[0], ItemSelectionModel.ClearAndSelect)
                 if (row >= 0) branchTreeView.positionViewAtRow(row, TableView.Contain)
             }
         }
         function onLogChanged() {
             tableView.selectedRow = logFilter.mapFromSource(root.gitModule.log.index(0, 0)).row
+            root.gitModule.showGet(tableView.selectedHash())
             tableView.contentY = 0
             tableView.forceLayout()
             canvas.requestPaint()

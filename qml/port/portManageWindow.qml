@@ -1186,20 +1186,30 @@ Item {
                             id: bluetoothTreeView
                             clip: true
                             boundsBehavior: Flickable.StopAtBounds
-                            property int selectedRow: -1
+                            acceptedButtons: Qt.NoButton
+                            selectionBehavior: TableView.SelectRows
+                            selectionMode: TableView.SingleSelection
+                            Keys.onEscapePressed: bluetoothTreeView.selectionModel.clear()
+                            selectionModel: ItemSelectionModel { model: bluetoothTreeView.model }
                             Layout.columnSpan: 2
                             Layout.fillWidth: true; Layout.fillHeight: true
                             Layout.preferredHeight: 180
 
                             model: root.portManageWindow.bluetoothServiceAddress === bluetoothPeripheralComboBox.currentValue
                                 ? root.portManageWindow.bluetoothServices : null
-                            columnWidthProvider: function(column) {
-                                return Math.max(0, bluetoothTreeView.width - bluetoothTreeScrollBar.width)
+                            TapHandler {
+                                acceptedButtons: Qt.LeftButton
+                                onTapped: {
+                                    if (bluetoothTreeView.cellAtPosition(bluetoothTreeView.contentItem.mapFromItem(bluetoothTreeView, point.position)).y < 0) {
+                                        bluetoothTreeView.forceActiveFocus()
+                                        bluetoothTreeView.selectionModel.clear()
+                                    }
+                                }
                             }
-                            onWidthChanged: forceLayout()
 
-                            delegate: Item {
+                            delegate: ItemDelegate {
                                 id: bluetoothTreeDelegate
+                                required property bool current
                                 required property TreeView treeView
                                 required property bool isTreeNode
                                 required property bool expanded
@@ -1215,24 +1225,17 @@ Item {
 
                                 onImplicitHeightChanged: Qt.callLater(bluetoothTreeView.forceLayout)
 
-                                Rectangle {
-                                    anchors.fill: parent
-                                    radius: 6
-                                    color: global.theme.general.backHover
-                                    visible: bluetoothTreeHoverHandler.hovered
+                                leftPadding: 11; rightPadding: 6 + bluetoothTreeScrollBar.width
+                                topPadding: 0; bottomPadding: 0
+                                focusPolicy: Qt.NoFocus
+                                highlighted: current
+                                onClicked: {
+                                    bluetoothTreeView.forceActiveFocus()
+                                    bluetoothTreeView.selectionModel.setCurrentIndex(bluetoothTreeView.index(bluetoothTreeDelegate.row, 0), ItemSelectionModel.ClearAndSelect)
                                 }
 
-                                Rectangle {
-                                    anchors.fill: parent
-                                    radius: 6
-                                    color: global.theme.general.backSelected
-                                    visible: bluetoothTreeView.selectedRow === bluetoothTreeDelegate.row
-                                }
-
-                                RowLayout {
+                                contentItem: RowLayout {
                                     id: bluetoothTreeRow
-                                    anchors.left: parent.left; anchors.right: parent.right
-                                    anchors.verticalCenter: parent.verticalCenter
                                     spacing: 0
 
                                     Item {
@@ -1256,7 +1259,8 @@ Item {
                                             gesturePolicy: TapHandler.DragWithinBounds
 
                                             onTapped: {
-                                                bluetoothTreeView.selectedRow = bluetoothTreeDelegate.row
+                                                bluetoothTreeView.forceActiveFocus()
+                                                bluetoothTreeView.selectionModel.setCurrentIndex(bluetoothTreeView.index(bluetoothTreeDelegate.row, 0), ItemSelectionModel.ClearAndSelect)
                                                 if (bluetoothTreeDelegate.isTreeNode && bluetoothTreeDelegate.hasChildren) {
                                                     bluetoothTreeView.toggleExpanded(bluetoothTreeDelegate.row)
                                                 }
@@ -1335,8 +1339,6 @@ Item {
                                 }
 
                                 HoverHandler {
-                                    id: bluetoothTreeHoverHandler
-
                                     onHoveredChanged: {
                                         if (!hovered) {
                                             mainTooltip.text = ""
@@ -1348,16 +1350,11 @@ Item {
                                     }
                                 }
 
-                                TapHandler {
-                                    acceptedButtons: Qt.LeftButton
-                                    gesturePolicy: TapHandler.DragWithinBounds
-
-                                    onTapped: bluetoothTreeView.selectedRow = bluetoothTreeDelegate.row
-                                }
                             }
 
                             ScrollBar.vertical: ScrollBar {
                                 id: bluetoothTreeScrollBar
+                                minimumSize: Math.min(1, 20 / Math.max(1, height))
                                 palette {
                                     mid: global.theme.general.stroke
                                     dark: global.theme.general.strokePressed
@@ -1368,7 +1365,7 @@ Item {
                                 target: portManageWindow
 
                                 function onBluetoothServicesChanged() {
-                                    bluetoothTreeView.selectedRow = -1
+                                    bluetoothTreeView.selectionModel.clear()
                                     if (bluetoothTreeView.model) Qt.callLater(bluetoothTreeView.expandRecursively)
                                 }
                             }

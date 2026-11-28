@@ -12,7 +12,6 @@ StructureModule::StructureModule()
     : DockWidget("Structure"),
       m_widget(new QQuickWidget(g_globalManager->engineGet(), nullptr)) {
     setWidget(m_widget);
-    m_widget->installEventFilter(this);
 }
 
 StructureModule::~StructureModule() {
@@ -66,12 +65,6 @@ void StructureModule::documentSymbolResponse(const QUrl &documentUrl, const QJso
     for (const int kind: kinds) kindList.append(kind);
     model->setProperty("kinds", kindList);
     emit changeModels();
-}
-
-bool StructureModule::eventFilter(QObject *watched, QEvent *event) {
-    if (watched == m_widget && event->type() == QEvent::FocusOut)
-        emit clearSelection();
-    return DockWidget::eventFilter(watched, event);
 }
 
 // private

@@ -193,6 +193,10 @@ Item {
                 id: treeView
                 Layout.fillWidth: true; Layout.fillHeight: true
                 clip: true
+                acceptedButtons: Qt.NoButton
+                selectionBehavior: TableView.SelectRows
+                selectionMode: TableView.SingleSelection
+                Keys.onEscapePressed: treeView.selectionModel.clear()
                 reuseItems: false
                 model: root.gitCommitModule.changes
                 readonly property int fileStatus: model.data(selectionModel.currentIndex, GitCommitModule.FileStatusRole) ?? -1
@@ -232,10 +236,21 @@ Item {
                     }
                 }
 
-                component CommitRow: Item {
+                TapHandler {
+                    acceptedButtons: Qt.LeftButton
+                    onTapped: {
+                        if (treeView.cellAtPosition(treeView.contentItem.mapFromItem(treeView, point.position)).y < 0) {
+                            treeView.forceActiveFocus()
+                            treeView.selectionModel.clear()
+                        }
+                    }
+                }
+
+                component CommitRow: ItemDelegate {
                     id: node
                     implicitHeight: 24
                     required property TreeView treeView
+                    required property var model
                     required property bool current
                     required property bool hasChildren
                     required property int row
@@ -243,35 +258,17 @@ Item {
                     property string toolTipText: ""
                     onImplicitWidthChanged: Qt.callLater(treeView.forceLayout)
 
-    Rectangle {
-                        anchors.fill: parent
-                        radius: 6
-                        color: global.theme.general.backHover
-                        opacity: hoverHandler.hovered ? 1 : 0
-                        Behavior on opacity {
-                            NumberAnimation {
-                                duration: AnimationDuration.Fade
-                            }
-                        }
-                    }
-
-                    Rectangle {
-                        anchors.fill: parent
-                        radius: 6
-                        color: node.current ? global.theme.general.backSelected : "transparent"
-
-                        TapHandler {
-                            acceptedButtons: Qt.LeftButton
-                            onTapped: {
-                                treeView.forceActiveFocus()
-                                treeView.selectionModel.setCurrentIndex(treeView.index(node.row, 0), ItemSelectionModel.NoUpdate)
-                                if (node.hasChildren) treeView.toggleExpanded(node.row)
-                            }
-                        }
+                    leftPadding: 11; rightPadding: 6 + treeScrollBar.width
+                    topPadding: 0; bottomPadding: 0
+                    focusPolicy: Qt.NoFocus
+                    highlighted: current
+                    onClicked: {
+                        treeView.forceActiveFocus()
+                        treeView.selectionModel.setCurrentIndex(treeView.index(node.row, 0), ItemSelectionModel.ClearAndSelect)
+                        if (node.hasChildren) treeView.toggleExpanded(node.row)
                     }
 
                     HoverHandler {
-                        id: hoverHandler
                         onHoveredChanged: {
                             if (!hovered) mainTooltip.text = ""
                         }
@@ -299,14 +296,12 @@ Item {
                         roleValue: ""
                         delegate: CommitRow {
                             id: groupRow
-                            implicitWidth: groupContent.implicitWidth + treeScrollBar.width
+                            implicitWidth: leftPadding + groupContent.implicitWidth + rightPadding
                             required property bool expanded
-                            required property string display
                             required property int fileCount
 
-                            RowLayout {
+                            contentItem: RowLayout {
                                 id: groupContent
-                                anchors.verticalCenter: parent.verticalCenter
                                 spacing: 0
 
                                 Item {
@@ -327,7 +322,7 @@ Item {
                                 }
 
                                 Label {
-                                    text: groupRow.display
+                                    text: groupRow.model.display
                                     textFormat: Text.PlainText
                                     font.bold: true
                                     color: global.theme.general.fore
@@ -338,6 +333,8 @@ Item {
                                     text: groupRow.fileCount === 1 ? qsTr("1 file") : qsTr("%1 files").arg(groupRow.fileCount)
                                     color: global.theme.general.foreDisabled
                                 }
+
+                                Item { Layout.fillWidth: true }
                             }
                         }
                     }
@@ -345,23 +342,19 @@ Item {
                     DelegateChoice {
                         delegate: CommitRow {
                             id: fileRow
-                            implicitWidth: fileContent.x + fileContent.implicitWidth + treeScrollBar.width
+                            implicitWidth: leftPadding + fileContent.implicitWidth + rightPadding
+                            leftPadding: 11 + (depth + 1) * 24
                             required property int depth
-                            required property string display
                             required property int fileStatus
                             required property url documentUrl
                             required property url originalUrl
                             required property string directory
                             toolTipText: fileStatus === GitFileStatus.Unmodified ? "" : Qt.enumValueToString(GitFileStatus.Value, fileStatus)
 
-                            TapHandler {
-                                onDoubleTapped: root.gitCommitModule.diffShow(fileRow.fileStatus, fileRow.documentUrl, fileRow.originalUrl)
-                            }
+                            onDoubleClicked: root.gitCommitModule.diffShow(fileRow.fileStatus, fileRow.documentUrl, fileRow.originalUrl)
 
-                            RowLayout {
+                            contentItem: RowLayout {
                                 id: fileContent
-                                x: (fileRow.depth + 1) * 24
-                                anchors.verticalCenter: parent.verticalCenter
                                 spacing: 6
 
                                 CommitCheckBox {
@@ -369,7 +362,7 @@ Item {
                                 }
 
                                 Label {
-                                    text: fileRow.display
+                                    text: fileRow.model.display
                                     textFormat: Text.PlainText
                                     color: GitStyle.fileStatusColor(fileRow.fileStatus)
                                 }
@@ -379,6 +372,8 @@ Item {
                                     textFormat: Text.PlainText
                                     color: global.theme.general.foreDisabled
                                 }
+
+                                Item { Layout.fillWidth: true }
                             }
                         }
                     }

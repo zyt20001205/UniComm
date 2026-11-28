@@ -195,9 +195,14 @@ Item {
                 id: treeView
                 SplitView.fillWidth: true
                 clip: true
-                editTriggers: TableView.DoubleTapped | TableView.EditKeyPressed
+                acceptedButtons: Qt.NoButton
+                selectionBehavior: TableView.SelectRows
+                selectionMode: TableView.SingleSelection
+                Keys.onEscapePressed: treeView.selectionModel.clear()
+                editTriggers: TableView.EditKeyPressed
                 model: root.watchModule.model
                 selectionModel: ItemSelectionModel {
+                    model: treeView.model
                     onCurrentChanged: root.loadEditor()
                 }
                 Keys.onDeletePressed: deleteButton.click()
@@ -212,11 +217,21 @@ Item {
                     }
                 }
 
-                delegate: Item {
+                TapHandler {
+                    acceptedButtons: Qt.LeftButton
+                    onTapped: {
+                        if (treeView.cellAtPosition(treeView.contentItem.mapFromItem(treeView, point.position)).y < 0) {
+                            treeView.forceActiveFocus()
+                            treeView.selectionModel.clear()
+                        }
+                    }
+                }
+
+                delegate: ItemDelegate {
                     id: node
                     required property int depth
                     required property int row
-                    required property string display
+                    required property var model
                     required property string expression
                     required property bool expand
                     required property var result
@@ -224,16 +239,20 @@ Item {
                     required property bool editing
                     implicitWidth: treeView.width; implicitHeight: 24
 
-                    Rectangle {
-                        anchors.fill: parent
-                        radius: 6
-                        color: node.current ? global.theme.general.backSelected
-                             : hoverHandler.hovered ? global.theme.general.backHover : "transparent"
+                    leftPadding: 11; rightPadding: 6 + treeScrollBar.width
+                    topPadding: 0; bottomPadding: 0
+                    focusPolicy: Qt.NoFocus
+                    highlighted: current
+
+                    onClicked: {
+                        treeView.forceActiveFocus()
+                        treeView.selectionModel.setCurrentIndex(treeView.index(node.row, 0), ItemSelectionModel.ClearAndSelect)
+                    }
+                    onDoubleClicked: {
+                        if (node.depth === 0) treeView.edit(treeView.index(node.row, 0))
                     }
 
-                    RowLayout {
-                        anchors.fill: parent
-                        anchors.rightMargin: 6 + treeScrollBar.width
+                    contentItem: RowLayout {
                         spacing: 0
 
                         Item {
@@ -256,6 +275,8 @@ Item {
                                 enabled: expandIcon.visible
                                 gesturePolicy: TapHandler.DragWithinBounds
                                 onTapped: {
+                                    treeView.forceActiveFocus()
+                                    treeView.selectionModel.setCurrentIndex(treeView.index(node.row, 0), ItemSelectionModel.ClearAndSelect)
                                     if (node.expand && treeView.isExpanded(node.row)) treeView.collapse(node.row)
                                     else root.watchModule.watchExpand(treeView.index(node.row, 0), !node.expand)
                                 }
@@ -265,7 +286,7 @@ Item {
                         Label {
                             id: expressionLabel
                             opacity: node.editing ? 0 : 1
-                            text: node.display
+                            text: node.model.display
                             Layout.fillWidth: true
                             elide: Text.ElideRight
                         }
@@ -279,7 +300,6 @@ Item {
                     }
 
                     HoverHandler {
-                        id: hoverHandler
                         onHoveredChanged: { if (!hovered) mainTooltip.text = "" }
                         onPointChanged: {
                             mainTooltip.position = node.mapToGlobal(point.position)
@@ -291,8 +311,8 @@ Item {
                         required property int row
                         required property string display
                         anchors.fill: parent
-                        anchors.leftMargin: expressionLabel.x
-                        anchors.rightMargin: treeScrollBar.width
+                        anchors.leftMargin: node.leftPadding + expressionLabel.x
+                        anchors.rightMargin: node.rightPadding
                         leftPadding: 0
                         topPadding: 0; bottomPadding: 0
                         text: display

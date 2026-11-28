@@ -33,11 +33,7 @@ public:
 
     Q_INVOKABLE void documentOpen(const QUrl &documentUrl);
 
-    bool eventFilter(QObject *watched, QEvent *event) override;
-
 signals:
-    void clearSelection();
-
     void appendLog(LogType::Value type, const QString &prefix, const QString &message);
 
     void openDocument(const QUrl &documentUrl);
