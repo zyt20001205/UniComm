@@ -49,8 +49,8 @@ void GitPushWindow::showGet(const QString &revision, const bool outgoing) {
 
 // private
 void GitPushWindow::logGet(const QString &current, const QString &upstream) {
+    if (m_log->removeRows(0, m_log->rowCount())) emit logUpdated();
     m_gitService->logGet(upstream + "..HEAD").then(this, [this, current, upstream](const GitLogResult &result) {
-        m_log->removeRows(0, m_log->rowCount());
         if (!result.success) {
             g_globalManager->toastModuleGet()->show(ToastLevel::Error, tr("Git Push"), result.text());
             return;
@@ -63,7 +63,7 @@ void GitPushWindow::logGet(const QString &current, const QString &upstream) {
             item->setData(commit.hash, RevisionRole);
             repo->appendRow(item);
         }
-        m_log->appendRow(repo);
+        m_log->setItem(0, repo);
         emit logUpdated();
     });
 }
