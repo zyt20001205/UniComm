@@ -313,19 +313,24 @@ QFuture<GitResult> GitService::upstreamUnset() {
 }
 
 QFuture<GitRefsResult> GitService::refsGet() {
-    return processEnqueue({"for-each-ref", "--format=%(HEAD)%00%(refname)%00%(upstream)%00%(push)%00%(symref)", "refs/heads", "refs/remotes", "refs/tags"})
+    return processEnqueue({"for-each-ref", "--format=%(HEAD)%00%(refname)%00%(upstream)%00%(upstream:track)%00%(push)%00%(push:track)%00%(symref)",
+                           "refs/heads", "refs/remotes", "refs/tags"})
             .then(this, [this](const GitResult &result) {
                 GitRefsResult refs{result};
                 if (result.success) {
                     for (const auto &line: result.raw.split('\n')) {
                         const auto fields = line.split('\0');
-                        if (fields.size() != 5 || !fields[4].trimmed().isEmpty()) continue;
+                        if (fields.size() != 7 || !fields[6].trimmed().isEmpty()) continue;
                         const auto ref = QString::fromUtf8(fields[1]);
                         refs.refs.append(ref);
                         if (fields[0] == "*") {
+                            static const QRegularExpression behind(QStringLiteral(R"(behind (\d+))"));
+                            static const QRegularExpression ahead(QStringLiteral(R"(ahead (\d+))"));
                             refs.current = ref;
                             refs.upstream = QString::fromUtf8(fields[2]);
-                            refs.target = QString::fromUtf8(fields[3]);
+                            refs.behind = behind.match(QString::fromUtf8(fields[3])).captured(1).toInt();
+                            refs.target = QString::fromUtf8(fields[4]);
+                            refs.ahead = ahead.match(QString::fromUtf8(fields[5])).captured(1).toInt();
                         }
                     }
                 }

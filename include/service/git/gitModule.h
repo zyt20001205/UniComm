@@ -25,7 +25,9 @@ class GitModule : public KDDockWidgets::QtWidgets::DockWidget {
     Q_PROPERTY(QStandardItemModel* refs MEMBER m_refs CONSTANT)
     Q_PROPERTY(QString current READ currentGet NOTIFY refsChanged)
     Q_PROPERTY(QString upstream READ upstreamGet NOTIFY refsChanged)
+    Q_PROPERTY(int behind READ behindGet NOTIFY refsChanged)
     Q_PROPERTY(QString target READ targetGet NOTIFY refsChanged)
+    Q_PROPERTY(int ahead READ aheadGet NOTIFY refsChanged)
     Q_PROPERTY(QStandardItemModel* log MEMBER m_log CONSTANT)
     Q_PROPERTY(GitFileModel* show MEMBER m_show CONSTANT)
     Q_PROPERTY(int laneCount READ laneCountGet NOTIFY logChanged)
@@ -80,7 +82,11 @@ public:
 
     [[nodiscard]] const QString &upstreamGet() const { return m_upstream; }
 
+    [[nodiscard]] int behindGet() const { return m_behind; }
+
     [[nodiscard]] const QString &targetGet() const { return m_target; }
+
+    [[nodiscard]] int aheadGet() const { return m_ahead; }
 
     Q_INVOKABLE void upstreamSet(const QString &upstream);
 
@@ -159,7 +165,9 @@ private:
 
     QString m_current{};
     QString m_upstream{};
+    int m_behind{};
     QString m_target{};
+    int m_ahead{};
 
     QStandardItemModel *m_refs{};
     QStandardItemModel *m_log{};

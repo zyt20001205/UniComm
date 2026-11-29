@@ -319,12 +319,25 @@ Item {
                                 color: global.theme.general.blueFore2
                             }
 
+                            Label {
+                                visible: upstreamArrow.visible
+                                text: root.gitModule.behind
+                                color: upstreamArrow.color
+                            }
+
                             IconImage {
                                 id: targetArrow
                                 visible: root.gitModule.target.length > 0 && model.ref === root.gitModule.target
+                                Layout.leftMargin: upstreamArrow.visible ? 4 : 0
                                 Layout.preferredWidth: 16; Layout.preferredHeight: 16
                                 source: "qrc:/icon/arrowUpRight.svg"
                                 color: global.theme.general.greenFore2
+                            }
+
+                            Label {
+                                visible: targetArrow.visible
+                                text: root.gitModule.ahead
+                                color: targetArrow.color
                             }
                         }
 

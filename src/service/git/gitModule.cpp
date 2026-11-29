@@ -181,7 +181,9 @@ void GitModule::refsGet() {
         m_refs->removeRows(0, m_refs->rowCount());
         m_current = result.current.section('/', 2);
         m_upstream = result.upstream;
+        m_behind = result.behind;
         m_target = result.target;
+        m_ahead = result.ahead;
         QHash<QString, QStandardItem *> groups{};
         for (const auto &ref: result.refs) {
             const auto kind = ref.section('/', 1, 1);

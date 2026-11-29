@@ -56,7 +56,9 @@ struct GitRefsResult : GitResult {
     QStringList refs{};
     QString current{};
     QString upstream{};
+    int behind{};
     QString target{};
+    int ahead{};
 };
 
 struct GitLogResult : GitResult {
