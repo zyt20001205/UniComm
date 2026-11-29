@@ -1187,7 +1187,7 @@ Item {
                 }
             }
 
-            onTriggered: global.gitModule.gitPushPre()
+            onTriggered: global.gitModule.pushShow()
         }
 
         MenuSeparator {

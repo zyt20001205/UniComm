@@ -7,13 +7,14 @@
 #include <QQueue>
 #include <QStandardItemModel>
 #include <QtQmlIntegration/qqmlintegration.h>
+#include <memory>
 
 #include "types/gitTypes.h"
 
 class QProcess;
-class QQuickView;
 class QQuickWidget;
 
+class GitPushWindow;
 class GitService;
 class ShowModel;
 class CommitModel;
@@ -74,6 +75,8 @@ public:
     // public: remote
     Q_INVOKABLE void fetch();
 
+    Q_INVOKABLE void pushShow();
+
     Q_INVOKABLE void push();
 
     // public: branch
@@ -126,10 +129,6 @@ public:
     Q_INVOKABLE void unignore(const QUrl &url);
 
     // public: legacy
-    Q_INVOKABLE void gitPushPre();
-
-    void gitAhead();
-
     Q_INVOKABLE void gitDiff_();
 
     Q_INVOKABLE void gitShowCommit_(const QString &hash);
@@ -170,7 +169,7 @@ private:
     GitOperationState::Value m_gitStatus{};
     QJsonObject m_config{};
     QQuickWidget *m_widget{};
-    QQuickView *m_pushWindow{};
+    std::unique_ptr<GitPushWindow> m_pushWindow{};
 
     int m_command{};
     QProcess *m_process{};

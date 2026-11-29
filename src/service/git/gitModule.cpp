@@ -3,12 +3,12 @@
 #include <kddockwidgets/core/DockWidget.h>
 #include <QDir>
 #include <QQuickItem>
-#include <QQuickView>
 #include <QQuickWidget>
 
 #include "core/globalManager.h"
 #include "document/documentModule.h"
-#include "mainWindow/mainWindow.h"
+#include "mainWindow/toastModule.h"
+#include "service/git/gitPushWindow.h"
 #include "service/git/gitService.h"
 #include "service/serviceModule.h"
 #include "util/uniCast.h"
@@ -20,7 +20,7 @@ GitModule::GitModule()
       m_gitStatus(GitOperationState::Idle),
       m_config(g_workspaceConfig["gitConfig"].toObject()),
       m_widget(new QQuickWidget(g_globalManager->engineGet(), nullptr)),
-      m_pushWindow(new QQuickView(g_globalManager->engineGet(), nullptr)),
+      m_pushWindow(std::make_unique<GitPushWindow>()),
       m_process(new QProcess(this)),
       m_refs(new QStandardItemModel(this)),
       m_log(new QStandardItemModel(this)),
@@ -46,7 +46,6 @@ GitModule::GitModule()
 }
 
 GitModule::~GitModule() {
-    delete m_pushWindow;
     const auto timestamp = QDateTime::currentDateTime().toString("HH:mm:ss.zzz");
     qDebug() << QString("[%1] %2 module destructed").arg(timestamp, uniqueName());
 }
@@ -56,17 +55,7 @@ void GitModule::propertySet() {
     m_widget->setResizeMode(QQuickWidget::SizeRootObjectToView);
     m_widget->setSource(QUrl("qrc:/qml/service/git/gitModule.qml"));
 
-    // push window
-    m_pushWindow->setTitle(tr("Git Push"));
-    m_pushWindow->setTransientParent(g_globalManager->mainWindowGet()->windowHandle());
-
-    m_pushWindow->setInitialProperties({
-        {"gitModule", QVariant::fromValue(this)},
-        {"commitModel", QVariant::fromValue(m_commitModel)},
-        {"showModel", QVariant::fromValue(m_showModel_)}
-    });
-    m_pushWindow->setResizeMode(QQuickView::SizeRootObjectToView);
-    m_pushWindow->setSource(QUrl("qrc:/qml/service/git/gitPushWindow.qml"));
+    m_pushWindow->propertySet();
 
     connect(m_gitService, &GitService::gitDirChanged, this, &GitModule::gitRepo);
     connect(m_gitService, &GitService::refsChanged, this, &GitModule::upstreamGet);
@@ -142,6 +131,24 @@ void GitModule::fetch() {
     }).then(this, [this, taskId] {
         emit removeBackground(taskId);
         gitStatusSet(GitOperationState::Idle);
+    });
+}
+
+void GitModule::pushShow() {
+    if (!m_upstream.isEmpty()) {
+        m_pushWindow->show();
+        m_pushWindow->raise();
+        return;
+    }
+    m_gitService->remotesRefresh().then(this, [this](const GitRemotesResult &result) {
+        if (!result.success) emit showErrorDialog(tr("Git command failed"), result.text());
+        else if (!m_upstream.isEmpty()) {
+            m_pushWindow->show();
+            m_pushWindow->raise();
+        } else if (result.remotes.isEmpty()) {
+            m_gitService->manage();
+            g_globalManager->toastModuleGet()->show(ToastLevel::Warning, tr("Git Push"), tr("Add a remote before pushing."));
+        } else emit showErrorDialog(tr("No Upstream Branch"), tr("Right-click the remote branch to set it as the upstream."));
     });
 }
 
@@ -441,26 +448,7 @@ void GitModule::unignore(const QUrl &url) {
     });
 }
 
-// public: push
-void GitModule::gitPushPre() {
-    if (!m_upstream.isEmpty()) {
-        gitAhead();
-        return;
-    }
-    m_gitService->remotesRefresh().then(this, [this](const GitRemotesResult &result) {
-        if (!result.success) emit showErrorDialog(tr("Git command failed"), result.text());
-        else if (!m_upstream.isEmpty()) gitAhead();
-        else if (result.remotes.isEmpty()) m_gitService->manage();
-        else emit showErrorDialog(tr("No Upstream Branch"), tr("Right-click the remote branch to set it as the upstream."));
-    });
-}
-
-void GitModule::gitAhead() {
-    m_pushWindow->resize(1080, 720);
-    m_pushWindow->show();
-    processEnqueue(GitCommand::Ahead, QStringList{"log", "@{upstream}..HEAD", "-z", "--pretty=format:%h%x1e%s"});
-}
-
+// public: legacy
 void GitModule::gitDiff_() {
     processEnqueue(GitCommand::Diff_, QStringList{"diff", "--name-status", "@{upstream}..HEAD"});
 }

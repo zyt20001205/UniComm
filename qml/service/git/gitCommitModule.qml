@@ -18,7 +18,7 @@ Item {
         function onCommitted(push) {
             messageArea.clear()
             amendBox.checked = false
-            if (push) global.gitModule.gitPushPre()
+            if (push) global.gitModule.pushShow()
         }
     }
 
