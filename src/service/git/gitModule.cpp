@@ -8,6 +8,7 @@
 #include "core/globalManager.h"
 #include "document/documentModule.h"
 #include "mainWindow/toastModule.h"
+#include "service/git/gitFileModel.h"
 #include "service/git/gitPushWindow.h"
 #include "service/git/gitService.h"
 #include "service/serviceModule.h"
@@ -24,7 +25,7 @@ GitModule::GitModule()
       m_process(new QProcess(this)),
       m_refs(new QStandardItemModel(this)),
       m_log(new QStandardItemModel(this)),
-      m_show(new QStandardItemModel(this)),
+      m_show(new GitFileModel(this)),
       m_showModel_(new ShowModel(this)) {
     setWidget(m_widget);
     m_widget->installEventFilter(this);
@@ -33,9 +34,6 @@ GitModule::GitModule()
     m_refs->setColumnCount(1);
     m_log->setItemRoleNames({{Qt::DisplayRole, "display"}, {HashRole, "hash"}, {PositionRole, "position"}, {ParentsRole, "parents"}});
     m_log->setColumnCount(4);
-    m_show->setItemRoleNames({{Qt::DisplayRole, "display"}, {Qt::DecorationRole, "decoration"}, {StatusRole, "status"},
-                             {DocumentUrlRole, "documentUrl"}, {OriginalUrlRole, "originalUrl"}});
-    m_show->setColumnCount(1);
 
     auto env = QProcessEnvironment::systemEnvironment();
     env.insert("GIT_EDITOR", ":");
@@ -330,7 +328,7 @@ void GitModule::logGet(const QString &ref) {
 // failure -> showErrorDialog()
 void GitModule::showGet(const QString &hash) {
     if (hash.isEmpty()) {
-        m_show->removeRows(0, m_show->rowCount());
+        m_show->filesSet({}, {});
         emit setCommitDetails({}, {}, {});
         return;
     }
@@ -341,31 +339,7 @@ void GitModule::showGet(const QString &hash) {
             return;
         }
 
-        m_show->removeRows(0, m_show->rowCount());
-        const QDir workTree(m_gitService->repoGet().workTreePath);
-        QHash<QString, QStandardItem *> folders{};
-        for (const auto &file: result.files) {
-            const auto path = workTree.relativeFilePath(file.documentUrl.toLocalFile()).split('/');
-            auto *parent = m_show->invisibleRootItem();
-            QString folderPath{};
-            for (qsizetype i = 0; i + 1 < path.size(); ++i) {
-                folderPath += path.at(i) + '/';
-                auto *&folder = folders[folderPath];
-                if (!folder) {
-                    folder = new QStandardItem(path.at(i));
-                    folder->setData(QUrl("qrc:/icon/fileTypeFolder.svg"), Qt::DecorationRole);
-                    parent->appendRow(folder);
-                }
-                parent = folder;
-            }
-
-            auto *item = new QStandardItem(GitFileStatus::displayName(file.documentUrl, file.originalUrl, file.similarity));
-            item->setData(uni_cast<QFileIcon>(file.documentUrl).value, Qt::DecorationRole);
-            item->setData(file.status, StatusRole);
-            item->setData(file.documentUrl, DocumentUrlRole);
-            item->setData(file.originalUrl, OriginalUrlRole);
-            parent->appendRow(item);
-        }
+        m_show->filesSet(m_gitService->repoGet().workTreePath, result.files);
         emit setCommitDetails('(' + result.shortHash + ')' + result.subject, result.date, result.author + '<' + result.email + '>');
     });
 }

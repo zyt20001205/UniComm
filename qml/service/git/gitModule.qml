@@ -622,10 +622,33 @@ Item {
                 Button {
                     leftPadding: 0; rightPadding: 0; topPadding: 0; bottomPadding: 0
                     flat: true
+                    checkable: true
+                    checked: root.gitModule.show.groupByDirectory
+                    onToggled: root.gitModule.show.groupByDirectory = checked
+                    icon.source: "qrc:/icon/groupList.svg"
+                    icon.width: 16; icon.height: 16
+                    Layout.preferredWidth: 24; Layout.preferredHeight: 24
+                    Accessible.name: qsTr("Group by Directory")
+
+                    HoverHandler {
+                        onHoveredChanged: {
+                            if (!hovered) mainTooltip.text = ""
+                        }
+                        onPointChanged: {
+                            mainTooltip.position = parent.mapToGlobal(point.position)
+                            mainTooltip.text = parent.Accessible.name
+                        }
+                    }
+                }
+
+                Button {
+                    leftPadding: 0; rightPadding: 0; topPadding: 0; bottomPadding: 0
+                    flat: true
                     icon.source: "qrc:/icon/chevronDownUp.svg"
                     icon.width: 16; icon.height: 16
                     Layout.preferredWidth: 24; Layout.preferredHeight: 24
 
+                    enabled: root.gitModule.show.groupByDirectory
                     onClicked: showTreeView.collapseRecursively()
 
                     HoverHandler {
@@ -648,6 +671,7 @@ Item {
                     icon.width: 16; icon.height: 16
                     Layout.preferredWidth: 24; Layout.preferredHeight: 24
 
+                    enabled: root.gitModule.show.groupByDirectory
                     onClicked: showTreeView.expandRecursively()
 
                     HoverHandler {
@@ -675,9 +699,9 @@ Item {
                 model: root.gitModule.show
                 Layout.fillWidth: true; Layout.fillHeight: true
                 selectionModel: ItemSelectionModel { model: root.gitModule.show }
-                readonly property int fileStatus: model.data(selectionModel.currentIndex, GitModule.StatusRole) ?? -1
-                readonly property url documentUrl: model.data(selectionModel.currentIndex, GitModule.DocumentUrlRole) ?? ""
-                readonly property url originalUrl: model.data(selectionModel.currentIndex, GitModule.OriginalUrlRole) ?? ""
+                readonly property int fileStatus: model.data(selectionModel.currentIndex, GitFileModel.StatusRole) ?? -1
+                readonly property url documentUrl: model.data(selectionModel.currentIndex, GitFileModel.DocumentUrlRole) ?? ""
+                readonly property url originalUrl: model.data(selectionModel.currentIndex, GitFileModel.OriginalUrlRole) ?? ""
 
                 ScrollBar.vertical: ScrollBar {
                     id: showScrollBar
@@ -688,95 +712,121 @@ Item {
                     }
                 }
 
-                delegate: ItemDelegate {
-                    implicitWidth: showTreeView.width; implicitHeight: 24
-                    required property bool isTreeNode
-                    required property bool current
+                component ShowRow: ItemDelegate {
+                    required property TreeView treeView
                     required property var model
-                    required property bool expanded
-                    required property bool hasChildren
+                    required property bool current
                     required property int depth
                     required property int row
 
-                    leftPadding: 11; rightPadding: 6 + showScrollBar.width
+                    implicitWidth: treeView.width; implicitHeight: 24
+                    rightPadding: 6 + showScrollBar.width
                     topPadding: 0; bottomPadding: 0
                     focusPolicy: Qt.NoFocus
                     highlighted: current
+                    onClicked: {
+                        treeView.forceActiveFocus()
+                        treeView.selectionModel.setCurrentIndex(treeView.index(row, 0), ItemSelectionModel.ClearAndSelect)
+                    }
+                }
 
-                    contentItem: RowLayout {
-                        spacing: 0
+                delegate: DelegateChooser {
+                    role: "documentUrl"
 
-                        Item {
-                            Layout.preferredWidth: depth * 24; Layout.preferredHeight: 24
-                        }
+                    DelegateChoice {
+                        roleValue: ""
+                        delegate: ShowRow {
+                            id: folderRow
+                            required property bool expanded
+                            leftPadding: 11 + depth * 24
 
-                        Item {
-                            Layout.preferredWidth: 24; Layout.preferredHeight: 24
+                            contentItem: RowLayout {
+                                spacing: 0
 
-                            IconImage {
-                                anchors.centerIn: parent
-                                width: 16; height: 16
-                                source: expanded ? "qrc:/icon/arrowExpand.svg" : "qrc:/icon/arrowCollapse.svg"
-                                color: global.theme.general.fore
-                                visible: isTreeNode && hasChildren
-                            }
+                                Item {
+                                    Layout.preferredWidth: 24; Layout.preferredHeight: 24
 
-                            TapHandler {
-                                acceptedButtons: Qt.LeftButton
-                                gesturePolicy: TapHandler.DragWithinBounds
-
-                                onTapped: {
-                                    showTreeView.forceActiveFocus()
-                                    showTreeView.selectionModel.setCurrentIndex(showTreeView.index(row, 0), ItemSelectionModel.ClearAndSelect)
-                                    if (isTreeNode && hasChildren) {
-                                        showTreeView.toggleExpanded(row)
+                                    IconImage {
+                                        anchors.centerIn: parent
+                                        width: 16; height: 16
+                                        source: folderRow.expanded ? "qrc:/icon/arrowExpand.svg" : "qrc:/icon/arrowCollapse.svg"
+                                        color: global.theme.general.fore
                                     }
+
+                                    TapHandler {
+                                        acceptedButtons: Qt.LeftButton
+                                        gesturePolicy: TapHandler.DragWithinBounds
+                                        onTapped: {
+                                            showTreeView.forceActiveFocus()
+                                            showTreeView.selectionModel.setCurrentIndex(showTreeView.index(folderRow.row, 0), ItemSelectionModel.ClearAndSelect)
+                                            showTreeView.toggleExpanded(folderRow.row)
+                                        }
+                                    }
+                                }
+
+                                IconImage {
+                                    Layout.preferredWidth: 16; Layout.preferredHeight: 16
+                                    Layout.leftMargin: 4; Layout.rightMargin: 4
+                                    source: folderRow.expanded ? "qrc:/icon/fileTypeFolderOpen.svg" : folderRow.model.decoration
+                                }
+
+                                Label {
+                                    Layout.fillWidth: true
+                                    text: folderRow.model.display
+                                    textFormat: Text.PlainText
+                                    color: global.theme.general.fore
+                                    elide: Text.ElideRight
                                 }
                             }
                         }
-
-                        Item {
-                            Layout.preferredWidth: 24; Layout.preferredHeight: 24
-
-                            IconImage {
-                                anchors.centerIn: parent
-                                width: 16; height: 16
-                                source: !expanded ? model.decoration
-                                    : model.decoration == "qrc:/icon/fileTypeFolder.svg" ? "qrc:/icon/fileTypeFolderOpen.svg"
-                                        : model.decoration
-                            }
-                        }
-
-                        Label {
-                            horizontalAlignment: Text.AlignLeft; verticalAlignment: Text.AlignVCenter
-                            text: model.display || ""
-                            elide: Text.ElideRight
-                            color: GitStyle.fileStatusColor(model.status)
-                            Layout.preferredHeight: 24; Layout.fillWidth: true
-                        }
                     }
 
-                    HoverHandler {
-                        onHoveredChanged: {
-                            if (!hovered) {
-                                mainTooltip.text = ""
+                    DelegateChoice {
+                        delegate: ShowRow {
+                            id: fileRow
+                            leftPadding: 11 + (root.gitModule.show.groupByDirectory ? (depth + 1) * 24 : 0)
+                            onDoubleClicked: {
+                                if (tableView.selectedRow >= 0)
+                                    root.gitModule.diffShow(tableView.selectedHash(), model.status, model.documentUrl, model.originalUrl)
                             }
-                        }
-                        onPointChanged: {
-                            if (!(isTreeNode && hasChildren)) {
-                                mainTooltip.position = parent.mapToGlobal(point.position)
-                                mainTooltip.text = Qt.enumValueToString(GitFileStatus.Value, model.status)
-                            }
-                        }
-                    }
 
-                    onClicked: {
-                        showTreeView.forceActiveFocus()
-                        showTreeView.selectionModel.setCurrentIndex(showTreeView.index(row, 0), ItemSelectionModel.ClearAndSelect)
-                    }
-                    onDoubleClicked: {
-                        if (tableView.selectedRow >= 0 && !hasChildren)
-                            root.gitModule.diffShow(tableView.selectedHash(), model.status, model.documentUrl, model.originalUrl)
+                            contentItem: RowLayout {
+                                spacing: 0
+
+                                IconImage {
+                                    Layout.preferredWidth: 16; Layout.preferredHeight: 16
+                                    Layout.leftMargin: 4; Layout.rightMargin: 4
+                                    source: fileRow.model.decoration
+                                }
+
+                                Label {
+                                    Layout.fillWidth: root.gitModule.show.groupByDirectory
+                                    text: fileRow.model.display
+                                    textFormat: Text.PlainText
+                                    color: GitStyle.fileStatusColor(fileRow.model.status)
+                                    elide: Text.ElideRight
+                                }
+
+                                Label {
+                                    visible: !root.gitModule.show.groupByDirectory
+                                    Layout.fillWidth: true; Layout.leftMargin: 6
+                                    text: fileRow.model.directory ?? ""
+                                    textFormat: Text.PlainText
+                                    color: global.theme.general.foreDisabled
+                                    elide: Text.ElideLeft
+                                }
+                            }
+
+                            HoverHandler {
+                                onHoveredChanged: {
+                                    if (!hovered) mainTooltip.text = ""
+                                }
+                                onPointChanged: {
+                                    mainTooltip.position = fileRow.mapToGlobal(point.position)
+                                    mainTooltip.text = Qt.enumValueToString(GitFileStatus.Value, fileRow.model.status)
+                                }
+                            }
+                        }
                     }
                 }
 

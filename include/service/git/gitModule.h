@@ -14,6 +14,8 @@
 class QProcess;
 class QQuickWidget;
 
+class GitFileModel;
+Q_MOC_INCLUDE("service/git/gitFileModel.h")
 class GitPushWindow;
 class GitService;
 class ShowModel;
@@ -26,7 +28,7 @@ class GitModule : public KDDockWidgets::QtWidgets::DockWidget {
     Q_PROPERTY(QStandardItemModel* refs MEMBER m_refs CONSTANT)
     Q_PROPERTY(QString current READ currentGet NOTIFY currentChanged)
     Q_PROPERTY(QStandardItemModel* log MEMBER m_log CONSTANT)
-    Q_PROPERTY(QStandardItemModel* show MEMBER m_show CONSTANT)
+    Q_PROPERTY(GitFileModel* show MEMBER m_show CONSTANT)
     Q_PROPERTY(int laneCount READ laneCountGet NOTIFY logChanged)
 
 public:
@@ -37,10 +39,6 @@ public:
     enum LogRole { HashRole = Qt::UserRole + 1, PositionRole, ParentsRole };
 
     Q_ENUM(LogRole)
-
-    enum ShowRole { StatusRole = Qt::UserRole + 1, DocumentUrlRole, OriginalUrlRole };
-
-    Q_ENUM(ShowRole)
 
     explicit GitModule();
 
@@ -181,7 +179,7 @@ private:
     QStandardItemModel *m_log{};
     int m_laneCount{};
 
-    QStandardItemModel *m_show{};
+    GitFileModel *m_show{};
 
     ShowModel *m_showModel_{};
 
