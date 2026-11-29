@@ -40,14 +40,22 @@ Item {
             selectionMode: TableView.SingleSelection
             selectionModel: ItemSelectionModel {
                 model: treeView.model
+                onCurrentChanged: (current, previous) => {
+                    const revision = model.data(current, GitPushWindow.RevisionRole) ?? ""
+                    root.gitPushWindow.showGet(revision, current.valid && !current.parent.valid)
+                }
             }
+            readonly property string selectedRevision: model.data(selectionModel.currentIndex, GitPushWindow.RevisionRole) ?? ""
             Keys.onEscapePressed: selectionModel.clear()
 
             Connections {
-                target: root.gitPushWindow.log
+                target: root.gitPushWindow
 
-                function onRowsInserted() {
-                    Qt.callLater(treeView.expand, 0)
+                function onLogUpdated() {
+                    Qt.callLater(() => {
+                        treeView.expand(0)
+                        treeView.selectionModel.setCurrentIndex(treeView.model.index(0, 0), ItemSelectionModel.ClearAndSelect)
+                    })
                 }
             }
 
@@ -129,8 +137,11 @@ Item {
             }
         }
 
-        Item {
+        GitFileView {
             SplitView.fillWidth: true
+            fileModel: root.gitPushWindow.show
+            base: treeView.selectionModel.currentIndex.parent.valid ? "" : treeView.selectedRevision
+            revision: base.length > 0 ? "HEAD" : treeView.selectedRevision
         }
     }
 }

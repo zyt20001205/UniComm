@@ -4,21 +4,18 @@
 #include <kddockwidgets/qtwidgets/views/DockWidget.h>
 #include <QFuture>
 #include <QJsonObject>
-#include <QQueue>
 #include <QStandardItemModel>
 #include <QtQmlIntegration/qqmlintegration.h>
 #include <memory>
 
 #include "types/gitTypes.h"
 
-class QProcess;
 class QQuickWidget;
 
 class GitFileModel;
 Q_MOC_INCLUDE("service/git/gitFileModel.h")
 class GitPushWindow;
 class GitService;
-class ShowModel;
 
 class GitModule : public KDDockWidgets::QtWidgets::DockWidget {
     Q_OBJECT
@@ -106,7 +103,7 @@ public:
 
     Q_INVOKABLE void showGet(const QString &hash);
 
-    Q_INVOKABLE void diffShow(const QString &hash, GitFileStatus::Value fileStatus, const QUrl &documentUrl, const QUrl &originalUrl);
+    Q_INVOKABLE void diffShow(GitFileStatus::Value fileStatus, const QUrl &documentUrl, const QUrl &originalUrl, const QString &revision, const QString &base = {});
 
     Q_INVOKABLE void cherryPick(const QString &hash);
 
@@ -125,11 +122,6 @@ public:
 
     Q_INVOKABLE void unignore(const QUrl &url);
 
-    // public: legacy
-    Q_INVOKABLE void gitDiff_();
-
-    Q_INVOKABLE void gitShowCommit_(const QString &hash);
-
 signals:
     void gitStatusChanged();
 
@@ -143,8 +135,6 @@ signals:
 
     void setCommitDetails(const QString &subject, const QString &date, const QString &author);
 
-    void setPushCommitDetails(const QString &subject, const QString &date, const QString &author);
-
     void openDocument(const QUrl &documentUrl);
 
     int appendBackground(const std::function<void()> &abort, const std::function<void()> &info);
@@ -156,21 +146,12 @@ signals:
 private:
     void operationRefresh();
 
-    void processEnqueue(int command, const QStringList &arguments);
-
-    void processDequeue();
-
-    void processFinished(int exitcode);
-
     GitService *const m_gitService;
     GitOperationState::Value m_gitStatus{};
     QJsonObject m_config{};
     QQuickWidget *m_widget{};
     std::unique_ptr<GitPushWindow> m_pushWindow{};
 
-    int m_command{};
-    QProcess *m_process{};
-    QQueue<QVariantHash> m_queue{};
     QString m_current{};
     QString m_upstream{};
     int m_taskId{-1};
@@ -178,32 +159,7 @@ private:
     QStandardItemModel *m_refs{};
     QStandardItemModel *m_log{};
     int m_laneCount{};
-
     GitFileModel *m_show{};
-
-    ShowModel *m_showModel_{};
-
-    struct GitCommand {
-        enum {
-            Null,
-            Diff_,
-            ShowCommit_
-        };
-    };
-};
-
-class ShowModel final : public QStandardItemModel {
-    Q_OBJECT
-
-public:
-    using QStandardItemModel::QStandardItemModel;
-
-    enum Role {
-        DocumentUrlRole = Qt::UserRole + 1,
-        StatusRole
-    };
-
-    [[nodiscard]] QHash<int, QByteArray> roleNames() const override;
 };
 
 #endif //UNICOMM_GITMODULE_H

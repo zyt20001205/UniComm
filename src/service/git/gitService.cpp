@@ -416,7 +416,7 @@ QFuture<GitShowResult> GitService::showGet(const QString &hash) {
                 "--name-status", "-z", "--format=tformat:%h%x00%s%x00%ad%x00%an%x00%ae", "--end-of-options", hash + "^{commit}", "--"
             })
             .then(this, [this](const GitResult &result) {
-                GitShowResult show{result};
+                GitShowResult show{GitFilesDiffResult{result}};
                 if (result.success) {
                     const auto fields = result.raw.split('\0');
                     show.shortHash = QString::fromLatin1(fields.at(0));
@@ -425,24 +425,24 @@ QFuture<GitShowResult> GitService::showGet(const QString &hash) {
                     show.author = QString::fromUtf8(fields.at(3));
                     show.email = QString::fromUtf8(fields.at(4));
 
-                    const QDir workTree(m_repo.workTreePath);
-                    for (qsizetype i = 5; i + 1 < fields.size();) {
-                        // Git separates the header and the first status with a newline.
-                        const auto code = fields.at(i++).trimmed();
-                        GitShowResult::Entry file{.status = GitFileStatus::fromCode(code.front())};
-                        if (file.status == GitFileStatus::Renamed || file.status == GitFileStatus::Copied) {
-                            file.originalUrl = QUrl::fromLocalFile(workTree.filePath(QString::fromUtf8(fields.at(i++))));
-                            file.similarity = code.sliced(1).toInt();
-                        }
-                        file.documentUrl = QUrl::fromLocalFile(workTree.filePath(QString::fromUtf8(fields.at(i++))));
-                        show.files.append(file);
-                    }
+                    show.files = diffFilesParse(fields, 5);
                 }
 
                 // update service state
                 statusSet(result.success ? Status::Stopped : Status::Error);
                 return show;
             });
+}
+
+QFuture<GitFilesDiffResult> GitService::diffGet(const QString &from, const QString &to) {
+    return processEnqueue({"diff", "--find-copies", "--no-relative", "--name-status", "-z", "--end-of-options", from, to, "--"}).then(this, [this](const GitResult &result) {
+        GitFilesDiffResult diff{result};
+        if (result.success) diff.files = diffFilesParse(result.raw.split('\0'));
+
+        // update service state
+        statusSet(result.success ? Status::Stopped : Status::Error);
+        return diff;
+    });
 }
 
 QFuture<GitResult> GitService::commit(const QList<QUrl> &selectedUrls, const QList<QUrl> &untrackedUrls, const QString &message, const bool amend) {
@@ -534,13 +534,15 @@ QFuture<GitStatusResult> GitService::statusGet(const bool includeIgnored) {
                 } else {
                     // Each record type has a fixed header. The rest of the record is the path, including spaces.
                     switch (kind.unicode()) {
-                        case '1': path = record.section(' ', 8); break;
+                        case '1': path = record.section(' ', 8);
+                            break;
                         case '2':
                             file.similarity = record.section(' ', 8, 8).sliced(1).toInt();
                             file.originalUrl = QUrl::fromLocalFile(QDir::cleanPath(workTree.filePath(QString::fromUtf8(records.at(++i)))));
                             path = record.section(' ', 9);
                             break;
-                        case 'u': path = record.section(' ', 10); break;
+                        case 'u': path = record.section(' ', 10);
+                            break;
                         default: continue;
                     }
                     file.indexStatus = GitFileStatus::fromCode(record.at(2));
@@ -789,6 +791,23 @@ void GitService::repoWatch() {
 void GitService::configRefresh() {
     proxyGet();
     if (hasRepoGet()) remotesRefresh();
+}
+
+QList<GitFilesDiffResult::Entry> GitService::diffFilesParse(const QList<QByteArray> &fields, const qsizetype start) const {
+    const QDir workTree(m_repo.workTreePath);
+    QList<GitFilesDiffResult::Entry> files{};
+    for (qsizetype i = start; i + 1 < fields.size();) {
+        // git show prefixes the first status with a newline
+        const auto code = fields.at(i++).trimmed();
+        GitFilesDiffResult::Entry file{.status = GitFileStatus::fromCode(code.front())};
+        if (file.status == GitFileStatus::Renamed || file.status == GitFileStatus::Copied) {
+            file.originalUrl = QUrl::fromLocalFile(workTree.filePath(QString::fromUtf8(fields.at(i++))));
+            file.similarity = code.sliced(1).toInt();
+        }
+        file.documentUrl = QUrl::fromLocalFile(workTree.filePath(QString::fromUtf8(fields.at(i++))));
+        files.append(file);
+    }
+    return files;
 }
 
 GitResult GitService::ignoreSet(const QUrl &url, const bool ignored) {

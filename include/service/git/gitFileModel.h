@@ -17,7 +17,7 @@ public:
 
     explicit GitFileModel(QObject *parent = nullptr);
 
-    void filesSet(const QString &workTreePath, const QList<GitShowResult::Entry> &files);
+    void filesSet(const QString &workTreePath, const QList<GitFilesDiffResult::Entry> &files);
 
 signals:
     void groupByDirectoryChanged();
@@ -27,7 +27,7 @@ private:
 
     bool m_groupByDirectory{};
     QString m_workTreePath{};
-    QList<GitShowResult::Entry> m_files{};
+    QList<GitFilesDiffResult::Entry> m_files{};
 };
 
 #endif //UNICOMM_GITFILEMODEL_H

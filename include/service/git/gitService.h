@@ -73,7 +73,7 @@ struct GitLogResult : GitResult {
     QList<Entry> commits{};
 };
 
-struct GitShowResult : GitResult {
+struct GitFilesDiffResult : GitResult {
     struct Entry {
         GitFileStatus::Value status;
         QUrl documentUrl;
@@ -81,12 +81,15 @@ struct GitShowResult : GitResult {
         int similarity{};
     };
 
+    QList<Entry> files{};
+};
+
+struct GitShowResult : GitFilesDiffResult {
     QString shortHash{};
     QString subject{};
     QString date{};
     QString author{};
     QString email{};
-    QList<Entry> files{};
 };
 
 struct GitStatusResult : GitResult {
@@ -223,6 +226,9 @@ public:
 
     QFuture<GitShowResult> showGet(const QString &hash);
 
+    // changed files between revisions
+    QFuture<GitFilesDiffResult> diffGet(const QString &from, const QString &to);
+
     QFuture<GitResult> commit(const QList<QUrl> &selectedUrls, const QList<QUrl> &untrackedUrls, const QString &message, bool amend = false);
 
     QFuture<GitResult> cherryPick(const QString &hash);
@@ -238,8 +244,10 @@ public:
 
     QFuture<GitConflictResult> conflictGet(const QUrl &url);
 
+    // staged changes and conflicts
     QFuture<GitStagedDiffResult> diffGet();
 
+    // line hunks between contents
     QFuture<GitDiffResult> diffGet(const QByteArray &left, const QByteArray &right);
 
     QFuture<GitResult> add(const QUrl &url = {});
@@ -275,6 +283,8 @@ private:
     void repoWatch();
 
     void configRefresh();
+
+    QList<GitFilesDiffResult::Entry> diffFilesParse(const QList<QByteArray> &fields, qsizetype start = 0) const;
 
     GitResult ignoreSet(const QUrl &url, bool ignored);
 

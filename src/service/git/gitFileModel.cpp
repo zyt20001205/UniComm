@@ -15,7 +15,7 @@ GitFileModel::GitFileModel(QObject *parent)
     connect(this, &GitFileModel::groupByDirectoryChanged, this, &GitFileModel::rebuild);
 }
 
-void GitFileModel::filesSet(const QString &workTreePath, const QList<GitShowResult::Entry> &files) {
+void GitFileModel::filesSet(const QString &workTreePath, const QList<GitFilesDiffResult::Entry> &files) {
     m_workTreePath = workTreePath;
     m_files = files;
     rebuild();

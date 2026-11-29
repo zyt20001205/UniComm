@@ -12,7 +12,6 @@
 #include "service/git/gitPushWindow.h"
 #include "service/git/gitService.h"
 #include "service/serviceModule.h"
-#include "util/uniCast.h"
 
 // public
 GitModule::GitModule()
@@ -22,11 +21,9 @@ GitModule::GitModule()
       m_config(g_workspaceConfig["gitConfig"].toObject()),
       m_widget(new QQuickWidget(g_globalManager->engineGet(), nullptr)),
       m_pushWindow(std::make_unique<GitPushWindow>()),
-      m_process(new QProcess(this)),
       m_refs(new QStandardItemModel(this)),
       m_log(new QStandardItemModel(this)),
-      m_show(new GitFileModel(this)),
-      m_showModel_(new ShowModel(this)) {
+      m_show(new GitFileModel(this)) {
     setWidget(m_widget);
     m_widget->installEventFilter(this);
 
@@ -34,12 +31,6 @@ GitModule::GitModule()
     m_refs->setColumnCount(1);
     m_log->setItemRoleNames({{Qt::DisplayRole, "display"}, {HashRole, "hash"}, {PositionRole, "position"}, {ParentsRole, "parents"}});
     m_log->setColumnCount(4);
-
-    auto env = QProcessEnvironment::systemEnvironment();
-    env.insert("GIT_EDITOR", ":");
-    m_process->setProcessEnvironment(env);
-    m_process->setWorkingDirectory(g_workspaceUrl.toLocalFile());
-    connect(m_process, &QProcess::finished, this, [this](const int exitcode) { processFinished(exitcode); });
 }
 
 GitModule::~GitModule() {
@@ -98,7 +89,6 @@ void GitModule::_init() {
 
 void GitModule::gitRepo() {
     const auto &repo = m_gitService->repoGet();
-    m_process->setWorkingDirectory(repo.workTreePath);
     if (m_gitStatus == GitOperationState::Transfer) return;
     const QDir gitDir(repo.gitDirPath);
     auto state = GitOperationState::Idle;
@@ -344,14 +334,15 @@ void GitModule::showGet(const QString &hash) {
     });
 }
 
-void GitModule::diffShow(const QString &hash, const GitFileStatus::Value fileStatus, const QUrl &documentUrl, const QUrl &originalUrl) {
+void GitModule::diffShow(const GitFileStatus::Value fileStatus, const QUrl &documentUrl, const QUrl &originalUrl, const QString &revision, const QString &base) {
     const QDir workTree(m_gitService->repoGet().workTreePath);
     const auto leftUrl = originalUrl.isEmpty() ? documentUrl : originalUrl;
+    const auto leftRevision = base.isEmpty() ? revision + "^1" : base;
     const auto empty = QtFuture::makeReadyValueFuture(GitResult{.success = true});
-    const auto left = fileStatus == GitFileStatus::Added ? empty : m_gitService->blobGet(hash + "^1:" + workTree.relativeFilePath(leftUrl.toLocalFile()));
-    const auto right = fileStatus == GitFileStatus::Deleted ? empty : m_gitService->blobGet(hash + ':' + workTree.relativeFilePath(documentUrl.toLocalFile()));
-    const auto leftTitle = tr("%1 · %2^1").arg(leftUrl.fileName(), hash.left(7));
-    const auto rightTitle = tr("%1 · %2").arg(documentUrl.fileName(), hash.left(7));
+    const auto left = fileStatus == GitFileStatus::Added ? empty : m_gitService->blobGet(leftRevision + ':' + workTree.relativeFilePath(leftUrl.toLocalFile()));
+    const auto right = fileStatus == GitFileStatus::Deleted ? empty : m_gitService->blobGet(revision + ':' + workTree.relativeFilePath(documentUrl.toLocalFile()));
+    const auto leftTitle = tr("%1 · %2").arg(leftUrl.fileName(), base.isEmpty() ? revision.left(7) + "^1" : base);
+    const auto rightTitle = tr("%1 · %2").arg(documentUrl.fileName(), base.isEmpty() ? revision.left(7) : revision);
     QList blobs{left, right};
     QtFuture::whenAll(blobs.begin(), blobs.end()).then(this, [this, leftTitle, rightTitle](const QList<QFuture<GitResult>> &finished) {
         const auto before = finished.first().result();
@@ -419,15 +410,6 @@ void GitModule::unignore(const QUrl &url) {
     });
 }
 
-// public: legacy
-void GitModule::gitDiff_() {
-    processEnqueue(GitCommand::Diff_, QStringList{"diff", "--name-status", "@{upstream}..HEAD"});
-}
-
-void GitModule::gitShowCommit_(const QString &hash) {
-    processEnqueue(GitCommand::ShowCommit_, QStringList{"show", hash, "--format=%h%x1e%s%x1e%ad%x1e%an%x1e%ae%x1e", "--name-status"});
-}
-
 // private
 void GitModule::operationRefresh() {
     m_gitService->diffGet().then(this, [this](const GitStagedDiffResult &result) {
@@ -455,170 +437,4 @@ void GitModule::operationRefresh() {
             emit showContinueDialog();
         }
     });
-}
-
-void GitModule::processEnqueue(int command, const QStringList &arguments) {
-    m_queue.enqueue(QVariantHash{
-        {"command", command},
-        {"arguments", arguments},
-    });
-    if (m_process->state() == QProcess::NotRunning) processDequeue();
-}
-
-void GitModule::processDequeue() {
-    if (m_process->state() != QProcess::NotRunning) return;
-    if (m_queue.isEmpty()) return;
-    const auto &session = m_queue.dequeue();
-    m_command = session["command"].toInt();
-    m_process->start("git", session["arguments"].toStringList());
-}
-
-void GitModule::processFinished(const int exitcode) {
-    const auto output = m_process->readAllStandardOutput();
-    const auto error = m_process->readAllStandardError();
-    const auto command = m_command;
-    m_command = GitCommand::Null;
-    // output
-    if (exitcode == 0) {
-        const QDir workTree(m_gitService->repoGet().workTreePath);
-        // output parser
-        switch (command) {
-            case GitCommand::Diff_: {
-                m_showModel_->clear();
-                QHash<QString, QStandardItem *> roots{};
-                const auto &changes = QString::fromUtf8(output).split('\n', Qt::SkipEmptyParts);
-                for (const auto &value: changes) {
-                    const auto change = value.split('\t');
-                    if (change.size() < 2) continue;
-                    const auto status = GitFileStatus::fromCode(change[0].front());
-                    QString path1{};
-                    QString path2{};
-                    if (status == GitFileStatus::Renamed || status == GitFileStatus::Copied) {
-                        path1 = change[1];
-                        path2 = change[2];
-                    } else {
-                        path2 = change[1];
-                    }
-                    const auto &path = path2.split('/');
-                    const auto &documentPath = workTree.filePath(path2);
-                    const auto &documentUrl = QUrl::fromLocalFile(documentPath);
-                    QString display{};
-                    if (status == GitFileStatus::Renamed || status == GitFileStatus::Copied) {
-                        display = QString("%1 -> %2 (%3%)").arg(
-                            QUrl::fromLocalFile(workTree.filePath(path1)).fileName(),
-                            documentUrl.fileName(),
-                            change[0].mid(1)
-                        );
-                    } else {
-                        display = documentUrl.fileName();
-                    }
-                    const auto &source = uni_cast<QFileIcon>(documentUrl);
-
-                    QStandardItem *rootItem{};
-                    QString rootPath{};
-                    for (int i = 0; i < path.size() - 1; ++i) {
-                        if (!rootPath.isEmpty()) rootPath += '/';
-                        rootPath += path[i];
-
-                        auto *_rootItem = roots.value(rootPath);
-                        if (!_rootItem) {
-                            _rootItem = new QStandardItem(path[i]); // NOLINT
-                            _rootItem->setData(QUrl("qrc:/icon/fileTypeFolder.svg"), Qt::DecorationRole);
-                            if (rootItem) rootItem->appendRow(_rootItem);
-                            else m_showModel_->appendRow(_rootItem);
-                            roots.insert(rootPath, _rootItem);
-                        }
-                        rootItem = _rootItem;
-                    }
-
-                    auto *item = new QStandardItem(display); // NOLINT
-                    item->setData(source.value, Qt::DecorationRole);
-                    item->setData(documentUrl, ShowModel::DocumentUrlRole);
-                    item->setData(status, ShowModel::StatusRole);
-                    if (rootItem) rootItem->appendRow(item);
-                    else m_showModel_->appendRow(item);
-                }
-            }
-            break;
-            case GitCommand::ShowCommit_: {
-                const auto param = output.split('\x1e');
-                if (param.size() != 6) break;
-                emit setPushCommitDetails(
-                    '(' + QString::fromUtf8(param[0].trimmed()) + ')' + QString::fromUtf8(param[1].trimmed()),
-                    QString::fromUtf8(param[2].trimmed()),
-                    QString::fromUtf8(param[3].trimmed()) + '<' + QString::fromUtf8(param[4].trimmed()) + '>');
-
-                m_showModel_->clear();
-                QHash<QString, QStandardItem *> roots{};
-                const auto &changes = QString::fromUtf8(param[5]).split('\n', Qt::SkipEmptyParts);
-                for (const auto &value: changes) {
-                    const auto change = value.split('\t');
-                    if (change.size() < 2) continue;
-                    const auto status = GitFileStatus::fromCode(change[0].front());
-                    QString path1{};
-                    QString path2{};
-                    if (status == GitFileStatus::Renamed || status == GitFileStatus::Copied) {
-                        path1 = change[1];
-                        path2 = change[2];
-                    } else {
-                        path2 = change[1];
-                    }
-                    const auto &path = path2.split('/');
-                    const auto &documentPath = workTree.filePath(path2);
-                    const auto &documentUrl = QUrl::fromLocalFile(documentPath);
-                    QString display{};
-                    if (status == GitFileStatus::Renamed || status == GitFileStatus::Copied) {
-                        display = QString("%1 -> %2 (%3%)").arg(
-                            QUrl::fromLocalFile(workTree.filePath(path1)).fileName(),
-                            documentUrl.fileName(),
-                            change[0].mid(1)
-                        );
-                    } else {
-                        display = documentUrl.fileName();
-                    }
-                    const auto &source = uni_cast<QFileIcon>(documentUrl);
-
-                    QStandardItem *rootItem{};
-                    QString rootPath{};
-                    for (int i = 0; i < path.size() - 1; ++i) {
-                        if (!rootPath.isEmpty()) rootPath += '/';
-                        rootPath += path[i];
-
-                        auto *_rootItem = roots.value(rootPath);
-                        if (!_rootItem) {
-                            _rootItem = new QStandardItem(path[i]); // NOLINT
-                            _rootItem->setData(QUrl("qrc:/icon/fileTypeFolder.svg"), Qt::DecorationRole);
-                            if (rootItem) rootItem->appendRow(_rootItem);
-                            else m_showModel_->appendRow(_rootItem);
-                            roots.insert(rootPath, _rootItem);
-                        }
-                        rootItem = _rootItem;
-                    }
-
-                    auto *item = new QStandardItem(display); // NOLINT
-                    item->setData(source.value, Qt::DecorationRole);
-                    item->setData(documentUrl, ShowModel::DocumentUrlRole);
-                    item->setData(status, ShowModel::StatusRole);
-                    if (rootItem) rootItem->appendRow(item);
-                    else m_showModel_->appendRow(item);
-                }
-            }
-            break;
-            default: break;
-        }
-    }
-    // error
-    else {
-        const auto text = QString::fromUtf8(error).trimmed();
-        if (!text.isEmpty()) emit showErrorDialog(tr("Git command failed"), text);
-    }
-    processDequeue();
-}
-
-// public
-QHash<int, QByteArray> ShowModel::roleNames() const {
-    auto roles = QStandardItemModel::roleNames();
-    roles[DocumentUrlRole] = "documentUrl";
-    roles[StatusRole] = "status";
-    return roles;
 }
