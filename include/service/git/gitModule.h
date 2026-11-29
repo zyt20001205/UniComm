@@ -37,7 +37,7 @@ public:
 
     Q_ENUM(RefsRole)
 
-    enum LogRole { HashRole = Qt::UserRole + 1, PositionRole, ParentsRole };
+    enum LogRole { HashRole = Qt::UserRole + 1, PositionRole, ParentsRole, HeadRole };
 
     Q_ENUM(LogRole)
 

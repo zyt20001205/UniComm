@@ -29,7 +29,7 @@ GitModule::GitModule()
 
     m_refs->setItemRoleNames({{Qt::DisplayRole, "display"}, {RefRole, "ref"}, {TypeRole, "type"}});
     m_refs->setColumnCount(1);
-    m_log->setItemRoleNames({{Qt::DisplayRole, "display"}, {HashRole, "hash"}, {PositionRole, "position"}, {ParentsRole, "parents"}});
+    m_log->setItemRoleNames({{Qt::DisplayRole, "display"}, {HashRole, "hash"}, {PositionRole, "position"}, {ParentsRole, "parents"}, {HeadRole, "head"}});
     m_log->setColumnCount(4);
 }
 
@@ -302,6 +302,7 @@ void GitModule::logGet(const QString &ref) {
             auto *node = new QStandardItem();
             node->setData(positions.value(commit.hash), PositionRole);
             node->setData(parents, ParentsRole);
+            node->setData(commit.head, HeadRole);
             const QList items{node, new QStandardItem(commit.subject), new QStandardItem(commit.author), new QStandardItem(commit.relativeDate)};
             for (auto *item: items) item->setData(commit.hash, HashRole);
             m_log->appendRow(items);

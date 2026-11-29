@@ -68,6 +68,7 @@ struct GitLogResult : GitResult {
         QString relativeDate;
         QString author;
         QString subject;
+        bool head{};
     };
 
     QList<Entry> commits{};

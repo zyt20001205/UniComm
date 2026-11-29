@@ -394,15 +394,16 @@ QFuture<GitResult> GitService::rebase(const QString &ref) {
 
 // public: history
 QFuture<GitLogResult> GitService::logGet(const QString &ref) {
-    return processEnqueue({"log", "-z", "--no-show-signature", "--format=tformat:%H%x00%P%x00%ar%x00%an%x00%s", ref, "--"})
+    return processEnqueue({"log", "-z", "--no-show-signature", "--decorate-refs=HEAD", "--format=tformat:%H%x00%P%x00%ar%x00%an%x00%s%x00%D", ref, "--"})
             .then(this, [this](const GitResult &result) {
                 GitLogResult log{result};
                 if (result.success) {
                     const auto fields = result.raw.split('\0');
-                    for (qsizetype i = 0; i + 4 < fields.size(); i += 5) {
+                    for (qsizetype i = 0; i + 5 < fields.size(); i += 6) {
                         log.commits.append({
                             .hash = QString::fromLatin1(fields[i]), .parents = QString::fromLatin1(fields[i + 1]).split(' ', Qt::SkipEmptyParts),
-                            .relativeDate = QString::fromUtf8(fields[i + 2]), .author = QString::fromUtf8(fields[i + 3]), .subject = QString::fromUtf8(fields[i + 4])
+                            .relativeDate = QString::fromUtf8(fields[i + 2]), .author = QString::fromUtf8(fields[i + 3]), .subject = QString::fromUtf8(fields[i + 4]),
+                            .head = fields[i + 5] == "HEAD"
                         });
                     }
                 }

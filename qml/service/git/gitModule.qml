@@ -602,6 +602,16 @@ Item {
                             const _x = pos.x * unit + unit / 2
                             const _y = i * unit + unit / 2
                             ctx.fillStyle = colors[pos.x % colors.length]
+                            if (tableView.model.data(index, GitModule.HeadRole)) {
+                                ctx.beginPath()
+                                ctx.arc(_x, _y, 7, 0, Math.PI * 2)
+                                ctx.globalCompositeOperation = "destination-out"
+                                ctx.fill()
+                                ctx.globalCompositeOperation = "source-over"
+                                ctx.strokeStyle = ctx.fillStyle
+                                ctx.lineWidth = 2
+                                ctx.stroke()
+                            }
                             ctx.beginPath()
                             ctx.arc(_x, _y, 4, 0, Math.PI * 2)
                             ctx.fill()
