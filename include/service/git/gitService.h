@@ -53,12 +53,10 @@ struct GitRemotesResult : GitResult {
 };
 
 struct GitRefsResult : GitResult {
-    struct Entry {
-        QString ref;
-        bool current{};
-    };
-
-    QList<Entry> refs{};
+    QStringList refs{};
+    QString current{};
+    QString upstream{};
+    QString target{};
 };
 
 struct GitLogResult : GitResult {
@@ -201,8 +199,6 @@ public:
     void transferCancel();
 
     // public: branch
-    QFuture<GitResult> upstreamGet();
-
     QFuture<GitResult> upstreamSet(const QString &upstream);
 
     QFuture<GitResult> upstreamUnset();

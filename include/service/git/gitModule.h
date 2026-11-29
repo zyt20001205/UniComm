@@ -76,8 +76,6 @@ public:
     // public: branch
     [[nodiscard]] const QString &currentGet() const { return m_current; }
 
-    void upstreamGet();
-
     Q_INVOKABLE void upstreamSet(const QString &upstream);
 
     Q_INVOKABLE void upstreamUnset();
@@ -151,10 +149,11 @@ private:
     QJsonObject m_config{};
     QQuickWidget *m_widget{};
     std::unique_ptr<GitPushWindow> m_pushWindow{};
+    int m_taskId{-1};
 
     QString m_current{};
     QString m_upstream{};
-    int m_taskId{-1};
+    QString m_target{};
 
     QStandardItemModel *m_refs{};
     QStandardItemModel *m_log{};

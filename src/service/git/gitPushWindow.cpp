@@ -28,10 +28,10 @@ void GitPushWindow::propertySet() {
     setSource(QUrl("qrc:/qml/service/git/gitPushWindow.qml"));
 }
 
-void GitPushWindow::open(const QString &current, const QString &upstream) {
+void GitPushWindow::open(const QString &source, const QString &target) {
     show();
     raise();
-    logGet(current, upstream);
+    logGet(source, target);
 }
 
 void GitPushWindow::showGet(const QString &revision, const bool outgoing) {
@@ -48,16 +48,16 @@ void GitPushWindow::showGet(const QString &revision, const bool outgoing) {
 }
 
 // private
-void GitPushWindow::logGet(const QString &current, const QString &upstream) {
+void GitPushWindow::logGet(const QString &source, const QString &target) {
     if (m_log->removeRows(0, m_log->rowCount())) emit logUpdated();
-    m_gitService->logGet(upstream + "..HEAD").then(this, [this, current, upstream](const GitLogResult &result) {
+    m_gitService->logGet(target + "..HEAD").then(this, [this, source, target](const GitLogResult &result) {
         if (!result.success) {
             g_globalManager->toastModuleGet()->show(ToastLevel::Error, tr("Git Push"), result.text());
             return;
         }
         auto *repo = new QStandardItem(QDir(m_gitService->repoGet().workTreePath).dirName());
-        repo->setData(current + QStringLiteral(" → ") + upstream.section('/', 2), TargetRole);
-        if (!result.commits.isEmpty()) repo->setData(upstream, RevisionRole);
+        repo->setData(source + QStringLiteral(" → ") + target.section('/', 2), TargetRole);
+        if (!result.commits.isEmpty()) repo->setData(target, RevisionRole);
         for (const auto &commit : result.commits) {
             auto *item = new QStandardItem(commit.subject);
             item->setData(commit.hash, RevisionRole);

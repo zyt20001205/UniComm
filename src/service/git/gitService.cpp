@@ -296,14 +296,6 @@ void GitService::transferCancel() {
 }
 
 // public: branch
-QFuture<GitResult> GitService::upstreamGet() {
-    return processEnqueue({"rev-parse", "--symbolic-full-name", "@{upstream}"}).then(this, [this](const GitResult &result) {
-        // update service state
-        statusSet(Status::Stopped);
-        return result;
-    });
-}
-
 QFuture<GitResult> GitService::upstreamSet(const QString &upstream) {
     return processEnqueue({"branch", "--set-upstream-to=" + upstream}).then(this, [this](const GitResult &result) {
         // update service state
@@ -321,14 +313,20 @@ QFuture<GitResult> GitService::upstreamUnset() {
 }
 
 QFuture<GitRefsResult> GitService::refsGet() {
-    return processEnqueue({"for-each-ref", "--format=%(HEAD)%00%(refname)%00%(symref)", "refs/heads", "refs/remotes", "refs/tags"})
+    return processEnqueue({"for-each-ref", "--format=%(HEAD)%00%(refname)%00%(upstream)%00%(push)%00%(symref)", "refs/heads", "refs/remotes", "refs/tags"})
             .then(this, [this](const GitResult &result) {
                 GitRefsResult refs{result};
                 if (result.success) {
                     for (const auto &line: result.raw.split('\n')) {
                         const auto fields = line.split('\0');
-                        if (fields.size() == 3 && fields[2].trimmed().isEmpty())
-                            refs.refs.append({QString::fromUtf8(fields[1]), fields[0] == "*"});
+                        if (fields.size() != 5 || !fields[4].trimmed().isEmpty()) continue;
+                        const auto ref = QString::fromUtf8(fields[1]);
+                        refs.refs.append(ref);
+                        if (fields[0] == "*") {
+                            refs.current = ref;
+                            refs.upstream = QString::fromUtf8(fields[2]);
+                            refs.target = QString::fromUtf8(fields[3]);
+                        }
                     }
                 }
 
@@ -772,7 +770,7 @@ void GitService::repoWatch() {
     const auto changed = std::exchange(m_changedPaths, {}) | added;
     if (!hasRepoGet()) return;
 
-    // first watch -> gitRepo(), upstreamGet(), statusGet()
+    // first watch -> gitRepo(), refsGet(), statusGet()
     if (!registered.contains(m_repo.gitDirPath)) {
         emit gitDirChanged();
         emit refsChanged();

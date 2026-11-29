@@ -46,10 +46,10 @@ void GitModule::propertySet() {
     m_pushWindow->propertySet();
 
     connect(m_gitService, &GitService::gitDirChanged, this, &GitModule::gitRepo);
-    connect(m_gitService, &GitService::refsChanged, this, &GitModule::upstreamGet);
+    connect(m_gitService, &GitService::refsChanged, this, &GitModule::refsGet);
     if (m_gitService->hasRepoGet()) {
         gitRepo();
-        upstreamGet();
+        refsGet();
     }
 }
 
@@ -122,18 +122,18 @@ void GitModule::fetch() {
 }
 
 void GitModule::pushShow() {
-    if (!m_upstream.isEmpty()) {
-        m_pushWindow->open(m_current, m_upstream);
+    if (!m_target.isEmpty()) {
+        m_pushWindow->open(m_current, m_target);
         return;
     }
     m_gitService->remotesRefresh().then(this, [this](const GitRemotesResult &result) {
         if (!result.success) emit showErrorDialog(tr("Git command failed"), result.text());
-        else if (!m_upstream.isEmpty()) {
-            m_pushWindow->open(m_current, m_upstream);
+        else if (!m_target.isEmpty()) {
+            m_pushWindow->open(m_current, m_target);
         } else if (result.remotes.isEmpty()) {
             m_gitService->manage();
             g_globalManager->toastModuleGet()->show(ToastLevel::Warning, tr("Git Push"), tr("Add a remote before pushing."));
-        } else emit showErrorDialog(tr("No Upstream Branch"), tr("Right-click the remote branch to set it as the upstream."));
+        } else emit showErrorDialog(tr("Git Push"), tr("No push target for the current branch."));
     });
 }
 
@@ -154,14 +154,6 @@ void GitModule::push() {
 }
 
 // public: branch
-
-// always -> refsGet()
-void GitModule::upstreamGet() {
-    m_gitService->upstreamGet().then(this, [this](const GitResult &result) {
-        m_upstream = result.success ? result.text() : QString{};
-        refsGet();
-    });
-}
 
 // failure -> showErrorDialog()
 void GitModule::upstreamSet(const QString &upstream) {
@@ -187,9 +179,11 @@ void GitModule::refsGet() {
         }
 
         m_refs->removeRows(0, m_refs->rowCount());
-        m_current.clear();
+        m_current = result.current.section('/', 2);
+        m_upstream = result.upstream;
+        m_target = result.target;
         QHash<QString, QStandardItem *> groups{};
-        for (const auto &[ref, current]: result.refs) {
+        for (const auto &ref: result.refs) {
             const auto kind = ref.section('/', 1, 1);
             const auto name = ref.section('/', 2);
             auto &group = groups[kind];
@@ -211,10 +205,9 @@ void GitModule::refsGet() {
             auto *item = new QStandardItem(name);
             item->setData(ref, RefRole);
             if (kind == "heads") {
-                if (current) m_current = name;
-                item->setData(QVariant::fromValue(current ? GitRefType::Current : GitRefType::Local), TypeRole);
+                item->setData(QVariant::fromValue(ref == result.current ? GitRefType::Current : GitRefType::Local), TypeRole);
             } else if (kind == "remotes") {
-                item->setData(QVariant::fromValue(ref == m_upstream ? GitRefType::Upstream : GitRefType::Remote), TypeRole);
+                item->setData(QVariant::fromValue(ref == result.upstream ? GitRefType::Upstream : GitRefType::Remote), TypeRole);
             } else {
                 item->setData(QVariant::fromValue(GitRefType::Tag), TypeRole);
             }
@@ -222,7 +215,7 @@ void GitModule::refsGet() {
             else group->appendRow(item);
         }
         emit currentChanged();
-        if (!m_current.isEmpty()) logGet("refs/heads/" + m_current);
+        if (!result.current.isEmpty()) logGet(result.current);
     });
 }
 
@@ -344,7 +337,7 @@ void GitModule::diffShow(const GitFileStatus::Value fileStatus, const QUrl &docu
     const auto leftTitle = tr("%1 · %2").arg(leftUrl.fileName(), base.isEmpty() ? revision.left(7) + "^1" : base);
     const auto rightTitle = tr("%1 · %2").arg(documentUrl.fileName(), base.isEmpty() ? revision.left(7) : revision);
     QList blobs{left, right};
-    QtFuture::whenAll(blobs.begin(), blobs.end()).then(this, [this, leftTitle, rightTitle](const QList<QFuture<GitResult>> &finished) {
+    QtFuture::whenAll(blobs.begin(), blobs.end()).then(this, [this, leftTitle, rightTitle](const QList<QFuture<GitResult> > &finished) {
         const auto before = finished.first().result();
         const auto after = finished.last().result();
         if (!before.success || !after.success) {

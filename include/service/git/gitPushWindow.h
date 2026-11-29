@@ -24,7 +24,7 @@ public:
 
     void propertySet();
 
-    void open(const QString &current, const QString &upstream);
+    void open(const QString &source, const QString &target);
 
     Q_INVOKABLE void showGet(const QString &revision, bool outgoing = false);
 
@@ -32,7 +32,7 @@ signals:
     void logUpdated();
 
 private:
-    void logGet(const QString &current, const QString &upstream);
+    void logGet(const QString &source, const QString &target);
 
     GitService *const m_gitService;
     QStandardItemModel *m_log{};
