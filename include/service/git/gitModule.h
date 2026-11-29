@@ -17,7 +17,6 @@ class QQuickWidget;
 class GitPushWindow;
 class GitService;
 class ShowModel;
-class CommitModel;
 
 class GitModule : public KDDockWidgets::QtWidgets::DockWidget {
     Q_OBJECT
@@ -184,13 +183,11 @@ private:
 
     QStandardItemModel *m_show{};
 
-    CommitModel *m_commitModel{};
     ShowModel *m_showModel_{};
 
     struct GitCommand {
         enum {
             Null,
-            Ahead,
             Diff_,
             ShowCommit_
         };
@@ -209,27 +206,6 @@ public:
     };
 
     [[nodiscard]] QHash<int, QByteArray> roleNames() const override;
-};
-
-class CommitModel final : public QStandardItemModel {
-    Q_OBJECT
-    Q_PROPERTY(bool empty READ emptyGet NOTIFY emptyChanged)
-
-public:
-    explicit CommitModel(QObject *parent = nullptr);
-
-    enum Role {
-        HashRole = Qt::UserRole + 1
-    };
-
-    [[nodiscard]] QHash<int, QByteArray> roleNames() const override;
-
-    [[nodiscard]] bool emptyGet() const {
-        return rowCount() == 0;
-    }
-
-signals:
-    void emptyChanged();
 };
 
 #endif //UNICOMM_GITMODULE_H

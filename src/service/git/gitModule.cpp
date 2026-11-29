@@ -25,7 +25,6 @@ GitModule::GitModule()
       m_refs(new QStandardItemModel(this)),
       m_log(new QStandardItemModel(this)),
       m_show(new QStandardItemModel(this)),
-      m_commitModel(new CommitModel(this)),
       m_showModel_(new ShowModel(this)) {
     setWidget(m_widget);
     m_widget->installEventFilter(this);
@@ -136,15 +135,13 @@ void GitModule::fetch() {
 
 void GitModule::pushShow() {
     if (!m_upstream.isEmpty()) {
-        m_pushWindow->show();
-        m_pushWindow->raise();
+        m_pushWindow->open(m_current, m_upstream);
         return;
     }
     m_gitService->remotesRefresh().then(this, [this](const GitRemotesResult &result) {
         if (!result.success) emit showErrorDialog(tr("Git command failed"), result.text());
         else if (!m_upstream.isEmpty()) {
-            m_pushWindow->show();
-            m_pushWindow->raise();
+            m_pushWindow->open(m_current, m_upstream);
         } else if (result.remotes.isEmpty()) {
             m_gitService->manage();
             g_globalManager->toastModuleGet()->show(ToastLevel::Warning, tr("Git Push"), tr("Add a remote before pushing."));
@@ -512,22 +509,6 @@ void GitModule::processFinished(const int exitcode) {
         const QDir workTree(m_gitService->repoGet().workTreePath);
         // output parser
         switch (command) {
-            case GitCommand::Ahead: {
-                m_commitModel->clear();
-                m_commitModel->appendRow(new QStandardItem(m_current + " -> " + m_upstream.section('/', 2)));
-                auto *root = m_commitModel->item(0, 0);
-                for (const auto &value: output.split('\0')) {
-                    const auto param = value.split('\x1e');
-                    if (param.size() < 2) continue;
-                    const auto &hash = param[0];
-                    const auto &subject = param[1];
-                    auto *item = new QStandardItem(subject); // NOLINT
-                    item->setData(hash, CommitModel::HashRole);
-                    root->appendRow(item);
-                }
-                gitDiff_();
-            }
-            break;
             case GitCommand::Diff_: {
                 m_showModel_->clear();
                 QHash<QString, QStandardItem *> roots{};
@@ -665,19 +646,5 @@ QHash<int, QByteArray> ShowModel::roleNames() const {
     auto roles = QStandardItemModel::roleNames();
     roles[DocumentUrlRole] = "documentUrl";
     roles[StatusRole] = "status";
-    return roles;
-}
-
-// public
-CommitModel::CommitModel(QObject *parent)
-    : QStandardItemModel(parent) {
-    connect(this, &QAbstractItemModel::rowsInserted, this, &CommitModel::emptyChanged);
-    connect(this, &QAbstractItemModel::rowsRemoved, this, &CommitModel::emptyChanged);
-    connect(this, &QAbstractItemModel::modelReset, this, &CommitModel::emptyChanged);
-}
-
-QHash<int, QByteArray> CommitModel::roleNames() const {
-    auto roles = QStandardItemModel::roleNames();
-    roles[HashRole] = "hash";
     return roles;
 }
