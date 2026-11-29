@@ -10,7 +10,7 @@ QtObject {
             case GitRefType.LocalGroup:
                 return "qrc:/icon/tcpClient.svg"
             case GitRefType.RemoteGroup:
-                return "qrc:/icon/tcpServer.svg"
+                return "qrc:/icon/cloud.svg"
             case GitRefType.Tag:
             case GitRefType.TagGroup:
             case GitRefType.Current:
