@@ -207,14 +207,14 @@ void GitModule::refsGet() {
             if (kind == "heads") {
                 item->setData(QVariant::fromValue(ref == result.current ? GitRefType::Current : GitRefType::Local), TypeRole);
             } else if (kind == "remotes") {
-                item->setData(QVariant::fromValue(ref == result.upstream ? GitRefType::Upstream : GitRefType::Remote), TypeRole);
+                item->setData(QVariant::fromValue(GitRefType::Remote), TypeRole);
             } else {
                 item->setData(QVariant::fromValue(GitRefType::Tag), TypeRole);
             }
             if (ref == "refs/heads/master") group->insertRow(0, item);
             else group->appendRow(item);
         }
-        emit currentChanged();
+        emit refsChanged();
         if (!result.current.isEmpty()) logGet(result.current);
     });
 }

@@ -23,7 +23,9 @@ class GitModule : public KDDockWidgets::QtWidgets::DockWidget {
     QML_UNCREATABLE("GitModule is created by C++.")
     Q_PROPERTY(GitOperationState::Value gitStatus READ gitStatusGet NOTIFY gitStatusChanged)
     Q_PROPERTY(QStandardItemModel* refs MEMBER m_refs CONSTANT)
-    Q_PROPERTY(QString current READ currentGet NOTIFY currentChanged)
+    Q_PROPERTY(QString current READ currentGet NOTIFY refsChanged)
+    Q_PROPERTY(QString upstream READ upstreamGet NOTIFY refsChanged)
+    Q_PROPERTY(QString target READ targetGet NOTIFY refsChanged)
     Q_PROPERTY(QStandardItemModel* log MEMBER m_log CONSTANT)
     Q_PROPERTY(GitFileModel* show MEMBER m_show CONSTANT)
     Q_PROPERTY(int laneCount READ laneCountGet NOTIFY logChanged)
@@ -76,6 +78,10 @@ public:
     // public: branch
     [[nodiscard]] const QString &currentGet() const { return m_current; }
 
+    [[nodiscard]] const QString &upstreamGet() const { return m_upstream; }
+
+    [[nodiscard]] const QString &targetGet() const { return m_target; }
+
     Q_INVOKABLE void upstreamSet(const QString &upstream);
 
     Q_INVOKABLE void upstreamUnset();
@@ -127,7 +133,7 @@ signals:
 
     void showErrorDialog(const QString &title, const QString &text);
 
-    void currentChanged();
+    void refsChanged();
 
     void logChanged();
 

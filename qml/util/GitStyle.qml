@@ -15,8 +15,6 @@ QtObject {
             case GitRefType.TagGroup:
             case GitRefType.Current:
                 return "qrc:/icon/tag.svg"
-            case GitRefType.Upstream:
-                return "qrc:/icon/link.svg"
             default:
                 return "qrc:/icon/gitBranch.svg"
         }
@@ -24,7 +22,7 @@ QtObject {
 
     function refColor(type: int): string {
         const colors = global.theme.general
-        return type === GitRefType.Current || type === GitRefType.Upstream ? colors.warningFore3 : colors.fore
+        return type === GitRefType.Current ? colors.warningFore3 : colors.fore
     }
 
     function fileStatusColor(status): string {

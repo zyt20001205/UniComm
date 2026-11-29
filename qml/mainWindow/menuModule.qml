@@ -1120,7 +1120,7 @@ Item {
                 anchors.leftMargin: 12; anchors.rightMargin: 12
 
                 IconImage {
-                    source: "qrc:/icon/gitFetch.svg"
+                    source: "qrc:/icon/arrowDownLeft.svg"
                     sourceSize.width: 16
                     sourceSize.height: 16
                     color: fetchItem.enabled ? global.theme.general.fore : global.theme.general.foreDisabled
@@ -1172,7 +1172,7 @@ Item {
                 anchors.leftMargin: 12; anchors.rightMargin: 12
 
                 IconImage {
-                    source: "qrc:/icon/gitPush.svg"
+                    source: "qrc:/icon/arrowUpRight.svg"
                     sourceSize.width: 16
                     sourceSize.height: 16
                     color: pushItem.enabled ? global.theme.general.fore : global.theme.general.foreDisabled

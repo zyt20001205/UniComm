@@ -310,6 +310,22 @@ Item {
                                 Layout.fillWidth: true
                                 Layout.preferredHeight: 24
                             }
+
+                            IconImage {
+                                id: upstreamArrow
+                                visible: root.gitModule.upstream.length > 0 && model.ref === root.gitModule.upstream
+                                Layout.preferredWidth: 16; Layout.preferredHeight: 16
+                                source: "qrc:/icon/arrowDownLeft.svg"
+                                color: global.theme.general.blueFore2
+                            }
+
+                            IconImage {
+                                id: targetArrow
+                                visible: root.gitModule.target.length > 0 && model.ref === root.gitModule.target
+                                Layout.preferredWidth: 16; Layout.preferredHeight: 16
+                                source: "qrc:/icon/arrowUpRight.svg"
+                                color: global.theme.general.greenFore2
+                            }
                         }
 
                         HoverHandler {
@@ -320,7 +336,10 @@ Item {
                             }
                             onPointChanged: {
                                 mainTooltip.position = parent.mapToGlobal(point.position)
-                                mainTooltip.text = model.ref || ""
+                                let text = model.ref || ""
+                                if (upstreamArrow.visible) text += "\n" + qsTr("Upstream of %1").arg(root.gitModule.current)
+                                if (targetArrow.visible) text += "\n" + qsTr("Push target of %1").arg(root.gitModule.current)
+                                mainTooltip.text = text
                             }
                         }
 
@@ -619,7 +638,7 @@ Item {
     Connections {
         target: root.gitModule
 
-        function onCurrentChanged() {
+        function onRefsChanged() {
             root.hasRefs = root.gitModule.refs.rowCount() > 0
             branchTreeView.selectionModel.clear()
             branchTreeView.expandRecursively()
@@ -825,6 +844,7 @@ Item {
         property string name
         property int type
         readonly property string current: root.gitModule.current || "HEAD"
+        readonly property bool isUpstream: ref.length > 0 && ref === root.gitModule.upstream
 
         onOpened: {
             global.mainWindow.overlayFlagSet(false, true)
@@ -833,12 +853,12 @@ Item {
         onClosed: mainOverlay.widgetCount -= 1
 
         MenuItem {
-            text: branchMenu.type === GitRefType.Upstream
+            text: branchMenu.isUpstream
                 ? qsTr("Unset upstream of %1").arg(branchMenu.current)
                 : qsTr("Set upstream of %1 to %2").arg(branchMenu.current).arg(branchMenu.name)
-            enabled: root.gitModule.gitStatus === GitOperationState.Idle && (branchMenu.type === GitRefType.Upstream || branchMenu.type === GitRefType.Remote)
+            enabled: root.gitModule.gitStatus === GitOperationState.Idle && (branchMenu.isUpstream || branchMenu.type === GitRefType.Remote)
 
-            onTriggered: branchMenu.type === GitRefType.Upstream ? root.gitModule.upstreamUnset() : root.gitModule.upstreamSet(branchMenu.ref)
+            onTriggered: branchMenu.isUpstream ? root.gitModule.upstreamUnset() : root.gitModule.upstreamSet(branchMenu.ref)
         }
 
         MenuItem {

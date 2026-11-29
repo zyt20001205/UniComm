@@ -34,8 +34,7 @@ namespace GitRefType {
         RemoteGroup,
         Tag,
         TagGroup,
-        Current,
-        Upstream
+        Current
     };
 
     Q_ENUM_NS(Value)
