@@ -374,9 +374,8 @@ Item {
                 readonly property string query: text.trim().toLowerCase()
 
                 onQueryChanged: {
+                    tableView.selectionModel.clear()
                     logFilter.invalidate()
-                    tableView.selectedRow = -1
-                    root.gitModule.showGet("")
                     tableView.hoveredRow = -1
                     tableView.contentY = 0
                     canvas.requestPaint()
@@ -389,13 +388,18 @@ Item {
                 clip: true
                 editTriggers: TableView.NoEditTriggers
                 model: logFilter
+                selectionModel: ItemSelectionModel { model: logFilter }
+                selectionBehavior: TableView.SelectRows
+                selectionMode: TableView.SingleSelection
+                pointerNavigationEnabled: false
+                Keys.onEscapePressed: selectionModel.clear()
                 contentWidth: width
                 Layout.fillWidth: true; Layout.fillHeight: true
                 property int hoveredRow: -1
-                property int selectedRow: -1
                 function selectedHash() {
-                    return selectedRow >= 0 ? logFilter.data(logFilter.index(selectedRow, 0), GitModule.HashRole) : ""
+                    return currentRow >= 0 ? logFilter.data(logFilter.index(currentRow, 0), GitModule.HashRole) : ""
                 }
+                onCurrentRowChanged: root.gitModule.showGet(selectedHash())
 
                 ScrollBar.vertical: ScrollBar {
                     id: logScrollBar
@@ -453,7 +457,7 @@ Item {
                         bottomLeftRadius: column === 0 ? radius : 0
                         topRightRadius: column === tableView.columns - 1 ? radius : 0
                         bottomRightRadius: column === tableView.columns - 1 ? radius : 0
-                        color: tableView.selectedRow === row ? global.theme.general.backSelected : "transparent"
+                        color: tableView.currentRow === row ? global.theme.general.backSelected : "transparent"
                     }
 
                     TextMetrics {
@@ -484,24 +488,13 @@ Item {
                     }
 
                     TapHandler {
-                        acceptedButtons: Qt.LeftButton
+                        acceptedButtons: Qt.LeftButton | Qt.RightButton
                         gesturePolicy: TapHandler.DragWithinBounds
 
-                        onTapped: {
-                            tableView.selectedRow = row
-                            root.gitModule.showGet(model.hash)
-                        }
-                    }
-
-                    TapHandler {
-                        acceptedButtons: Qt.RightButton
-                        gesturePolicy: TapHandler.DragWithinBounds
-
-                        onTapped: {
-                            if (tableView.selectedRow !== row) {
-                                tableView.selectedRow = row
-                                root.gitModule.showGet(model.hash)
-                            }
+                        onTapped: (eventPoint, button) => {
+                            tableView.forceActiveFocus()
+                            tableView.selectionModel.setCurrentIndex(tableView.index(row, 0), ItemSelectionModel.ClearAndSelect | ItemSelectionModel.Rows)
+                            if (button !== Qt.RightButton) return
                             logMenu.hash = model.hash
                             const position = mainOverlay.mapFromGlobal(parent.mapToGlobal(point.position))
                             logMenu.popup(position.x, position.y)
@@ -513,8 +506,8 @@ Item {
                     acceptedButtons: Qt.LeftButton
 
                     onTapped: {
-                        tableView.selectedRow = -1
-                        root.gitModule.showGet("")
+                        if (tableView.cellAtPosition(tableView.contentItem.mapFromItem(tableView, point.position)).y < 0)
+                            tableView.selectionModel.clear()
                     }
                 }
 
@@ -601,7 +594,7 @@ Item {
                     icon.width: 16; icon.height: 16
                     Layout.preferredWidth: 24; Layout.preferredHeight: 24
                     Accessible.name: qsTr("Show Diff")
-                    enabled: tableView.selectedRow >= 0 && showTreeView.fileStatus >= 0
+                    enabled: tableView.currentRow >= 0 && showTreeView.fileStatus >= 0
                     onClicked: root.gitModule.diffShow(tableView.selectedHash(), showTreeView.fileStatus, showTreeView.documentUrl, showTreeView.originalUrl)
 
                     HoverHandler {
@@ -786,7 +779,7 @@ Item {
                             id: fileRow
                             leftPadding: 11 + (root.gitModule.show.groupByDirectory ? (depth + 1) * 24 : 0)
                             onDoubleClicked: {
-                                if (tableView.selectedRow >= 0)
+                                if (tableView.currentRow >= 0)
                                     root.gitModule.diffShow(tableView.selectedHash(), model.status, model.documentUrl, model.originalUrl)
                             }
 
@@ -886,8 +879,8 @@ Item {
             }
         }
         function onLogChanged() {
-            tableView.selectedRow = logFilter.mapFromSource(root.gitModule.log.index(0, 0)).row
-            root.gitModule.showGet(tableView.selectedHash())
+            const index = logFilter.mapFromSource(root.gitModule.log.index(0, 0))
+            tableView.selectionModel.setCurrentIndex(index, ItemSelectionModel.ClearAndSelect | ItemSelectionModel.Rows)
             tableView.contentY = 0
             tableView.forceLayout()
             canvas.requestPaint()
