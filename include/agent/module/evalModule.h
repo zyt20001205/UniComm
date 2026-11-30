@@ -1,10 +1,9 @@
 #ifndef UNICOMM_EVALMODULE_H
 #define UNICOMM_EVALMODULE_H
 
-#include <QList>
-#include <QObject>
 #include <QStandardItemModel>
 #include <QVariantHash>
+#include <QtQmlIntegration/qqmlintegration.h>
 
 #include "agent/module/sqlModule.h"
 
@@ -25,8 +24,10 @@ private:
     EvalModel *m_model{};
 };
 
-class EvalModel final : public QStandardItemModel {
+class EvalModel : public QStandardItemModel {
     Q_OBJECT
+    QML_ELEMENT
+    QML_UNCREATABLE("EvalModel is owned by EvalModule.")
     Q_PROPERTY(QVariantHash summary READ summaryGet NOTIFY changeSummary)
 
 public:
@@ -46,7 +47,10 @@ public:
         ToolDurationValueRole
     };
 
+    Q_ENUM(Role)
+
     [[nodiscard]] QVariantHash summaryGet() const;
+
     [[nodiscard]] QHash<int, QByteArray> roleNames() const override;
 
     void update(const QString &conversationId, const QList<SqlModule::Message> &messages);

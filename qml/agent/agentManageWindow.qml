@@ -4,8 +4,12 @@ import QtQuick.Controls.impl
 import QtQuick.Dialogs
 import QtQuick.Layouts
 
+import UniComm
+
 Item {
-    id: rootItem
+    id: root
+    required property AgentModule agentModule
+    readonly property var providers: agentModule.providers
     anchors.fill: parent
 
     FileDialog {
@@ -14,7 +18,7 @@ Item {
         fileMode: FileDialog.OpenFile
         nameFilters: [qsTr("Lua files (*.lua)")]
 
-        onAccepted: agentModule.hookScriptInsert(event, selectedFile)
+        onAccepted: root.agentModule.hookScriptInsert(event, selectedFile)
     }
 
     Rectangle {
@@ -55,19 +59,28 @@ Item {
                     {"title": qsTr("Context"), "icon": "qrc:/icon/database.svg"},
                     {"title": qsTr("Runtime"), "icon": "qrc:/icon/pulse.svg"}
                 ]
-                spacing: 2
+                focusPolicy: Qt.ClickFocus
+                keyNavigationEnabled: true
+                ScrollBar.vertical: ScrollBar {
+                    id: navigationBar
+                    minimumSize: Math.min(1, 20 / Math.max(1, height))
+                    palette.mid: global.theme.general.stroke
+                    palette.dark: global.theme.general.strokePressed
+                }
 
                 delegate: ItemDelegate {
                     required property int index
                     required property var modelData
                     width: navigationView.width
-                    height: 36
+                    height: 28
+                    leftPadding: 11; rightPadding: 6 + navigationBar.width
+                    topPadding: 0; bottomPadding: 0
                     text: modelData.title
                     icon.source: modelData.icon
                     icon.width: 18
                     icon.height: 18
                     spacing: 10
-                    highlighted: navigationView.currentIndex === index
+                    highlighted: ListView.isCurrentItem
 
                     onClicked: navigationView.currentIndex = index
                 }
@@ -87,20 +100,22 @@ Item {
                 onTriggerAction: providerInsertDialog.openInsert()
 
                 Repeater {
-                    model: providerModel
+                    model: root.providers.length
 
                     delegate: Rectangle {
                         id: providerCard
-                        property string providerId: model.id
-                        property string providerName: model.display
-                        property url providerIcon: model.decoration
-                        property string providerApikey: model.apikey
-                        property url providerBaseUrl: model.baseUrl
-                        property bool providerCustom: model.custom
-                        property string providerChatEndpoint: model.chatEndpoint
-                        property string providerModelEndpoint: model.modelEndpoint
-                        property var providerConfig: model.config
-                        property var providerModels: model.models
+                        required property int index
+                        readonly property var provider: root.providers[index]
+                        property string providerId: provider.id
+                        property string providerName: provider.name
+                        property url providerIcon: provider.icon
+                        property string providerApikey: provider.apikey
+                        property url providerBaseUrl: provider.baseUrl
+                        property bool providerCustom: provider.custom
+                        property string providerChatEndpoint: provider.chatEndpoint
+                        property string providerModelEndpoint: provider.modelEndpoint
+                        property var providerConfig: provider.config
+                        property var providerModels: provider.models
 
                         function configGet(): var {
                             const config = {}
@@ -127,7 +142,7 @@ Item {
                                 if (id !== modelId) models[id] = currentModels[id]
                             }
                             config.models = models
-                            agentModule.providerEdit(providerId, config)
+                            root.agentModule.providerEdit(providerId, config)
                         }
 
                         radius: 6
@@ -199,7 +214,7 @@ Item {
                                         Layout.preferredWidth: 24; Layout.preferredHeight: 24
 
                                         onToggled: {
-                                            if (!checked) agentModule.providerRemove(providerCard.providerId)
+                                            if (!checked) root.agentModule.providerRemove(providerCard.providerId)
                                         }
 
                                         Timer {
@@ -322,14 +337,14 @@ Item {
                                         echoMode: TextInput.Password
                                         Layout.fillWidth: true
 
-                                        onAccepted: agentModule.apikeySet(providerCard.providerId, text)
+                                        onAccepted: root.agentModule.apikeySet(providerCard.providerId, text)
                                     }
 
                                     Button {
                                         text: qsTr("Save")
                                         enabled: apikeyTextField.text.length > 0
 
-                                        onClicked: agentModule.apikeySet(providerCard.providerId, apikeyTextField.text)
+                                        onClicked: root.agentModule.apikeySet(providerCard.providerId, apikeyTextField.text)
                                     }
                                 }
 
@@ -339,274 +354,183 @@ Item {
                                     Layout.preferredHeight: 1
                                 }
 
-                                Item {
+                                ListView {
+                                    id: modelsView
                                     Layout.fillWidth: true
-                                    Layout.preferredHeight: 32 + providerCard.providerModels.rows * 38
+                                    Layout.preferredHeight: 32 + count * 38
+                                    interactive: false
+                                    clip: true
+                                    model: providerCard.providerModels
 
-                                    HorizontalHeaderView {
-                                        id: providerModelHeader
-                                        anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top
-                                        height: 32
-                                        syncView: providerModelTable
-                                        interactive: false
-                                        columnSpacing: 0
-                                        clip: true
-
-                                        delegate: HorizontalHeaderViewDelegate {
-                                            id: providerModelHeaderCell
-                                            required property int index
-                                            implicitHeight: 32
-                                            padding: 0
-
-                                            background: Rectangle {
-                                                color: "transparent"
+                                    header: RowLayout {
+                                        width: modelsView.width; height: 32
+                                        spacing: 0
+                                        Label {
+                                            text: qsTr("Model")
+                                            font.bold: true
+                                            leftPadding: 8
+                                            Layout.fillWidth: true
+                                        }
+                                        Repeater {
+                                            model: [qsTr("Context"), qsTr("Output"), qsTr("Input"), qsTr("Main"), qsTr("Sub"), qsTr("Vision")]
+                                            delegate: Label {
+                                                required property int index
+                                                required property string modelData
+                                                text: modelData
+                                                font.bold: true
+                                                horizontalAlignment: Text.AlignHCenter
+                                                Layout.preferredWidth: index < 3 ? 96 : 54
                                             }
-
-                                            contentItem: Item {
-                                                Label {
-                                                    anchors.fill: parent
-                                                    visible: providerModelHeaderCell.index < 7
-                                                    text: [qsTr("Model"), qsTr("Context"), qsTr("Output"), qsTr("Input"), qsTr("Main"), qsTr("Sub"), qsTr("Vision"), ""][providerModelHeaderCell.index]
-                                                    font.bold: true
-                                                    leftPadding: 8; rightPadding: 8
-                                                    horizontalAlignment: providerModelHeaderCell.index === 0 ? Text.AlignLeft : Text.AlignHCenter
-                                                    verticalAlignment: Text.AlignVCenter
-                                                    elide: Text.ElideRight
-                                                }
-
-                                                Button {
-                                                    anchors.centerIn: parent
-                                                    visible: providerModelHeaderCell.index === 7
-                                                             && providerCard.providerModelEndpoint.length > 0
-                                                    leftPadding: 0; rightPadding: 0; topPadding: 0; bottomPadding: 0
-                                                    flat: true
-                                                    icon.source: "qrc:/icon/arrowClockwise.svg"
-                                                    icon.width: 16; icon.height: 16
-                                                    width: 20; height: 20
-
-                                                    onClicked: agentModule.providerModelsGet(providerCard.providerId)
-                                                }
-
-                                                Button {
-                                                    anchors.centerIn: parent
-                                                    visible: providerModelHeaderCell.index === 7
-                                                             && providerCard.providerCustom
-                                                             && providerCard.providerModelEndpoint.length === 0
-                                                    leftPadding: 0; rightPadding: 0; topPadding: 0; bottomPadding: 0
-                                                    flat: true
-                                                    icon.source: "qrc:/icon/add.svg"
-                                                    icon.width: 16; icon.height: 16
-                                                    width: 20; height: 20
-
-                                                    onClicked: providerModelInsertDialog.openInsert(
-                                                        providerCard.providerId,
-                                                        providerCard.configGet()
-                                                    )
+                                        }
+                                        Item {
+                                            Layout.preferredWidth: 24; Layout.fillHeight: true
+                                            Button {
+                                                anchors.centerIn: parent
+                                                visible: providerCard.providerCustom || providerCard.providerModelEndpoint.length > 0
+                                                flat: true
+                                                width: 24; height: 24; padding: 0
+                                                icon.width: 16; icon.height: 16
+                                                icon.source: providerCard.providerModelEndpoint.length ? "qrc:/icon/arrowClockwise.svg" : "qrc:/icon/addSquare.svg"
+                                                onClicked: {
+                                                    if (providerCard.providerModelEndpoint.length) root.agentModule.providerModelsGet(providerCard.providerId)
+                                                    else providerModelInsertDialog.openInsert(providerCard.providerId, providerCard.configGet())
                                                 }
                                             }
                                         }
                                     }
-
-                                    TableView {
-                                        id: providerModelTable
-                                        anchors.left: parent.left; anchors.right: parent.right
-                                        anchors.top: providerModelHeader.bottom; anchors.bottom: parent.bottom
-                                        model: providerCard.providerModels
-                                        alternatingRows: false
-                                        interactive: false
-                                        reuseItems: false
-                                        rowSpacing: 0; columnSpacing: 0
-                                        boundsBehavior: Flickable.StopAtBounds
-                                        clip: true
-
-                                        columnWidthProvider: function(column: int): real {
-                                            switch (column) {
-                                            case 0: return Math.max(160, width - 508)
-                                            case 1: return 108
-                                            case 2: return 100
-                                            case 3: return 100
-                                            case 4: return 60
-                                            case 5: return 60
-                                            case 6: return 60
-                                            case 7: return 20
-                                            }
-                                        }
-
-                                        rowHeightProvider: function(row: int): real {
-                                            return 38
-                                        }
-
-                                        delegate: TableViewDelegate {
-                                            id: providerModelCell
-                                            implicitHeight: 38
-                                            padding: 0
-
-                                            background: Rectangle {
-                                                color: providerModelCell.row % 2 === 0 ? global.theme.general.back : "transparent"
-                                            }
-
-                                            contentItem: Loader {
-                                                sourceComponent: {
-                                                    switch (providerModelCell.column) {
-                                                    case 0: return modelCellComponent
-                                                    case 1: return numberCellComponent
-                                                    case 2: return numberCellComponent
-                                                    case 3: return inputCellComponent
-                                                    case 4: return primaryCellComponent
-                                                    case 5: return subagentCellComponent
-                                                    case 6: return visionCellComponent
-                                                    case 7: return actionCellComponent
-                                                    }
-                                                }
-                                            }
-
-                                            Component {
-                                                id: modelCellComponent
-
-                                                ColumnLayout {
-                                                    anchors.fill: parent
-                                                    anchors.leftMargin: 8; anchors.rightMargin: 8
-                                                    spacing: 0
-
-                                                    Label {
-                                                        text: providerModelCell.model.display
-                                                        elide: Text.ElideRight
-                                                        Layout.fillWidth: true
-                                                    }
-
-                                                    Label {
-                                                        text: providerModelCell.model.modelId
-                                                        color: global.theme.general.stroke
-                                                        font.pixelSize: 11
-                                                        elide: Text.ElideRight
-                                                        Layout.fillWidth: true
-                                                    }
-                                                }
-                                            }
-
-                                            Component {
-                                                id: numberCellComponent
-
+                                    delegate: Rectangle {
+                                        id: modelRow
+                                        required property int index
+                                        required property var modelData
+                                        width: modelsView.width; height: 38
+                                        color: index % 2 === 0 ? global.theme.general.back : "transparent"
+                                        RowLayout {
+                                            anchors.fill: parent
+                                            spacing: 0
+                                            ColumnLayout {
+                                                Layout.fillWidth: true; Layout.preferredWidth: 0
+                                                spacing: 0
                                                 Label {
-                                                    text: Number(providerModelCell.model.display).toLocaleString(Qt.locale(), "f", 0)
+                                                    Layout.fillWidth: true
+                                                    leftPadding: 8
+                                                    text: modelRow.modelData.name
+                                                    elide: Text.ElideRight
+                                                }
+                                                Label {
+                                                    Layout.fillWidth: true
+                                                    leftPadding: 8
+                                                    text: modelRow.modelData.id
+                                                    color: global.theme.general.stroke
+                                                    font.pixelSize: 11
+                                                    elide: Text.ElideRight
+                                                }
+                                            }
+                                            Repeater {
+                                                model: [modelRow.modelData.contextWindow, modelRow.modelData.maxOutputTokens]
+                                                delegate: Label {
+                                                    required property var modelData
+                                                    Layout.preferredWidth: 96
+                                                    text: Number(modelData).toLocaleString(Qt.locale(), "f", 0)
                                                     color: global.theme.general.stroke
                                                     horizontalAlignment: Text.AlignHCenter
-                                                    verticalAlignment: Text.AlignVCenter
                                                 }
                                             }
+                                            RowLayout {
+                                                Layout.preferredWidth: 96
+                                                spacing: 4
+                                                Repeater {
+                                                    model: modelRow.modelData.input
 
-                                            Component {
-                                                id: inputCellComponent
-
-                                                RowLayout {
-                                                    anchors.fill: parent
-                                                    anchors.leftMargin: 8; anchors.rightMargin: 8
-                                                    spacing: 4
-
-                                                    Repeater {
-                                                        model: providerModelCell.model.input
-
-                                                        delegate: Image {
-                                                            required property string modelData
-                                                            source: {
-                                                                switch (modelData) {
-                                                                case "audio": return "qrc:/icon/fileTypeAudio.svg"
-                                                                case "image": return "qrc:/icon/fileTypeImage.svg"
-                                                                case "pdf": return "qrc:/icon/fileTypePdf.svg"
-                                                                case "text": return "qrc:/icon/fileTypeTxt.svg"
-                                                                case "video": return "qrc:/icon/fileTypeVideo.svg"
-                                                                }
+                                                    delegate: Image {
+                                                        required property string modelData
+                                                        source: {
+                                                            switch (modelData) {
+                                                            case "audio": return "qrc:/icon/fileTypeAudio.svg"
+                                                            case "image": return "qrc:/icon/fileTypeImage.svg"
+                                                            case "pdf": return "qrc:/icon/fileTypePdf.svg"
+                                                            case "text": return "qrc:/icon/fileTypeTxt.svg"
+                                                            case "video": return "qrc:/icon/fileTypeVideo.svg"
                                                             }
-                                                            sourceSize.width: 16; sourceSize.height: 16
-                                                            Layout.preferredWidth: 16; Layout.preferredHeight: 16
+                                                        }
+                                                        sourceSize.width: 16; sourceSize.height: 16
+                                                        Layout.preferredWidth: 16; Layout.preferredHeight: 16
 
-                                                            HoverHandler {
-                                                                onHoveredChanged: {
-                                                                    if (!hovered) mainToolTip.text = ""
-                                                                }
-                                                                onPointChanged: {
-                                                                    mainToolTip.position = parent.mapToGlobal(point.position)
-                                                                    mainToolTip.text = qsTr("%1 input").arg(modelData[0].toUpperCase() + modelData.slice(1))
-                                                                }
+                                                        HoverHandler {
+                                                            onHoveredChanged: {
+                                                                if (!hovered) mainTooltip.text = ""
+                                                            }
+                                                            onPointChanged: {
+                                                                mainTooltip.position = parent.mapToGlobal(point.position)
+                                                                mainTooltip.text = qsTr("%1 input").arg(modelData[0].toUpperCase() + modelData.slice(1))
                                                             }
                                                         }
                                                     }
-
-                                                    Item {
-                                                        Layout.fillWidth: true
-                                                    }
                                                 }
+
+                                                Item { Layout.fillWidth: true }
                                             }
-
-                                            Component {
-                                                id: primaryCellComponent
-
+                                            Item {
+                                                Layout.preferredWidth: 54; Layout.fillHeight: true
                                                 RadioButton {
                                                     anchors.centerIn: parent
                                                     width: implicitWidth; height: implicitHeight
-                                                    checked: providerModelCell.model.primary
+                                                    checked: modelRow.modelData.primary
 
-                                                    onClicked: agentModule.primaryModelSet(providerCard.providerId, providerModelCell.model.modelId)
+                                                    onClicked: root.agentModule.primaryModelSet(providerCard.providerId, modelRow.modelData.id)
 
                                                     HoverHandler {
                                                         onHoveredChanged: {
-                                                            if (!hovered) mainToolTip.text = ""
+                                                            if (!hovered) mainTooltip.text = ""
                                                         }
                                                         onPointChanged: {
-                                                            mainToolTip.position = parent.mapToGlobal(point.position)
-                                                            mainToolTip.text = qsTr("Default model for new conversations")
+                                                            mainTooltip.position = parent.mapToGlobal(point.position)
+                                                            mainTooltip.text = qsTr("Default model for new conversations")
                                                         }
                                                     }
                                                 }
                                             }
-
-                                            Component {
-                                                id: subagentCellComponent
-
+                                            Item {
+                                                Layout.preferredWidth: 54; Layout.fillHeight: true
                                                 RadioButton {
                                                     anchors.centerIn: parent
                                                     width: implicitWidth; height: implicitHeight
-                                                    checked: providerModelCell.model.subagent
+                                                    checked: modelRow.modelData.subagent
 
-                                                    onClicked: agentModule.subagentModelSet(providerCard.providerId, providerModelCell.model.modelId)
+                                                    onClicked: root.agentModule.subagentModelSet(providerCard.providerId, modelRow.modelData.id)
 
                                                     HoverHandler {
                                                         onHoveredChanged: {
-                                                            if (!hovered) mainToolTip.text = ""
+                                                            if (!hovered) mainTooltip.text = ""
                                                         }
                                                         onPointChanged: {
-                                                            mainToolTip.position = parent.mapToGlobal(point.position)
-                                                            mainToolTip.text = qsTr("Default model for subagents")
+                                                            mainTooltip.position = parent.mapToGlobal(point.position)
+                                                            mainTooltip.text = qsTr("Default model for subagents")
                                                         }
                                                     }
                                                 }
                                             }
-
-                                            Component {
-                                                id: visionCellComponent
-
+                                            Item {
+                                                Layout.preferredWidth: 54; Layout.fillHeight: true
                                                 RadioButton {
                                                     anchors.centerIn: parent
                                                     width: implicitWidth; height: implicitHeight
-                                                    checked: providerModelCell.model.vision
+                                                    checked: modelRow.modelData.vision
 
-                                                    onClicked: agentModule.visionModelSet(providerCard.providerId, providerModelCell.model.modelId)
+                                                    onClicked: root.agentModule.visionModelSet(providerCard.providerId, modelRow.modelData.id)
 
                                                     HoverHandler {
                                                         onHoveredChanged: {
-                                                            if (!hovered) mainToolTip.text = ""
+                                                            if (!hovered) mainTooltip.text = ""
                                                         }
                                                         onPointChanged: {
-                                                            mainToolTip.position = parent.mapToGlobal(point.position)
-                                                            mainToolTip.text = qsTr("Default model for image understanding")
+                                                            mainTooltip.position = parent.mapToGlobal(point.position)
+                                                            mainTooltip.text = qsTr("Default model for image understanding")
                                                         }
                                                     }
                                                 }
                                             }
-
-                                            Component {
-                                                id: actionCellComponent
-
+                                            Item {
+                                                Layout.preferredWidth: 24; Layout.fillHeight: true
                                                 Button {
                                                     anchors.centerIn: parent
                                                     visible: providerCard.providerCustom
@@ -619,7 +543,7 @@ Item {
                                                     width: 20; height: 20
 
                                                     onClicked: {
-                                                        if (!checked) providerCard.modelRemove(providerModelCell.model.modelId)
+                                                        if (!checked) providerCard.modelRemove(modelRow.modelData.id)
                                                     }
 
                                                     Timer {
@@ -647,16 +571,17 @@ Item {
                 onTriggerAction: mcpInsertDialog.openInsert()
 
                 Repeater {
-                    model: mcpModel
+                    model: root.agentModule.servers
 
                     delegate: Rectangle {
                         id: serverCard
-                        property string serverName: model.display || ""
-                        property url serverUrl: model.url
-                        property bool serverEnabled: model.enabled
-                        property string serverVersion: model.version || ""
-                        property string serverDescription: model.description || ""
-                        property url serverIcon: model.decoration || "qrc:/icon/plugConnected.svg"
+                        required property var modelData
+                        property string serverName: modelData.name || ""
+                        property url serverUrl: modelData.url
+                        property bool serverEnabled: modelData.enabled
+                        property string serverVersion: modelData.version || ""
+                        property string serverDescription: modelData.description || ""
+                        property url serverIcon: modelData.icon || "qrc:/icon/plugConnected.svg"
 
                         radius: 6
                         color: global.theme.general.backHover
@@ -681,7 +606,7 @@ Item {
                                     width: 24
                                     height: 24
                                     source: serverCard.serverIcon
-                                    color: model.decoration ? "transparent" : global.theme.general.fore
+                                    color: serverCard.modelData.icon ? "transparent" : global.theme.general.fore
                                 }
                             }
 
@@ -736,7 +661,7 @@ Item {
                                 Switch {
                                     checked: serverCard.serverEnabled
 
-                                    onClicked: agentModule.mcpEnabledSet(serverCard.serverUrl, checked)
+                                    onClicked: root.agentModule.mcpEnabledSet(serverCard.serverUrl, checked)
                                 }
 
                                 Button {
@@ -748,7 +673,7 @@ Item {
                                     Layout.preferredWidth: 24; Layout.preferredHeight: 24
 
                                     onToggled: {
-                                        if (!checked) agentModule.mcpRemove(serverCard.serverUrl)
+                                        if (!checked) root.agentModule.mcpRemove(serverCard.serverUrl)
                                     }
 
                                     Timer {
@@ -773,15 +698,17 @@ Item {
                 description: qsTr("Configure scripts for agent lifecycle events.")
 
                 Repeater {
-                    model: hookModel
+                    model: root.agentModule.hooks
 
                     delegate: Rectangle {
                         id: hookCard
+                        required property int index
+                        required property var modelData
                         property int hookEvent: index
-                        property string hookTitle: model.display
-                        property string hookDescription: model.description
-                        property bool hookEnabled: model.enabled
-                        property var hookScripts: model.scripts
+                        property string hookTitle: modelData.name
+                        property string hookDescription: modelData.description
+                        property bool hookEnabled: modelData.enabled
+                        property var hookScripts: modelData.scripts
                         radius: 6
                         color: global.theme.general.backHover
                         border.color: global.theme.general.stroke
@@ -818,7 +745,7 @@ Item {
                                 Switch {
                                     checked: hookCard.hookEnabled
 
-                                    onToggled: agentModule.hookEnabledSet(hookCard.hookEvent, checked)
+                                    onClicked: root.agentModule.hookEnabledSet(hookCard.hookEvent, checked)
                                 }
                             }
 
@@ -877,7 +804,7 @@ Item {
                                         Layout.preferredWidth: 24; Layout.preferredHeight: 24
 
                                         onToggled: {
-                                            if (!checked) agentModule.hookScriptRemove(hookCard.hookEvent, hookScript.modelData.documentUrl)
+                                            if (!checked) root.agentModule.hookScriptRemove(hookCard.hookEvent, hookScript.modelData.documentUrl)
                                         }
 
                                         Timer {
@@ -955,10 +882,10 @@ Item {
                             to: 95
                             stepSize: 5
                             snapMode: Slider.SnapAlways
-                            value: agentModule.compactThresholdGet()
+                            value: root.agentModule.compactThresholdGet()
                             Layout.fillWidth: true
 
-                            onMoved: agentModule.compactThresholdSet(Math.round(value))
+                            onMoved: root.agentModule.compactThresholdSet(Math.round(value))
                         }
 
                         RowLayout {
@@ -1049,10 +976,10 @@ Item {
                             SpinBox {
                                 from: 3
                                 to: 10
-                                value: agentModule.toolFailureLimitGet()
+                                value: root.agentModule.toolFailureLimitGet()
                                 editable: true
 
-                                onValueModified: agentModule.toolFailureLimitSet(value)
+                                onValueModified: root.agentModule.toolFailureLimitSet(value)
                             }
                         }
 
@@ -1121,10 +1048,10 @@ Item {
                             SpinBox {
                                 from: 5
                                 to: 30
-                                value: agentModule.toolPlanIntervalGet()
+                                value: root.agentModule.toolPlanIntervalGet()
                                 editable: true
 
-                                onValueModified: agentModule.toolPlanIntervalSet(value)
+                                onValueModified: root.agentModule.toolPlanIntervalSet(value)
                             }
                         }
 
@@ -1194,10 +1121,10 @@ Item {
                                 from: 10
                                 to: 100
                                 stepSize: 5
-                                value: agentModule.toolCallLimitGet()
+                                value: root.agentModule.toolCallLimitGet()
                                 editable: true
 
-                                onValueModified: agentModule.toolCallLimitSet(value)
+                                onValueModified: root.agentModule.toolCallLimitSet(value)
                             }
                         }
 
@@ -1235,21 +1162,21 @@ Item {
     Dialog {
         id: providerInsertDialog
         width: 520
-        x: (rootItem.width - width) / 2
-        y: (rootItem.height - height) / 2
+        x: (root.width - width) / 2
+        y: (root.height - height) / 2
         modal: true
         title: qsTr("Add Provider")
         property bool deepseekAdded: false
 
         function openInsert(): void {
-            deepseekAdded = agentModule.providerExists("deepseek")
+            deepseekAdded = root.agentModule.providerExists("deepseek")
             providerNameTextField.clear()
             providerBaseUrlTextField.clear()
             open()
         }
 
         function submitCustom(): void {
-            agentModule.providerInsert("", {
+            root.agentModule.providerInsert("", {
                 "name": providerNameTextField.text.trim(),
                 "api": providerBaseUrlTextField.text.trim(),
                 "chatEndpoint": "/chat/completions",
@@ -1305,7 +1232,7 @@ Item {
                         implicitWidth: contentItem.implicitWidth + leftPadding + rightPadding
 
                         onClicked: {
-                            agentModule.providerInsert("deepseek", {})
+                            root.agentModule.providerInsert("deepseek", {})
                             providerInsertDialog.deepseekAdded = true
                         }
                     }
@@ -1364,8 +1291,8 @@ Item {
     Dialog {
         id: providerEditDialog
         width: 480
-        x: (rootItem.width - width) / 2
-        y: (rootItem.height - height) / 2
+        x: (root.width - width) / 2
+        y: (root.height - height) / 2
         modal: true
         property string providerId
         property string field
@@ -1386,7 +1313,7 @@ Item {
             const config = {}
             for (const key in providerConfig) config[key] = providerConfig[key]
             config[field] = providerEditTextField.text.trim()
-            agentModule.providerEdit(providerId, config)
+            root.agentModule.providerEdit(providerId, config)
             close()
         }
 
@@ -1435,8 +1362,8 @@ Item {
     Dialog {
         id: providerModelInsertDialog
         width: 480
-        x: (rootItem.width - width) / 2
-        y: (rootItem.height - height) / 2
+        x: (root.width - width) / 2
+        y: (root.height - height) / 2
         modal: true
         title: qsTr("Add Model")
         property string providerId
@@ -1465,7 +1392,7 @@ Item {
                 }
             }
             providerConfig.models = models
-            agentModule.providerEdit(providerId, providerConfig)
+            root.agentModule.providerEdit(providerId, providerConfig)
             close()
         }
 
@@ -1531,8 +1458,8 @@ Item {
     Dialog {
         id: mcpInsertDialog
         width: 480
-        x: (rootItem.width - width) / 2
-        y: (rootItem.height - height) / 2
+        x: (root.width - width) / 2
+        y: (root.height - height) / 2
         modal: true
         title: qsTr("Add MCP Server")
 
@@ -1543,7 +1470,7 @@ Item {
         }
 
         function submit(): void {
-            const error = agentModule.mcpInsert(urlTextField.text.trim())
+            const error = root.agentModule.mcpInsert(urlTextField.text.trim())
             errorLabel.text = error
             if (error.length === 0) close()
         }

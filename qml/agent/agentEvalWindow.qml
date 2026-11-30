@@ -6,17 +6,17 @@ import QtQuick.Controls
 import QtQuick.Controls.impl
 import QtQuick.Layouts
 
+import UniComm
+
 Item {
-    id: rootItem
+    id: root
+    required property AgentModule agentModule
+    readonly property EvalModel evalModel: agentModule.eval
     anchors.fill: parent
 
     readonly property var summary: evalModel.summary
-    readonly property real selectedDuration: turnHistory.selectedNodeId === ""
-        ? summary.durationTotal
-        : turnHistory.selectedDuration
-    readonly property real selectedToolDuration: turnHistory.selectedNodeId === ""
-        ? summary.toolDuration
-        : turnHistory.selectedToolDuration
+    readonly property real selectedDuration: !turnHistory.currentNode.valid ? summary.durationTotal : (evalModel.data(turnHistory.currentNode, EvalModel.DurationValueRole) ?? 0)
+    readonly property real selectedToolDuration: !turnHistory.currentNode.valid ? summary.toolDuration : (evalModel.data(turnHistory.currentNode, EvalModel.ToolDurationValueRole) ?? 0)
 
     function statusColor(status: int): color {
         switch (status) {
@@ -164,9 +164,7 @@ Item {
 
                 Panel {
                     title: qsTr("Time breakdown")
-                    detail: turnHistory.selectedNodeId === ""
-                        ? qsTr("All turns")
-                        : turnHistory.selectedTitle
+                    detail: !turnHistory.currentNode.valid ? qsTr("All turns") : evalModel.data(turnHistory.currentNode, Qt.DisplayRole)
                     Layout.preferredWidth: 300; Layout.preferredHeight: 280
 
                     Item {
@@ -184,13 +182,13 @@ Item {
 
                                 PieSlice {
                                     id: toolSlice
-                                    value: rootItem.selectedToolDuration
+                                    value: root.selectedToolDuration
                                     color: graphsTheme.seriesColors[0]
                                 }
 
                                 PieSlice {
                                     id: nonToolSlice
-                                    value: Math.max(0, rootItem.selectedDuration - rootItem.selectedToolDuration)
+                                    value: Math.max(0, root.selectedDuration - root.selectedToolDuration)
                                     color: graphsTheme.seriesColors[1]
                                 }
                             }
@@ -199,9 +197,7 @@ Item {
                         Label {
                             x: timeGraph.plotArea.x + (timeGraph.plotArea.width - width) / 2
                             y: timeGraph.plotArea.y + (timeGraph.plotArea.height - height) / 2
-                            text: turnHistory.selectedNodeId === ""
-                                ? summary.durationTotalText
-                                : turnHistory.selectedDurationText
+                            text: !turnHistory.currentNode.valid ? summary.durationTotalText : evalModel.data(evalModel.sibling(turnHistory.currentNode.row, 1, turnHistory.currentNode), Qt.DisplayRole)
                             font.pixelSize: 20
                             font.weight: Font.DemiBold
                         }
@@ -377,320 +373,91 @@ Item {
                         id: turnHistory
                         clip: true
                         model: evalModel
-                        reuseItems: false
                         Layout.fillWidth: true; Layout.fillHeight: true
-                        property string selectedNodeId: ""
-                        property string selectedConversationId: ""
-                        property string hoveredNodeId: ""
-                        property string selectedTitle: ""
-                        property string selectedDurationText: ""
-                        property real selectedDuration: 0
-                        property real selectedToolDuration: 0
-
-                        function clearSelection(): void {
-                            selectedNodeId = ""
-                            selectedTitle = ""
-                            selectedDurationText = ""
-                            selectedDuration = 0
-                            selectedToolDuration = 0
+                        acceptedButtons: Qt.NoButton
+                        selectionBehavior: TableView.SelectRows
+                        selectionMode: TableView.SingleSelection
+                        selectionModel: ItemSelectionModel {
+                            model: root.evalModel
                         }
+                        Keys.onEscapePressed: selectionModel.clear()
+                        readonly property var currentNode: selectionModel.currentIndex.column > 0
+                            ? model.sibling(selectionModel.currentIndex.row, 0, selectionModel.currentIndex) : selectionModel.currentIndex
+                        property int hoveredRow: -1
 
-                        function selectNode(nodeId: string, title: string, durationText: string, duration: real, toolDuration: real, toggle: bool): void {
-                            if (toggle && selectedNodeId === nodeId) {
-                                clearSelection()
-                                return
-                            }
-                            selectedNodeId = nodeId
-                            selectedTitle = title
-                            selectedDurationText = durationText
-                            selectedDuration = duration
-                            selectedToolDuration = toolDuration
-                        }
-
-                        columnWidthProvider: function (column: int): real {
-                            return column === 0 ? width * 0.4 : width * 0.2
-                        }
-
-                        Component.onCompleted: selectedConversationId = rootItem.summary.conversationId
-
+                        columnWidthProvider: column => width * (column === 0 ? 0.4 : 0.2)
                         ScrollBar.vertical: ScrollBar {
+                            id: traceBar
                             minimumSize: Math.min(1, 20 / Math.max(1, height))
-                            policy: ScrollBar.AsNeeded
-                            palette {
-                                mid: global.theme.general.stroke
-                                dark: global.theme.general.strokePressed
-                            }
+                            palette.mid: global.theme.general.stroke
+                            palette.dark: global.theme.general.strokePressed
                         }
 
-                        delegate: DelegateChooser {
-                            role: "messageRole"
-
-                            DelegateChoice {
-                                column: 0
-                                roleValue: "turn"
-                                delegate: Item {
-                                    id: turnDelegate
-                                    required property bool isTreeNode
-                                    required property bool expanded
-                                    required property bool hasChildren
-                                    required property int depth
-                                    required property int row
-                                    required property string display
-                                    required property string nodeId
-                                    required property int status
-                                    required property real durationValue
-                                    required property real toolDurationValue
-                                    implicitWidth: turnHistory.width * 0.4
-                                    implicitHeight: 24
-
-                                    Rectangle {
-                                        anchors.fill: parent
-                                        color: global.theme.general.backHover
-                                        opacity: turnHistory.hoveredNodeId === turnDelegate.nodeId ? 1 : 0
-
-                                        Behavior on opacity {
-                                            NumberAnimation {
-                                                duration: 150
-                                            }
-                                        }
+                        delegate: ItemDelegate {
+                            id: cell
+                            required property int row
+                            required property int column
+                            required property int depth
+                            required property bool expanded
+                            required property bool hasChildren
+                            required property var model
+                            implicitHeight: 24
+                            implicitWidth: turnHistory.width * (column === 0 ? 0.4 : 0.2)
+                            padding: 0
+                            leftPadding: column === 0 ? 11 + depth * 24 : 6
+                            rightPadding: column === 3 ? 6 + traceBar.width : 0
+                            focusPolicy: Qt.NoFocus
+                            hoverEnabled: true
+                            onHoveredChanged: {
+                                if (hovered) turnHistory.hoveredRow = row
+                                else if (turnHistory.hoveredRow === row) turnHistory.hoveredRow = -1
+                            }
+                            onClicked: {
+                                turnHistory.forceActiveFocus()
+                                if (turnHistory.currentRow === row) turnHistory.selectionModel.clear()
+                                else turnHistory.selectionModel.setCurrentIndex(turnHistory.index(row, 0), ItemSelectionModel.ClearAndSelect | ItemSelectionModel.Rows)
+                            }
+                            background: Rectangle {
+                                color: cell.row === turnHistory.currentRow ? global.theme.general.backSelected
+                                    : cell.row === turnHistory.hoveredRow ? global.theme.general.backHover : "transparent"
+                                Rectangle {
+                                    visible: cell.column === 0 && cell.row === turnHistory.currentRow
+                                    x: 4; width: 3; height: 14; radius: 1.5
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    color: global.theme.general.brandBack
+                                }
+                            }
+                            contentItem: RowLayout {
+                                spacing: 2
+                                Rectangle {
+                                    visible: cell.column === 0 && cell.model.messageRole === "turn"
+                                    Layout.preferredWidth: 3; Layout.preferredHeight: 14
+                                    radius: 1.5
+                                    color: root.statusColor(cell.model.status ?? 0)
+                                }
+                                Item {
+                                    visible: cell.column === 0
+                                    Layout.preferredWidth: 24; Layout.preferredHeight: 24
+                                    IconImage {
+                                        anchors.centerIn: parent
+                                        width: 16; height: 16
+                                        source: cell.hasChildren ? (cell.expanded ? "qrc:/icon/arrowExpand.svg" : "qrc:/icon/arrowCollapse.svg") : (cell.model.decoration ?? "")
+                                        color: global.theme.general.fore
                                     }
-
-                                    Rectangle {
-                                        anchors.fill: parent
-                                        color: turnHistory.selectedNodeId === turnDelegate.nodeId ? global.theme.general.backSelected : "transparent"
-                                    }
-
-                                    RowLayout {
-                                        anchors.fill: parent
-                                        spacing: 0
-
-                                        Item {
-                                            Layout.preferredWidth: 12; Layout.fillHeight: true
-
-                                            Rectangle {
-                                                anchors.centerIn: parent
-                                                width: 3; height: 14
-                                                radius: 1.5
-                                                color: rootItem.statusColor(turnDelegate.status)
-                                            }
-                                        }
-
-                                        Item {
-                                            Layout.preferredWidth: turnDelegate.depth * 24; Layout.fillHeight: true
-                                        }
-
-                                        Item {
-                                            Layout.preferredWidth: 24; Layout.fillHeight: true
-
-                                            IconImage {
-                                                anchors.centerIn: parent
-                                                width: 16; height: 16
-                                                source: turnDelegate.expanded ? "qrc:/icon/arrowExpand.svg" : "qrc:/icon/arrowCollapse.svg"
-                                                color: global.theme.general.fore
-                                                visible: turnDelegate.isTreeNode && turnDelegate.hasChildren
-                                            }
-
-                                            TapHandler {
-                                                acceptedButtons: Qt.LeftButton
-                                                gesturePolicy: TapHandler.DragWithinBounds
-
-                                                onTapped: {
-                                                    turnHistory.selectNode(
-                                                        turnDelegate.nodeId,
-                                                        turnDelegate.display,
-                                                        evalModel.data(turnHistory.index(turnDelegate.row, 1)),
-                                                        turnDelegate.durationValue,
-                                                        turnDelegate.toolDurationValue,
-                                                        false
-                                                    )
-                                                    turnHistory.toggleExpanded(turnDelegate.row)
-                                                }
-                                            }
-                                        }
-
-                                        Label {
-                                            text: turnDelegate.display
-                                            leftPadding: 2
-                                            verticalAlignment: Text.AlignVCenter
-                                            elide: Text.ElideRight
-                                            Layout.fillWidth: true; Layout.fillHeight: true
-                                        }
-                                    }
-
-                                    HoverHandler {
-                                        onHoveredChanged: {
-                                            if (hovered) turnHistory.hoveredNodeId = turnDelegate.nodeId
-                                            else if (turnHistory.hoveredNodeId === turnDelegate.nodeId) turnHistory.hoveredNodeId = ""
-                                        }
-                                    }
-
                                     TapHandler {
-                                        acceptedButtons: Qt.LeftButton
-                                        gesturePolicy: TapHandler.DragWithinBounds
-
-                                        onTapped: turnHistory.selectNode(
-                                            turnDelegate.nodeId,
-                                            turnDelegate.display,
-                                            evalModel.data(turnHistory.index(turnDelegate.row, 1)),
-                                            turnDelegate.durationValue,
-                                            turnDelegate.toolDurationValue,
-                                            true
-                                        )
-                                    }
-
-                                    Component.onCompleted: {
-                                        if (turnHistory.selectedNodeId === nodeId) {
-                                            turnHistory.selectNode(
-                                                nodeId,
-                                                display,
-                                                evalModel.data(turnHistory.index(row, 1)),
-                                                durationValue,
-                                                toolDurationValue,
-                                                false
-                                            )
+                                        enabled: cell.hasChildren
+                                        onTapped: {
+                                            turnHistory.forceActiveFocus()
+                                            turnHistory.selectionModel.setCurrentIndex(turnHistory.index(cell.row, 0), ItemSelectionModel.ClearAndSelect | ItemSelectionModel.Rows)
+                                            turnHistory.toggleExpanded(cell.row)
                                         }
                                     }
                                 }
-                            }
-
-                            DelegateChoice {
-                                column: 0
-                                delegate: Item {
-                                    id: messageDelegate
-                                    required property int depth
-                                    required property int row
-                                    required property string display
-                                    required property url decoration
-                                    required property string nodeId
-                                    required property real durationValue
-                                    required property real toolDurationValue
-                                    implicitWidth: turnHistory.width * 0.4
-                                    implicitHeight: 24
-
-                                    Rectangle {
-                                        anchors.fill: parent
-                                        color: global.theme.general.backHover
-                                        opacity: turnHistory.hoveredNodeId === messageDelegate.nodeId ? 1 : 0
-
-                                        Behavior on opacity {
-                                            NumberAnimation {
-                                                duration: 150
-                                            }
-                                        }
-                                    }
-
-                                    Rectangle {
-                                        anchors.fill: parent
-                                        color: turnHistory.selectedNodeId === messageDelegate.nodeId ? global.theme.general.backSelected : "transparent"
-                                    }
-
-                                    RowLayout {
-                                        anchors.fill: parent
-                                        spacing: 0
-
-                                        Item {
-                                            Layout.preferredWidth: 12; Layout.fillHeight: true
-                                        }
-
-                                        Item {
-                                            Layout.preferredWidth: messageDelegate.depth * 24; Layout.fillHeight: true
-                                        }
-
-                                        Item {
-                                            Layout.preferredWidth: 24; Layout.fillHeight: true
-
-                                            IconImage {
-                                                anchors.centerIn: parent
-                                                width: 16; height: 16
-                                                source: messageDelegate.decoration
-                                                color: global.theme.general.fore
-                                            }
-                                        }
-
-                                        Label {
-                                            text: messageDelegate.display
-                                            leftPadding: 2
-                                            verticalAlignment: Text.AlignVCenter
-                                            elide: Text.ElideRight
-                                            Layout.fillWidth: true; Layout.fillHeight: true
-                                        }
-                                    }
-
-                                    HoverHandler {
-                                        onHoveredChanged: {
-                                            if (hovered) turnHistory.hoveredNodeId = messageDelegate.nodeId
-                                            else if (turnHistory.hoveredNodeId === messageDelegate.nodeId) turnHistory.hoveredNodeId = ""
-                                        }
-                                    }
-
-                                    TapHandler {
-                                        acceptedButtons: Qt.LeftButton
-                                        gesturePolicy: TapHandler.DragWithinBounds
-
-                                        onTapped: turnHistory.selectNode(
-                                            messageDelegate.nodeId,
-                                            messageDelegate.display,
-                                            evalModel.data(turnHistory.index(messageDelegate.row, 1)),
-                                            messageDelegate.durationValue,
-                                            messageDelegate.toolDurationValue,
-                                            true
-                                        )
-                                    }
-
-                                    Component.onCompleted: {
-                                        if (turnHistory.selectedNodeId === nodeId) {
-                                            turnHistory.selectNode(
-                                                nodeId,
-                                                display,
-                                                evalModel.data(turnHistory.index(row, 1)),
-                                                durationValue,
-                                                toolDurationValue,
-                                                false
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-
-                            DelegateChoice {
-                                delegate: Item {
-                                    id: valueDelegate
-                                    required property string display
-                                    required property string nodeId
-                                    implicitWidth: turnHistory.width * 0.2
-                                    implicitHeight: 24
-
-                                    Rectangle {
-                                        anchors.fill: parent
-                                        color: global.theme.general.backHover
-                                        opacity: turnHistory.hoveredNodeId === valueDelegate.nodeId ? 1 : 0
-
-                                        Behavior on opacity {
-                                            NumberAnimation {
-                                                duration: 150
-                                            }
-                                        }
-                                    }
-
-                                    Rectangle {
-                                        anchors.fill: parent
-                                        color: turnHistory.selectedNodeId === valueDelegate.nodeId ? global.theme.general.backSelected : "transparent"
-                                    }
-
-                                    Label {
-                                        anchors.fill: parent
-                                        text: valueDelegate.display
-                                        leftPadding: 6
-                                        verticalAlignment: Text.AlignVCenter
-                                        elide: Text.ElideRight
-                                    }
-
-                                    HoverHandler {
-                                        onHoveredChanged: {
-                                            if (hovered) turnHistory.hoveredNodeId = valueDelegate.nodeId
-                                            else if (turnHistory.hoveredNodeId === valueDelegate.nodeId) turnHistory.hoveredNodeId = ""
-                                        }
-                                    }
+                                Label {
+                                    Layout.fillWidth: true
+                                    text: cell.model.display ?? ""
+                                    textFormat: Text.PlainText
+                                    elide: Text.ElideRight
                                 }
                             }
                         }
@@ -701,15 +468,22 @@ Item {
     }
 
     Connections {
-        target: evalModel
+        target: root.evalModel
+        property string nodeId
+        property string conversationId
 
-        function onChangeSummary(): void {
-            rootItem.ttftUpdate()
-            const conversationId = rootItem.summary.conversationId
-            if (turnHistory.selectedConversationId !== conversationId) {
-                turnHistory.clearSelection()
-                turnHistory.selectedConversationId = conversationId
+        function onModelAboutToBeReset() {
+            nodeId = root.evalModel.data(turnHistory.currentNode, EvalModel.NodeIdRole) ?? ""
+            conversationId = root.summary.conversationId ?? ""
+        }
+
+        function onChangeSummary() {
+            root.ttftUpdate()
+            if (nodeId && conversationId === root.summary.conversationId) {
+                const matches = root.evalModel.match(root.evalModel.index(0, 0), EvalModel.NodeIdRole, nodeId, 1, Qt.MatchExactly | Qt.MatchRecursive)
+                if (matches.length) turnHistory.selectionModel.setCurrentIndex(matches[0], ItemSelectionModel.ClearAndSelect | ItemSelectionModel.Rows)
             }
+            nodeId = ""
         }
     }
 
