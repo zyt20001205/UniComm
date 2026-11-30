@@ -7,12 +7,10 @@
 
 #include "globals.h"
 #include "core/globalManager.h"
-#include "agent/provider/providerModule.h"
 
 OpenAIProvider::OpenAIProvider(const QString &id, const QJsonObject &provider, QObject *parent)
     : BaseProvider(parent),
-      m_id(id),
-      m_modelList(new ProviderModelModel(this)) {
+      m_id(id) {
     m_request.setHeader(QNetworkRequest::ContentTypeHeader, "application/json");
     configSet(provider);
 }
@@ -23,7 +21,7 @@ void OpenAIProvider::configSet(const QJsonObject &config) {
     m_chatEndpoint = config.value("chatEndpoint").toString("/chat/completions");
     m_modelEndpoint = config.value("modelsEndpoint").toString("/models");
     m_modelFetch = !m_modelEndpoint.isEmpty();
-    m_models.clear();
+    m_catalog.clear();
 
     const auto models = config.value("models").toObject();
     for (auto iterator = models.constBegin(); iterator != models.constEnd(); ++iterator) {
@@ -31,7 +29,7 @@ void OpenAIProvider::configSet(const QJsonObject &config) {
         const auto limit = object.value("limit").toObject();
         QStringList input{};
         for (const auto &value: object.value("modalities").toObject().value("input").toArray()) input.append(value.toString());
-        m_models.append(Model{
+        m_catalog.append(Model{
             .id = iterator.key(),
             .name = object.value("name").toString(iterator.key()),
             .contextWindow = limit.value("context").toInteger(),
@@ -90,10 +88,9 @@ void OpenAIProvider::apikeyRemove() {
 }
 
 void OpenAIProvider::modelsGet() {
-    m_modelList->clear();
     // read from config
     if (!m_modelFetch) {
-        for (const auto &model: m_models) modelAppend(model);
+        m_models = m_catalog;
         emit modelsChanged();
     }
     // request from /models
@@ -104,52 +101,22 @@ void OpenAIProvider::modelsGet() {
         auto *reply = g_globalManager->networkAccessManagerGet()->get(request);
 
         connect(reply, &QNetworkReply::finished, this, [this, reply] {
+            reply->deleteLater();
+            m_models.clear();
             const auto models = QJsonDocument::fromJson(reply->readAll()).object().value("data").toArray();
             for (const auto &value: models) {
-                modelAppend(modelGet(value.toObject().value("id").toString()));
+                m_models.append(modelGet(value.toObject().value("id").toString()));
             }
-            reply->deleteLater();
             emit modelsChanged();
         });
     }
 }
 
 BaseProvider::Model OpenAIProvider::modelGet(const QString &id) const {
-    for (const auto &model: m_models) {
+    for (const auto &model: m_catalog) {
         if (model.id == id) return model;
     }
     return Model{.id = id, .name = id};
-}
-
-void OpenAIProvider::modelAppend(const Model &model) const {
-    auto *modelItem = new QStandardItem(model.name); // NOLINT
-    modelItem->setData(model.id, ProviderModelModel::IdRole);
-    modelItem->setData(model.id, ProviderModelModel::ModelIdRole);
-
-    auto *contextItem = new QStandardItem(); // NOLINT
-    contextItem->setData(model.contextWindow, Qt::DisplayRole);
-
-    auto *outputItem = new QStandardItem(); // NOLINT
-    outputItem->setData(model.maxOutputTokens, Qt::DisplayRole);
-
-    auto *inputItem = new QStandardItem(); // NOLINT
-    inputItem->setData(model.input, ProviderModelModel::InputRole);
-
-    auto *primaryItem = new QStandardItem(); // NOLINT
-    primaryItem->setData(model.id, ProviderModelModel::ModelIdRole);
-    primaryItem->setData(false, ProviderModelModel::PrimaryRole);
-
-    auto *subagentItem = new QStandardItem(); // NOLINT
-    subagentItem->setData(model.id, ProviderModelModel::ModelIdRole);
-    subagentItem->setData(false, ProviderModelModel::SubagentRole);
-
-    auto *visionItem = new QStandardItem(); // NOLINT
-    visionItem->setData(model.id, ProviderModelModel::ModelIdRole);
-    visionItem->setData(false, ProviderModelModel::VisionRole);
-
-    auto *actionItem = new QStandardItem(); // NOLINT
-    actionItem->setData(model.id, ProviderModelModel::ModelIdRole);
-    m_modelList->appendRow({modelItem, contextItem, outputItem, inputItem, primaryItem, subagentItem, visionItem, actionItem});
 }
 
 void OpenAIProvider::requestUpdate() {

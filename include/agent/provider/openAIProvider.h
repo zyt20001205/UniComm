@@ -1,13 +1,8 @@
 #ifndef UNICOMM_OPENAIPROVIDER_H
 #define UNICOMM_OPENAIPROVIDER_H
 
-#include <QList>
-#include <QNetworkRequest>
-#include <QUrl>
 
 #include "baseProvider.h"
-
-class ProviderModelModel;
 
 class OpenAIProvider final : public BaseProvider {
     Q_OBJECT
@@ -37,8 +32,8 @@ public:
         return m_modelEndpoint;
     }
 
-    [[nodiscard]] ProviderModelModel *modelListGet() const {
-        return m_modelList;
+    [[nodiscard]] const QList<Model> &modelListGet() const {
+        return m_models;
     }
 
     void configSet(const QJsonObject &config);
@@ -60,8 +55,6 @@ public:
     [[nodiscard]] Model modelGet(const QString &id) const override;
 
 private:
-    void modelAppend(const Model &model) const;
-
     void requestUpdate();
 
     QString m_id{};
@@ -70,9 +63,9 @@ private:
     QString m_chatEndpoint{};
     QString m_modelEndpoint{};
     bool m_modelFetch{};
-    QList<Model> m_models{};
+    QList<Model> m_catalog{};
     QNetworkRequest m_request{};
-    ProviderModelModel *m_modelList{};
+    QList<Model> m_models{};
 };
 
 #endif //UNICOMM_OPENAIPROVIDER_H
