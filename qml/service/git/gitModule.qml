@@ -34,23 +34,6 @@ Item {
         }
     }
 
-    SortFilterProxyModel {
-        id: logFilter
-        model: root.gitModule.log
-        filters: FunctionFilter {
-            column: 1
-            component LogData: QtObject {
-                property string display
-                property string hash
-            }
-
-            function filter(data: LogData): bool {
-                return data.display.toLowerCase().includes(logSearchField.query)
-                    || data.hash.startsWith(logSearchField.query)
-            }
-        }
-    }
-
     Rectangle {
         anchors.fill: parent
         color: global.theme.general.back
@@ -407,10 +390,9 @@ Item {
 
                 onQueryChanged: {
                     tableView.selectionModel.clear()
-                    logFilter.invalidate()
-                    tableView.hoveredRow = -1
+                    root.gitModule.log.filterSet(query)
+                    tableView.contentX = 0
                     tableView.contentY = 0
-                    canvas.requestPaint()
                 }
             }
 
@@ -419,19 +401,24 @@ Item {
                 alternatingRows: false
                 clip: true
                 editTriggers: TableView.NoEditTriggers
-                model: logFilter
-                selectionModel: ItemSelectionModel { model: logFilter }
+                model: root.gitModule.log
+                selectionModel: ItemSelectionModel { model: tableView.model }
                 selectionBehavior: TableView.SelectRows
                 selectionMode: TableView.SingleSelection
                 pointerNavigationEnabled: false
                 Keys.onEscapePressed: selectionModel.clear()
-                contentWidth: width
+                contentWidth: Math.max(width, 24 * model.laneCount + textWidth)
                 Layout.fillWidth: true; Layout.fillHeight: true
-                property int hoveredRow: -1
-                function selectedHash() {
-                    return currentRow >= 0 ? logFilter.data(logFilter.index(currentRow, 0), GitModule.HashRole) : ""
-                }
-                onCurrentRowChanged: root.gitModule.showGet(selectedHash())
+                property GitLogCell hoveredGraphCell: null
+                readonly property int hoveredSegment: hoveredGraphCell ? hoveredGraphCell.pointerSegment : -1
+                readonly property var graphHighlight: hoveredSegment >= 0 && hoveredGraphCell.elements
+                                                      ? model.segmentHighlightGet(hoveredSegment) : ({})
+                readonly property int authorWidth: Math.min(160, Math.floor(width * 0.20))
+                readonly property int dateWidth: Math.min(140, Math.floor(width * 0.18))
+                readonly property int textWidth: Math.min(160, Math.ceil(width / 2)) + authorWidth + dateWidth + logScrollBar.width
+                readonly property string selectedHash: currentRow >= 0 ? model.data(model.index(currentRow, 0), GitLogModel.HashRole) : ""
+                onContentWidthChanged: Qt.callLater(tableView.forceLayout)
+                onSelectedHashChanged: root.gitModule.showGet(selectedHash)
 
                 ScrollBar.vertical: ScrollBar {
                     id: logScrollBar
@@ -442,23 +429,21 @@ Item {
                     }
                 }
 
-                columnWidthProvider: function (column: int): real {
-                    if (column === 0) return canvas.width
-                    const available = Math.max(0, Math.floor(width - canvas.width - logScrollBar.width))
-                    const author = Math.max(60, implicitColumnWidth(2))
-                    const date = Math.max(60, implicitColumnWidth(3))
-                    const scale = Math.min(1, available / (date + author))
-                    if (column === 2) return Math.floor(author * scale)
-                    if (column === 3) return Math.floor(date * scale) + logScrollBar.width
-                    return available - Math.floor(date * scale) - Math.floor(author * scale)
+                ScrollBar.horizontal: ScrollBar {
+                    id: logHorizontalBar
+                    policy: tableView.contentWidth > tableView.width ? ScrollBar.AlwaysOn : ScrollBar.AlwaysOff
+                    palette {
+                        mid: global.theme.general.stroke
+                        dark: global.theme.general.strokePressed
+                    }
                 }
-                onWidthChanged: forceLayout()
+                bottomMargin: logHorizontalBar.visible ? logHorizontalBar.height : 0
+                columnWidthProvider: () => contentWidth
 
                 delegate: Item {
-                    implicitWidth: Math.max(textMetrics.width + 16, 60)
+                    id: cell
                     implicitHeight: 24
                     required property var model
-                    required property int column
                     required property int row
 
                     Rectangle {
@@ -469,12 +454,8 @@ Item {
                     Rectangle {
                         anchors.fill: parent
                         radius: 6
-                        topLeftRadius: column === 0 ? radius : 0
-                        bottomLeftRadius: column === 0 ? radius : 0
-                        topRightRadius: column === tableView.columns - 1 ? radius : 0
-                        bottomRightRadius: column === tableView.columns - 1 ? radius : 0
                         color: global.theme.general.backHover
-                        opacity: tableView.hoveredRow === row ? 1 : 0
+                        opacity: rowHover.hovered ? 1 : 0
                         Behavior on opacity {
                             NumberAnimation {
                                 duration: AnimationDuration.Fade
@@ -485,39 +466,54 @@ Item {
                     Rectangle {
                         anchors.fill: parent
                         radius: 6
-                        topLeftRadius: column === 0 ? radius : 0
-                        bottomLeftRadius: column === 0 ? radius : 0
-                        topRightRadius: column === tableView.columns - 1 ? radius : 0
-                        bottomRightRadius: column === tableView.columns - 1 ? radius : 0
                         color: tableView.currentRow === row ? global.theme.general.backSelected : "transparent"
                     }
 
-                    TextMetrics {
-                        id: textMetrics
-                        font: label.font
-                        text: model.display || ""
-                    }
-
-                    Label {
-                        id: label
-                        anchors.fill: parent
-                        anchors.rightMargin: column === 3 ? logScrollBar.width : 0
-                        leftPadding: 6
-                        horizontalAlignment: Text.AlignLeft; verticalAlignment: Text.AlignVCenter
-                        text: model.display || ""
-                        elide: Text.ElideRight
-                        visible: column !== 0
-                    }
-
-                    HoverHandler {
+                    GitLogCell {
+                        id: graphCell
+                        width: (elements?.lanes ?? 0) * height
+                        height: parent.height
+                        row: cell.row
+                        elements: cell.model.elements
+                        highlight: tableView.graphHighlight
+                        defaultColor: global.theme.general.fore
+                        dark: global.theme.mode === 1
                         onHoveredChanged: {
-                            if (hovered) {
-                                tableView.hoveredRow = row
-                            } else if (tableView.hoveredRow === row) {
-                                tableView.hoveredRow = -1
-                            }
+                            if (hovered) tableView.hoveredGraphCell = graphCell
+                            else if (tableView.hoveredGraphCell === graphCell) tableView.hoveredGraphCell = null
                         }
                     }
+
+                    RowLayout {
+                        anchors.left: graphCell.right
+                        height: parent.height
+                        width: Math.max(tableView.width - graphCell.width, tableView.textWidth) - logScrollBar.width
+                        spacing: 0
+
+                        Label {
+                            Layout.fillWidth: true; Layout.minimumWidth: 0; Layout.preferredWidth: 0
+                            leftPadding: 6
+                            text: cell.model.display
+                            textFormat: Text.PlainText
+                            elide: Text.ElideRight
+                        }
+                        Label {
+                            Layout.preferredWidth: tableView.authorWidth
+                            leftPadding: 6
+                            text: cell.model.author
+                            textFormat: Text.PlainText
+                            elide: Text.ElideRight
+                        }
+                        Label {
+                            Layout.preferredWidth: tableView.dateWidth
+                            leftPadding: 6
+                            text: cell.model.date
+                            textFormat: Text.PlainText
+                            elide: Text.ElideRight
+                        }
+                    }
+
+                    HoverHandler { id: rowHover }
 
                     TapHandler {
                         acceptedButtons: Qt.LeftButton | Qt.RightButton
@@ -525,6 +521,22 @@ Item {
 
                         onTapped: (eventPoint, button) => {
                             tableView.forceActiveFocus()
+                            if (button === Qt.LeftButton && eventPoint.position.x < graphCell.width) {
+                                const hit = graphCell.elementAt(eventPoint.position)
+                                if (hit && hit.targetRow !== undefined) {
+                                    tableView.selectionModel.setCurrentIndex(tableView.index(hit.targetRow, 0), ItemSelectionModel.ClearAndSelect | ItemSelectionModel.Rows)
+                                    tableView.positionViewAtRow(hit.targetRow, TableView.AlignVCenter)
+                                    return
+                                }
+                                const hash = tableView.selectedHash
+                                if (hit && tableView.model.segmentToggle(hit.segment)) {
+                                    if (!hash.length) return
+                                    const matches = tableView.model.match(tableView.model.index(0, 0), GitLogModel.HashRole, hash, 1, Qt.MatchExactly)
+                                    if (matches.length) tableView.selectionModel.setCurrentIndex(matches[0], ItemSelectionModel.ClearAndSelect | ItemSelectionModel.Rows)
+                                    else root.gitModule.showGet("")
+                                    return
+                                }
+                            }
                             tableView.selectionModel.setCurrentIndex(tableView.index(row, 0), ItemSelectionModel.ClearAndSelect | ItemSelectionModel.Rows)
                             if (button !== Qt.RightButton) return
                             logMenu.hash = model.hash
@@ -542,82 +554,6 @@ Item {
                             tableView.selectionModel.clear()
                     }
                 }
-
-                Canvas {
-                    id: canvas
-                    parent: tableView.contentItem
-
-                    width: 24 * root.gitModule.laneCount
-                    height: tableView.contentHeight
-                    z: 100
-
-                    onPaint: {
-                        const ctx = getContext("2d")
-                        ctx.reset()
-
-                        const unit = 24
-                        const colors = ["#264653", "#2a9d8f", "#e9c46a", "#f4a261", "#e76f51"]
-
-                        for (let i = 0; i < tableView.model.rowCount(); ++i) {
-                            const index = tableView.model.index(i, 0)
-                            const pos = tableView.model.data(index, GitModule.PositionRole)
-                            const parents = tableView.model.data(index, GitModule.ParentsRole)
-                            const _x = pos.x * unit + unit / 2
-                            const _y = i * unit + unit / 2
-
-                            for (let j = 0; j < parents.length; ++j) {
-                                const parentPos = parents[j]
-                                const parentRow = logFilter.mapFromSource(root.gitModule.log.index(parentPos.y, 0)).row
-                                if (parentRow < 0) continue
-                                const px = parentPos.x * unit + unit / 2
-                                const py = parentRow * unit + unit / 2
-                                const dy = py - _y
-                                ctx.lineWidth = 2
-                                ctx.strokeStyle = colors[Math.max(pos.x, parentPos.x) % colors.length]
-                                ctx.beginPath()
-                                ctx.moveTo(_x, _y)
-
-                                const dx = px - _x
-                                const diagonalHeight = Math.abs(dx)
-                                if (dx === 0) {
-                                    ctx.lineTo(px, py)
-                                } else if (diagonalHeight <= dy) {
-                                    if (dx > 0) {
-                                        ctx.lineTo(px, _y + diagonalHeight)
-                                        ctx.lineTo(px, py)
-                                    } else {
-                                        ctx.lineTo(_x, py - diagonalHeight)
-                                        ctx.lineTo(px, py)
-                                    }
-                                } else {
-                                    ctx.lineTo(px, py)
-                                }
-                                ctx.stroke()
-                            }
-                        }
-
-                        for (let i = 0; i < tableView.model.rowCount(); ++i) {
-                            const index = tableView.model.index(i, 0)
-                            const pos = tableView.model.data(index, GitModule.PositionRole)
-                            const _x = pos.x * unit + unit / 2
-                            const _y = i * unit + unit / 2
-                            ctx.fillStyle = colors[pos.x % colors.length]
-                            if (tableView.model.data(index, GitModule.HeadRole)) {
-                                ctx.beginPath()
-                                ctx.arc(_x, _y, 7, 0, Math.PI * 2)
-                                ctx.globalCompositeOperation = "destination-out"
-                                ctx.fill()
-                                ctx.globalCompositeOperation = "source-over"
-                                ctx.strokeStyle = ctx.fillStyle
-                                ctx.lineWidth = 2
-                                ctx.stroke()
-                            }
-                            ctx.beginPath()
-                            ctx.arc(_x, _y, 4, 0, Math.PI * 2)
-                            ctx.fill()
-                        }
-                    }
-                }
             }
         }
 
@@ -627,7 +563,7 @@ Item {
             GitFileView {
                 Layout.fillWidth: true; Layout.fillHeight: true
                 fileModel: root.gitModule.show
-                revision: tableView.selectedHash()
+                revision: tableView.selectedHash
             }
 
             ColumnLayout {
@@ -675,11 +611,10 @@ Item {
             }
         }
         function onLogChanged() {
-            const index = logFilter.mapFromSource(root.gitModule.log.index(0, 0))
-            tableView.selectionModel.setCurrentIndex(index, ItemSelectionModel.ClearAndSelect | ItemSelectionModel.Rows)
+            tableView.contentX = 0
             tableView.contentY = 0
             tableView.forceLayout()
-            canvas.requestPaint()
+            tableView.selectionModel.setCurrentIndex(tableView.model.index(0, 0), ItemSelectionModel.ClearAndSelect | ItemSelectionModel.Rows)
         }
         function onSetCommitDetails(subject, date, author) {
             subjectLabel.text = subject
