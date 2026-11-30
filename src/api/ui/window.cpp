@@ -1,6 +1,5 @@
 #include "api/ui/window.h"
 
-#include <QQmlContext>
 #include <QQuickView>
 #include <QThread>
 #include <sol/error.hpp>
@@ -25,11 +24,10 @@ void UiWindow::open(const bool blocking) {
     QMetaObject::invokeMethod(qApp, [&loop, this, worker, blocking]() -> QString {
         if (worker->isInterruptionRequested()) return "terminated";
 
-        auto *window = new QQuickView(); // NOLINT
+        auto *window = new QQuickView(g_globalManager->engineGet(), nullptr); // NOLINT
         const auto title = m_title.has_value() ? QString::fromStdString(m_title.value()) : QString("0x%1").arg(reinterpret_cast<quintptr>(m_owner->thread()), 0, 16);
         window->setTitle(title);
         window->setTransientParent(g_globalManager->mainWindowGet()->windowHandle());
-        window->rootContext()->setContextProperty("global", g_globalManager);
         window->setResizeMode(QQuickView::SizeRootObjectToView);
         QObject::connect(m_owner, &Ui::exit, window, &QWindow::close);
         QObject::connect(m_owner, &QObject::destroyed, window, &QObject::deleteLater);

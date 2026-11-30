@@ -19,6 +19,7 @@ public:
         return image;
     }
 
+    const QUrl source{"image://memory-" + QUuid::createUuid().toString(QUuid::WithoutBraces) + "/frame"};
     QImage image{};
 };
 
@@ -39,7 +40,7 @@ void UiImage::setData(const std::string &data) const {
         m_provider->image = image;
         auto *root = m_window->rootObject();
         root->setProperty("source", QUrl{});
-        root->setProperty("source", QUrl("image://memory/frame"));
+        root->setProperty("source", m_provider->source);
         return {};
     }, Qt::BlockingQueuedConnection, &exception);
     if (!exception.isEmpty()) throw sol::error(exception.toStdString());
@@ -71,7 +72,10 @@ void UiImage::close() {
 // private
 void UiImage::init(QQuickView &window) {
     m_provider = new DataProvider(); // NOLINT
-    window.engine()->addImageProvider("memory", m_provider);
+    auto *engine = window.engine();
+    const auto id = m_provider->source.host();
+    engine->addImageProvider(id, m_provider);
+    QObject::connect(&window, &QObject::destroyed, engine, [engine, id] { engine->removeImageProvider(id); });
     window.resize(800, 600);
     window.setInitialProperties({{"source", m_source}, {"cache", false}});
     window.setSource(QUrl("qrc:/qml/util/ImageViewer.qml"));
