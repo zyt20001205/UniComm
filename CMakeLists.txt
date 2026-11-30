@@ -33,6 +33,7 @@ find_package(Qt6 REQUIRED COMPONENTS
 
 find_package(ICU REQUIRED COMPONENTS i18n uc)
 find_package(Nuspell CONFIG REQUIRED)
+find_package(OpenCV CONFIG REQUIRED COMPONENTS core imgproc)
 find_package(OpenSSL 3 REQUIRED COMPONENTS Crypto)
 # The UCRT64 Tesseract target references OpenMP and CURL.
 find_package(OpenMP REQUIRED COMPONENTS CXX)
@@ -161,11 +162,9 @@ set(MDLS_DIR "${CMAKE_SOURCE_DIR}/3rd/marksman")
 set(MERMAID_DIR "${CMAKE_SOURCE_DIR}/3rd/mermaid")
 
 set(Nuspell_Dict "${CMAKE_SOURCE_DIR}/3rd/nuspell/dict")
+set(NUSPELL_DLL "$<TARGET_FILE:Nuspell::nuspell>")
 
-set(OPENCV_DIR "${CMAKE_SOURCE_DIR}/3rd/opencv")
-set(OPENCV_INCLUDE "${OPENCV_DIR}/include")
-file(GLOB OPENCV_LIB "${OPENCV_DIR}/lib/*.a")
-set(OPENCV_BIN "${OPENCV_DIR}/bin")
+set(OPENCV_DLLS "$<TARGET_FILE:opencv_core>" "$<TARGET_FILE:opencv_imgproc>")
 
 set(QTKEYCHAIN_DIR "${CMAKE_SOURCE_DIR}/3rd/qtkeychain")
 set(QTKEYCHAIN_INCLUDE "${QTKEYCHAIN_DIR}/include")
@@ -227,7 +226,6 @@ target_include_directories(UniComm PRIVATE
         ${KDDW_INCLUDE}
         ${LEXILLA_INCLUDE}
         ${LUA_INCLUDE}
-        ${OPENCV_INCLUDE}
         ${QTKEYCHAIN_INCLUDE}
         ${SCINTILLA_INCLUDE}
         ${SIMPLEBLE_INCLUDE}
@@ -266,6 +264,8 @@ target_link_libraries(UniComm PRIVATE
         ${LEXILLA_LIB}
         ${LUA_LIB}
         Nuspell::nuspell
+        opencv_core
+        opencv_imgproc
         ${QTKEYCHAIN_LIB}
         ${SCINTILLA_LIB}
         ${SIMPLEBLE_LIB}
@@ -274,9 +274,6 @@ target_link_libraries(UniComm PRIVATE
         UniComm_Vterm
         ${WEBVIEW2_LIB}
         ole32
-        -Wl,--start-group
-        ${OPENCV_LIB}
-        -Wl,--end-group
 )
 
 target_compile_definitions(UniComm PRIVATE
@@ -331,7 +328,7 @@ install(DIRECTORY "${RIPGREP_DIR}/"
 install(DIRECTORY "${Tesseract_Lang}/"
         DESTINATION "."
 )
-install(FILES ${ICU_DLLS} "$<TARGET_FILE:Nuspell::nuspell>" ${OCR_DLLS} DESTINATION ".")
+install(FILES ${ICU_DLLS} ${NUSPELL_DLL} ${OPENCV_DLLS} ${OCR_DLLS} DESTINATION ".")
 install(DIRECTORY "${WHISPER_MODEL}/"
         DESTINATION "whisper/model"
 )
@@ -344,7 +341,6 @@ set(UNICOMM_RUNTIME_BIN_DIRS
         "${KDDW_BIN}"
         "${LEXILLA_BIN}"
         "${LUA_BIN}"
-        "${OPENCV_BIN}"
         "${QTKEYCHAIN_BIN}"
         "${SCINTILLA_BIN}"
         "${SIMPLEBLE_BIN}"
@@ -401,7 +397,7 @@ else ()
     #nuspell
     add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
             COMMAND ${CMAKE_COMMAND} -E copy_if_different
-            "$<TARGET_FILE:Nuspell::nuspell>"
+            ${NUSPELL_DLL}
             "${CMAKE_BINARY_DIR}"
             COMMAND ${CMAKE_COMMAND} -E copy_directory
             "${Nuspell_Dict}"
@@ -482,12 +478,12 @@ else ()
             "${LUA_BIN}"
             "${CMAKE_BINARY_DIR}"
             COMMENT "LUA BIN COPIED")
-    #opencv-4.13.0-4
+    #opencv
     add_custom_command(TARGET UniComm POST_BUILD
-            COMMAND ${CMAKE_COMMAND} -E copy_directory
-            "${OPENCV_BIN}"
-            "${CMAKE_BINARY_DIR}"
-            COMMENT "OPENCV BIN COPIED")
+            COMMAND ${CMAKE_COMMAND} -E copy_if_different
+            ${OPENCV_DLLS}
+            "$<TARGET_FILE_DIR:UniComm>"
+            COMMENT "OPENCV DLLS COPIED")
     #qtkeychain-0.15.0-2
     add_custom_command(TARGET UniComm POST_BUILD
             COMMAND ${CMAKE_COMMAND} -E copy_directory
