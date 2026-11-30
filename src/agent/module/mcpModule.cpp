@@ -6,9 +6,6 @@
 #include <QNetworkRequest>
 #include <QPromise>
 #include <QSharedPointer>
-#include <QStandardItem>
-#include <QStringList>
-
 #include <utility>
 
 #include "globals.h"
@@ -17,21 +14,16 @@
 
 // public
 McpModule::McpModule(const QJsonObject &mcpConfig, QObject *parent)
-    : QObject(parent),
-      m_mcpModel(new McpModel(this)) {
+    : QObject(parent) {
     for (auto it = mcpConfig.begin(); it != mcpConfig.end(); ++it) {
         const auto url = QUrl(it.key());
-        auto *item = new QStandardItem(url.host()); // NOLINT
-        item->setData(url, McpModel::UrlRole);
-        item->setData(it.value().toBool(), McpModel::EnabledRole);
-        m_mcpModel->appendRow(item);
-        m_servers.insert(url, Server{item});
+        m_servers.insert(url, Server{.details = {{"url", url}, {"name", url.host()}, {"enabled", it.value().toBool()}}});
     }
 }
 
 void McpModule::initialize() {
     for (auto it = m_servers.cbegin(); it != m_servers.cend(); ++it) {
-        if (!it.value().item->data(McpModel::EnabledRole).toBool()) continue;
+        if (!it.value().details.value("enabled").toBool()) continue;
         serverDiscover(it.key());
     }
 }
@@ -42,27 +34,25 @@ QString McpModule::serverInsert(const QUrl &serverUrl) {
     }
     if (m_servers.contains(serverUrl)) return tr("This MCP server already exists.");
 
-    auto *item = new QStandardItem(serverUrl.host()); // NOLINT
-    item->setData(serverUrl, McpModel::UrlRole);
-    item->setData(true, McpModel::EnabledRole);
-    m_mcpModel->appendRow(item);
-    m_servers.insert(serverUrl, Server{item});
+    m_servers.insert(serverUrl, Server{.details = {{"url", serverUrl}, {"name", serverUrl.host()}, {"enabled", true}}});
+    emit serversChanged();
     serverDiscover(serverUrl);
     return {};
 }
 
 void McpModule::serverRemove(const QUrl &serverUrl) {
-    const auto row = m_servers.value(serverUrl).item->row();
     m_servers.remove(serverUrl);
-    m_mcpModel->removeRow(row);
+    emit serversChanged();
     toolsRemove(serverUrl);
     toolsRegister();
 }
 
 void McpModule::enabledSet(const QUrl &serverUrl, const bool enabled) {
-    m_servers.value(serverUrl).item->setData(enabled, McpModel::EnabledRole);
-    if (enabled) serverDiscover(serverUrl);
-    else {
+    m_servers[serverUrl].details["enabled"] = enabled;
+    emit serversChanged();
+    if (enabled) {
+        serverDiscover(serverUrl);
+    } else {
         toolsRemove(serverUrl);
         toolsRegister();
     }
@@ -102,8 +92,10 @@ bool McpModule::toolReadOnly(const QString &name) const {
     return m_tools.value(name).readOnly;
 }
 
-McpModel *McpModule::mcpModelGet() const {
-    return m_mcpModel;
+QVariantList McpModule::serversGet() const {
+    QVariantList servers;
+    for (const auto &server: m_servers) servers.append(server.details);
+    return servers;
 }
 
 // private
@@ -161,21 +153,22 @@ void McpModule::serverUpdate(const QUrl &serverUrl, const QJsonObject &result) {
     if (serverInfo.isEmpty()) serverInfo = result.value("_meta").toObject().value("io.modelcontextprotocol/serverInfo").toObject();
     auto name = serverInfo.value("title").toString();
     if (name.isEmpty()) name = serverInfo.value("name").toString();
-    auto *item = m_servers.value(serverUrl).item;
-    if (!name.isEmpty()) item->setText(name);
-    item->setData(serverInfo.value("version").toString(), McpModel::VersionRole);
-    item->setData(serverInfo.value("description").toString(), McpModel::DescriptionRole);
-    item->setData(serverInfo.value("websiteUrl").toString(), McpModel::WebsiteUrlRole);
+    auto &details = m_servers[serverUrl].details;
+    if (!name.isEmpty()) details["name"] = name;
+    details["version"] = serverInfo.value("version").toString();
+    details["description"] = serverInfo.value("description").toString();
+    details["websiteUrl"] = serverInfo.value("websiteUrl").toString();
     const auto icons = serverInfo.value("icons").toArray();
-    item->setData(icons.isEmpty() ? QUrl{} : QUrl(icons.first().toObject().value("src").toString()), Qt::DecorationRole);
-    item->setData(result.value("instructions").toString(), McpModel::InstructionsRole);
+    details["icon"] = icons.isEmpty() ? QUrl{} : QUrl(icons.first().toObject().value("src").toString());
+    details["instructions"] = result.value("instructions").toString();
     QStringList supportedVersions{};
     for (const auto &value: result.value("supportedVersions").toArray()) supportedVersions.append(value.toString());
     if (supportedVersions.isEmpty() && result.contains("protocolVersion")) supportedVersions.append(result.value("protocolVersion").toString());
-    item->setData(supportedVersions, McpModel::SupportedVersionsRole);
-    item->setData(result.value("capabilities").toObject().toVariantMap(), McpModel::CapabilitiesRole);
-    item->setData(result.value("cacheScope").toString(), McpModel::CacheScopeRole);
-    item->setData(result.value("ttlMs").toInteger(), McpModel::TtlMsRole);
+    details["supportedVersions"] = supportedVersions;
+    details["capabilities"] = result.value("capabilities").toObject().toVariantMap();
+    details["cacheScope"] = result.value("cacheScope").toString();
+    details["ttlMs"] = result.value("ttlMs").toInteger();
+    emit serversChanged();
     toolsRemove(serverUrl);
     toolsRegister();
     toolsGet(serverUrl, {});
@@ -185,10 +178,10 @@ void McpModule::toolsGet(const QUrl &serverUrl, const QString &cursor) {
     QJsonObject params{};
     if (!cursor.isEmpty()) params["cursor"] = cursor;
     request(serverUrl, "tools/list", params).then(this, [this, serverUrl](const QJsonObject &response) {
-        if (response.contains("error") || !m_servers.contains(serverUrl) || !m_servers.value(serverUrl).item->data(McpModel::EnabledRole).toBool()) return;
+        if (response.contains("error") || !m_servers.contains(serverUrl) || !m_servers.value(serverUrl).details.value("enabled").toBool()) return;
 
         const auto result = response.value("result").toObject();
-        auto prefix = m_servers.value(serverUrl).item->text().toLower();
+        auto prefix = m_servers.value(serverUrl).details.value("name").toString().toLower();
         if (prefix.isEmpty()) prefix = serverUrl.host().toLower();
         for (qsizetype index = 0; index < prefix.size(); ++index) {
             if (!prefix.at(index).isLetterOrNumber() && prefix.at(index) != '_' && prefix.at(index) != '-') prefix[index] = '_';
@@ -208,11 +201,11 @@ void McpModule::toolsGet(const QUrl &serverUrl, const QString &cursor) {
                 }
             };
             m_tools.insert(exposedName, Tool{
-                serverUrl,
-                name,
-                definition,
-                tool.value("annotations").toObject().value("readOnlyHint").toBool()
-            });
+                               serverUrl,
+                               name,
+                               definition,
+                               tool.value("annotations").toObject().value("readOnlyHint").toBool()
+                           });
         }
 
         const auto cursor = result.value("nextCursor").toString();
@@ -336,19 +329,4 @@ void McpModule::responseRead(Response &response, const int id, const bool finish
         const auto object = QJsonDocument::fromJson(data).object();
         if (object.value("id").toInt(-1) == id) response.object = object;
     }
-}
-
-QHash<int, QByteArray> McpModel::roleNames() const {
-    auto roles = QStandardItemModel::roleNames();
-    roles[UrlRole] = "url";
-    roles[EnabledRole] = "enabled";
-    roles[VersionRole] = "version";
-    roles[DescriptionRole] = "description";
-    roles[WebsiteUrlRole] = "websiteUrl";
-    roles[InstructionsRole] = "instructions";
-    roles[SupportedVersionsRole] = "supportedVersions";
-    roles[CapabilitiesRole] = "capabilities";
-    roles[CacheScopeRole] = "cacheScope";
-    roles[TtlMsRole] = "ttlMs";
-    return roles;
 }

@@ -4,12 +4,11 @@
 #include <QFuture>
 #include <QHash>
 #include <QJsonObject>
+#include <QMap>
 #include <QObject>
-#include <QStandardItemModel>
+#include <QVariantHash>
 #include <QUrl>
 
-class QStandardItem;
-class McpModel;
 struct ToolResult;
 
 class McpModule final : public QObject {
@@ -34,9 +33,11 @@ public:
 
     [[nodiscard]] bool toolReadOnly(const QString &name) const;
 
-    [[nodiscard]] McpModel *mcpModelGet() const;
+    [[nodiscard]] QVariantList serversGet() const;
 
 signals:
+    void serversChanged();
+
     void registerTools(const QJsonArray &tools);
 
 private:
@@ -50,7 +51,7 @@ private:
     };
 
     struct Server {
-        QStandardItem *item{};
+        QVariantHash details;
         QString protocolVersion{StatelessVersion};
         QByteArray sessionId{};
     };
@@ -82,32 +83,9 @@ private:
 
     static void responseRead(Response &response, int id, bool finished);
 
-    QHash<QUrl, Server> m_servers{};
+    QMap<QUrl, Server> m_servers{};
     QHash<QString, Tool> m_tools{};
-    McpModel *m_mcpModel{};
     int m_id = 0;
-};
-
-class McpModel final : public QStandardItemModel {
-    Q_OBJECT
-
-public:
-    using QStandardItemModel::QStandardItemModel;
-
-    enum Role {
-        UrlRole = Qt::UserRole + 1,
-        EnabledRole,
-        VersionRole,
-        DescriptionRole,
-        WebsiteUrlRole,
-        InstructionsRole,
-        SupportedVersionsRole,
-        CapabilitiesRole,
-        CacheScopeRole,
-        TtlMsRole
-    };
-
-    [[nodiscard]] QHash<int, QByteArray> roleNames() const override;
 };
 
 #endif //UNICOMM_MCPMODULE_H
