@@ -32,6 +32,10 @@ find_package(Qt6 REQUIRED COMPONENTS
 )
 
 find_package(OpenSSL 3 REQUIRED COMPONENTS Crypto)
+# The UCRT64 Tesseract target references OpenMP and CURL.
+find_package(OpenMP REQUIRED COMPONENTS CXX)
+find_package(CURL CONFIG REQUIRED)
+find_package(Tesseract CONFIG REQUIRED)
 
 if (CMAKE_BUILD_TYPE STREQUAL "Release")
     set(GUI_TYPE WIN32)
@@ -134,11 +138,6 @@ set(KDDW_INCLUDE "${KDDW_DIR}/include")
 file(GLOB KDDW_LIB "${KDDW_DIR}/lib/*.a")
 set(KDDW_BIN "${KDDW_DIR}/bin")
 
-set(LEPTONICA_DIR "${CMAKE_SOURCE_DIR}/3rd/leptonica")
-set(LEPTONICA_INCLUDE "${LEPTONICA_DIR}/include")
-file(GLOB LEPTONICA_LIB "${LEPTONICA_DIR}/lib/*.a")
-set(LEPTONICA_BIN "${LEPTONICA_DIR}/bin")
-
 set(LEXILLA_DIR "${CMAKE_SOURCE_DIR}/3rd/lexilla")
 set(LEXILLA_INCLUDE "${LEXILLA_DIR}/include")
 file(GLOB LEXILLA_LIB "${LEXILLA_DIR}/lib/*.a")
@@ -186,11 +185,8 @@ set(SIMPLEBLE_BIN "${SIMPLEBLE_DIR}/bin")
 set(SOL2_DIR "${CMAKE_SOURCE_DIR}/3rd/sol2")
 set(SOL2_INCLUDE "${SOL2_DIR}/include")
 
-set(TESSERACT_DIR "${CMAKE_SOURCE_DIR}/3rd/tesseract")
-set(TESSERACT_INCLUDE "${TESSERACT_DIR}/include")
-file(GLOB TESSERACT_LIB "${TESSERACT_DIR}/lib/*.a")
-set(TESSERACT_BIN "${TESSERACT_DIR}/bin")
-set(TESSERACT_LANG "${TESSERACT_DIR}/lang")
+set(Tesseract_Lang "${CMAKE_SOURCE_DIR}/3rd/tesseract/lang")
+set(OCR_DLLS "$<TARGET_FILE:Tesseract::libtesseract>" "$<TARGET_FILE:leptonica>")
 
 set(VTERM_DIR "${CMAKE_SOURCE_DIR}/3rd/vterm-unicomm")
 add_subdirectory("${VTERM_DIR}" "${CMAKE_BINARY_DIR}/3rd/vterm-unicomm")
@@ -228,7 +224,6 @@ target_include_directories(UniComm PRIVATE
         ${DRMINGW_INCLUDE}
         ${ICU_INCLUDE}
         ${KDDW_INCLUDE}
-        ${LEPTONICA_INCLUDE}
         ${LEXILLA_INCLUDE}
         ${LUA_INCLUDE}
         ${NUSPELL_INCLUDE}
@@ -237,7 +232,7 @@ target_include_directories(UniComm PRIVATE
         ${SCINTILLA_INCLUDE}
         ${SIMPLEBLE_INCLUDE}
         ${SOL2_INCLUDE}
-        ${TESSERACT_INCLUDE}
+        ${Tesseract_INCLUDE_DIRS}
         ${WEBVIEW2_INCLUDE}
         ${WHISPER_INCLUDE}
 )
@@ -268,14 +263,13 @@ target_link_libraries(UniComm PRIVATE
         ${DRMINGW_LIB}
         ${ICU_LIB}
         ${KDDW_LIB}
-        ${LEPTONICA_LIB}
         ${LEXILLA_LIB}
         ${LUA_LIB}
         ${NUSPELL_LIB}
         ${QTKEYCHAIN_LIB}
         ${SCINTILLA_LIB}
         ${SIMPLEBLE_LIB}
-        ${TESSERACT_LIB}
+        Tesseract::libtesseract
         ${WHISPER_LIB}
         UniComm_Vterm
         ${WEBVIEW2_LIB}
@@ -334,9 +328,10 @@ install(DIRECTORY "${NUSPELL_DICT}/"
 install(DIRECTORY "${RIPGREP_DIR}/"
         DESTINATION "ripgrep"
 )
-install(DIRECTORY "${TESSERACT_LANG}/"
+install(DIRECTORY "${Tesseract_Lang}/"
         DESTINATION "."
 )
+install(FILES ${OCR_DLLS} DESTINATION ".")
 install(DIRECTORY "${WHISPER_MODEL}/"
         DESTINATION "whisper/model"
 )
@@ -348,7 +343,6 @@ set(UNICOMM_RUNTIME_BIN_DIRS
         "${DRMINGW_BIN}"
         "${ICU_BIN}"
         "${KDDW_BIN}"
-        "${LEPTONICA_BIN}"
         "${LEXILLA_BIN}"
         "${LUA_BIN}"
         "${NUSPELL_BIN}"
@@ -356,7 +350,6 @@ set(UNICOMM_RUNTIME_BIN_DIRS
         "${QTKEYCHAIN_BIN}"
         "${SCINTILLA_BIN}"
         "${SIMPLEBLE_BIN}"
-        "${TESSERACT_BIN}"
         "${WHISPER_BIN}"
         "${WEBVIEW2_BIN}"
 )
@@ -419,12 +412,15 @@ else ()
             "${RIPGREP_DIR}"
             "${CMAKE_BINARY_DIR}/ripgrep"
             COMMENT "RIPGREP DIR COPIED")
-    #tesseract-5.5.2-1
+    #tesseract and leptonica
     add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
+            COMMAND ${CMAKE_COMMAND} -E copy_if_different
+            ${OCR_DLLS}
+            "$<TARGET_FILE_DIR:UniComm>"
             COMMAND ${CMAKE_COMMAND} -E copy_directory
-            "${TESSERACT_LANG}"
+            "${Tesseract_Lang}"
             "${CMAKE_BINARY_DIR}"
-            COMMENT "TESSERACT LANG COPIED")
+            COMMENT "OCR DLLS AND TESSERACT LANG COPIED")
     #whisper.cpp-1.9.1
     add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
             COMMAND ${CMAKE_COMMAND} -E copy_directory
@@ -473,12 +469,6 @@ else ()
             "${KDDW_BIN}"
             "${CMAKE_BINARY_DIR}"
             COMMENT "KDDW BIN COPIED")
-    #leptonica-1.87.0-1
-    add_custom_command(TARGET UniComm POST_BUILD
-            COMMAND ${CMAKE_COMMAND} -E copy_directory
-            "${LEPTONICA_BIN}"
-            "${CMAKE_BINARY_DIR}"
-            COMMENT "LEPTONICA BIN COPIED")
     #lexilla-5.5.0
     add_custom_command(TARGET UniComm POST_BUILD
             COMMAND ${CMAKE_COMMAND} -E copy_directory
@@ -521,12 +511,6 @@ else ()
             "${SIMPLEBLE_BIN}"
             "${CMAKE_BINARY_DIR}"
             COMMENT "SIMPLEBLE BIN COPIED")
-    #tesseract-5.5.2-1
-    add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
-            COMMAND ${CMAKE_COMMAND} -E copy_directory
-            "${TESSERACT_BIN}"
-            "${CMAKE_BINARY_DIR}"
-            COMMENT "TESSERACT BIN COPIED")
     #whisper.cpp-1.9.1
     add_custom_command(TARGET UniComm POST_BUILD
             COMMAND ${CMAKE_COMMAND} -E copy_directory
