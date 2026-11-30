@@ -64,7 +64,7 @@ struct GitLogResult : GitResult {
     struct Entry {
         QString hash;
         QStringList parents;
-        QString relativeDate;
+        QString date;
         QString author;
         QString subject;
         bool head{};

@@ -412,7 +412,7 @@ QFuture<GitLogResult> GitService::logGet(const QString &ref) {
                         const bool head = refs.removeAll("HEAD") > 0;
                         log.commits.append({
                             .hash = QString::fromLatin1(fields[i]), .parents = QString::fromLatin1(fields[i + 1]).split(' ', Qt::SkipEmptyParts),
-                            .relativeDate = QString::fromUtf8(fields[i + 2]), .author = QString::fromUtf8(fields[i + 3]), .subject = QString::fromUtf8(fields[i + 4]),
+                            .date = QString::fromUtf8(fields[i + 2]), .author = QString::fromUtf8(fields[i + 3]), .subject = QString::fromUtf8(fields[i + 4]),
                             .head = head, .refs = std::move(refs)
                         });
                     }
