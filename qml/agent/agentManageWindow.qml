@@ -5,6 +5,7 @@ import QtQuick.Dialogs
 import QtQuick.Layouts
 
 import UniComm
+import "../util"
 
 Item {
     id: root
@@ -330,11 +331,11 @@ Item {
                                     spacing: 8
                                     Layout.fillWidth: true
 
-                                    TextField {
+                                    LineEdit {
                                         id: apikeyTextField
                                         text: providerCard.providerApikey
                                         placeholderText: qsTr("Enter API key")
-                                        echoMode: TextInput.Password
+                                        revealable: true
                                         Layout.fillWidth: true
 
                                         onAccepted: root.agentModule.apikeySet(providerCard.providerId, text)

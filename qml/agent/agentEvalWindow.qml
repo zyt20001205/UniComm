@@ -403,9 +403,9 @@ Item {
                             required property var model
                             implicitHeight: 24
                             implicitWidth: turnHistory.width * (column === 0 ? 0.4 : 0.2)
-                            padding: 0
                             leftPadding: column === 0 ? 11 + depth * 24 : 6
                             rightPadding: column === 3 ? 6 + traceBar.width : 0
+                            topPadding: 0; bottomPadding: 0
                             focusPolicy: Qt.NoFocus
                             hoverEnabled: true
                             onHoveredChanged: {
