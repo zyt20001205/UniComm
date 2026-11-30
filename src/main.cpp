@@ -37,7 +37,8 @@ int main(int argc, char *argv[]) {
     KDDockWidgets::Config::self().setSeparatorThickness(5);
     // config init
     if (ConfigManager::mainConfigLoad()) return 1;
-    g_globalManager = new GlobalManager(&app);
+    GlobalManager globalManager;
+    g_globalManager = &globalManager;
     KDDockWidgets::Config::self().setViewFactory(new CustomWidgetFactory());
     KDDockWidgets::Config::self().setDockWidgetFactoryFunc(dockWidgetFactory);
     new MainWindow();

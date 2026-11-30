@@ -31,6 +31,7 @@ find_package(Qt6 REQUIRED COMPONENTS
         Widgets
 )
 
+find_package(ICU REQUIRED COMPONENTS i18n uc)
 find_package(OpenSSL 3 REQUIRED COMPONENTS Crypto)
 # The UCRT64 Tesseract target references OpenMP and CURL.
 find_package(OpenMP REQUIRED COMPONENTS CXX)
@@ -128,10 +129,14 @@ set(DRMINGW_BIN "${DRMINGW_DIR}/bin")
 
 set(HIGHLIGHT_DIR "${CMAKE_SOURCE_DIR}/3rd/highlight")
 
-set(ICU_DIR "${CMAKE_SOURCE_DIR}/3rd/icu")
-set(ICU_INCLUDE "${ICU_DIR}/include")
-file(GLOB ICU_LIB "${ICU_DIR}/lib/*.a")
-set(ICU_BIN "${ICU_DIR}/bin")
+# FindICU exposes MinGW import libraries; the runtime DLLs are in bin.
+cmake_path(GET ICU_INCLUDE_DIR PARENT_PATH ICU_PREFIX)
+string(REGEX MATCH "^[0-9]+" ICU_MAJOR "${ICU_VERSION}")
+set(ICU_DLLS
+        "${ICU_PREFIX}/bin/libicudt${ICU_MAJOR}.dll"
+        "${ICU_PREFIX}/bin/libicuin${ICU_MAJOR}.dll"
+        "${ICU_PREFIX}/bin/libicuuc${ICU_MAJOR}.dll"
+)
 
 set(KDDW_DIR "${CMAKE_SOURCE_DIR}/3rd/kddw")
 set(KDDW_INCLUDE "${KDDW_DIR}/include")
@@ -222,7 +227,6 @@ target_include_directories(UniComm PRIVATE
         ${UNICOMM_INCLUDE}/types
         ${CMARK_INCLUDE}
         ${DRMINGW_INCLUDE}
-        ${ICU_INCLUDE}
         ${KDDW_INCLUDE}
         ${LEXILLA_INCLUDE}
         ${LUA_INCLUDE}
@@ -261,7 +265,7 @@ target_link_libraries(UniComm PRIVATE
         OpenSSL::Crypto
         ${CMARK_LIB}
         ${DRMINGW_LIB}
-        ${ICU_LIB}
+        ICU::uc
         ${KDDW_LIB}
         ${LEXILLA_LIB}
         ${LUA_LIB}
@@ -331,7 +335,7 @@ install(DIRECTORY "${RIPGREP_DIR}/"
 install(DIRECTORY "${Tesseract_Lang}/"
         DESTINATION "."
 )
-install(FILES ${OCR_DLLS} DESTINATION ".")
+install(FILES ${ICU_DLLS} ${OCR_DLLS} DESTINATION ".")
 install(DIRECTORY "${WHISPER_MODEL}/"
         DESTINATION "whisper/model"
 )
@@ -341,7 +345,6 @@ set(UNICOMM_RUNTIME_BIN_DIRS
         "${MISC_BIN}"
         "${CMARK_BIN}"
         "${DRMINGW_BIN}"
-        "${ICU_BIN}"
         "${KDDW_BIN}"
         "${LEXILLA_BIN}"
         "${LUA_BIN}"
@@ -457,12 +460,12 @@ else ()
             "${DRMINGW_BIN}"
             "${CMAKE_BINARY_DIR}"
             COMMENT "DRMINGW BIN COPIED")
-    #icu-78.3-2
+    #icu
     add_custom_command(TARGET UniComm POST_BUILD
-            COMMAND ${CMAKE_COMMAND} -E copy_directory
-            "${ICU_BIN}"
-            "${CMAKE_BINARY_DIR}"
-            COMMENT "ICU BIN COPIED")
+            COMMAND ${CMAKE_COMMAND} -E copy_if_different
+            ${ICU_DLLS}
+            "$<TARGET_FILE_DIR:UniComm>"
+            COMMENT "ICU DLLS COPIED")
     #kddw-2.4.0
     add_custom_command(TARGET UniComm POST_BUILD
             COMMAND ${CMAKE_COMMAND} -E copy_directory
