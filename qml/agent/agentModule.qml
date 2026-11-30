@@ -12,20 +12,18 @@ import UniComm
 Item {
     id: root
     required property AgentModule agentModule
-    required property var conversationListModel
     required property var conversationModel
-    required property var providerModel
     anchors.fill: parent
 
     function requestSubmit(): void {
         const text = textArea.text.trim()
-        if (root.agentModule.state === 0 && text === "/goal") {
+        if (root.agentModule.state === AgentState.Ready && text === "/goal") {
             goalCard.opened = true
             textArea.clear()
             return
         }
         if (text.length > 0) {
-            root.agentModule.state === 0 ? root.agentModule.pre() : root.agentModule.steer()
+            root.agentModule.state === AgentState.Ready ? root.agentModule.pre(textArea.text) : root.agentModule.steer(textArea.text)
         } else {
             root.agentModule.abort()
         }
@@ -222,9 +220,10 @@ Item {
 
             ComboBox {
                 id: conversationComboBox
-                enabled: root.agentModule.state === 0 && root.agentModule.goalState === 0
-                model: root.conversationListModel
-                textRole: "display"
+                enabled: root.agentModule.state === AgentState.Ready && root.agentModule.goalState === 0
+                model: root.agentModule.conversations
+                currentValue: root.agentModule.conversationId
+                textRole: "title"
                 valueRole: "id"
                 Layout.fillWidth: true; Layout.preferredHeight: 30
 
@@ -233,7 +232,7 @@ Item {
 
             Button {
                 leftPadding: 0; rightPadding: 0; topPadding: 0; bottomPadding: 0
-                enabled: root.agentModule.state === 0 && root.agentModule.goalState === 0
+                enabled: root.agentModule.state === AgentState.Ready && root.agentModule.goalState === 0
                 flat: true
                 icon.source: "qrc:/icon/rename.svg"
                 icon.width: 16; icon.height: 16
@@ -244,7 +243,7 @@ Item {
 
             Button {
                 leftPadding: 0; rightPadding: 0; topPadding: 0; bottomPadding: 0
-                enabled: root.agentModule.state === 0 && root.agentModule.goalState === 0
+                enabled: root.agentModule.state === AgentState.Ready && root.agentModule.goalState === 0
                 flat: true
                 icon.source: "qrc:/icon/add.svg"
                 icon.width: 16; icon.height: 16
@@ -256,7 +255,7 @@ Item {
             Button {
                 leftPadding: 0; rightPadding: 0; topPadding: 0; bottomPadding: 0
                 checkable: true
-                enabled: conversationComboBox.currentIndex >= 0 && root.agentModule.state === 0 && root.agentModule.goalState === 0
+                enabled: conversationComboBox.currentIndex >= 0 && root.agentModule.state === AgentState.Ready && root.agentModule.goalState === 0
                 flat: true
                 icon.source: checked ? "qrc:/icon/checkmark.svg" : "qrc:/icon/delete.svg"
                 icon.width: 16; icon.height: 16
@@ -563,7 +562,7 @@ Item {
                         icon.source: "qrc:/icon/play.svg"
                         icon.width: 16; icon.height: 16
                         enabled: goalCard.goalState === goalCard.idleState
-                            && root.agentModule.state === 0
+                            && root.agentModule.state === AgentState.Ready
                             && goalTextField.text.trim().length > 0
                             && (goalHoursSpinBox.value > 0 || goalMinutesSpinBox.value > 0)
                         Layout.preferredWidth: 28; Layout.preferredHeight: 28
@@ -1154,7 +1153,7 @@ Item {
                     Button {
                         id: changeUndoButton
                         checkable: true
-                        enabled: root.agentModule.state === 0 && changeCard.committed && changeCard.applied && changeCard.error.length === 0
+                        enabled: root.agentModule.state === AgentState.Ready && changeCard.committed && changeCard.applied && changeCard.error.length === 0
                         leftPadding: 4; rightPadding: 4; topPadding: 0; bottomPadding: 0
                         flat: true
                         text: {
@@ -1517,7 +1516,7 @@ Item {
                     id: textArea
                     padding: 10
                     topPadding: 12
-                    placeholderText: root.agentModule.state === 0 ? qsTr("Ask a question or describe a task") : qsTr("Steer the current task")
+                    placeholderText: root.agentModule.state === AgentState.Ready ? qsTr("Ask a question or describe a task") : qsTr("Steer the current task")
                     textFormat: TextEdit.PlainText
                     verticalAlignment: TextEdit.AlignTop
                     wrapMode: TextEdit.Wrap
@@ -1550,17 +1549,17 @@ Item {
 
                 Button {
                     id: strategyButton
-                    property int strategy: 0
+                    readonly property int strategy: root.agentModule.strategy
                     leftPadding: 0; rightPadding: 0; topPadding: 0; bottomPadding: 0
                     checkable: true
                     checked: strategy === 1
-                    enabled: root.agentModule.state === 0 && root.agentModule.goalState === 0
+                    enabled: root.agentModule.state === AgentState.Ready && root.agentModule.goalState === 0
                     flat: true
                     icon.source: checked ? "qrc:/icon/team.svg" : "qrc:/icon/solo.svg"
                     icon.width: 16; icon.height: 16
                     Layout.preferredWidth: 28; Layout.preferredHeight: 28
 
-                    onClicked: root.agentModule.conversationStrategySet(checked ? 1 : 0)
+                    onClicked: root.agentModule.strategy = checked ? 1 : 0
 
                     HoverHandler {
                         onHoveredChanged: {
@@ -1577,21 +1576,21 @@ Item {
 
                 Button {
                     id: modeButton
-                    property int mode: 0
+                    readonly property int mode: root.agentModule.mode
                     leftPadding: 4; rightPadding: 4; topPadding: 0; bottomPadding: 0
-                    enabled: root.agentModule.state === 0 && root.agentModule.goalState === 0 && mode >= 0
+                    enabled: root.agentModule.state === AgentState.Ready && root.agentModule.goalState === 0 && mode >= AgentMode.Chat
                     flat: true
-                    text: mode === 0 ? qsTr("Chat") :
-                            mode === 1 ? qsTr("Read") :
-                                mode === 2 ? qsTr("Write") :
-                                    mode === 3 ? qsTr("Full access") : ""
-                    icon.source: mode === 0 ? "qrc:/icon/chat.svg" :
-                            mode === 1 ? "qrc:/icon/eye.svg" :
-                                mode === 2 ? "qrc:/icon/edit.svg" :
-                                    mode === 3 ? "qrc:/icon/lockOpen.svg" : ""
-                    icon.color: !enabled ? global.theme.general.foreDisabled : mode === 3 ? global.theme.general.warningFore3 : global.theme.general.fore
+                    text: mode === AgentMode.Chat ? qsTr("Chat") :
+                            mode === AgentMode.Read ? qsTr("Read") :
+                                mode === AgentMode.Write ? qsTr("Write") :
+                                    mode === AgentMode.FullAccess ? qsTr("Full access") : ""
+                    icon.source: mode === AgentMode.Chat ? "qrc:/icon/chat.svg" :
+                            mode === AgentMode.Read ? "qrc:/icon/eye.svg" :
+                                mode === AgentMode.Write ? "qrc:/icon/edit.svg" :
+                                    mode === AgentMode.FullAccess ? "qrc:/icon/lockOpen.svg" : ""
+                    icon.color: !enabled ? global.theme.general.foreDisabled : mode === AgentMode.FullAccess ? global.theme.general.warningFore3 : global.theme.general.fore
                     icon.width: 16; icon.height: 16
-                    palette.buttonText: !enabled ? global.theme.general.foreDisabled : mode === 3 ? global.theme.general.warningFore3 : global.theme.general.fore
+                    palette.buttonText: !enabled ? global.theme.general.foreDisabled : mode === AgentMode.FullAccess ? global.theme.general.warningFore3 : global.theme.general.fore
                     implicitWidth: contentItem.implicitWidth + leftPadding + rightPadding
                     Layout.preferredHeight: 28
 
@@ -1609,9 +1608,9 @@ Item {
                 Button {
                     id: modelButton
                     leftPadding: 4; rightPadding: 4; topPadding: 0; bottomPadding: 0
-                    enabled: root.agentModule.state === 0 && root.agentModule.goalState === 0
+                    enabled: root.agentModule.state === AgentState.Ready && root.agentModule.goalState === 0
                     flat: true
-                    text: qsTr("Select model")
+                    text: root.agentModule.modelName || qsTr("Select model")
                     implicitWidth: contentItem.implicitWidth + leftPadding + rightPadding
                     Layout.preferredHeight: 28
 
@@ -1625,7 +1624,7 @@ Item {
                 Flipable {
                     id: usageLayout
                     property double currentUsage: 0
-                    property double contextWindow: 0
+                    readonly property double contextWindow: root.agentModule.contextWindow
                     property bool compactPending: false
                     visible: contextWindow > 0
                     Layout.leftMargin: 4; Layout.rightMargin: 4
@@ -1707,7 +1706,7 @@ Item {
                     }
 
                     TapHandler {
-                        enabled: root.agentModule.state === 0 && usageLayout.currentUsage > 0
+                        enabled: root.agentModule.state === AgentState.Ready && usageLayout.currentUsage > 0
 
                         onTapped: {
                             if (!usageLayout.compactPending) {
@@ -1745,7 +1744,7 @@ Item {
 
                 Button {
                     leftPadding: 0; rightPadding: 0; topPadding: 0; bottomPadding: 0
-                    enabled: root.agentModule.state === 0 && root.agentModule.goalState === 0 && turnListView.count > 0
+                    enabled: root.agentModule.state === AgentState.Ready && root.agentModule.goalState === 0 && turnListView.count > 0
                     flat: true
                     icon.source: "qrc:/icon/undo.svg"
                     icon.width: 16; icon.height: 16
@@ -1768,8 +1767,8 @@ Item {
                 Button {
                     id: sendButton
                     leftPadding: 0; rightPadding: 0; topPadding: 0; bottomPadding: 0
-                    enabled: root.agentModule.state !== 0 || textArea.text.trim().length > 0
-                    icon.source: root.agentModule.state === 0 || textArea.text.trim().length > 0 ? "qrc:/icon/send.svg" : "qrc:/icon/stop.svg"
+                    enabled: root.agentModule.state !== AgentState.Ready || textArea.text.trim().length > 0
+                    icon.source: root.agentModule.state === AgentState.Ready || textArea.text.trim().length > 0 ? "qrc:/icon/send.svg" : "qrc:/icon/stop.svg"
                     icon.width: 16; icon.height: 16
                     Layout.preferredWidth: 28; Layout.preferredHeight: 28
 
@@ -1793,7 +1792,7 @@ Item {
             IconImage {
                 anchors.centerIn: parent
                 width: 16; height: 16
-                visible: root.agentModule.state === 0
+                visible: root.agentModule.state === AgentState.Ready
                 color: global.theme.general.fore
                 source: "qrc:/icon/arrowDown.svg"
                 sourceSize.width: 16; sourceSize.height: 16
@@ -1803,7 +1802,7 @@ Item {
                 id: dotsIndicator
                 anchors.centerIn: parent
                 width: 16; height: 16
-                visible: root.agentModule.state !== 0
+                visible: root.agentModule.state !== AgentState.Ready
 
                 Repeater {
                     model: 3
@@ -2783,19 +2782,9 @@ Item {
         usageLayout.currentUsage = totalTokens || 0
     }
 
-    function modelUpdate(contextWindow: double): void {
-        usageLayout.contextWindow = contextWindow || 0
-    }
-
-    Component.onCompleted: {
-        const objects = {
-            "conversationComboBox": conversationComboBox,
-            "textArea": textArea,
-            "strategyButton": strategyButton,
-            "modeButton": modeButton,
-            "modelButton": modelButton
-        };
-        root.agentModule.propertyGet(objects)
+    Connections {
+        target: root.agentModule
+        function onSetInputText(text) { textArea.text = text }
     }
 
     Dialog {
@@ -2837,21 +2826,25 @@ Item {
         implicitWidth: 400
         readonly property var modes: [
             {
+                "value": AgentMode.Chat,
                 "title": qsTr("Chat"),
                 "description": qsTr("Answer questions without tool access."),
                 "icon": "qrc:/icon/chat.svg"
             },
             {
+                "value": AgentMode.Read,
                 "title": qsTr("Read"),
                 "description": qsTr("Inspect the workspace without making changes."),
                 "icon": "qrc:/icon/eye.svg"
             },
             {
+                "value": AgentMode.Write,
                 "title": qsTr("Write"),
                 "description": qsTr("Inspect and modify workspace data."),
                 "icon": "qrc:/icon/edit.svg"
             },
             {
+                "value": AgentMode.FullAccess,
                 "title": qsTr("Full access"),
                 "description": qsTr("Run programs and use every available tool."),
                 "icon": "qrc:/icon/lockOpen.svg"
@@ -2869,7 +2862,6 @@ Item {
 
             delegate: MenuItem {
                 id: modeItem
-                required property int index
                 required property var modelData
                 leftPadding: 10
                 topPadding: 0; bottomPadding: 0
@@ -2880,7 +2872,7 @@ Item {
                     spacing: 10
 
                     IconImage {
-                        color: modeItem.index === 3 ? global.theme.general.warningFore3 : global.theme.general.fore
+                        color: modeItem.modelData.value === AgentMode.FullAccess ? global.theme.general.warningFore3 : global.theme.general.fore
                         source: modeItem.modelData.icon
                         sourceSize.width: 18; sourceSize.height: 18
                         Layout.preferredWidth: 20; Layout.preferredHeight: 20
@@ -2892,7 +2884,7 @@ Item {
 
                         Label {
                             text: modeItem.modelData.title
-                            color: modeItem.index === 3 ? global.theme.general.warningFore3 : global.theme.general.fore
+                            color: modeItem.modelData.value === AgentMode.FullAccess ? global.theme.general.warningFore3 : global.theme.general.fore
                             font.bold: true
                             elide: Text.ElideRight
                             Layout.fillWidth: true
@@ -2900,22 +2892,22 @@ Item {
 
                         Label {
                             text: modeItem.modelData.description
-                            color: modeItem.index === 3 ? global.theme.general.warningFore3 : global.theme.general.stroke
+                            color: modeItem.modelData.value === AgentMode.FullAccess ? global.theme.general.warningFore3 : global.theme.general.stroke
                             elide: Text.ElideRight
                             Layout.fillWidth: true
                         }
                     }
 
                     IconImage {
-                        visible: modeButton.mode === modeItem.index
-                        color: modeItem.index === 3 ? global.theme.general.warningFore3 : global.theme.general.fore
+                        visible: modeButton.mode === modeItem.modelData.value
+                        color: modeItem.modelData.value === AgentMode.FullAccess ? global.theme.general.warningFore3 : global.theme.general.fore
                         source: "qrc:/icon/checkmark.svg"
                         sourceSize.width: 16; sourceSize.height: 16
                         Layout.preferredWidth: 16; Layout.preferredHeight: 16
                     }
                 }
 
-                onTriggered: root.agentModule.conversationModeSet(index)
+                onTriggered: root.agentModule.mode = modelData.value
             }
 
             onObjectAdded: (index, object) => modeMenu.addItem(object)
@@ -2935,19 +2927,18 @@ Item {
         onClosed: mainOverlay.widgetCount -= 1
 
         Instantiator {
-            model: root.providerModel
+            model: root.agentModule.providers
             delegate: Menu {
                 id: providerMenu
-                property string providerId: model.id
-                property string providerName: model.display
-                property var providerModels: model.models
-                title: providerName
+                required property var modelData
+                title: modelData.name
 
                 Instantiator {
-                    model: providerMenu.providerModels
+                    model: providerMenu.modelData.models
                     delegate: MenuItem {
-                        text: model.display
-                        onTriggered: root.agentModule.conversationModelSet(providerMenu.providerId, model.id)
+                        required property var modelData
+                        text: modelData.name
+                        onTriggered: root.agentModule.conversationModelSet(providerMenu.modelData.id, modelData.id)
                     }
 
                     onObjectAdded: (index, object) => providerMenu.addItem(object)

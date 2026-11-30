@@ -3,18 +3,20 @@
 
 #include <kddockwidgets/qtwidgets/views/DockWidget.h>
 #include <QHash>
-#include <QStandardItemModel>
+#include <QVariantList>
 #include <QUrl>
 #include <QtQmlIntegration/qqmlintegration.h>
 
 #include "agent/runtime/runtimeModule.h"
 
+Q_MOC_INCLUDE("agent/module/evalModule.h")
+
 class QQuickView;
 class QQuickWidget;
 
-class ConversationListModel;
 class ContextModule;
 class EvalModule;
+class EvalModel;
 class HookModule;
 class McpModule;
 class ProviderModule;
@@ -29,13 +31,20 @@ class AgentModule : public KDDockWidgets::QtWidgets::DockWidget {
     Q_OBJECT
     QML_ELEMENT
     QML_UNCREATABLE("AgentModule is created by C++.")
-    Q_PROPERTY(int state READ stateGet NOTIFY changeState)
+    Q_PROPERTY(AgentState::Value state READ stateGet NOTIFY changeState)
     Q_PROPERTY(int goalState READ goalStateGet NOTIFY changeGoal)
+    Q_PROPERTY(EvalModel* eval READ evalGet CONSTANT)
+    Q_PROPERTY(QVariantList hooks READ hooksGet NOTIFY hooksChanged)
+    Q_PROPERTY(QVariantList servers READ serversGet NOTIFY serversChanged)
+    Q_PROPERTY(QVariantList providers READ providersGet NOTIFY providersChanged)
+    Q_PROPERTY(QVariantList conversations READ conversationsGet NOTIFY conversationsChanged)
+    Q_PROPERTY(QString conversationId READ conversationIdGet NOTIFY conversationChanged)
+    Q_PROPERTY(int strategy MEMBER m_strategy WRITE strategySet NOTIFY conversationChanged)
+    Q_PROPERTY(AgentMode::Value mode MEMBER m_mode WRITE modeSet NOTIFY conversationChanged)
+    Q_PROPERTY(QString modelName READ modelNameGet NOTIFY modelChanged)
+    Q_PROPERTY(qint64 contextWindow READ contextWindowGet NOTIFY modelChanged)
 
 public:
-    using AgentState = RuntimeModule::AgentState;
-    using AgentMode = RuntimeModule::AgentMode;
-
     struct AgentStrategy {
         enum {
             Solo,
@@ -57,7 +66,21 @@ public:
 
     void propertySet();
 
-    Q_INVOKABLE void propertyGet(const QVariantMap &objects);
+    [[nodiscard]] EvalModel *evalGet() const;
+
+    [[nodiscard]] QVariantList hooksGet() const;
+
+    [[nodiscard]] QVariantList serversGet() const;
+
+    [[nodiscard]] QVariantList providersGet() const;
+
+    [[nodiscard]] const QVariantList &conversationsGet() const { return m_conversations; }
+
+    [[nodiscard]] const QString &conversationIdGet() const { return m_conversationId; }
+
+    [[nodiscard]] QString modelNameGet() const { return m_modelName; }
+
+    [[nodiscard]] qint64 contextWindowGet() const { return m_contextWindow; }
 
     void agentConfigSave();
 
@@ -67,7 +90,7 @@ public:
 
     [[nodiscard]] RuntimeServices runtimeServicesGet() const;
 
-    [[nodiscard]] int stateGet() const;
+    [[nodiscard]] AgentState::Value stateGet() const;
 
     [[nodiscard]] int goalStateGet() const;
 
@@ -121,7 +144,7 @@ public:
 
     Q_INVOKABLE void toolCallLimitSet(int limit);
 
-    Q_INVOKABLE void conversationsGet();
+    Q_INVOKABLE void conversationsRefresh();
 
     Q_INVOKABLE void conversationGet(const QString &id);
 
@@ -135,9 +158,9 @@ public:
 
     Q_INVOKABLE void attachmentRemove(const QUrl &documentUrl);
 
-    Q_INVOKABLE void conversationStrategySet(int strategy);
+    void strategySet(int strategy);
 
-    Q_INVOKABLE void conversationModeSet(int mode);
+    void modeSet(AgentMode::Value mode);
 
     Q_INVOKABLE void conversationModelSet(const QString &provider, const QString &model);
 
@@ -155,9 +178,9 @@ public:
 
     Q_INVOKABLE void goalStop();
 
-    Q_INVOKABLE void pre();
+    Q_INVOKABLE void pre(const QString &text);
 
-    Q_INVOKABLE void steer() const;
+    Q_INVOKABLE void steer(const QString &text) const;
 
     Q_INVOKABLE void compact() const;
 
@@ -178,6 +201,20 @@ public:
     [[nodiscard]] RuntimeModule *subagentDispatch(const QString &role, const QString &prompt, const QList<QUrl> &attachments = {});
 
 signals:
+    void hooksChanged();
+
+    void serversChanged();
+
+    void providersChanged();
+
+    void conversationsChanged();
+
+    void conversationChanged();
+
+    void modelChanged();
+
+    void setInputText(const QString &text) const;
+
     void changeState();
 
     void changeGoal();
@@ -195,7 +232,7 @@ private:
 
     void goalContinue();
 
-    void modelUpdate(const QString &provider, const QString &model) const;
+    void modelUpdate(const QString &provider, const QString &model);
 
     void turnCreate(const QString &turnId, qint64 startedAt) const;
 
@@ -206,14 +243,13 @@ private:
     QQuickView *m_evalWindow{};
     QQuickView *m_manageWindow{};
     QObject *m_root{};
-    QObject *m_conversationComboBox{};
-    QObject *m_textArea{};
-    QObject *m_strategyButton{};
-    QObject *m_modeButton{};
-    QObject *m_modelButton{};
 
     QString m_conversationId{};
-    ConversationListModel *m_conversationListModel{};
+    QVariantList m_conversations;
+    int m_strategy{AgentStrategy::Solo};
+    AgentMode::Value m_mode{AgentMode::Chat};
+    QString m_modelName;
+    qint64 m_contextWindow{};
     ContextModule *m_contextModule{};
     McpModule *m_mcpModule{};
     ProviderModule *m_providerModule{};
@@ -232,19 +268,6 @@ private:
     int m_deletions{};
     QHash<QString, RuntimeModule *> m_runtimes{};
     Goal m_goal{};
-};
-
-class ConversationListModel final : public QStandardItemModel {
-    Q_OBJECT
-
-public:
-    using QStandardItemModel::QStandardItemModel;
-
-    enum Role {
-        IdRole = Qt::UserRole + 1
-    };
-
-    [[nodiscard]] QHash<int, QByteArray> roleNames() const override;
 };
 
 #endif //UNICOMM_AGENTMODULE_H

@@ -36,10 +36,9 @@ AgentModule::AgentModule()
     : DockWidget("Agent"),
       m_config(g_workspaceConfig["agentConfig"].toObject()),
       m_widget(new QQuickWidget(g_globalManager->engineGet(), nullptr)),
-      m_evalWindow(new QQuickView()),
-      m_manageWindow(new QQuickView()),
+      m_evalWindow(new QQuickView(g_globalManager->engineGet(), nullptr)),
+      m_manageWindow(new QQuickView(g_globalManager->engineGet(), nullptr)),
       m_conversationId(m_config["id"].toString()),
-      m_conversationListModel(new ConversationListModel(this)),
       m_contextModule(new ContextModule(m_config["context"].toObject(), this)),
       m_mcpModule(new McpModule(m_config["mcp"].toObject(), this)),
       m_providerModule(new ProviderModule(m_config["providers"].toObject(), m_config["default"].toObject(), this)),
@@ -48,6 +47,9 @@ AgentModule::AgentModule()
       m_hookModule(new HookModule(m_config["hooks"].toArray(), this)),
       m_toolsModule(new ToolsModule(m_mcpModule, m_sqlModule, this)),
       m_conversationModel(new Conversation::Model(this)) {
+    connect(m_hookModule, &HookModule::hooksChanged, this, &AgentModule::hooksChanged);
+    connect(m_mcpModule, &McpModule::serversChanged, this, &AgentModule::serversChanged);
+    connect(m_providerModule, &ProviderModule::providersChanged, this, &AgentModule::providersChanged);
     connect(m_mcpModule, &McpModule::registerTools, m_toolsModule, &ToolsModule::toolsRegister);
     auto *general = new RuntimeModule(new GeneralAgent(), runtimeServicesGet(), this); // NOLINT
     m_general = general->idGet();
@@ -58,7 +60,7 @@ AgentModule::AgentModule()
     m_primary = m_general;
     setWidget(m_widget);
 
-    conversationsGet();
+    conversationsRefresh();
     m_evalModule->update(m_conversationId);
 }
 
@@ -72,27 +74,19 @@ AgentModule::~AgentModule() {
 void AgentModule::propertySet() {
     m_evalWindow->setTitle(tr("Agent Evaluation"));
     m_evalWindow->setTransientParent(g_globalManager->mainWindowGet()->windowHandle());
-    m_evalWindow->rootContext()->setContextProperty("evalModel", m_evalModule->modelGet());
-    m_evalWindow->rootContext()->setContextProperty("global", g_globalManager);
+    m_evalWindow->setInitialProperties({{"agentModule", QVariant::fromValue(this)}});
     m_evalWindow->setResizeMode(QQuickView::SizeRootObjectToView);
     m_evalWindow->setSource(QUrl("qrc:/qml/agent/agentEvalWindow.qml"));
 
     m_manageWindow->setTitle(tr("Agent Settings"));
     m_manageWindow->setTransientParent(g_globalManager->mainWindowGet()->windowHandle());
-    m_manageWindow->rootContext()->setContextProperty("agentModule", this);
-    m_manageWindow->rootContext()->setContextProperty("global", g_globalManager);
-    m_manageWindow->rootContext()->setContextProperty("mainToolTip", g_globalManager->engineGet()->rootContext()->contextProperty("mainTooltip"));
-    m_manageWindow->rootContext()->setContextProperty("hookModel", m_hookModule->hookModelGet());
-    m_manageWindow->rootContext()->setContextProperty("mcpModel", m_mcpModule->mcpModelGet());
-    m_manageWindow->rootContext()->setContextProperty("providerModel", m_providerModule->providerModelGet());
+    m_manageWindow->setInitialProperties({{"agentModule", QVariant::fromValue(this)}});
     m_manageWindow->setResizeMode(QQuickView::SizeRootObjectToView);
     m_manageWindow->setSource(QUrl("qrc:/qml/agent/agentManageWindow.qml"));
 
     m_widget->setInitialProperties({
         {"agentModule", QVariant::fromValue(this)},
-        {"conversationListModel", QVariant::fromValue(m_conversationListModel)},
-        {"conversationModel", QVariant::fromValue(m_conversationModel)},
-        {"providerModel", QVariant::fromValue(m_providerModule->providerModelGet())}
+        {"conversationModel", QVariant::fromValue(m_conversationModel)}
     });
     m_widget->setResizeMode(QQuickWidget::SizeRootObjectToView);
     m_widget->setSource(QUrl("qrc:/qml/agent/agentModule.qml"));
@@ -110,18 +104,23 @@ void AgentModule::propertySet() {
     });
     m_providerModule->initialize();
 
-    if (!m_conversationId.isEmpty()) {
-        m_conversationComboBox->setProperty("currentValue", m_conversationId);
-        conversationGet(m_conversationComboBox->property("currentValue").toString());
-    }
+    if (!m_conversationId.isEmpty()) conversationGet(m_conversationId);
 }
 
-void AgentModule::propertyGet(const QVariantMap &objects) {
-    m_conversationComboBox = qvariant_cast<QObject *>(objects["conversationComboBox"]);
-    m_textArea = qvariant_cast<QObject *>(objects["textArea"]);
-    m_strategyButton = qvariant_cast<QObject *>(objects["strategyButton"]);
-    m_modeButton = qvariant_cast<QObject *>(objects["modeButton"]);
-    m_modelButton = qvariant_cast<QObject *>(objects["modelButton"]);
+EvalModel *AgentModule::evalGet() const {
+    return m_evalModule->modelGet();
+}
+
+QVariantList AgentModule::hooksGet() const {
+    return m_hookModule->hooksGet();
+}
+
+QVariantList AgentModule::serversGet() const {
+    return m_mcpModule->serversGet();
+}
+
+QVariantList AgentModule::providersGet() const {
+    return m_providerModule->providersGet();
 }
 
 void AgentModule::agentConfigSave() {
@@ -143,7 +142,7 @@ RuntimeServices AgentModule::runtimeServicesGet() const {
     return {m_contextModule, m_providerModule, m_sqlModule, m_toolsModule};
 }
 
-int AgentModule::stateGet() const {
+AgentState::Value AgentModule::stateGet() const {
     return m_runtimes.value(m_primary)->stateGet();
 }
 
@@ -313,20 +312,16 @@ void AgentModule::toolCallLimitSet(const int limit) {
 }
 
 // public: conversation management
-void AgentModule::conversationsGet() {
+void AgentModule::conversationsRefresh() {
     const auto conversationId = m_conversationId;
     const auto conversations = m_sqlModule->conversationsGet();
-    auto currentIndex = -1;
     SqlModule::Conversation currentConversation{};
 
-    m_conversationListModel->clear();
+    m_conversations.clear();
     for (const auto &conversation: conversations) {
-        auto *item = new QStandardItem(conversation.title); // NOLINT
-        item->setData(conversation.id, ConversationListModel::IdRole);
-        m_conversationListModel->appendRow(item);
+        m_conversations.append(QVariantHash{{"title", conversation.title}, {"id", conversation.id}});
 
         if (!currentConversation.id.isEmpty() && conversation.id != conversationId) continue;
-        currentIndex = m_conversationListModel->rowCount() - 1;
         currentConversation = conversation;
     }
 
@@ -334,15 +329,14 @@ void AgentModule::conversationsGet() {
     const auto strategy = currentConversation.id.isEmpty() ? AgentStrategy::Solo : currentConversation.strategy;
     m_primary = strategy == AgentStrategy::Solo ? m_general : m_supervisor;
 
-    if (m_conversationComboBox == nullptr || m_strategyButton == nullptr || m_modeButton == nullptr || m_modelButton == nullptr) return;
-    m_conversationComboBox->setProperty("currentIndex", currentIndex);
-    m_strategyButton->setProperty("strategy", strategy);
-    m_modeButton->setProperty("mode", currentConversation.id.isEmpty() ? AgentMode::Chat : currentConversation.mode);
+    m_strategy = strategy;
+    m_mode = currentConversation.id.isEmpty() ? AgentMode::Chat : currentConversation.mode;
+    emit conversationsChanged();
+    emit conversationChanged();
     modelUpdate(currentConversation.provider, currentConversation.model);
 }
 
 void AgentModule::conversationGet(const QString &id) {
-    if (m_strategyButton == nullptr || m_modeButton == nullptr || m_modelButton == nullptr) return;
     QMetaObject::invokeMethod(m_root, "turnClear");
     m_conversationModel->clear();
     const auto [conversation, messages] = m_sqlModule->conversationGet(id);
@@ -350,8 +344,9 @@ void AgentModule::conversationGet(const QString &id) {
         m_conversationId.clear();
         m_evalModule->update({});
         m_primary = m_general;
-        m_strategyButton->setProperty("strategy", AgentStrategy::Solo);
-        m_modeButton->setProperty("mode", AgentMode::Chat);
+        m_strategy = AgentStrategy::Solo;
+        m_mode = AgentMode::Chat;
+        emit conversationChanged();
         modelUpdate({}, {});
         return;
     }
@@ -390,8 +385,9 @@ void AgentModule::conversationGet(const QString &id) {
         }
     }
     if (!turnId.isEmpty()) turnFinish(turnId, finishedAt);
-    m_strategyButton->setProperty("strategy", conversation.strategy);
-    m_modeButton->setProperty("mode", conversation.mode);
+    m_strategy = conversation.strategy;
+    m_mode = conversation.mode;
+    emit conversationChanged();
     modelUpdate(conversation.provider, conversation.model);
     QMetaObject::invokeMethod(m_root, "usageUpdate", Q_ARG(double, conversation.contextTokens));
     QMetaObject::invokeMethod(m_root, "followToTail", Qt::QueuedConnection);
@@ -411,19 +407,19 @@ void AgentModule::conversationInsert() {
         .updatedAt = timestamp
     });
     m_conversationId = id;
-    conversationsGet();
+    conversationsRefresh();
     conversationGet(id);
 }
 
 void AgentModule::conversationRename(const QString &title) {
     if (title.isEmpty()) return;
     m_sqlModule->conversationRename(m_conversationId, title);
-    conversationsGet();
+    conversationsRefresh();
 }
 
 void AgentModule::conversationDelete() {
     m_sqlModule->conversationDelete(m_conversationId);
-    conversationsGet();
+    conversationsRefresh();
     conversationGet(m_conversationId);
 }
 
@@ -445,17 +441,19 @@ void AgentModule::attachmentRemove(const QUrl &documentUrl) {
     QMetaObject::invokeMethod(m_root, "attachmentRemove", Q_ARG(int, index));
 }
 
-void AgentModule::conversationStrategySet(const int strategy) {
+void AgentModule::strategySet(const int strategy) {
     if (m_conversationId.isEmpty()) conversationInsert();
     m_sqlModule->conversationStrategySet(m_conversationId, strategy);
     m_primary = strategy == AgentStrategy::Solo ? m_general : m_supervisor;
-    m_strategyButton->setProperty("strategy", strategy);
+    m_strategy = strategy;
+    emit conversationChanged();
 }
 
-void AgentModule::conversationModeSet(const int mode) {
+void AgentModule::modeSet(const AgentMode::Value mode) {
     if (m_conversationId.isEmpty()) conversationInsert();
     m_sqlModule->conversationModeSet(m_conversationId, mode);
-    m_modeButton->setProperty("mode", mode);
+    m_mode = mode;
+    emit conversationChanged();
 }
 
 void AgentModule::conversationModelSet(const QString &provider, const QString &model) {
@@ -470,7 +468,7 @@ void AgentModule::conversationRollback() {
     for (auto i = messages.size() - 1; i >= 0; --i) {
         const auto &message = messages.at(i);
         if (message.role == "user") {
-            m_textArea->setProperty("text", message.content);
+            emit setInputText(message.content);
             m_sqlModule->conversationRollback(m_conversationId, message.turnId);
             break;
         }
@@ -503,7 +501,7 @@ void AgentModule::abort() {
 void AgentModule::goalStart(const QString &prompt, const int hours, const int minutes) {
     const auto duration = (qint64(hours) * 60 + minutes) * 60 * 1000;
     if (prompt.isEmpty() || duration == 0) return;
-    if (m_conversationComboBox->property("currentValue").toString().isEmpty()) conversationInsert();
+    if (m_conversationId.isEmpty()) conversationInsert();
     m_goal = {
         .conversationId = m_conversationId,
         .prompt = prompt,
@@ -540,14 +538,14 @@ void AgentModule::goalStop() {
     abort();
 }
 
-void AgentModule::pre() {
-    if (m_conversationComboBox->property("currentValue").toString().isEmpty()) conversationInsert();
-    m_runtimes.value(m_primary)->pre(m_conversationId, m_textArea->property("text").toString(), m_attachments);
+void AgentModule::pre(const QString &text) {
+    if (m_conversationId.isEmpty()) conversationInsert();
+    m_runtimes.value(m_primary)->pre(m_conversationId, text, m_attachments);
 }
 
-void AgentModule::steer() const {
-    m_runtimes.value(m_primary)->steer(m_textArea->property("text").toString());
-    QMetaObject::invokeMethod(m_textArea, "clear");
+void AgentModule::steer(const QString &text) const {
+    m_runtimes.value(m_primary)->steer(text);
+    emit setInputText({});
 }
 
 void AgentModule::compact() const {
@@ -671,7 +669,7 @@ void AgentModule::primaryRuntimeConnect(RuntimeModule *runtime) {
         turnCreate(turnId, startedAt);
         m_attachments.clear();
         QMetaObject::invokeMethod(m_root, "attachmentsClear");
-        QMetaObject::invokeMethod(m_textArea, "clear");
+        emit setInputText({});
         m_hookModule->hookRun(HookModule::Event::TurnStart);
     });
     connect(runtime, &RuntimeModule::finishTurn, this, [this, runtime](const QString &turnId, const qint64 finishedAt) {
@@ -722,16 +720,12 @@ void AgentModule::changeUpdate(const QString &undoGroupId) const {
     QMetaObject::invokeMethod(m_root, "changeUpdate", Q_ARG(QVariant, changes));
 }
 
-void AgentModule::modelUpdate(const QString &provider, const QString &model) const {
-    const auto providerInstance = m_providerModule->providerGet(provider);
-    if (providerInstance == nullptr || model.isEmpty()) {
-        m_modelButton->setProperty("text", tr("Select model"));
-        QMetaObject::invokeMethod(m_root, "modelUpdate", Q_ARG(double, 0));
-        return;
-    }
-    const auto modelInfo = providerInstance->modelGet(model);
-    m_modelButton->setProperty("text", modelInfo.name);
-    QMetaObject::invokeMethod(m_root, "modelUpdate", Q_ARG(double, modelInfo.contextWindow));
+void AgentModule::modelUpdate(const QString &provider, const QString &model) {
+    const auto *instance = m_providerModule->providerGet(provider);
+    const auto info = instance && !model.isEmpty() ? instance->modelGet(model) : BaseProvider::Model{};
+    m_modelName = info.name;
+    m_contextWindow = info.contextWindow;
+    emit modelChanged();
 }
 
 void AgentModule::turnCreate(const QString &turnId, const qint64 startedAt) const {
@@ -742,11 +736,4 @@ void AgentModule::turnCreate(const QString &turnId, const qint64 startedAt) cons
 void AgentModule::turnFinish(const QString &turnId, const qint64 finishedAt) const {
     m_conversationModel->turnFinish(turnId, finishedAt);
     QMetaObject::invokeMethod(m_root, "turnFinish");
-}
-
-// public
-QHash<int, QByteArray> ConversationListModel::roleNames() const {
-    auto roles = QStandardItemModel::roleNames();
-    roles[IdRole] = "id";
-    return roles;
 }
