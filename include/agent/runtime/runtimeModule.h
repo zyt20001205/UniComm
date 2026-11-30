@@ -24,44 +24,13 @@ class RuntimeModule final : public QObject {
     Q_OBJECT
 
 public:
-    struct AgentState {
-        enum {
-            Ready,
-            Abort,
-            Error,
-            Complete,
-
-            Listen,
-            STT,
-            Pre,
-            Compact,
-            Request,
-            Think,
-            Response,
-            ToolCall,
-            Permission,
-            UserInput,
-            ToolExec,
-            Speak
-        };
-    };
-
-    struct AgentMode {
-        enum {
-            Chat,
-            Read,
-            Write,
-            FullAccess
-        };
-    };
-
     explicit RuntimeModule(BaseAgent *agent, const RuntimeServices &services, QObject *parent = nullptr);
 
     [[nodiscard]] QString idGet() const;
 
     [[nodiscard]] QString roleGet() const;
 
-    [[nodiscard]] int stateGet() const;
+    [[nodiscard]] AgentState::Value stateGet() const;
 
     [[nodiscard]] QString turnIdGet() const;
 
@@ -73,7 +42,7 @@ public:
 
     void compact(const QString &conversationId);
 
-    void request(const QString &provider, const QString &model, int mode, const QString &prompt, const QList<QUrl> &attachments = {});
+    void request(const QString &provider, const QString &model, AgentMode::Value mode, const QString &prompt, const QList<QUrl> &attachments = {});
 
     void permission(bool status);
 
@@ -115,7 +84,7 @@ private:
         QString provider{};
         QString model{};
         QString compactedTurnId{};
-        int mode{AgentMode::Chat};
+        AgentMode::Value mode{AgentMode::Chat};
         QList<SqlModule::Message> messages{};
         QString steering{};
         qint64 currentUsage{};
@@ -130,7 +99,7 @@ private:
         int failureCount{};
     };
 
-    void stateSet(int state, const QVariant &payload = QVariant());
+    void stateSet(AgentState::Value state, const QVariant &payload = QVariant());
 
     bool retry(QNetworkReply::NetworkError error, const BaseProvider *provider, const QJsonObject &body, qsizetype messageIndex, int retryCount);
 
@@ -145,7 +114,7 @@ private:
     QString m_id{};
     BaseAgent *m_agent{};
     TurnContext m_turn{};
-    int m_state{AgentState::Ready};
+    AgentState::Value m_state{AgentState::Ready};
     QNetworkReply *m_reply{};
     ContextModule *m_contextModule{};
     ProviderModule *m_providerModule{};

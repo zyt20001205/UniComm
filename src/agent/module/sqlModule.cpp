@@ -52,7 +52,7 @@ QList<SqlModule::Conversation> SqlModule::conversationsGet() const {
             .id = query.value(0).toString(),
             .title = query.value(1).toString(),
             .strategy = query.value(2).toInt(),
-            .mode = query.value(3).toInt(),
+            .mode = static_cast<AgentMode::Value>(query.value(3).toInt()),
             .provider = query.value(4).toString(),
             .model = query.value(5).toString(),
             .createdAt = query.value(6).toLongLong(),
@@ -79,7 +79,7 @@ QPair<SqlModule::Conversation, QList<SqlModule::Message> > SqlModule::conversati
         .id = query.value(0).toString(),
         .title = query.value(1).toString(),
         .strategy = query.value(2).toInt(),
-        .mode = query.value(3).toInt(),
+        .mode = static_cast<AgentMode::Value>(query.value(3).toInt()),
         .provider = query.value(4).toString(),
         .model = query.value(5).toString(),
         .summary = query.value(6).toString(),
@@ -204,7 +204,7 @@ void SqlModule::conversationInsert(const Conversation &conversation) const {
     query.bindValue(":id", conversation.id);
     query.bindValue(":title", conversation.title);
     query.bindValue(":strategy", conversation.strategy);
-    query.bindValue(":mode", conversation.mode);
+    query.bindValue(":mode", static_cast<int>(conversation.mode));
     query.bindValue(":provider", conversation.provider);
     query.bindValue(":model", conversation.model);
     query.bindValue(":createdAt", conversation.createdAt);
@@ -258,7 +258,7 @@ void SqlModule::conversationStrategySet(const QString &id, const int strategy) c
     qDebug() << "agent database conversation strategy set failed:" << query.lastError().text();
 }
 
-void SqlModule::conversationModeSet(const QString &id, const int mode) const {
+void SqlModule::conversationModeSet(const QString &id, const AgentMode::Value mode) const {
     auto database = QSqlDatabase::database(m_connectionName, false);
     if (!database.isOpen()) return;
 
@@ -269,7 +269,7 @@ void SqlModule::conversationModeSet(const QString &id, const int mode) const {
         WHERE id = :id
     )");
     query.bindValue(":id", id);
-    query.bindValue(":mode", mode);
+    query.bindValue(":mode", static_cast<int>(mode));
     query.bindValue(":updatedAt", QDateTime::currentMSecsSinceEpoch());
     if (query.exec()) return;
     qDebug() << "agent database conversation mode set failed:" << query.lastError().text();

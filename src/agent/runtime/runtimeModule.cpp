@@ -38,7 +38,7 @@ QString RuntimeModule::roleGet() const {
     return m_agent->roleGet();
 }
 
-int RuntimeModule::stateGet() const {
+AgentState::Value RuntimeModule::stateGet() const {
     return m_state;
 }
 
@@ -68,7 +68,7 @@ void RuntimeModule::compact(const QString &conversationId) {
     stateSet(AgentState::Compact);
 }
 
-void RuntimeModule::request(const QString &provider, const QString &model, const int mode, const QString &prompt, const QList<QUrl> &attachments) {
+void RuntimeModule::request(const QString &provider, const QString &model, const AgentMode::Value mode, const QString &prompt, const QList<QUrl> &attachments) {
     m_turn = {
         .id = QUuid::createUuid().toString(QUuid::WithoutBraces),
         .provider = provider,
@@ -105,7 +105,7 @@ void RuntimeModule::userInput(const QString &answer) {
 }
 
 // private
-void RuntimeModule::stateSet(const int state, const QVariant &payload) {
+void RuntimeModule::stateSet(const AgentState::Value state, const QVariant &payload) {
     m_state = state;
     emit changeState();
     switch (state) {

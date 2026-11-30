@@ -8,7 +8,6 @@
 #include "globals.h"
 #include "core/globalManager.h"
 #include "document/documentModule.h"
-#include "agent/runtime/runtimeModule.h"
 
 // public
 ContextModule::ContextModule(const QJsonObject &config, QObject *parent)
@@ -48,7 +47,7 @@ QJsonArray ContextModule::contextBuild(const QString &system, const SqlModule::C
     return context;
 }
 
-QJsonArray ContextModule::contextBuild(const QString &system, const int mode, const QList<SqlModule::Message> &turn, const QString &steering) const {
+QJsonArray ContextModule::contextBuild(const QString &system, const AgentMode::Value mode, const QList<SqlModule::Message> &turn, const QString &steering) const {
     QJsonArray context{
         QJsonObject{
             {"role", "system"},
@@ -112,16 +111,16 @@ QPair<QString, QJsonArray> ContextModule::compactBuild(const SqlModule::Conversa
 }
 
 // private
-QString ContextModule::systemBuild(const QString &system, const int mode, const QString &summary) {
+QString ContextModule::systemBuild(const QString &system, const AgentMode::Value mode, const QString &summary) {
     QString modePrompt{};
     switch (mode) {
-        case RuntimeModule::AgentMode::Chat:
+        case AgentMode::Chat:
             modePrompt = "Current operating mode: chat.\n\n"
                     "No tools are available in this mode. Answer using only the conversation and information provided by the user. If the task requires inspecting, modifying, or executing anything in the workspace, ask the user to switch to an appropriate agent mode.";
             break;
-        case RuntimeModule::AgentMode::Read:
-        case RuntimeModule::AgentMode::Write:
-        case RuntimeModule::AgentMode::FullAccess:
+        case AgentMode::Read:
+        case AgentMode::Write:
+        case AgentMode::FullAccess:
             modePrompt = "Current operating mode: agent.\n\n"
                     "You may use all available tools, including program execution and operations that modify or delete data. Use these capabilities only when necessary for the user's request, and keep all actions narrowly scoped.";
             break;

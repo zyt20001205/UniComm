@@ -1160,7 +1160,7 @@ QJsonArray ToolsModule::schemasGet(const QSet<QString> &names) const {
     return schemas;
 }
 
-QPair<bool, QString> ToolsModule::toolCall(const int mode, const QString &name, const QString &arguments) const {
+QPair<bool, QString> ToolsModule::toolCall(const AgentMode::Value mode, const QString &name, const QString &arguments) const {
     return {permissionGet(mode, name), toolTextGet(name, arguments)};
 }
 
@@ -1723,15 +1723,15 @@ QJsonObject ToolsModule::argumentsGet(const QString &arguments) {
     return object;
 }
 
-bool ToolsModule::permissionGet(const int mode, const QString &name) const {
+bool ToolsModule::permissionGet(const AgentMode::Value mode, const QString &name) const {
     if (m_mcpModule->toolContains(name)) {
-        return mode != RuntimeModule::AgentMode::Chat && (m_mcpModule->toolReadOnly(name) || mode == RuntimeModule::AgentMode::FullAccess);
+        return mode != AgentMode::Chat && (m_mcpModule->toolReadOnly(name) || mode == AgentMode::FullAccess);
     }
     switch (mode) {
-        case RuntimeModule::AgentMode::Chat: return false;
-        case RuntimeModule::AgentMode::Read: return !m_writeGroup.contains(name) && !m_fullAccessGroup.contains(name);
-        case RuntimeModule::AgentMode::Write: return !m_fullAccessGroup.contains(name);
-        case RuntimeModule::AgentMode::FullAccess: return true;
+        case AgentMode::Chat: return false;
+        case AgentMode::Read: return !m_writeGroup.contains(name) && !m_fullAccessGroup.contains(name);
+        case AgentMode::Write: return !m_fullAccessGroup.contains(name);
+        case AgentMode::FullAccess: return true;
         default: return false;
     }
 }

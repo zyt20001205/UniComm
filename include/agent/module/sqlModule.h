@@ -8,6 +8,8 @@
 #include <QString>
 #include <QUrl>
 
+#include "types/agentTypes.h"
+
 class QSqlQuery;
 
 class SqlModule final : public QObject {
@@ -28,7 +30,7 @@ public:
         QString id{};
         QString title{};
         int strategy{};
-        int mode{};
+        AgentMode::Value mode{AgentMode::Chat};
         QString provider{};
         QString model{};
         QString summary{};
@@ -102,7 +104,7 @@ public:
 
     void conversationStrategySet(const QString &id, int strategy) const;
 
-    void conversationModeSet(const QString &id, int mode) const;
+    void conversationModeSet(const QString &id, AgentMode::Value mode) const;
 
     void conversationModelSet(const QString &id, const QString &provider, const QString &model) const;
 

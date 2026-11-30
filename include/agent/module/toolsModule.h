@@ -8,6 +8,7 @@
 #include <QObject>
 #include <QSet>
 
+#include "types/agentTypes.h"
 #include "types/portTypes.h"
 
 class SqlModule;
@@ -34,7 +35,7 @@ public:
 
     [[nodiscard]] QJsonArray schemasGet(const QSet<QString> &names) const;
 
-    [[nodiscard]] QPair<bool, QString> toolCall(int mode, const QString &name, const QString &arguments) const;
+    [[nodiscard]] QPair<bool, QString> toolCall(AgentMode::Value mode, const QString &name, const QString &arguments) const;
 
     [[nodiscard]] QString toolTextGet(const QString &name, const QString &arguments) const;
 
@@ -45,7 +46,7 @@ public:
 private:
     [[nodiscard]] static QJsonObject argumentsGet(const QString &arguments);
 
-    [[nodiscard]] bool permissionGet(int mode, const QString &name) const;
+    [[nodiscard]] bool permissionGet(AgentMode::Value mode, const QString &name) const;
 
     QHash<QString, PortType::Value> m_portTypes{};
     QJsonArray m_tools{};

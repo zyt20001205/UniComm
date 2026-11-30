@@ -18,7 +18,7 @@ public:
     [[nodiscard]] QJsonArray contextBuild(const QString &system, const SqlModule::Conversation &conversation, const QList<SqlModule::Message> &history,
                                           const QList<SqlModule::Message> &turn, const QString &steering) const;
 
-    [[nodiscard]] QJsonArray contextBuild(const QString &system, int mode, const QList<SqlModule::Message> &turn, const QString &steering) const;
+    [[nodiscard]] QJsonArray contextBuild(const QString &system, AgentMode::Value mode, const QList<SqlModule::Message> &turn, const QString &steering) const;
 
     [[nodiscard]] QPair<QString, QJsonArray> compactBuild(const SqlModule::Conversation &conversation, const QList<SqlModule::Message> &history) const;
 
@@ -30,7 +30,7 @@ private:
         };
     };
 
-    [[nodiscard]] static QString systemBuild(const QString &system, int mode, const QString &summary = {});
+    [[nodiscard]] static QString systemBuild(const QString &system, AgentMode::Value mode, const QString &summary = {});
 
     [[nodiscard]] static QJsonObject messageBuild(const SqlModule::Message &message, int attachmentMode = AttachmentMode::Reference);
 
