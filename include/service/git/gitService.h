@@ -10,7 +10,6 @@
 #include <QPromise>
 #include <QSet>
 #include <QTimer>
-#include <QUrl>
 #include <QtQmlIntegration/qqmlintegration.h>
 
 #include "service/baseService.h"
@@ -69,6 +68,7 @@ struct GitLogResult : GitResult {
         QString author;
         QString subject;
         bool head{};
+        QStringList refs;
     };
 
     QList<Entry> commits{};

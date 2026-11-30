@@ -6,6 +6,7 @@
 #include <QSharedPointer>
 #include <QTemporaryDir>
 #include <utility>
+#include <algorithm>
 
 #include "globals.h"
 #include "core/globalManager.h"
@@ -313,8 +314,10 @@ QFuture<GitResult> GitService::upstreamUnset() {
 }
 
 QFuture<GitRefsResult> GitService::refsGet() {
-    return processEnqueue({"for-each-ref", "--format=%(HEAD)%00%(refname)%00%(upstream)%00%(upstream:track)%00%(push)%00%(push:track)%00%(symref)",
-                           "refs/heads", "refs/remotes", "refs/tags"})
+    return processEnqueue({
+                "for-each-ref", "--format=%(HEAD)%00%(refname)%00%(upstream)%00%(upstream:track)%00%(push)%00%(push:track)%00%(symref)",
+                "refs/heads", "refs/remotes", "refs/tags"
+            })
             .then(this, [this](const GitResult &result) {
                 GitRefsResult refs{result};
                 if (result.success) {
@@ -394,16 +397,23 @@ QFuture<GitResult> GitService::rebase(const QString &ref) {
 
 // public: history
 QFuture<GitLogResult> GitService::logGet(const QString &ref) {
-    return processEnqueue({"log", "-z", "--no-show-signature", "--decorate-refs=HEAD", "--format=tformat:%H%x00%P%x00%ar%x00%an%x00%s%x00%D", ref, "--"})
+    // Hash | parent hashes | human-readable author date | author | subject | refs
+    return processEnqueue({
+                "log", "-z", "--date-order", "--no-show-signature", "--decorate=full", "--decorate-refs=HEAD",
+                "--decorate-refs=refs/heads/*", "--decorate-refs=refs/remotes/*", "--decorate-refs=refs/tags/*",
+                "--format=tformat:%H%x00%P%x00%ah%x00%an%x00%s%x00%D", ref, "--"
+            })
             .then(this, [this](const GitResult &result) {
                 GitLogResult log{result};
                 if (result.success) {
                     const auto fields = result.raw.split('\0');
                     for (qsizetype i = 0; i + 5 < fields.size(); i += 6) {
+                        auto refs = QString::fromUtf8(fields[i + 5]).replace("HEAD -> ", "HEAD, ").remove("tag: ").split(", ", Qt::SkipEmptyParts);
+                        const bool head = refs.removeAll("HEAD") > 0;
                         log.commits.append({
                             .hash = QString::fromLatin1(fields[i]), .parents = QString::fromLatin1(fields[i + 1]).split(' ', Qt::SkipEmptyParts),
                             .relativeDate = QString::fromUtf8(fields[i + 2]), .author = QString::fromUtf8(fields[i + 3]), .subject = QString::fromUtf8(fields[i + 4]),
-                            .head = fields[i + 5] == "HEAD"
+                            .head = head, .refs = std::move(refs)
                         });
                     }
                 }
