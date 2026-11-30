@@ -32,6 +32,7 @@ find_package(Qt6 REQUIRED COMPONENTS
 )
 
 find_package(ICU REQUIRED COMPONENTS i18n uc)
+find_package(Nuspell CONFIG REQUIRED)
 find_package(OpenSSL 3 REQUIRED COMPONENTS Crypto)
 # The UCRT64 Tesseract target references OpenMP and CURL.
 find_package(OpenMP REQUIRED COMPONENTS CXX)
@@ -159,11 +160,7 @@ set(MDLS_DIR "${CMAKE_SOURCE_DIR}/3rd/marksman")
 
 set(MERMAID_DIR "${CMAKE_SOURCE_DIR}/3rd/mermaid")
 
-set(NUSPELL_DIR "${CMAKE_SOURCE_DIR}/3rd/nuspell")
-set(NUSPELL_INCLUDE "${NUSPELL_DIR}/include")
-file(GLOB NUSPELL_LIB "${NUSPELL_DIR}/lib/*.a")
-set(NUSPELL_BIN "${NUSPELL_DIR}/bin")
-set(NUSPELL_DICT "${NUSPELL_DIR}/dict")
+set(Nuspell_Dict "${CMAKE_SOURCE_DIR}/3rd/nuspell/dict")
 
 set(OPENCV_DIR "${CMAKE_SOURCE_DIR}/3rd/opencv")
 set(OPENCV_INCLUDE "${OPENCV_DIR}/include")
@@ -230,7 +227,6 @@ target_include_directories(UniComm PRIVATE
         ${KDDW_INCLUDE}
         ${LEXILLA_INCLUDE}
         ${LUA_INCLUDE}
-        ${NUSPELL_INCLUDE}
         ${OPENCV_INCLUDE}
         ${QTKEYCHAIN_INCLUDE}
         ${SCINTILLA_INCLUDE}
@@ -269,7 +265,7 @@ target_link_libraries(UniComm PRIVATE
         ${KDDW_LIB}
         ${LEXILLA_LIB}
         ${LUA_LIB}
-        ${NUSPELL_LIB}
+        Nuspell::nuspell
         ${QTKEYCHAIN_LIB}
         ${SCINTILLA_LIB}
         ${SIMPLEBLE_LIB}
@@ -326,7 +322,7 @@ install(DIRECTORY "${CMAKE_SOURCE_DIR}/resources/meta/"
         DESTINATION "lua-language-server/meta"
 )
 
-install(DIRECTORY "${NUSPELL_DICT}/"
+install(DIRECTORY "${Nuspell_Dict}/"
         DESTINATION "dict"
 )
 install(DIRECTORY "${RIPGREP_DIR}/"
@@ -335,7 +331,7 @@ install(DIRECTORY "${RIPGREP_DIR}/"
 install(DIRECTORY "${Tesseract_Lang}/"
         DESTINATION "."
 )
-install(FILES ${ICU_DLLS} ${OCR_DLLS} DESTINATION ".")
+install(FILES ${ICU_DLLS} "$<TARGET_FILE:Nuspell::nuspell>" ${OCR_DLLS} DESTINATION ".")
 install(DIRECTORY "${WHISPER_MODEL}/"
         DESTINATION "whisper/model"
 )
@@ -348,7 +344,6 @@ set(UNICOMM_RUNTIME_BIN_DIRS
         "${KDDW_BIN}"
         "${LEXILLA_BIN}"
         "${LUA_BIN}"
-        "${NUSPELL_BIN}"
         "${OPENCV_BIN}"
         "${QTKEYCHAIN_BIN}"
         "${SCINTILLA_BIN}"
@@ -403,12 +398,15 @@ else ()
             "${MERMAID_DIR}"
             "${CMAKE_BINARY_DIR}/javascript"
             COMMENT "MERMAID COPIED")
-    #nuspell-5.1.7-1
+    #nuspell
     add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
+            COMMAND ${CMAKE_COMMAND} -E copy_if_different
+            "$<TARGET_FILE:Nuspell::nuspell>"
+            "${CMAKE_BINARY_DIR}"
             COMMAND ${CMAKE_COMMAND} -E copy_directory
-            "${NUSPELL_DICT}"
+            "${Nuspell_Dict}"
             "${CMAKE_BINARY_DIR}/dict"
-            COMMENT "NUSPELL DICT COPIED")
+            COMMENT "NUSPELL DLL AND DICT COPIED")
     #ripgrep-15.1.0
     add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
             COMMAND ${CMAKE_COMMAND} -E copy_directory
@@ -484,12 +482,6 @@ else ()
             "${LUA_BIN}"
             "${CMAKE_BINARY_DIR}"
             COMMENT "LUA BIN COPIED")
-    #nuspell-5.1.7-1
-    add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
-            COMMAND ${CMAKE_COMMAND} -E copy_directory
-            "${NUSPELL_BIN}"
-            "${CMAKE_BINARY_DIR}"
-            COMMENT "NUSPELL BIN COPIED")
     #opencv-4.13.0-4
     add_custom_command(TARGET UniComm POST_BUILD
             COMMAND ${CMAKE_COMMAND} -E copy_directory
