@@ -9,6 +9,7 @@
 #include "document/documentModule.h"
 #include "mainWindow/toastModule.h"
 #include "service/git/gitFileModel.h"
+#include "service/git/gitLogModel.h"
 #include "service/git/gitPushWindow.h"
 #include "service/git/gitService.h"
 #include "service/serviceModule.h"
@@ -22,15 +23,13 @@ GitModule::GitModule()
       m_widget(new QQuickWidget(g_globalManager->engineGet(), nullptr)),
       m_pushWindow(std::make_unique<GitPushWindow>()),
       m_refs(new QStandardItemModel(this)),
-      m_log(new QStandardItemModel(this)),
+      m_log(new GitLogModel(this)),
       m_show(new GitFileModel(this)) {
     setWidget(m_widget);
     m_widget->installEventFilter(this);
 
     m_refs->setItemRoleNames({{Qt::DisplayRole, "display"}, {RefRole, "ref"}, {TypeRole, "type"}});
     m_refs->setColumnCount(1);
-    m_log->setItemRoleNames({{Qt::DisplayRole, "display"}, {HashRole, "hash"}, {PositionRole, "position"}, {ParentsRole, "parents"}, {HeadRole, "head"}});
-    m_log->setColumnCount(4);
 }
 
 GitModule::~GitModule() {
@@ -272,41 +271,7 @@ void GitModule::logGet(const QString &ref) {
             return;
         }
 
-        // assign each commit a lane and row
-        QStringList lanes{};
-        QHash<QString, QPoint> positions{};
-        m_laneCount = 0;
-        for (int row = 0; row < result.commits.size(); ++row) {
-            const auto &commit = result.commits[row];
-            int lane = static_cast<int>(lanes.indexOf(commit.hash));
-            if (lane < 0) {
-                lane = 0;
-                lanes.prepend(commit.hash);
-            }
-            m_laneCount = qMax(m_laneCount, static_cast<int>(lanes.size()));
-            positions.insert(commit.hash, QPoint(lane, row));
-            lanes.removeAt(lane);
-            for (const auto &parent: commit.parents) {
-                if (!lanes.contains(parent)) lanes.insert(lane++, parent);
-            }
-        }
-
-        // populate the table with the resolved parent positions
-        m_log->removeRows(0, m_log->rowCount());
-        for (const auto &commit: result.commits) {
-            QVariantList parents{};
-            for (const auto &hash: commit.parents) {
-                const auto parent = positions.constFind(hash);
-                if (parent != positions.cend()) parents.append(parent.value());
-            }
-            auto *node = new QStandardItem();
-            node->setData(positions.value(commit.hash), PositionRole);
-            node->setData(parents, ParentsRole);
-            node->setData(commit.head, HeadRole);
-            const QList items{node, new QStandardItem(commit.subject), new QStandardItem(commit.author), new QStandardItem(commit.relativeDate)};
-            for (auto *item: items) item->setData(commit.hash, HashRole);
-            m_log->appendRow(items);
-        }
+        m_log->logSet(result);
         emit logChanged();
     });
 }

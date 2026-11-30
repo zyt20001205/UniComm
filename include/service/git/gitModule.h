@@ -14,6 +14,8 @@ class QQuickWidget;
 
 class GitFileModel;
 Q_MOC_INCLUDE("service/git/gitFileModel.h")
+class GitLogModel;
+Q_MOC_INCLUDE("service/git/gitLogModel.h")
 class GitPushWindow;
 class GitService;
 
@@ -28,18 +30,13 @@ class GitModule : public KDDockWidgets::QtWidgets::DockWidget {
     Q_PROPERTY(int behind READ behindGet NOTIFY refsChanged)
     Q_PROPERTY(QString target READ targetGet NOTIFY refsChanged)
     Q_PROPERTY(int ahead READ aheadGet NOTIFY refsChanged)
-    Q_PROPERTY(QStandardItemModel* log MEMBER m_log CONSTANT)
+    Q_PROPERTY(GitLogModel* log MEMBER m_log CONSTANT)
     Q_PROPERTY(GitFileModel* show MEMBER m_show CONSTANT)
-    Q_PROPERTY(int laneCount READ laneCountGet NOTIFY logChanged)
 
 public:
     enum RefsRole { RefRole = Qt::UserRole + 1, TypeRole };
 
     Q_ENUM(RefsRole)
-
-    enum LogRole { HashRole = Qt::UserRole + 1, PositionRole, ParentsRole, HeadRole };
-
-    Q_ENUM(LogRole)
 
     explicit GitModule();
 
@@ -107,8 +104,6 @@ public:
     Q_INVOKABLE void rebase(const QString &ref);
 
     // public: history
-    [[nodiscard]] int laneCountGet() const { return m_laneCount; }
-
     Q_INVOKABLE void logGet(const QString &ref);
 
     Q_INVOKABLE void showGet(const QString &hash);
@@ -170,8 +165,7 @@ private:
     int m_ahead{};
 
     QStandardItemModel *m_refs{};
-    QStandardItemModel *m_log{};
-    int m_laneCount{};
+    GitLogModel *m_log{};
     GitFileModel *m_show{};
 };
 
