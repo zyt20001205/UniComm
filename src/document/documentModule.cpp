@@ -4,6 +4,8 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QImageReader>
+#include <QMediaFormat>
+#include <QMimeType>
 #include <QQmlComponent>
 #include <QSet>
 #include <QSharedPointer>
@@ -18,6 +20,7 @@
 #include "document/module/scintillaWidget.h"
 #include "document/page/webPage.h"
 #include "document/page/imagePage.h"
+#include "document/page/mediaPage.h"
 #include "document/page/codePage.h"
 #include "document/page/pdfPage.h"
 #include "document/page/textPage.h"
@@ -272,11 +275,26 @@ DocumentPage *DocumentModule::documentConstruct(const QUrl &documentUrl) {
         const QFileInfo documentInfo(documentPath);
         const auto suffix = documentInfo.suffix().toLower();
         const QStringList codeType = {"lua"};
+        static const auto mediaSuffixes = [] {
+            QSet<QString> result;
+            const auto formats = QMediaFormat().supportedFileFormats(QMediaFormat::Decode);
+            for (const auto format: formats) {
+                const auto extensions = QMediaFormat(format).mimeType().suffixes();
+                for (const auto &suffix: extensions) result.insert(suffix.toLower());
+            }
+            return result;
+        }();
         // image page
         if (QImageReader::supportedImageFormats().contains(suffix)) {
             documentPage = new ImagePage(m_config, documentUrl);
             auto *imagePage = qobject_cast<ImagePage *>(documentPage);
             imagePage->propertySet();
+        }
+        // media page
+        else if (mediaSuffixes.contains(suffix)) {
+            auto *mediaPage = new MediaPage(documentUrl);
+            mediaPage->propertySet();
+            documentPage = mediaPage;
         }
         // code page
         else if (codeType.contains(suffix)) {
