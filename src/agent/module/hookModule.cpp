@@ -12,28 +12,32 @@
 // public
 HookModule::HookModule(const QJsonArray &config, QObject *parent)
     : QObject(parent),
-      m_config(config),
-      m_hookModel(new HookModel(this)) {
-    auto *turnStartItem = new QStandardItem(tr("Turn started")); // NOLINT
-    turnStartItem->setData(tr("Run scripts after an agent turn starts."), HookModel::DescriptionRole);
-    m_hookModel->appendRow(turnStartItem);
-    auto *permissionItem = new QStandardItem(tr("Permission requested")); // NOLINT
-    permissionItem->setData(tr("Run scripts when an agent requests permission."), HookModel::DescriptionRole);
-    m_hookModel->appendRow(permissionItem);
-    auto *userInputItem = new QStandardItem(tr("User input requested")); // NOLINT
-    userInputItem->setData(tr("Run scripts when an agent asks the user for input."), HookModel::DescriptionRole);
-    m_hookModel->appendRow(userInputItem);
-    auto *turnFinishItem = new QStandardItem(tr("Turn finished")); // NOLINT
-    turnFinishItem->setData(tr("Run scripts after an agent turn finishes."), HookModel::DescriptionRole);
-    m_hookModel->appendRow(turnFinishItem);
-    hookUpdate(Event::TurnStart);
-    hookUpdate(Event::PermissionRequest);
-    hookUpdate(Event::UserInputRequest);
-    hookUpdate(Event::TurnFinish);
+      m_config(config) {
 }
 
-HookModel *HookModule::hookModelGet() const {
-    return m_hookModel;
+QVariantList HookModule::hooksGet() const {
+    const QStringList names{
+        tr("Turn started"),
+        tr("Permission requested"),
+        tr("User input requested"),
+        tr("Turn finished")
+    };
+    const QStringList descriptions{
+        tr("Run scripts after an agent turn starts."),
+        tr("Run scripts when an agent requests permission."),
+        tr("Run scripts when an agent asks the user for input."),
+        tr("Run scripts after an agent turn finishes.")
+    };
+    QVariantList hooks;
+    for (int event = 0; event < names.size(); ++event) {
+        hooks.append(QVariantHash{
+            {"name", names.at(event)},
+            {"description", descriptions.at(event)},
+            {"enabled", m_config.at(event).toObject().value("enabled").toBool()},
+            {"scripts", scriptsGet(event)}
+        });
+    }
+    return hooks;
 }
 
 const QJsonArray &HookModule::configGet() const {
@@ -44,7 +48,7 @@ void HookModule::hookEnabledSet(const int event, const bool enabled) {
     auto hook = m_config[event].toObject();
     hook["enabled"] = enabled;
     m_config[event] = hook;
-    hookUpdate(event);
+    emit hooksChanged();
 }
 
 void HookModule::hookScriptInsert(const int event, const QUrl &documentUrl) {
@@ -55,7 +59,7 @@ void HookModule::hookScriptInsert(const int event, const QUrl &documentUrl) {
     hook["enabled"] = true;
     hook["scripts"] = scripts;
     m_config[event] = hook;
-    hookUpdate(event);
+    emit hooksChanged();
 }
 
 void HookModule::hookScriptRemove(const int event, const QUrl &documentUrl) {
@@ -68,7 +72,7 @@ void HookModule::hookScriptRemove(const int event, const QUrl &documentUrl) {
     }
     hook["scripts"] = scripts;
     m_config[event] = hook;
-    hookUpdate(event);
+    emit hooksChanged();
 }
 
 void HookModule::hookRun(const int event) const {
@@ -96,24 +100,4 @@ QVariantList HookModule::scriptsGet(const int event) const {
         });
     }
     return scripts;
-}
-
-void HookModule::hookUpdate(const int event) const {
-    auto *item = m_hookModel->item(event);
-    const auto hook = m_config[event].toObject();
-    item->setData(hook["enabled"].toBool(), HookModel::EnabledRole);
-    item->setData(scriptsGet(event), HookModel::ScriptsRole);
-}
-
-// public
-HookModel::HookModel(QObject *parent)
-    : QStandardItemModel(parent) {
-}
-
-QHash<int, QByteArray> HookModel::roleNames() const {
-    auto roles = QStandardItemModel::roleNames();
-    roles[DescriptionRole] = "description";
-    roles[EnabledRole] = "enabled";
-    roles[ScriptsRole] = "scripts";
-    return roles;
 }
