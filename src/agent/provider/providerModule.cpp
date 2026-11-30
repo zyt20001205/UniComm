@@ -2,7 +2,6 @@
 
 #include <QFile>
 #include <QJsonDocument>
-#include <QStandardItem>
 
 #include "agent/provider/baseProvider.h"
 #include "agent/provider/openAIProvider.h"
@@ -10,8 +9,7 @@
 ProviderModule::ProviderModule(const QJsonObject &providers, const QJsonObject &defaults, QObject *parent)
     : QObject(parent),
       m_providerConfigs(providers),
-      m_default(defaults),
-      m_providerModel(new ProviderModel(this)) {
+      m_default(defaults) {
 }
 
 void ProviderModule::initialize() {
@@ -31,48 +29,28 @@ void ProviderModule::apikeySet(const QString &provider, const QString &apikey) c
 void ProviderModule::providerInsert(const QString &id, const QJsonObject &overrides) {
     if (m_providers.contains(id)) return;
 
-    const auto custom = !m_catalog.contains(id);
     auto config = m_catalog.value(id).toObject();
     for (auto iterator = overrides.constBegin(); iterator != overrides.constEnd(); ++iterator) config[iterator.key()] = iterator.value();
     auto *provider = new OpenAIProvider(id, config, this); // NOLINT
-    m_providerConfigs[id] = overrides;
+    m_providerConfigs[id] = config;
     m_providers[id] = provider;
 
-    auto *item = new QStandardItem(provider->nameGet()); // NOLINT
-    const auto icon = QFile::exists(":/icon/" + id + ".svg") ? "qrc:/icon/" + id + ".svg" : "qrc:/icon/model.svg";
-    item->setData(QUrl(icon), Qt::DecorationRole);
-    item->setData(id, ProviderModel::IdRole);
-    item->setData("", ProviderModel::ApikeyRole);
-    item->setData(provider->baseUrlGet(), ProviderModel::BaseUrlRole);
-    item->setData(custom, ProviderModel::CustomRole);
-    item->setData(provider->chatEndpointGet(), ProviderModel::ChatEndpointRole);
-    item->setData(provider->modelEndpointGet(), ProviderModel::ModelEndpointRole);
-    item->setData(config, ProviderModel::ConfigRole);
-    item->setData(QVariant::fromValue(provider->modelListGet()), ProviderModel::ModelsRole);
-    m_providerModel->appendRow(item);
-
-    connect(provider, &BaseProvider::apikeyChanged, this, [item](const QString &apikey) {
-        item->setData(apikey, ProviderModel::ApikeyRole);
+    connect(provider, &BaseProvider::apikeyChanged, this, [this, id](const QString &apikey) {
+        m_apikeys.insert(id, apikey);
+        emit providersChanged();
     });
-    connect(provider, &BaseProvider::modelsChanged, this, [this] {
-        _defaultSet();
-        emit modelsChanged();
-    });
+    connect(provider, &BaseProvider::modelsChanged, this, &ProviderModule::providersChanged);
+    connect(provider, &BaseProvider::modelsChanged, this, &ProviderModule::modelsChanged);
+    emit providersChanged();
     provider->apikeyGet();
 }
 
 void ProviderModule::providerEdit(const QString &id, const QJsonObject &config) {
     m_providerConfigs[id] = config;
 
-    auto *provider = static_cast<OpenAIProvider *>(m_providers.value(id));
+    auto *provider = m_providers.value(id);
     provider->configSet(config);
-    const auto indexes = m_providerModel->match(m_providerModel->index(0, 0), ProviderModel::IdRole, id, 1, Qt::MatchExactly);
-    auto *item = m_providerModel->itemFromIndex(indexes.constFirst());
-    item->setText(provider->nameGet());
-    item->setData(provider->baseUrlGet(), ProviderModel::BaseUrlRole);
-    item->setData(provider->chatEndpointGet(), ProviderModel::ChatEndpointRole);
-    item->setData(provider->modelEndpointGet(), ProviderModel::ModelEndpointRole);
-    item->setData(config, ProviderModel::ConfigRole);
+    emit providersChanged();
     provider->modelsGet();
 }
 
@@ -81,81 +59,48 @@ void ProviderModule::providerModelsGet(const QString &id) const {
 }
 
 void ProviderModule::providerRemove(const QString &id) {
-    const auto indexes = m_providerModel->match(m_providerModel->index(0, 0), ProviderModel::IdRole, id, 1, Qt::MatchExactly);
-    if (indexes.isEmpty()) return;
-    const auto row = indexes.constFirst().row();
     auto *provider = m_providers.take(id);
+    if (!provider) return;
     provider->disconnect(this);
     provider->apikeyRemove();
     provider->deleteLater();
     m_providerConfigs.remove(id);
-    m_providerModel->removeRow(row);
+    m_apikeys.remove(id);
+    emit providersChanged();
 }
 
 void ProviderModule::defaultSet(const QJsonObject &defaults) {
     m_default = defaults;
-    _defaultSet();
+    emit providersChanged();
 }
 
 BaseProvider *ProviderModule::providerGet(const QString &id) const {
     return m_providers.value(id);
 }
 
-// private
-void ProviderModule::_defaultSet() const {
-    const auto primary = m_default.value("primary").toObject();
-    const auto subagent = m_default.value("subagent").toObject();
-    const auto vision = m_default.value("vision").toObject();
-    for (auto iterator = m_providers.constBegin(); iterator != m_providers.constEnd(); ++iterator) {
-        auto *models = static_cast<OpenAIProvider *>(iterator.value())->modelListGet();
-        for (auto row = 0; row < models->rowCount(); ++row) {
-            auto *item = models->item(row);
-            const auto model = item->data(ProviderModelModel::ModelIdRole).toString();
-            models->item(row, 4)->setData(primary.value("provider").toString() == iterator.key() && primary.value("model").toString() == model, ProviderModelModel::PrimaryRole);
-            models->item(row, 5)->setData(subagent.value("provider").toString() == iterator.key() && subagent.value("model").toString() == model, ProviderModelModel::SubagentRole);
-            models->item(row, 6)->setData(vision.value("provider").toString() == iterator.key() && vision.value("model").toString() == model, ProviderModelModel::VisionRole);
+QVariantList ProviderModule::providersGet() const {
+    QVariantList providers;
+    for (const auto &[id, provider]: m_providers.asKeyValueRange()) {
+        const auto isDefault = [&](const QString &role, const QString &model) {
+            const auto selection = m_default.value(role).toObject();
+            return selection.value("provider").toString() == id && selection.value("model").toString() == model;
+        };
+        QVariantList models;
+        for (const auto &model: provider->modelListGet()) {
+            models.append(QVariantHash{
+                {"id", model.id}, {"name", model.name}, {"contextWindow", model.contextWindow},
+                {"maxOutputTokens", model.maxOutputTokens}, {"input", model.input},
+                {"primary", isDefault("primary", model.id)}, {"subagent", isDefault("subagent", model.id)},
+                {"vision", isDefault("vision", model.id)}
+            });
         }
+        const auto icon = QFile::exists(":/icon/" + id + ".svg") ? "qrc:/icon/" + id + ".svg" : "qrc:/icon/model.svg";
+        providers.append(QVariantHash{
+            {"id", id}, {"name", provider->nameGet()}, {"icon", QUrl(icon)}, {"apikey", m_apikeys.value(id)},
+            {"baseUrl", provider->baseUrlGet()}, {"custom", !m_catalog.contains(id)},
+            {"chatEndpoint", provider->chatEndpointGet()}, {"modelEndpoint", provider->modelEndpointGet()},
+            {"config", m_providerConfigs.value(id).toObject()}, {"models", models}
+        });
     }
-}
-
-// public
-QHash<int, QByteArray> ProviderModel::roleNames() const {
-    auto roles = QStandardItemModel::roleNames();
-    roles[IdRole] = "id";
-    roles[ApikeyRole] = "apikey";
-    roles[BaseUrlRole] = "baseUrl";
-    roles[CustomRole] = "custom";
-    roles[ChatEndpointRole] = "chatEndpoint";
-    roles[ModelEndpointRole] = "modelEndpoint";
-    roles[ConfigRole] = "config";
-    roles[ModelsRole] = "models";
-    return roles;
-}
-
-ProviderModelModel::ProviderModelModel(QObject *parent)
-    : QStandardItemModel(parent) {
-    setHorizontalHeaderLabels({tr("Model"), tr("Context"), tr("Output"), tr("Input"), tr("Main"), tr("Sub"), tr("Vision"), {}});
-    connect(this, &QAbstractItemModel::modelReset, this, &ProviderModelModel::rowsChanged);
-    connect(this, &QAbstractItemModel::rowsInserted, this, &ProviderModelModel::rowsChanged);
-    connect(this, &QAbstractItemModel::rowsRemoved, this, &ProviderModelModel::rowsChanged);
-}
-
-void ProviderModelModel::clear() {
-    QStandardItemModel::clear();
-    setHorizontalHeaderLabels({tr("Model"), tr("Context"), tr("Output"), tr("Input"), tr("Main"), tr("Sub"), tr("Vision"), {}});
-}
-
-int ProviderModelModel::rowsGet() const {
-    return rowCount();
-}
-
-QHash<int, QByteArray> ProviderModelModel::roleNames() const {
-    auto roles = QStandardItemModel::roleNames();
-    roles[IdRole] = "id";
-    roles[ModelIdRole] = "modelId";
-    roles[InputRole] = "input";
-    roles[PrimaryRole] = "primary";
-    roles[SubagentRole] = "subagent";
-    roles[VisionRole] = "vision";
-    return roles;
+    return providers;
 }

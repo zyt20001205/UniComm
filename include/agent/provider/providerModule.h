@@ -2,11 +2,12 @@
 #define UNICOMM_PROVIDERMODULE_H
 
 #include <QJsonObject>
+#include <QMap>
 #include <QObject>
-#include <QStandardItemModel>
+#include <QVariantList>
 
 class BaseProvider;
-class ProviderModel;
+class OpenAIProvider;
 
 class ProviderModule final : public QObject {
     Q_OBJECT
@@ -36,67 +37,19 @@ public:
         return m_providers.contains(id);
     }
 
-    [[nodiscard]] ProviderModel *providerModelGet() const {
-        return m_providerModel;
-    }
+    [[nodiscard]] QVariantList providersGet() const;
 
 signals:
+    void providersChanged();
+
     void modelsChanged();
 
 private:
-    void _defaultSet() const;
-
     QJsonObject m_catalog{};
     QJsonObject m_providerConfigs{};
     QJsonObject m_default{};
-    ProviderModel *m_providerModel{};
-    QHash<QString, BaseProvider *> m_providers{};
-};
-
-class ProviderModel final : public QStandardItemModel {
-    Q_OBJECT
-
-public:
-    using QStandardItemModel::QStandardItemModel;
-
-    enum Role {
-        IdRole = Qt::UserRole + 1,
-        ApikeyRole,
-        BaseUrlRole,
-        CustomRole,
-        ChatEndpointRole,
-        ModelEndpointRole,
-        ConfigRole,
-        ModelsRole
-    };
-
-    [[nodiscard]] QHash<int, QByteArray> roleNames() const override;
-};
-
-class ProviderModelModel final : public QStandardItemModel {
-    Q_OBJECT
-    Q_PROPERTY(int rows READ rowsGet NOTIFY rowsChanged)
-
-public:
-    explicit ProviderModelModel(QObject *parent = nullptr);
-
-    enum Role {
-        IdRole = Qt::UserRole + 1,
-        ModelIdRole,
-        InputRole,
-        PrimaryRole,
-        SubagentRole,
-        VisionRole
-    };
-
-    void clear();
-
-    [[nodiscard]] int rowsGet() const;
-
-    [[nodiscard]] QHash<int, QByteArray> roleNames() const override;
-
-signals:
-    void rowsChanged();
+    QHash<QString, QString> m_apikeys;
+    QMap<QString, OpenAIProvider *> m_providers;
 };
 
 #endif //UNICOMM_PROVIDERMODULE_H
