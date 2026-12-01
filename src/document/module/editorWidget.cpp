@@ -43,16 +43,11 @@ EditorWidget::EditorWidget(const QJsonObject &documentConfig, const QUrl &docume
     }
     connect(m_scintillaWidget, &ScintillaEdit::savePointChanged, this, &EditorWidget::changeSavepoint);
     connect(m_scintillaWidget, &ScintillaEdit::updateUi, this, [this](const Scintilla::Update updated) {
-        if (static_cast<int>(updated) & static_cast<int>(Scintilla::Update::Selection)) m_selectionTimer->start();
+        if (Scintilla::FlagSet(updated, Scintilla::Update::Selection | Scintilla::Update::Text)) m_selectionTimer->start();
+        if (Scintilla::FlagSet(updated, Scintilla::Update::Text)) m_contentTimer->start();
     });
     connect(m_scintillaWidget, &ScintillaEdit::focusChanged, this, [this](const bool focused) {
         if (focused) m_selectionTimer->start();
-    });
-    connect(m_scintillaWidget, &ScintillaEdit::modified, this, [this](const Scintilla::ModificationFlags type) {
-        if (static_cast<int>(type) & (SC_MOD_INSERTTEXT | SC_MOD_DELETETEXT)) {
-            m_selectionTimer->start();
-            m_contentTimer->start();
-        }
     });
     connect(m_searchWidget, &SearchWidget::setSearchFlags, m_scintillaWidget, &ScintillaWidget::searchFlagsSet);
     connect(m_searchWidget, &SearchWidget::requestSearch, this, &EditorWidget::searchRequest);
