@@ -124,10 +124,11 @@ set(CMARK_INCLUDE "${CMARK_DIR}/include")
 file(GLOB CMARK_LIB "${CMARK_DIR}/lib/*.a")
 set(CMARK_BIN "${CMARK_DIR}/bin")
 
-set(DRMINGW_DIR "${CMAKE_SOURCE_DIR}/3rd/drmingw")
-set(DRMINGW_INCLUDE "${DRMINGW_DIR}/include")
-file(GLOB DRMINGW_LIB "${DRMINGW_DIR}/lib/*.a")
-set(DRMINGW_BIN "${DRMINGW_DIR}/bin")
+find_path(DRMINGW_INCLUDE NAMES exchndl.h REQUIRED)
+find_library(DRMINGW_LIB NAMES exchndl HINTS "${DRMINGW_INCLUDE}/../lib" REQUIRED)
+find_file(EXCHNDL_DLL NAMES exchndl.dll HINTS "${DRMINGW_INCLUDE}/../bin" REQUIRED)
+find_file(MGWHELP_DLL NAMES mgwhelp.dll HINTS "${DRMINGW_INCLUDE}/../bin" REQUIRED)
+set(DRMINGW_DLLS "${EXCHNDL_DLL}" "${MGWHELP_DLL}")
 
 set(HIGHLIGHT_DIR "${CMAKE_SOURCE_DIR}/3rd/highlight")
 
@@ -195,12 +196,6 @@ add_subdirectory("${VTERM_DIR}" "${CMAKE_BINARY_DIR}/3rd/vterm-unicomm")
 find_path(WEBVIEW2_INCLUDE NAMES WebView2.h REQUIRED)
 find_file(WEBVIEW2_DLL NAMES WebView2Loader.dll HINTS "${WEBVIEW2_INCLUDE}/../bin" REQUIRED)
 
-set(WHISPER_DIR "${CMAKE_SOURCE_DIR}/3rd/whisper")
-set(WHISPER_INCLUDE "${WHISPER_DIR}/include")
-file(GLOB WHISPER_LIB "${WHISPER_DIR}/lib/*.a")
-set(WHISPER_BIN "${WHISPER_DIR}/bin")
-set(WHISPER_MODEL "${WHISPER_DIR}/model")
-
 target_include_directories(UniComm PRIVATE
         ${UNICOMM_INCLUDE}
         ${UNICOMM_INCLUDE}/agent
@@ -230,7 +225,6 @@ target_include_directories(UniComm PRIVATE
         ${SOL2_INCLUDE}
         ${Tesseract_INCLUDE_DIRS}
         ${WEBVIEW2_INCLUDE}
-        ${WHISPER_INCLUDE}
 )
 
 target_link_libraries(UniComm PRIVATE
@@ -268,7 +262,6 @@ target_link_libraries(UniComm PRIVATE
         ${SCINTILLA_LIB}
         ${SIMPLEBLE_LIB}
         Tesseract::libtesseract
-        ${WHISPER_LIB}
         UniComm_Vterm
         "${WEBVIEW2_DLL}"
         ole32
@@ -326,23 +319,18 @@ install(DIRECTORY "${RIPGREP_DIR}/"
 install(DIRECTORY "${Tesseract_Lang}/"
         DESTINATION "."
 )
-install(FILES ${ICU_DLLS} ${NUSPELL_DLL} ${OPENCV_DLLS} ${OCR_DLLS} "${WEBVIEW2_DLL}" DESTINATION ".")
-install(DIRECTORY "${WHISPER_MODEL}/"
-        DESTINATION "whisper/model"
-)
+install(FILES ${DRMINGW_DLLS} ${ICU_DLLS} ${NUSPELL_DLL} ${OPENCV_DLLS} ${OCR_DLLS} "${WEBVIEW2_DLL}" DESTINATION ".")
 
 set(UNICOMM_RUNTIME_BIN_DIRS
         "${QT_BIN}"
         "${MISC_BIN}"
         "${CMARK_BIN}"
-        "${DRMINGW_BIN}"
         "${KDDW_BIN}"
         "${LEXILLA_BIN}"
         "${LUA_BIN}"
         "${QTKEYCHAIN_BIN}"
         "${SCINTILLA_BIN}"
         "${SIMPLEBLE_BIN}"
-        "${WHISPER_BIN}"
 )
 
 foreach (RUNTIME_BIN_DIR IN LISTS UNICOMM_RUNTIME_BIN_DIRS)
@@ -415,12 +403,6 @@ else ()
             "${Tesseract_Lang}"
             "${CMAKE_BINARY_DIR}"
             COMMENT "OCR DLLS AND TESSERACT LANG COPIED")
-    #whisper.cpp-1.9.1
-    add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
-            COMMAND ${CMAKE_COMMAND} -E copy_directory
-            "${WHISPER_MODEL}"
-            "${CMAKE_BINARY_DIR}/whisper/model"
-            COMMENT "WHISPER MODEL COPIED")
 
     #qt-6.11.1
     add_custom_command(TARGET UniComm POST_BUILD
@@ -445,12 +427,12 @@ else ()
             "${CMARK_BIN}"
             "${CMAKE_BINARY_DIR}"
             COMMENT "CMARK BIN COPIED")
-    #drmingw-0.9.11-2
+    #drmingw
     add_custom_command(TARGET UniComm POST_BUILD
-            COMMAND ${CMAKE_COMMAND} -E copy_directory
-            "${DRMINGW_BIN}"
-            "${CMAKE_BINARY_DIR}"
-            COMMENT "DRMINGW BIN COPIED")
+            COMMAND ${CMAKE_COMMAND} -E copy_if_different
+            ${DRMINGW_DLLS}
+            "$<TARGET_FILE_DIR:UniComm>"
+            COMMENT "DRMINGW DLLS COPIED")
     #icu
     add_custom_command(TARGET UniComm POST_BUILD
             COMMAND ${CMAKE_COMMAND} -E copy_if_different
@@ -499,12 +481,6 @@ else ()
             "${SIMPLEBLE_BIN}"
             "${CMAKE_BINARY_DIR}"
             COMMENT "SIMPLEBLE BIN COPIED")
-    #whisper.cpp-1.9.1
-    add_custom_command(TARGET UniComm POST_BUILD
-            COMMAND ${CMAKE_COMMAND} -E copy_directory
-            "${WHISPER_BIN}"
-            "${CMAKE_BINARY_DIR}"
-            COMMENT "WHISPER BIN COPIED")
     #webview2
     add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
             COMMAND ${CMAKE_COMMAND} -E copy_if_different
