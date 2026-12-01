@@ -7,3 +7,6 @@
 [submodule "3rd/lexilla"]
 	path = 3rd/lexilla
 	url = https://github.com/ScintillaOrg/lexilla.git
+[submodule "3rd/simpleble"]
+	path = 3rd/simpleble
+	url = https://github.com/simpleble/simpleble.git

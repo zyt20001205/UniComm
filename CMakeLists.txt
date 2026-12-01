@@ -138,8 +138,6 @@ find_file(EXCHNDL_DLL NAMES exchndl.dll HINTS "${DRMINGW_INCLUDE}/../bin" REQUIR
 find_file(MGWHELP_DLL NAMES mgwhelp.dll HINTS "${DRMINGW_INCLUDE}/../bin" REQUIRED)
 set(DRMINGW_DLLS "${EXCHNDL_DLL}" "${MGWHELP_DLL}")
 
-set(HIGHLIGHT_DIR "${CMAKE_SOURCE_DIR}/3rd/highlight")
-
 # FindICU exposes MinGW import libraries; the runtime DLLs are in bin.
 cmake_path(GET ICU_INCLUDE_DIR PARENT_PATH ICU_PREFIX)
 string(REGEX MATCH "^[0-9]+" ICU_MAJOR "${ICU_VERSION}")
@@ -148,6 +146,8 @@ set(ICU_DLLS
         "${ICU_PREFIX}/bin/libicuin${ICU_MAJOR}.dll"
         "${ICU_PREFIX}/bin/libicuuc${ICU_MAJOR}.dll"
 )
+
+set(JAVASCRIPT_DIR "${CMAKE_SOURCE_DIR}/3rd/javascript")
 
 set(KDDW_DIR "${CMAKE_SOURCE_DIR}/3rd/kddw")
 set(KDDW_INCLUDE "${KDDW_DIR}/include")
@@ -170,10 +170,6 @@ find_file(LUA_DLL NAMES lua55.dll HINTS "${LUA_PREFIX}/bin" REQUIRED)
 
 set(LUALS_DIR "${CMAKE_SOURCE_DIR}/3rd/lua-language-server")
 
-set(MDLS_DIR "${CMAKE_SOURCE_DIR}/3rd/marksman")
-
-set(MERMAID_DIR "${CMAKE_SOURCE_DIR}/3rd/mermaid")
-
 set(Nuspell_Dict "${CMAKE_SOURCE_DIR}/3rd/nuspell/dict")
 set(NUSPELL_DLL "$<TARGET_FILE:Nuspell::nuspell>")
 
@@ -193,10 +189,24 @@ set(RIPGREP_FILES
 
 add_subdirectory(3rd/scintilla)
 
-set(SIMPLEBLE_DIR "${CMAKE_SOURCE_DIR}/3rd/simpleble")
-set(SIMPLEBLE_INCLUDE "${SIMPLEBLE_DIR}/include")
-set(SIMPLEBLE_LIB "${SIMPLEBLE_DIR}/lib/libsimpleble.dll.a")
-set(SIMPLEBLE_BIN "${SIMPLEBLE_DIR}/bin")
+block()
+    set(CMAKE_AUTOMOC OFF)
+    set(CMAKE_AUTOUIC OFF)
+    set(CMAKE_AUTORCC OFF)
+    set(BUILD_SHARED_LIBS OFF)
+    set(SIMPLEBLE_INSTALL OFF)
+    add_subdirectory(3rd/simpleble/simpleble EXCLUDE_FROM_ALL)
+    if(MINGW)
+        cmake_host_system_information(RESULT sdk QUERY WINDOWS_REGISTRY
+                "HKLM/SOFTWARE/Microsoft/Windows Kits/Installed Roots" VALUE KitsRoot10)
+        file(GLOB projections "${sdk}/Include/*/cppwinrt")
+        list(SORT projections COMPARE NATURAL ORDER DESCENDING)
+        find_path(CPPWINRT_INCLUDE winrt/base.h HINTS ${projections} REQUIRED)
+        target_include_directories(simpleble SYSTEM PRIVATE "${CPPWINRT_INCLUDE}")
+        target_compile_features(simpleble PRIVATE cxx_std_20)
+        target_link_libraries(simpleble PRIVATE runtimeobject)
+    endif()
+endblock()
 
 set(SOL2_DIR "${CMAKE_SOURCE_DIR}/3rd/sol2")
 set(SOL2_INCLUDE "${SOL2_DIR}/include")
@@ -234,7 +244,6 @@ target_include_directories(UniComm PRIVATE
         ${DRMINGW_INCLUDE}
         ${KDDW_INCLUDE}
         ${QTKEYCHAIN_INCLUDE}
-        ${SIMPLEBLE_INCLUDE}
         ${SOL2_INCLUDE}
         ${Tesseract_INCLUDE_DIRS}
         ${WEBVIEW2_INCLUDE}
@@ -274,7 +283,7 @@ target_link_libraries(UniComm PRIVATE
         opencv_imgproc
         ${QTKEYCHAIN_LIB}
         ScintillaEdit
-        ${SIMPLEBLE_LIB}
+        simpleble::simpleble
         Tesseract::libtesseract
         UniComm_Vterm
         "${WEBVIEW2_DLL}"
@@ -312,7 +321,6 @@ set(UNICOMM_RUNTIME_BIN_DIRS
         "${MISC_BIN}"
         "${KDDW_BIN}"
         "${QTKEYCHAIN_BIN}"
-        "${SIMPLEBLE_BIN}"
 )
 
 install(TARGETS UniComm ScintillaEdit lexilla
@@ -329,13 +337,9 @@ endforeach ()
 install(DIRECTORY "${THEME_DIR}/"
         DESTINATION "theme"
 )
-install(DIRECTORY "${HIGHLIGHT_DIR}/"
+install(DIRECTORY "${JAVASCRIPT_DIR}/"
         DESTINATION "javascript"
 )
-install(DIRECTORY "${MERMAID_DIR}/"
-        DESTINATION "javascript"
-)
-
 install(DIRECTORY "${LUALS_DIR}/"
         DESTINATION "lua-language-server"
 )
@@ -381,12 +385,12 @@ else ()
             "${THEME_DIR}"
             "${CMAKE_BINARY_DIR}/theme"
             COMMENT "THEME DIR COPIED")
-    #highlight-11.11.1
+    #highlight-11.11.1 + mermaid-11.16.0
     add_custom_command(TARGET UniComm POST_BUILD
             COMMAND ${CMAKE_COMMAND} -E copy_directory
-            "${HIGHLIGHT_DIR}"
+            "${JAVASCRIPT_DIR}"
             "${CMAKE_BINARY_DIR}/javascript"
-            COMMENT "HIGHLIGHT COPIED")
+            COMMENT "JAVASCRIPT COPIED")
     #lua-language-server-3.18.2 + UniComm assets
     add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
             COMMAND ${CMAKE_COMMAND} -E copy_directory
@@ -398,12 +402,6 @@ else ()
             "${CMAKE_SOURCE_DIR}/resources/meta"
             "${CMAKE_BINARY_DIR}/lua-language-server/meta"
             COMMENT "LUALS DIR AND UNICOMM ASSETS COPIED")
-    #mermaid-11.16.0
-    add_custom_command(TARGET UniComm POST_BUILD
-            COMMAND ${CMAKE_COMMAND} -E copy_directory
-            "${MERMAID_DIR}"
-            "${CMAKE_BINARY_DIR}/javascript"
-            COMMENT "MERMAID COPIED")
     #nuspell
     add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
             COMMAND ${CMAKE_COMMAND} -E copy_directory
