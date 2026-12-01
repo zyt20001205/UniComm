@@ -211,10 +211,11 @@ Item {
                     selectionBehavior: TableView.SelectRows
                     selectionMode: TableView.SingleSelection
                     Keys.onEscapePressed: branchTreeView.selectionModel.clear()
-                    model: refFilter
+                    // TreeView queries rowCount as soon as its model is set.
+                    Component.onCompleted: branchTreeView.model = refFilter
                     reuseItems: false
                     selectionModel: ItemSelectionModel {
-                        model: refFilter
+                        model: branchTreeView.model ?? null
                         onCurrentChanged: deleteButton.checked = false
                     }
                     readonly property var selectedIndex: currentRow >= 0 ? selectionModel.currentIndex : null

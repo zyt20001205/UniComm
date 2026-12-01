@@ -7,6 +7,8 @@
 #include <cmath>
 
 #include "types/portTypes.h"
+#include "opencv2/features.hpp"
+#include "opencv2/geometry/2d.hpp"
 #include "opencv2/imgproc.hpp"
 #include "tesseract/baseapi.h"
 #include "tesseract/resultiterator.h"
