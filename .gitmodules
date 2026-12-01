@@ -10,3 +10,6 @@
 [submodule "3rd/simpleble"]
 	path = 3rd/simpleble
 	url = https://github.com/simpleble/simpleble.git
+[submodule "3rd/libvterm-enhanced"]
+	path = 3rd/libvterm-enhanced
+	url = https://github.com/zyt20001205/libvterm-enhanced.git

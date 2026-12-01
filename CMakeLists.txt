@@ -201,8 +201,7 @@ set(SOL2_INCLUDE "${SOL2_DIR}/include")
 set(Tesseract_Lang "${CMAKE_SOURCE_DIR}/3rd/tesseract/lang")
 set(OCR_DLLS "$<TARGET_FILE:Tesseract::libtesseract>" "$<TARGET_FILE:leptonica>")
 
-set(VTERM_DIR "${CMAKE_SOURCE_DIR}/3rd/vterm-unicomm")
-add_subdirectory("${VTERM_DIR}" "${CMAKE_BINARY_DIR}/3rd/vterm-unicomm")
+add_subdirectory(3rd/libvterm-enhanced)
 
 find_path(WEBVIEW2_INCLUDE NAMES WebView2.h REQUIRED)
 find_file(WEBVIEW2_DLL NAMES WebView2Loader.dll HINTS "${WEBVIEW2_INCLUDE}/../bin" REQUIRED)
@@ -272,7 +271,7 @@ target_link_libraries(UniComm PRIVATE
         ScintillaEdit
         simpleble::simpleble
         Tesseract::libtesseract
-        UniComm_Vterm
+        libvterm-enhanced
         "${WEBVIEW2_DLL}"
         ole32
 )
