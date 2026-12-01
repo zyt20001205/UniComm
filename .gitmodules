@@ -1,3 +1,6 @@
 [submodule "docs/intro"]
 	path = docs/intro
 	url = https://github.com/zyt20001205/UniCommIntro.git
+[submodule "3rd/cmark-gfm"]
+	path = 3rd/cmark-gfm
+	url = https://github.com/github/cmark-gfm.git

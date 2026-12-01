@@ -119,10 +119,16 @@ set(MISC_DIR "${CMAKE_SOURCE_DIR}/3rd/misc")
 set(MISC_BIN "${MISC_DIR}/bin")
 
 #3rd alphabetical order
-set(CMARK_DIR "${CMAKE_SOURCE_DIR}/3rd/cmark-gfm")
-set(CMARK_INCLUDE "${CMARK_DIR}/include")
-file(GLOB CMARK_LIB "${CMARK_DIR}/lib/*.a")
-set(CMARK_BIN "${CMARK_DIR}/bin")
+block()
+    set(CMAKE_AUTOMOC OFF)
+    set(CMAKE_AUTOUIC OFF)
+    set(CMAKE_AUTORCC OFF)
+    set(CMAKE_POLICY_DEFAULT_CMP0077 NEW)
+    set(CMARK_TESTS OFF)
+    set(CMARK_SHARED OFF)
+    set(CMARK_STATIC ON)
+    add_subdirectory(3rd/cmark-gfm EXCLUDE_FROM_ALL)
+endblock()
 
 find_path(DRMINGW_INCLUDE NAMES exchndl.h REQUIRED)
 find_library(DRMINGW_LIB NAMES exchndl HINTS "${DRMINGW_INCLUDE}/../lib" REQUIRED)
@@ -214,7 +220,9 @@ target_include_directories(UniComm PRIVATE
         ${UNICOMM_INCLUDE}/terminal
         ${UNICOMM_INCLUDE}/terminal/module
         ${UNICOMM_INCLUDE}/types
-        ${CMARK_INCLUDE}
+        ${CMAKE_CURRENT_SOURCE_DIR}/3rd/cmark-gfm/src
+        ${CMAKE_CURRENT_SOURCE_DIR}/3rd/cmark-gfm/extensions
+        ${CMAKE_CURRENT_BINARY_DIR}/3rd/cmark-gfm/src
         ${DRMINGW_INCLUDE}
         ${KDDW_INCLUDE}
         ${LEXILLA_INCLUDE}
@@ -249,7 +257,8 @@ target_link_libraries(UniComm PRIVATE
         Qt6::WebSockets
         Qt6::Widgets
         OpenSSL::Crypto
-        ${CMARK_LIB}
+        libcmark-gfm-extensions_static
+        libcmark-gfm_static
         ${DRMINGW_LIB}
         ICU::uc
         ${KDDW_LIB}
@@ -324,7 +333,6 @@ install(FILES ${DRMINGW_DLLS} ${ICU_DLLS} ${NUSPELL_DLL} ${OPENCV_DLLS} ${OCR_DL
 set(UNICOMM_RUNTIME_BIN_DIRS
         "${QT_BIN}"
         "${MISC_BIN}"
-        "${CMARK_BIN}"
         "${KDDW_BIN}"
         "${LEXILLA_BIN}"
         "${LUA_BIN}"
@@ -421,12 +429,6 @@ else ()
             "${MISC_BIN}"
             "${CMAKE_BINARY_DIR}"
             COMMENT "MISC BIN COPIED")
-    #cmark-gfm-0.29.0.gfm.13
-    add_custom_command(TARGET UniComm POST_BUILD
-            COMMAND ${CMAKE_COMMAND} -E copy_directory
-            "${CMARK_BIN}"
-            "${CMAKE_BINARY_DIR}"
-            COMMENT "CMARK BIN COPIED")
     #drmingw
     add_custom_command(TARGET UniComm POST_BUILD
             COMMAND ${CMAKE_COMMAND} -E copy_if_different
