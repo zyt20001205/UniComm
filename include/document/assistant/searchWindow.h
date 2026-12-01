@@ -3,7 +3,7 @@
 
 #include <QStandardItemModel>
 
-#include "types/scintillaTypes.h"
+#include "types/scintillaEnums.h"
 
 class QQuickView;
 

@@ -6,7 +6,7 @@
 #include <QtQmlIntegration/qqmlintegration.h>
 #include <set>
 
-#include "types/scintillaTypes.h"
+#include "types/scintillaEnums.h"
 
 class QQuickWidget;
 class QStandardItem;

@@ -5,7 +5,7 @@
 #include <QFile>
 #include <QTimer>
 
-#include "types/scintillaTypes.h"
+#include "types/scintillaEnums.h"
 
 using namespace Scintilla;
 

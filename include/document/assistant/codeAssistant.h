@@ -3,7 +3,7 @@
 
 #include <QObject>
 
-#include "types/scintillaTypes.h"
+#include "types/scintillaEnums.h"
 
 class CompletionWidget;
 class DwellWidget;

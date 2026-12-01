@@ -7,7 +7,7 @@
 #include "globals.h"
 #include "core/globalManager.h"
 #include "document/documentModule.h"
-#include "types/scintillaTypes.h"
+#include "types/scintillaEnums.h"
 #include "util/uniCast.h"
 
 // public

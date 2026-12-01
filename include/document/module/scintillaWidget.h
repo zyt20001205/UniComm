@@ -4,7 +4,7 @@
 #include <ScintillaEdit.h>
 #include <type_traits>
 
-#include "types/scintillaTypes.h"
+#include "types/scintillaEnums.h"
 
 class QQuickWidget;
 

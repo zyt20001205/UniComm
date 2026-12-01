@@ -10,7 +10,7 @@
 #include "document/module/scintillaWidget.h"
 #include "mainWindow/mainWindow.h"
 #include "types/lspTypes.h"
-#include "types/scintillaTypes.h"
+#include "types/scintillaEnums.h"
 #include "util/uniCast.h"
 
 // public

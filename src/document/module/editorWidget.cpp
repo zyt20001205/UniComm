@@ -13,7 +13,7 @@
 #include "document/module/scintillaWidget.h"
 #include "document/module/searchWidget.h"
 #include "mainWindow/toastModule.h"
-#include "types/scintillaTypes.h"
+#include "types/scintillaEnums.h"
 
 // public
 EditorWidget::EditorWidget(const QJsonObject &documentConfig, const QUrl &documentUrl, QWidget *parent)

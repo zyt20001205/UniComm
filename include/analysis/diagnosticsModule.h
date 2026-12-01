@@ -5,7 +5,7 @@
 #include <QUrl>
 #include <QtQmlIntegration/qqmlintegration.h>
 
-#include "types/scintillaTypes.h"
+#include "types/scintillaEnums.h"
 
 class QJsonArray;
 class QQuickWidget;

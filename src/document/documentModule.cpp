@@ -31,7 +31,7 @@
 #include "mainWindow/toastModule.h"
 #include "service/git/gitService.h"
 #include "service/serviceModule.h"
-#include "types/scintillaTypes.h"
+#include "types/scintillaEnums.h"
 #include "util/uniCast.h"
 
 // public

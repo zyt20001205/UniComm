@@ -184,10 +184,7 @@ set(RIPGREP_FILES
         "${PCRE2_PREFIX}/bin/libpcre2-8-0.dll"
 )
 
-set(SCINTILLA_DIR "${CMAKE_SOURCE_DIR}/3rd/scintilla")
-set(SCINTILLA_INCLUDE "${SCINTILLA_DIR}/include")
-file(GLOB SCINTILLA_LIB "${SCINTILLA_DIR}/lib/*.a")
-set(SCINTILLA_BIN "${SCINTILLA_DIR}/bin")
+add_subdirectory(3rd/scintilla)
 
 set(SIMPLEBLE_DIR "${CMAKE_SOURCE_DIR}/3rd/simpleble")
 set(SIMPLEBLE_INCLUDE "${SIMPLEBLE_DIR}/include")
@@ -231,7 +228,6 @@ target_include_directories(UniComm PRIVATE
         ${KDDW_INCLUDE}
         ${LEXILLA_INCLUDE}
         ${QTKEYCHAIN_INCLUDE}
-        ${SCINTILLA_INCLUDE}
         ${SIMPLEBLE_INCLUDE}
         ${SOL2_INCLUDE}
         ${Tesseract_INCLUDE_DIRS}
@@ -271,7 +267,7 @@ target_link_libraries(UniComm PRIVATE
         opencv_core
         opencv_imgproc
         ${QTKEYCHAIN_LIB}
-        ${SCINTILLA_LIB}
+        ScintillaEdit
         ${SIMPLEBLE_LIB}
         Tesseract::libtesseract
         UniComm_Vterm
@@ -311,11 +307,10 @@ set(UNICOMM_RUNTIME_BIN_DIRS
         "${KDDW_BIN}"
         "${LEXILLA_BIN}"
         "${QTKEYCHAIN_BIN}"
-        "${SCINTILLA_BIN}"
         "${SIMPLEBLE_BIN}"
 )
 
-install(TARGETS UniComm
+install(TARGETS UniComm ScintillaEdit
         RUNTIME DESTINATION "."
 )
 

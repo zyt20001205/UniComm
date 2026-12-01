@@ -11,7 +11,7 @@
 #include "globals.h"
 #include "core/globalManager.h"
 #include "mainWindow/mainWindow.h"
-#include "types/scintillaTypes.h"
+#include "types/scintillaEnums.h"
 
 // public
 SearchWindow::SearchWindow(QObject *parent)

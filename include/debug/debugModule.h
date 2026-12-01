@@ -11,7 +11,7 @@
 #include <QtQmlIntegration/qqmlintegration.h>
 
 #include "types/runtimeTypes.h"
-#include "types/scintillaTypes.h"
+#include "types/scintillaEnums.h"
 
 class QQuickWidget;
 
