@@ -292,10 +292,35 @@ if(MINGW)
     set_source_files_properties(src/runtime/luaInterpreter.cpp PROPERTIES COMPILE_OPTIONS "-Wa,-mbig-obj")
 endif()
 
-# Keep the install layout aligned with the current POST_BUILD deployment.
+set(UNICOMM_RUNTIME_DLLS
+        ${DRMINGW_DLLS}
+        ${ICU_DLLS}
+        ${NUSPELL_DLL}
+        ${OPENCV_DLLS}
+        ${OCR_DLLS}
+        "${WEBVIEW2_DLL}"
+)
+set(UNICOMM_RUNTIME_BIN_DIRS
+        "${QT_BIN}"
+        "${MISC_BIN}"
+        "${KDDW_BIN}"
+        "${LEXILLA_BIN}"
+        "${LUA_BIN}"
+        "${QTKEYCHAIN_BIN}"
+        "${SCINTILLA_BIN}"
+        "${SIMPLEBLE_BIN}"
+)
+
 install(TARGETS UniComm
         RUNTIME DESTINATION "."
 )
+
+install(FILES ${UNICOMM_RUNTIME_DLLS} DESTINATION ".")
+foreach (RUNTIME_BIN_DIR IN LISTS UNICOMM_RUNTIME_BIN_DIRS)
+    install(DIRECTORY "${RUNTIME_BIN_DIR}/"
+            DESTINATION "."
+    )
+endforeach ()
 
 install(DIRECTORY "${THEME_DIR}/"
         DESTINATION "theme"
@@ -328,25 +353,6 @@ install(DIRECTORY "${RIPGREP_DIR}/"
 install(DIRECTORY "${Tesseract_Lang}/"
         DESTINATION "."
 )
-install(FILES ${DRMINGW_DLLS} ${ICU_DLLS} ${NUSPELL_DLL} ${OPENCV_DLLS} ${OCR_DLLS} "${WEBVIEW2_DLL}" DESTINATION ".")
-
-set(UNICOMM_RUNTIME_BIN_DIRS
-        "${QT_BIN}"
-        "${MISC_BIN}"
-        "${KDDW_BIN}"
-        "${LEXILLA_BIN}"
-        "${LUA_BIN}"
-        "${QTKEYCHAIN_BIN}"
-        "${SCINTILLA_BIN}"
-        "${SIMPLEBLE_BIN}"
-)
-
-foreach (RUNTIME_BIN_DIR IN LISTS UNICOMM_RUNTIME_BIN_DIRS)
-    install(DIRECTORY "${RUNTIME_BIN_DIR}/"
-            DESTINATION "."
-    )
-endforeach ()
-
 install(DIRECTORY "${QT_SHARE}/"
         DESTINATION "share"
 )
@@ -358,6 +364,13 @@ if(FALSE)
             --qmldir "${CMAKE_SOURCE_DIR}/qml"
             "$<TARGET_FILE:UniComm>")
 else ()
+    add_custom_command(TARGET UniComm POST_BUILD
+            COMMAND ${CMAKE_COMMAND} -E copy_if_different
+            ${UNICOMM_RUNTIME_DLLS} "$<TARGET_FILE_DIR:UniComm>"
+            COMMAND ${CMAKE_COMMAND} -E copy_directory
+            ${UNICOMM_RUNTIME_BIN_DIRS} "$<TARGET_FILE_DIR:UniComm>"
+            COMMENT "RUNTIME DEPENDENCIES COPIED"
+            VERBATIM)
     #theme
     add_custom_command(TARGET UniComm POST_BUILD
             COMMAND ${CMAKE_COMMAND} -E copy_directory
@@ -389,104 +402,27 @@ else ()
             COMMENT "MERMAID COPIED")
     #nuspell
     add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
-            COMMAND ${CMAKE_COMMAND} -E copy_if_different
-            ${NUSPELL_DLL}
-            "${CMAKE_BINARY_DIR}"
             COMMAND ${CMAKE_COMMAND} -E copy_directory
             "${Nuspell_Dict}"
             "${CMAKE_BINARY_DIR}/dict"
-            COMMENT "NUSPELL DLL AND DICT COPIED")
+            COMMENT "NUSPELL DICT COPIED")
     #ripgrep-15.1.0
     add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
             COMMAND ${CMAKE_COMMAND} -E copy_directory
             "${RIPGREP_DIR}"
             "${CMAKE_BINARY_DIR}/ripgrep"
             COMMENT "RIPGREP DIR COPIED")
-    #tesseract and leptonica
+    #tesseract
     add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
-            COMMAND ${CMAKE_COMMAND} -E copy_if_different
-            ${OCR_DLLS}
-            "$<TARGET_FILE_DIR:UniComm>"
             COMMAND ${CMAKE_COMMAND} -E copy_directory
             "${Tesseract_Lang}"
             "${CMAKE_BINARY_DIR}"
-            COMMENT "OCR DLLS AND TESSERACT LANG COPIED")
+            COMMENT "TESSERACT LANG COPIED")
 
     #qt-6.11.1
-    add_custom_command(TARGET UniComm POST_BUILD
-            COMMAND ${CMAKE_COMMAND} -E copy_directory
-            "${QT_BIN}"
-            "${CMAKE_BINARY_DIR}"
-            COMMENT "QT BIN COPIED")
     add_custom_command(TARGET UniComm POST_BUILD
             COMMAND ${CMAKE_COMMAND} -E copy_directory
             "${QT_SHARE}"
             "${CMAKE_BINARY_DIR}/share"
             COMMENT "QT SHARE COPIED")
-    #misc
-    add_custom_command(TARGET UniComm POST_BUILD
-            COMMAND ${CMAKE_COMMAND} -E copy_directory
-            "${MISC_BIN}"
-            "${CMAKE_BINARY_DIR}"
-            COMMENT "MISC BIN COPIED")
-    #drmingw
-    add_custom_command(TARGET UniComm POST_BUILD
-            COMMAND ${CMAKE_COMMAND} -E copy_if_different
-            ${DRMINGW_DLLS}
-            "$<TARGET_FILE_DIR:UniComm>"
-            COMMENT "DRMINGW DLLS COPIED")
-    #icu
-    add_custom_command(TARGET UniComm POST_BUILD
-            COMMAND ${CMAKE_COMMAND} -E copy_if_different
-            ${ICU_DLLS}
-            "$<TARGET_FILE_DIR:UniComm>"
-            COMMENT "ICU DLLS COPIED")
-    #kddw-2.4.0
-    add_custom_command(TARGET UniComm POST_BUILD
-            COMMAND ${CMAKE_COMMAND} -E copy_directory
-            "${KDDW_BIN}"
-            "${CMAKE_BINARY_DIR}"
-            COMMENT "KDDW BIN COPIED")
-    #lexilla-5.5.0
-    add_custom_command(TARGET UniComm POST_BUILD
-            COMMAND ${CMAKE_COMMAND} -E copy_directory
-            "${LEXILLA_BIN}"
-            "${CMAKE_BINARY_DIR}"
-            COMMENT "LEXILLA BIN COPIED")
-    #lua-5.5.0-1
-    add_custom_command(TARGET UniComm POST_BUILD
-            COMMAND ${CMAKE_COMMAND} -E copy_directory
-            "${LUA_BIN}"
-            "${CMAKE_BINARY_DIR}"
-            COMMENT "LUA BIN COPIED")
-    #opencv
-    add_custom_command(TARGET UniComm POST_BUILD
-            COMMAND ${CMAKE_COMMAND} -E copy_if_different
-            ${OPENCV_DLLS}
-            "$<TARGET_FILE_DIR:UniComm>"
-            COMMENT "OPENCV DLLS COPIED")
-    #qtkeychain-0.15.0-2
-    add_custom_command(TARGET UniComm POST_BUILD
-            COMMAND ${CMAKE_COMMAND} -E copy_directory
-            "${QTKEYCHAIN_BIN}"
-            "${CMAKE_BINARY_DIR}"
-            COMMENT "QTKEYCHAIN BIN COPIED")
-    #scintilla-5.6.2
-    add_custom_command(TARGET UniComm POST_BUILD
-            COMMAND ${CMAKE_COMMAND} -E copy_directory
-            "${SCINTILLA_BIN}"
-            "${CMAKE_BINARY_DIR}"
-            COMMENT "SCINTILLA BIN COPIED")
-    #simpleble-1.0.0
-    add_custom_command(TARGET UniComm POST_BUILD
-            COMMAND ${CMAKE_COMMAND} -E copy_directory
-            "${SIMPLEBLE_BIN}"
-            "${CMAKE_BINARY_DIR}"
-            COMMENT "SIMPLEBLE BIN COPIED")
-    #webview2
-    add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
-            COMMAND ${CMAKE_COMMAND} -E copy_if_different
-            "${WEBVIEW2_DLL}"
-            "$<TARGET_FILE_DIR:UniComm>"
-            COMMENT "WEBVIEW2 DLL COPIED")
 endif()
