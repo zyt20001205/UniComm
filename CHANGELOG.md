@@ -1,3 +1,68 @@
+# v0.3.3 - The Workbench Update
+
+## Highlights
+
+- Rebuilt the workbench around a shared QML engine, typed module interfaces, and more consistent models and controls.
+- Reworked the Git workflow with an integrated commit panel, side-by-side diffs, push previews, and a refreshed commit graph.
+- Exposed Lua breakpoints, call stacks, and stepping controls to Agent and MCP clients.
+- Expanded vision preprocessing and added an in-app audio/video player.
+- Unified build and install deployment and moved more dependencies to package discovery or source builds.
+- Extracted the terminal core into the independently maintained `libvterm-enhanced` repository, pinned as a submodule.
+
+## Git and Change Review
+
+- Replaced the separate commit window with an integrated changes panel supporting file selection, amend, commit-and-push, rollback, and diff actions.
+- Added read-only side-by-side diff pages with change-block overlays and synchronized scrolling, accessible from working changes and commit details.
+- Reworked conflict-resolution pages and connected repository operations to a dedicated Git service.
+- Added push previews with commit, file, and target details before confirming a push.
+- Refined the commit graph, branch and remote indicators, HEAD marker, and ahead/behind display.
+- Reworked remote and proxy management, operation continue/abort controls, and selection handling in context menus.
+
+## Debugging and Agent
+
+- Reworked breakpoint, call-stack, watch, and thread panels around explicit models and shared runtime state.
+- Added expandable watch values and refined hot-update availability and debug-console interaction.
+- Added Agent and MCP tools for listing, setting, and deleting breakpoints; starting debug sessions; inspecting threads and call stacks; and resuming or stepping execution.
+- Applied permission checks to breakpoint changes and debug execution controls.
+- Unified script execution around Run and Debug modes and reworked Agent integration with thread lifecycle and captured output.
+- Migrated Agent management, provider, MCP, hook, and evaluation views to the shared UI infrastructure.
+
+## Workbench and Editor
+
+- Shared the application QML engine across modules, document pages, dialogs, and script-owned UI windows.
+- Replaced many injected UI-object references with registered C++ types, properties, and model bindings; centralized common type and style definitions.
+- Added Explorer drag-and-drop copying and refined file selection and context-menu behavior.
+- Reworked completion, signature, navigation, diagnostics, and structure views, and exposed indentation settings in the status bar.
+- Added media pages with audio/video playback, seeking, elapsed-time display, and playback-speed selection.
+- Reworked log rendering with configurable long-message collapsing and retained-line limits.
+- Fixed editor-popup destruction order, model-role filtering compatibility, and dock-tab text elision.
+- Used Scintilla text-update flags to distinguish document edits from selection and display changes.
+
+## Ports and Terminal
+
+- Rebuilt port management with property-based configuration, device discovery models, and shared image previews.
+- Added rotation, flipping, blur, color masking, and morphology controls to vision preprocessing, with ROI feedback during selection.
+- Made OCR the default recognition mode for newly configured vision ports.
+- Fixed terminal IME preedit display and refined terminal initialization, shutdown, management, and context menus.
+- Moved the existing enhanced terminal core to `3rd/libvterm-enhanced`, retaining static linkage and its Unicode, hyperlink, and text-style support.
+
+## Build and Distribution
+
+- Adopted package discovery for ICU, KDDockWidgets, Nuspell, OpenCV, QtKeychain, and Tesseract, alongside the existing Qt and OpenSSL integration.
+- Switched Lua 5.5 discovery to pkg-config and deployed its runtime DLL.
+- Built cmark-gfm, Lexilla, Scintilla, and SimpleBLE from source; added submodules for cmark-gfm, Lexilla, SimpleBLE, and libvterm-enhanced.
+- Unified build-time and installation deployment through shared Runtime and Resources components.
+- Added Qt deployment and recursive runtime-dependency scanning to collect the required DLLs and plugins.
+- Removed the bundled Whisper speech-recognition implementation and model deployment; text-to-speech remains available.
+
+## Upgrade Notes
+
+- Agent and MCP clients should use `run_script` instead of the removed `script_exec` tool. Rediscover tool schemas after upgrading.
+- Debug breakpoint tools use zero-based line numbers, matching `line_get`.
+- Source checkouts now require initialized submodules, for example with `git submodule update --init --recursive`.
+- Lua now links dynamically. Distribute the generated runtime files, including `lua55.dll`, with the application.
+- Log configuration now uses `lineLimit` instead of `height`; existing `height` values are still read for compatibility.
+
 # v0.3.2
 
 ## Highlights
