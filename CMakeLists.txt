@@ -154,10 +154,17 @@ set(KDDW_INCLUDE "${KDDW_DIR}/include")
 file(GLOB KDDW_LIB "${KDDW_DIR}/lib/*.a")
 set(KDDW_BIN "${KDDW_DIR}/bin")
 
-set(LEXILLA_DIR "${CMAKE_SOURCE_DIR}/3rd/lexilla")
-set(LEXILLA_INCLUDE "${LEXILLA_DIR}/include")
-file(GLOB LEXILLA_LIB "${LEXILLA_DIR}/lib/*.a")
-set(LEXILLA_BIN "${LEXILLA_DIR}/bin")
+file(GLOB LEXILLA_SOURCES CONFIGURE_DEPENDS
+        3rd/lexilla/lexers/Lex*.cxx
+        3rd/lexilla/lexlib/*.cxx
+)
+add_library(lexilla SHARED
+        ${LEXILLA_SOURCES}
+        3rd/lexilla/src/Lexilla.cxx
+        3rd/lexilla/src/LexillaVersion.rc
+)
+target_include_directories(lexilla PUBLIC 3rd/lexilla/include PRIVATE 3rd/lexilla/lexlib 3rd/scintilla/include)
+set_target_properties(lexilla PROPERTIES PREFIX "" AUTOMOC OFF AUTOUIC OFF AUTORCC OFF CXX_STANDARD 17)
 
 find_file(LUA_DLL NAMES lua55.dll HINTS "${LUA_PREFIX}/bin" REQUIRED)
 
@@ -226,7 +233,6 @@ target_include_directories(UniComm PRIVATE
         ${CMAKE_CURRENT_BINARY_DIR}/3rd/cmark-gfm/src
         ${DRMINGW_INCLUDE}
         ${KDDW_INCLUDE}
-        ${LEXILLA_INCLUDE}
         ${QTKEYCHAIN_INCLUDE}
         ${SIMPLEBLE_INCLUDE}
         ${SOL2_INCLUDE}
@@ -261,7 +267,7 @@ target_link_libraries(UniComm PRIVATE
         ${DRMINGW_LIB}
         ICU::uc
         ${KDDW_LIB}
-        ${LEXILLA_LIB}
+        lexilla
         PkgConfig::LUA
         Nuspell::nuspell
         opencv_core
@@ -305,12 +311,11 @@ set(UNICOMM_RUNTIME_BIN_DIRS
         "${QT_BIN}"
         "${MISC_BIN}"
         "${KDDW_BIN}"
-        "${LEXILLA_BIN}"
         "${QTKEYCHAIN_BIN}"
         "${SIMPLEBLE_BIN}"
 )
 
-install(TARGETS UniComm ScintillaEdit
+install(TARGETS UniComm ScintillaEdit lexilla
         RUNTIME DESTINATION "."
 )
 

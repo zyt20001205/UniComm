@@ -4,3 +4,6 @@
 [submodule "3rd/cmark-gfm"]
 	path = 3rd/cmark-gfm
 	url = https://github.com/github/cmark-gfm.git
+[submodule "3rd/lexilla"]
+	path = 3rd/lexilla
+	url = https://github.com/ScintillaOrg/lexilla.git
