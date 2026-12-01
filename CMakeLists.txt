@@ -192,10 +192,8 @@ set(OCR_DLLS "$<TARGET_FILE:Tesseract::libtesseract>" "$<TARGET_FILE:leptonica>"
 set(VTERM_DIR "${CMAKE_SOURCE_DIR}/3rd/vterm-unicomm")
 add_subdirectory("${VTERM_DIR}" "${CMAKE_BINARY_DIR}/3rd/vterm-unicomm")
 
-set(WEBVIEW2_DIR "${CMAKE_SOURCE_DIR}/3rd/webview2")
-set(WEBVIEW2_INCLUDE "${WEBVIEW2_DIR}/include")
-file(GLOB WEBVIEW2_LIB "${WEBVIEW2_DIR}/lib/*.dll")
-set(WEBVIEW2_BIN "${WEBVIEW2_DIR}/bin")
+find_path(WEBVIEW2_INCLUDE NAMES WebView2.h REQUIRED)
+find_file(WEBVIEW2_DLL NAMES WebView2Loader.dll HINTS "${WEBVIEW2_INCLUDE}/../bin" REQUIRED)
 
 set(WHISPER_DIR "${CMAKE_SOURCE_DIR}/3rd/whisper")
 set(WHISPER_INCLUDE "${WHISPER_DIR}/include")
@@ -272,7 +270,7 @@ target_link_libraries(UniComm PRIVATE
         Tesseract::libtesseract
         ${WHISPER_LIB}
         UniComm_Vterm
-        ${WEBVIEW2_LIB}
+        "${WEBVIEW2_DLL}"
         ole32
 )
 
@@ -328,7 +326,7 @@ install(DIRECTORY "${RIPGREP_DIR}/"
 install(DIRECTORY "${Tesseract_Lang}/"
         DESTINATION "."
 )
-install(FILES ${ICU_DLLS} ${NUSPELL_DLL} ${OPENCV_DLLS} ${OCR_DLLS} DESTINATION ".")
+install(FILES ${ICU_DLLS} ${NUSPELL_DLL} ${OPENCV_DLLS} ${OCR_DLLS} "${WEBVIEW2_DLL}" DESTINATION ".")
 install(DIRECTORY "${WHISPER_MODEL}/"
         DESTINATION "whisper/model"
 )
@@ -345,7 +343,6 @@ set(UNICOMM_RUNTIME_BIN_DIRS
         "${SCINTILLA_BIN}"
         "${SIMPLEBLE_BIN}"
         "${WHISPER_BIN}"
-        "${WEBVIEW2_BIN}"
 )
 
 foreach (RUNTIME_BIN_DIR IN LISTS UNICOMM_RUNTIME_BIN_DIRS)
@@ -510,8 +507,8 @@ else ()
             COMMENT "WHISPER BIN COPIED")
     #webview2
     add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
-            COMMAND ${CMAKE_COMMAND} -E copy_directory
-            "${WEBVIEW2_BIN}"
-            "${CMAKE_BINARY_DIR}"
-            COMMENT "WEBVIEW2 BIN COPIED")
+            COMMAND ${CMAKE_COMMAND} -E copy_if_different
+            "${WEBVIEW2_DLL}"
+            "$<TARGET_FILE_DIR:UniComm>"
+            COMMENT "WEBVIEW2 DLL COPIED")
 endif()
