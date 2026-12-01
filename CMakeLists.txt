@@ -177,7 +177,12 @@ set(QTKEYCHAIN_INCLUDE "${QTKEYCHAIN_DIR}/include")
 file(GLOB QTKEYCHAIN_LIB "${QTKEYCHAIN_DIR}/lib/*.a")
 set(QTKEYCHAIN_BIN "${QTKEYCHAIN_DIR}/bin")
 
-set(RIPGREP_DIR "${CMAKE_SOURCE_DIR}/3rd/ripgrep")
+pkg_get_variable(PCRE2_PREFIX libpcre2-8 prefix)
+find_program(RIPGREP_EXE NAMES rg HINTS "${PCRE2_PREFIX}/bin" NO_DEFAULT_PATH REQUIRED)
+set(RIPGREP_FILES
+        "${RIPGREP_EXE}"
+        "${PCRE2_PREFIX}/bin/libpcre2-8-0.dll"
+)
 
 set(SCINTILLA_DIR "${CMAKE_SOURCE_DIR}/3rd/scintilla")
 set(SCINTILLA_INCLUDE "${SCINTILLA_DIR}/include")
@@ -346,7 +351,7 @@ install(DIRECTORY "${CMAKE_SOURCE_DIR}/resources/meta/"
 install(DIRECTORY "${Nuspell_Dict}/"
         DESTINATION "dict"
 )
-install(DIRECTORY "${RIPGREP_DIR}/"
+install(FILES ${RIPGREP_FILES}
         DESTINATION "ripgrep"
 )
 install(DIRECTORY "${Tesseract_Lang}/"
@@ -405,12 +410,12 @@ else ()
             "${Nuspell_Dict}"
             "${CMAKE_BINARY_DIR}/dict"
             COMMENT "NUSPELL DICT COPIED")
-    #ripgrep-15.1.0
+    #ripgrep
     add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
-            COMMAND ${CMAKE_COMMAND} -E copy_directory
-            "${RIPGREP_DIR}"
-            "${CMAKE_BINARY_DIR}/ripgrep"
-            COMMENT "RIPGREP DIR COPIED")
+            COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_FILE_DIR:UniComm>/ripgrep"
+            COMMAND ${CMAKE_COMMAND} -E copy_if_different ${RIPGREP_FILES} "$<TARGET_FILE_DIR:UniComm>/ripgrep"
+            COMMENT "RIPGREP COPIED"
+            VERBATIM)
     #tesseract
     add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
             COMMAND ${CMAKE_COMMAND} -E copy_directory
