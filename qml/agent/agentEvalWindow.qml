@@ -1,6 +1,8 @@
 pragma ComponentBehavior: Bound
 
 import QtGraphs
+// GraphsView loads this module internally. Declare it for windeployqt.
+import QtGraphs2D.impl as Graphs2DImpl
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Controls.impl

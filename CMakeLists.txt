@@ -114,9 +114,6 @@ qt_add_resources(UniComm "config_resources"
 set(UNICOMM_INCLUDE "${CMAKE_SOURCE_DIR}/include")
 set(THEME_DIR "${CMAKE_SOURCE_DIR}/resources/theme")
 
-set(MISC_DIR "${CMAKE_SOURCE_DIR}/3rd/misc")
-set(MISC_BIN "${MISC_DIR}/bin")
-
 #3rd alphabetical order
 block()
     set(CMAKE_AUTOMOC OFF)
@@ -301,6 +298,10 @@ set(UNICOMM_RUNTIME_DLLS
         "${LUA_DLL}"
         ${NUSPELL_DLL}
         ${OCR_DLLS}
+        "$<TARGET_FILE:opencv_core>"
+        "$<TARGET_FILE:opencv_features>"
+        "$<TARGET_FILE:opencv_geometry>"
+        "$<TARGET_FILE:opencv_imgproc>"
         "${QTKEYCHAIN_DLL}"
         "${WEBVIEW2_DLL}"
 )
@@ -309,107 +310,38 @@ install(TARGETS UniComm ScintillaEdit lexilla
         RUNTIME DESTINATION "."
 )
 
-install(FILES ${UNICOMM_RUNTIME_DLLS} DESTINATION ".")
-install(DIRECTORY "${MISC_BIN}/" DESTINATION ".")
+# Runtime
+install(FILES ${UNICOMM_RUNTIME_DLLS} DESTINATION "." COMPONENT Runtime)
+install(FILES "${CMAKE_SOURCE_DIR}/resources/config/qt.conf" DESTINATION "." COMPONENT Runtime)
+install(CODE "
+    set(windeployqt \"$<TARGET_FILE:Qt6::windeployqt>\")
+    set(qtpaths \"$<TARGET_FILE:Qt6::qtpaths>\")
+    set(qmlDir \"${CMAKE_SOURCE_DIR}/qml\")
+    set(ucrtBin \"$<TARGET_FILE_DIR:Qt6::Core>\")
+    set(runtimeFiles \"${UNICOMM_RUNTIME_DLLS}\")
+    set(CMAKE_GET_RUNTIME_DEPENDENCIES_COMMAND \"${CMAKE_OBJDUMP}\")
+    include(\"${CMAKE_SOURCE_DIR}/cmake/DeployRuntime.cmake\")
+" COMPONENT Runtime)
 
-# The features DLL also loads DNN, Protobuf and their runtime dependencies.
-install(IMPORTED_RUNTIME_ARTIFACTS opencv_core opencv_features opencv_geometry opencv_imgproc
-        RUNTIME_DEPENDENCY_SET OpenCVRuntime
-        RUNTIME DESTINATION "." COMPONENT OpenCVRuntime)
-install(RUNTIME_DEPENDENCY_SET OpenCVRuntime
-        PRE_EXCLUDE_REGEXES "^(api|ext)-ms-"
-        POST_EXCLUDE_REGEXES "[/\\\\][Ss][Yy][Ss][Tt][Ee][Mm]32[/\\\\]"
-        RUNTIME DESTINATION "." COMPONENT OpenCVRuntime)
-
-install(DIRECTORY "${THEME_DIR}/"
-        DESTINATION "theme"
-)
-install(DIRECTORY "${JAVASCRIPT_DIR}/"
-        DESTINATION "javascript"
-)
-install(DIRECTORY "${LUALS_DIR}/"
-        DESTINATION "lua-language-server"
-)
+# Resources
+install(DIRECTORY "${THEME_DIR}/" DESTINATION "theme" COMPONENT Resources)
+install(DIRECTORY "${JAVASCRIPT_DIR}/" DESTINATION "javascript" COMPONENT Resources)
+install(DIRECTORY "${LUALS_DIR}/" DESTINATION "lua-language-server" COMPONENT Resources)
 install(CODE [[
     file(REMOVE_RECURSE
         "$ENV{DESTDIR}${CMAKE_INSTALL_PREFIX}/lua-language-server/meta/3rd/UniComm"
     )
-]])
-install(DIRECTORY "${CMAKE_SOURCE_DIR}/resources/meta/"
-        DESTINATION "lua-language-server/meta"
-)
+]] COMPONENT Resources)
+install(DIRECTORY "${CMAKE_SOURCE_DIR}/resources/meta/" DESTINATION "lua-language-server/meta" COMPONENT Resources)
+install(DIRECTORY "${Nuspell_Dict}/" DESTINATION "dict" COMPONENT Resources)
+install(FILES ${RIPGREP_FILES} DESTINATION "ripgrep" COMPONENT Resources)
+install(DIRECTORY "${Tesseract_Lang}/" DESTINATION "." COMPONENT Resources)
 
-install(DIRECTORY "${Nuspell_Dict}/"
-        DESTINATION "dict"
-)
-install(FILES ${RIPGREP_FILES}
-        DESTINATION "ripgrep"
-)
-install(DIRECTORY "${Tesseract_Lang}/"
-        DESTINATION "."
-)
-install(FILES "${CMAKE_SOURCE_DIR}/resources/config/qt.conf" DESTINATION "." COMPONENT QtRuntime)
-# GraphsView loads this QML module internally, outside qmlimportscanner's input.
-install(IMPORTED_RUNTIME_ARTIFACTS Qt6::Graphs2DImpl RUNTIME DESTINATION "." COMPONENT QtRuntime)
-install(DIRECTORY "$<TARGET_FILE_DIR:Qt6::qtgraphs2dimplplugin>/"
-        DESTINATION "qml/QtGraphs2D/impl" COMPONENT QtRuntime)
-install(CODE "
-    execute_process(
-        COMMAND \"$<TARGET_FILE:Qt6::windeployqt>\" --force --qtpaths \"$<TARGET_FILE:Qt6::qtpaths>\"
-                --qmldir \"${CMAKE_SOURCE_DIR}/qml\"
-                \"\$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}/$<TARGET_FILE_NAME:UniComm>\"
-        COMMAND_ERROR_IS_FATAL ANY)
-" COMPONENT QtRuntime)
-
+set_property(TARGET UniComm APPEND PROPERTY LINK_DEPENDS "${CMAKE_SOURCE_DIR}/cmake/DeployRuntime.cmake")
 add_custom_command(TARGET UniComm POST_BUILD
-        COMMAND ${CMAKE_COMMAND} -E copy_if_different
-        ${UNICOMM_RUNTIME_DLLS} "$<TARGET_FILE_DIR:UniComm>"
-        COMMAND ${CMAKE_COMMAND} -E copy_directory
-        "${MISC_BIN}" "$<TARGET_FILE_DIR:UniComm>"
         COMMAND ${CMAKE_COMMAND} --install "${CMAKE_BINARY_DIR}" --config "$<CONFIG>"
-        --component OpenCVRuntime --prefix "$<TARGET_FILE_DIR:UniComm>"
+        --component Runtime --prefix "$<TARGET_FILE_DIR:UniComm>"
         COMMAND ${CMAKE_COMMAND} --install "${CMAKE_BINARY_DIR}" --config "$<CONFIG>"
-        --component QtRuntime --prefix "$<TARGET_FILE_DIR:UniComm>"
-        COMMENT "RUNTIME DEPENDENCIES COPIED"
+        --component Resources --prefix "$<TARGET_FILE_DIR:UniComm>"
+        COMMENT "RUNTIME DEPENDENCIES AND RESOURCES COPIED"
         VERBATIM)
-#theme
-add_custom_command(TARGET UniComm POST_BUILD
-        COMMAND ${CMAKE_COMMAND} -E copy_directory
-        "${THEME_DIR}"
-        "${CMAKE_BINARY_DIR}/theme"
-        COMMENT "THEME DIR COPIED")
-#highlight-11.11.1 + mermaid-11.16.0
-add_custom_command(TARGET UniComm POST_BUILD
-        COMMAND ${CMAKE_COMMAND} -E copy_directory
-        "${JAVASCRIPT_DIR}"
-        "${CMAKE_BINARY_DIR}/javascript"
-        COMMENT "JAVASCRIPT COPIED")
-#lua-language-server-3.18.2 + UniComm assets
-add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
-        COMMAND ${CMAKE_COMMAND} -E copy_directory
-        "${LUALS_DIR}"
-        "${CMAKE_BINARY_DIR}/lua-language-server"
-        COMMAND ${CMAKE_COMMAND} -E remove_directory
-        "${CMAKE_BINARY_DIR}/lua-language-server/meta/3rd/UniComm"
-        COMMAND ${CMAKE_COMMAND} -E copy_directory
-        "${CMAKE_SOURCE_DIR}/resources/meta"
-        "${CMAKE_BINARY_DIR}/lua-language-server/meta"
-        COMMENT "LUALS DIR AND UNICOMM ASSETS COPIED")
-#nuspell
-add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
-        COMMAND ${CMAKE_COMMAND} -E copy_directory
-        "${Nuspell_Dict}"
-        "${CMAKE_BINARY_DIR}/dict"
-        COMMENT "NUSPELL DICT COPIED")
-#ripgrep
-add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
-        COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_FILE_DIR:UniComm>/ripgrep"
-        COMMAND ${CMAKE_COMMAND} -E copy_if_different ${RIPGREP_FILES} "$<TARGET_FILE_DIR:UniComm>/ripgrep"
-        COMMENT "RIPGREP COPIED"
-        VERBATIM)
-#tesseract
-add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
-        COMMAND ${CMAKE_COMMAND} -E copy_directory
-        "${Tesseract_Lang}"
-        "${CMAKE_BINARY_DIR}"
-        COMMENT "TESSERACT LANG COPIED")
