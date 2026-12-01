@@ -15,9 +15,14 @@ NavigationWidget::NavigationWidget(QObject *parent)
     : QObject(parent) {
 }
 
+NavigationWidget::~NavigationWidget() {
+    delete m_popup;
+}
+
 void NavigationWidget::propertySet() {
     QQmlComponent component(g_globalManager->engineGet(), QUrl("qrc:/qml/document/assistant/navigationWidget.qml"));
-    if (auto *root = component.createWithInitialProperties({{"navigationWidget", QVariant::fromValue(this)}})) root->setParent(this);
+    m_popup = component.createWithInitialProperties({{"navigationWidget", QVariant::fromValue(this)}});
+    if (m_popup) m_popup->setParent(this);
     else qWarning().noquote() << component.errorString();
 }
 

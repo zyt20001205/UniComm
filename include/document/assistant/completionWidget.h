@@ -17,7 +17,7 @@ class CompletionWidget final : public QObject {
 public:
     explicit CompletionWidget(QObject *parent = nullptr);
 
-    ~CompletionWidget() override = default;
+    ~CompletionWidget() override;
 
     void propertySet();
 
@@ -79,6 +79,7 @@ private:
 
     void sizesRefresh();
 
+    QObject *m_popup{};
     bool m_visible{};
     QVariantHash m_completionSession{};
     QSet<QString > m_placeholderSet{};

@@ -49,14 +49,9 @@ Item {
         }
         filters: FunctionFilter {
             column: 0
-            component RoleData: QtObject {
-                property int kind
-                property string display
-            }
-
-            function filter(data: RoleData): bool {
-                return (root.selectedKinds === null || root.selectedKinds.includes(data.kind))
-                    && data.display.toLowerCase().includes(searchField.query)
+            function filter(kind: int, display: string): bool {
+                return (root.selectedKinds === null || root.selectedKinds.includes(kind))
+                    && display.toLowerCase().includes(searchField.query)
             }
         }
     }

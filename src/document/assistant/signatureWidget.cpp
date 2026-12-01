@@ -11,9 +11,14 @@ SignatureWidget::SignatureWidget(QObject *parent)
     : QObject(parent) {
 }
 
+SignatureWidget::~SignatureWidget() {
+    delete m_popup;
+}
+
 void SignatureWidget::propertySet() {
     QQmlComponent component(g_globalManager->engineGet(), QUrl("qrc:/qml/document/assistant/signatureWidget.qml"));
-    if (auto *root = component.createWithInitialProperties({{"signatureWidget", QVariant::fromValue(this)}})) root->setParent(this);
+    m_popup = component.createWithInitialProperties({{"signatureWidget", QVariant::fromValue(this)}});
+    if (m_popup) m_popup->setParent(this);
     else qWarning().noquote() << component.errorString();
 }
 

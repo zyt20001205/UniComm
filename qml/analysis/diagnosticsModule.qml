@@ -34,12 +34,8 @@ Item {
         filters: FunctionFilter {
             column: DiagnosticsModule.Col.Severity
             enabled: root.severityLimit !== DiagnosticsModule.Level.Hint
-            component RoleData: QtObject {
-                property int severity
-            }
-
-            function filter(data: RoleData): bool {
-                return data.severity <= root.severityLimit
+            function filter(severity: int): bool {
+                return severity <= root.severityLimit
             }
         }
     }

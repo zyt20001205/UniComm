@@ -19,7 +19,7 @@ class NavigationWidget final : public QObject {
 public:
     explicit NavigationWidget(QObject *parent = nullptr);
 
-    ~NavigationWidget() override = default;
+    ~NavigationWidget() override;
 
     void propertySet();
 
@@ -87,6 +87,7 @@ signals:
 private:
     void sizesRefresh();
 
+    QObject *m_popup{};
     bool m_visible{};
     QVariantList m_model{};
     QString m_detailText{};

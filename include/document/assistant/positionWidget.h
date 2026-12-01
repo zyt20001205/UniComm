@@ -13,7 +13,7 @@ class PositionWidget final : public QObject {
 public:
     explicit PositionWidget(QObject *parent = nullptr);
 
-    ~PositionWidget() override = default;
+    ~PositionWidget() override;
 
     void propertySet();
 
@@ -39,6 +39,7 @@ signals:
 private:
     void positionUpdate();
 
+    QObject *m_popup{};
     bool m_visible{};
     QString m_text{};
     QVariantMap m_positionSession{};

@@ -14,7 +14,7 @@ class SignatureWidget final : public QObject {
 public:
     explicit SignatureWidget(QObject *parent = nullptr);
 
-    ~SignatureWidget() override = default;
+    ~SignatureWidget() override;
 
     void propertySet();
 
@@ -48,6 +48,7 @@ signals:
     void addChar(const QUrl &documentUrl, QChar character);
 
 private:
+    QObject *m_popup{};
     QFont m_font{};
     QString m_text{};
     bool m_visible{};

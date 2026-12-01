@@ -24,12 +24,8 @@ Item {
         recursiveFiltering: true
         filters: FunctionFilter {
             column: 0
-            component RoleData: QtObject {
-                property string ref
-            }
-
-            function filter(data: RoleData): bool {
-                return !searchField.query.length || data.ref.toLowerCase().includes(searchField.query)
+            function filter(ref: string): bool {
+                return !searchField.query.length || ref.toLowerCase().includes(searchField.query)
             }
         }
     }

@@ -18,9 +18,14 @@ CompletionWidget::CompletionWidget(QObject *parent)
       }) {
 }
 
+CompletionWidget::~CompletionWidget() {
+    delete m_popup;
+}
+
 void CompletionWidget::propertySet() {
     QQmlComponent component(g_globalManager->engineGet(), QUrl("qrc:/qml/document/assistant/completionWidget.qml"));
-    if (auto *root = component.createWithInitialProperties({{"completionWidget", QVariant::fromValue(this)}})) root->setParent(this);
+    m_popup = component.createWithInitialProperties({{"completionWidget", QVariant::fromValue(this)}});
+    if (m_popup) m_popup->setParent(this);
     else qWarning().noquote() << component.errorString();
 }
 
