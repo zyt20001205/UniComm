@@ -35,6 +35,8 @@ find_package(ICU REQUIRED COMPONENTS i18n uc)
 find_package(Nuspell CONFIG REQUIRED)
 find_package(OpenCV CONFIG REQUIRED COMPONENTS core imgproc)
 find_package(OpenSSL 3 REQUIRED COMPONENTS Crypto)
+find_package(PkgConfig REQUIRED)
+pkg_check_modules(LUA REQUIRED IMPORTED_TARGET lua5.5)
 # The UCRT64 Tesseract target references OpenMP and CURL.
 find_package(OpenMP REQUIRED COMPONENTS CXX)
 find_package(CURL CONFIG REQUIRED)
@@ -157,10 +159,7 @@ set(LEXILLA_INCLUDE "${LEXILLA_DIR}/include")
 file(GLOB LEXILLA_LIB "${LEXILLA_DIR}/lib/*.a")
 set(LEXILLA_BIN "${LEXILLA_DIR}/bin")
 
-set(LUA_DIR "${CMAKE_SOURCE_DIR}/3rd/lua")
-set(LUA_INCLUDE "${LUA_DIR}/include")
-file(GLOB LUA_LIB "${LUA_DIR}/lib/*.a")
-set(LUA_BIN "${LUA_DIR}/bin")
+find_file(LUA_DLL NAMES lua55.dll HINTS "${LUA_PREFIX}/bin" REQUIRED)
 
 set(LUALS_DIR "${CMAKE_SOURCE_DIR}/3rd/lua-language-server")
 
@@ -226,7 +225,6 @@ target_include_directories(UniComm PRIVATE
         ${DRMINGW_INCLUDE}
         ${KDDW_INCLUDE}
         ${LEXILLA_INCLUDE}
-        ${LUA_INCLUDE}
         ${QTKEYCHAIN_INCLUDE}
         ${SCINTILLA_INCLUDE}
         ${SIMPLEBLE_INCLUDE}
@@ -263,7 +261,7 @@ target_link_libraries(UniComm PRIVATE
         ICU::uc
         ${KDDW_LIB}
         ${LEXILLA_LIB}
-        ${LUA_LIB}
+        PkgConfig::LUA
         Nuspell::nuspell
         opencv_core
         opencv_imgproc
@@ -279,6 +277,7 @@ target_link_libraries(UniComm PRIVATE
 target_compile_definitions(UniComm PRIVATE
         KDDW_FRONTEND_QT
         KDDW_FRONTEND_QTWIDGETS
+        LUA_BUILD_AS_DLL
         $<$<CONFIG:Release>:QT_NO_DEBUG_OUTPUT>
 )
 
@@ -295,6 +294,7 @@ endif()
 set(UNICOMM_RUNTIME_DLLS
         ${DRMINGW_DLLS}
         ${ICU_DLLS}
+        "${LUA_DLL}"
         ${NUSPELL_DLL}
         ${OPENCV_DLLS}
         ${OCR_DLLS}
@@ -305,7 +305,6 @@ set(UNICOMM_RUNTIME_BIN_DIRS
         "${MISC_BIN}"
         "${KDDW_BIN}"
         "${LEXILLA_BIN}"
-        "${LUA_BIN}"
         "${QTKEYCHAIN_BIN}"
         "${SCINTILLA_BIN}"
         "${SIMPLEBLE_BIN}"
