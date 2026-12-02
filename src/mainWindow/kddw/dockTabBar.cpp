@@ -1,10 +1,12 @@
 #include "mainWindow/kddw/dockTabBar.h"
 
+#include <QContextMenuEvent>
 #include <QHelpEvent>
 #include <QMouseEvent>
 #include <QStyleOptionTab>
 #include <QUrl>
 #include <kddockwidgets/core/DockWidget.h>
+#include <kddockwidgets/core/TabBar.h>
 
 #include "core/globalManager.h"
 #include "globals.h"
@@ -34,6 +36,22 @@ void DockTabBar::insertDockWidget(int index, KDDockWidgets::Core::DockWidget *do
 bool DockTabBar::event(QEvent *event) {
     if (g_terminating) return TabBar::event(event);
     const auto type = event->type();
+    if (type == QEvent::ContextMenu) {
+        const auto *menuEvent = static_cast<QContextMenuEvent *>(event);
+        const int index = tabAt(menuEvent->pos());
+        if (index < 0) return TabBar::event(event);
+        if (const auto *dock = tabBar()->dockWidgetAt(index)) {
+            auto *window = g_globalManager->mainWindowGet();
+            window->tooltipSet({});
+            m_index = -1;
+            emit window->dockTabMenuRequested(dock->uniqueName(), menuEvent->globalPos(), dock->isInMainWindow(),
+                                              dock->isFloating(), dock->hasPreviousDockedLocation() &&
+                                              !dock->options().testFlag(KDDockWidgets::DockWidgetOption_NotDockable),
+                                              !dock->isPersistentCentralDockWidget());
+            event->accept();
+            return true;
+        }
+    }
     if (type == QEvent::ToolTip) {
         const int index = tabAt(static_cast<QHelpEvent *>(event)->pos());
         if (index >= 0) {

@@ -6,6 +6,7 @@ import QtQuick.Layouts
 import QtQml
 
 import UniComm
+import "kddw"
 
 Item {
     id: root
@@ -15,6 +16,16 @@ Item {
     // overlay control
     property int widgetCount: 0
     property rect mainGeometry: Qt.rect(0, 0, width, height)
+
+    DockTabMenu {
+        parent: root
+        mainWindow: root.mainWindow
+        onOpened: {
+            root.mainWindow.overlayFlagSet(false, true)
+            root.widgetCount += 1
+        }
+        onClosed: root.widgetCount -= 1
+    }
 
     Shortcut {
         sequence: "F11"

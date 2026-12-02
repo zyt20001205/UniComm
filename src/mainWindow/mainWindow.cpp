@@ -16,6 +16,7 @@
 #include <QToolBar>
 #include <kddockwidgets/LayoutSaver.h>
 #include <kddockwidgets/core/DockRegistry.h>
+#include <kddockwidgets/core/DockWidget.h>
 #include <kddockwidgets/qtwidgets/views/DockWidget.h>
 #include <kddockwidgets/qtwidgets/views/MainWindow.h>
 
@@ -216,6 +217,14 @@ void MainWindow::tooltipSet(const QString &text) const {
 
 void MainWindow::tooltipPositionSet(const QPointF &globalPosition) const {
     m_tooltip->setProperty("position", globalPosition);
+}
+
+void MainWindow::dockFloatingSet(const QString &uniqueName, bool floating) {
+    auto *dock = KDDockWidgets::DockRegistry::self()->dockByName(uniqueName);
+    if (!dock || !dock->isOpen() || dock->isFloating() == floating) return;
+    if (floating && dock->isPersistentCentralDockWidget()) return;
+    if (!floating && (!dock->hasPreviousDockedLocation() || dock->options().testFlag(KDDockWidgets::DockWidgetOption_NotDockable))) return;
+    dock->setFloating(floating);
 }
 
 void MainWindow::workspaceOpen() {

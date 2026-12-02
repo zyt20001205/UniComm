@@ -33,6 +33,7 @@ int main(int argc, char *argv[]) {
     flags |= KDDockWidgets::Config::Flag_AlwaysShowTabs;
     flags |= KDDockWidgets::Config::Flag_AllowReorderTabs;
     flags |= KDDockWidgets::Config::Flag_TabsHaveCloseButton;
+    flags |= KDDockWidgets::Config::Flag_DoubleClickMaximizes;
     KDDockWidgets::Config::self().setFlags(flags);
     KDDockWidgets::Config::self().setSeparatorThickness(5);
     // config init

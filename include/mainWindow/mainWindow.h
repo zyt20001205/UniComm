@@ -64,6 +64,8 @@ public:
 
     void tooltipPositionSet(const QPointF &globalPosition) const;
 
+    Q_INVOKABLE void dockFloatingSet(const QString &uniqueName, bool floating);
+
     Q_INVOKABLE void workspaceOpen();
 
     Q_INVOKABLE void workspaceSave(const QUrl &configUrl = QUrl());
@@ -71,6 +73,8 @@ public:
     void quitTrack(float secondaryProgress, const QString &secondaryLog) const;
 
 signals:
+    void dockTabMenuRequested(const QString &uniqueName, QPoint globalPosition, bool docked, bool floating, bool canDock, bool canFloat);
+
     void appendLog(LogType::Value type, const QString &prefix, const QString &message);
 
 protected:
