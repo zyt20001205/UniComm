@@ -20,10 +20,14 @@ DockTabBar::DockTabBar(KDDockWidgets::Core::TabBar *controller, QWidget *parent)
 
 void DockTabBar::insertDockWidget(int index, KDDockWidgets::Core::DockWidget *dock, const QIcon &icon, const QString &title) {
     TabBar::insertDockWidget(index, dock, icon, title);
+    // Qt appends the tab when the requested insertion index is out of range.
+    const int tabIndex = index >= 0 && index < count() ? index : count() - 1;
+    const auto closeSide = static_cast<ButtonPosition>(style()->styleHint(QStyle::SH_TabBar_CloseButtonPosition, nullptr, this));
+    if (auto *closeButton = tabButton(tabIndex, closeSide)) closeButton->setToolTip({});
+
     const QUrl url(dock->uniqueName());
     if (url.isLocalFile() || url.scheme() == QStringLiteral("http") || url.scheme() == QStringLiteral("https")) {
-        // Qt appends the tab when the requested insertion index is out of range.
-        setTabToolTip(index >= 0 && index < count() ? index : count() - 1, url.toDisplayString());
+        setTabToolTip(tabIndex, url.toDisplayString());
     }
 }
 
