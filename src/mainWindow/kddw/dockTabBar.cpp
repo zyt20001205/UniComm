@@ -1,0 +1,67 @@
+#include "mainWindow/kddw/dockTabBar.h"
+
+#include <QHelpEvent>
+#include <QStyleOptionTab>
+#include <QUrl>
+#include <kddockwidgets/core/DockWidget.h>
+
+#include "core/globalManager.h"
+#include "globals.h"
+#include "mainWindow/mainWindow.h"
+
+DockTabBar::DockTabBar(KDDockWidgets::Core::TabBar *controller, QWidget *parent)
+    : TabBar(controller, parent) {
+    setExpanding(false);
+    setElideMode(Qt::ElideRight);
+    setUsesScrollButtons(true);
+    View::setMouseTracking(true);
+}
+
+void DockTabBar::insertDockWidget(int index, KDDockWidgets::Core::DockWidget *dock, const QIcon &icon, const QString &title) {
+    TabBar::insertDockWidget(index, dock, icon, title);
+    const QUrl url(dock->uniqueName());
+    if (url.isLocalFile() || url.scheme() == QStringLiteral("http") || url.scheme() == QStringLiteral("https")) {
+        // Qt appends the tab when the requested insertion index is out of range.
+        setTabToolTip(index >= 0 && index < count() ? index : count() - 1, url.toDisplayString());
+    }
+}
+
+bool DockTabBar::event(QEvent *event) {
+    if (g_terminating) return TabBar::event(event);
+    const auto type = event->type();
+    if (type == QEvent::ToolTip) {
+        const int index = tabAt(static_cast<QHelpEvent *>(event)->pos());
+        if (index >= 0) {
+            const auto tip = tabToolTip(index);
+            g_globalManager->mainWindowGet()->tooltipSet(tip.isEmpty() ? tabText(index) : tip);
+        } else if (m_index >= 0) {
+            g_globalManager->mainWindowGet()->tooltipSet({});
+        }
+        m_index = index;
+        event->accept();
+        return true;
+    }
+    if (m_index >= 0 && (type == QEvent::Leave || type == QEvent::Hide || type == QEvent::MouseButtonPress
+                         || (type == QEvent::MouseMove && tabAt(static_cast<QMouseEvent *>(event)->position().toPoint()) != m_index))) {
+        g_globalManager->mainWindowGet()->tooltipSet({});
+        m_index = -1;
+    }
+    return TabBar::event(event);
+}
+
+QSize DockTabBar::tabSizeHint(const int index) const {
+    auto size = TabBar::tabSizeHint(index);
+    size.setWidth(qMin(size.width(), 240));
+    return size;
+}
+
+void DockTabBar::initStyleOption(QStyleOptionTab *option, const int index) const {
+    TabBar::initStyleOption(option, index);
+    if (!(option->state & QStyle::State_Selected)) return;
+
+    auto selectedFont = font();
+    selectedFont.setWeight(QFont::DemiBold);
+    option->fontMetrics = QFontMetrics(selectedFont, this);
+    const auto textRect = style()->subElementRect(QStyle::SE_TabBarTabText, option, this);
+    option->text = option->fontMetrics.elidedText(tabText(index), elideMode(), textRect.width(), Qt::TextShowMnemonic);
+}

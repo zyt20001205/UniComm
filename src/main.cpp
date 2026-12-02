@@ -9,7 +9,7 @@
 
 #include "core/configManager.h"
 #include "core/globalManager.h"
-#include "mainWindow/kddwCustom.h"
+#include "mainWindow/kddw/dockViewFactory.h"
 
 int main(int argc, char *argv[]) {
     QLoggingCategory::setFilterRules("qt.qpa.mime.warning=false");
@@ -39,7 +39,7 @@ int main(int argc, char *argv[]) {
     if (ConfigManager::mainConfigLoad()) return 1;
     GlobalManager globalManager;
     g_globalManager = &globalManager;
-    KDDockWidgets::Config::self().setViewFactory(new CustomWidgetFactory());
+    KDDockWidgets::Config::self().setViewFactory(new DockViewFactory());
     KDDockWidgets::Config::self().setDockWidgetFactoryFunc(dockWidgetFactory);
     new MainWindow();
     // application exec
