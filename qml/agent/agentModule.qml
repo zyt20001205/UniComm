@@ -136,7 +136,7 @@ Item {
 
     ToolTip {
         id: turnToolTip
-        parent: Overlay.overlay
+        parent: mainOverlay
         closePolicy: Popup.NoAutoClose
         visible: prompt.length > 0
         width: Math.min(implicitWidth, 320)
@@ -349,7 +349,7 @@ Item {
                         onHoveredChanged: {
                             if (hovered) {
                                 turnListView.hoveredIndex = turnDelegate.index
-                                const position = turnToolTip.parent.mapFromItem(parent, parent.width, parent.height / 2)
+                                const position = mainOverlay.mapFromGlobal(parent.mapToGlobal(parent.width, parent.height / 2))
                                 turnToolTip.prompt = turnDelegate.turn.prompt
                                 turnToolTip.response = turnDelegate.turn.response
                                 turnToolTip.x = position.x + 10

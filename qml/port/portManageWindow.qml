@@ -1175,8 +1175,15 @@ Item {
                                 icon.source: "qrc:/icon/link.svg"
                                 icon.width: 24; icon.height: 24
                                 Layout.preferredWidth: 32; Layout.preferredHeight: 32
-                                ToolTip.visible: hovered
-                                ToolTip.text: qsTr("Discover Services")
+                                HoverHandler {
+                                    onHoveredChanged: {
+                                        if (!hovered) mainTooltip.text = ""
+                                    }
+                                    onPointChanged: {
+                                        mainTooltip.position = parent.mapToGlobal(point.position)
+                                        mainTooltip.text = qsTr("Discover Services")
+                                    }
+                                }
 
                                 onClicked: root.portManageWindow.bleConnect(root.portManageWindow.bluetoothPeripherals[bluetoothPeripheralComboBox.currentIndex].peripheral)
                             }

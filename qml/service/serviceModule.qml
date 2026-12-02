@@ -152,15 +152,18 @@ Item {
                     leftPadding: 0; rightPadding: 0; topPadding: 0; bottomPadding: 0
 
                     HoverHandler {
-                        id: detailHoverHandler
                         cursorShape: detailTextArea.hoveredLink ? Qt.PointingHandCursor : Qt.IBeamCursor
-                    }
-
-                    ToolTip {
-                        visible: detailTextArea.hoveredLink
-                        text: qsTr("Ctrl + Click")
-                        x: detailHoverHandler.point.position.x + 10
-                        y: detailHoverHandler.point.position.y + 10
+                        onHoveredChanged: {
+                            if (!hovered) mainTooltip.text = ""
+                        }
+                        onPointChanged: {
+                            if (detailTextArea.hoveredLink) {
+                                mainTooltip.position = parent.mapToGlobal(point.position)
+                                mainTooltip.text = qsTr("Ctrl + Click")
+                            } else {
+                                mainTooltip.text = ""
+                            }
+                        }
                     }
 
                     TapHandler {

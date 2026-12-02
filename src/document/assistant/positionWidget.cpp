@@ -11,7 +11,7 @@
 PositionWidget::PositionWidget(QObject *parent)
     : QObject(parent),
       m_timer(new QTimer(this)) {
-    m_timer->setInterval(16); // 60Hz
+    m_timer->setInterval(8);
     connect(m_timer, &QTimer::timeout, this, &PositionWidget::positionUpdate);
     connect(this, &PositionWidget::visibleChanged, this, [this] {
         if (m_visible) m_timer->start();
@@ -58,7 +58,9 @@ void PositionWidget::positionUpdate() {
         return;
     }
     POINT physicalPos{};
-    GetCursorPos(&physicalPos);
-    m_text = QString("%1, %2").arg(physicalPos.x).arg(physicalPos.y);
+    if (!GetCursorPos(&physicalPos)) return;
+    const QString text = QString("%1, %2").arg(physicalPos.x).arg(physicalPos.y);
+    if (text == m_text) return;
+    m_text = text;
     emit setPosition(QCursor::pos(), m_text);
 }

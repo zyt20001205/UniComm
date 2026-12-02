@@ -524,15 +524,18 @@ Item {
                     wrapMode: Text.Wrap
 
                     HoverHandler {
-                        id: dwellHoverHandler
                         cursorShape: documentModuleDwellHoverTextArea.hoveredLink ? Qt.PointingHandCursor : Qt.IBeamCursor
-                    }
-
-                    ToolTip {
-                        visible: documentModuleDwellHoverTextArea.hoveredLink
-                        text: "Click to open link"
-                        x: dwellHoverHandler.point.position.x + 10
-                        y: dwellHoverHandler.point.position.y + 10
+                        onHoveredChanged: {
+                            if (!hovered) mainTooltip.text = ""
+                        }
+                        onPointChanged: {
+                            if (documentModuleDwellToolTip.visible && documentModuleDwellHoverTextArea.hoveredLink) {
+                                mainTooltip.position = parent.mapToGlobal(point.position)
+                                mainTooltip.text = qsTr("Click to open link")
+                            } else {
+                                mainTooltip.text = ""
+                            }
+                        }
                     }
 
                     TapHandler {
@@ -583,6 +586,7 @@ Item {
                 id: documentModuleDwellCodeActionMenuComponent
 
                 MenuItem {
+                    id: actionItem
                     property var codeAction
 
                     onTriggered: {
@@ -590,8 +594,14 @@ Item {
                         documentModuleDwellToolTip.close()
                     }
 
-                    ToolTip.visible: hovered
-                    ToolTip.text: text
+                    HoverHandler {
+                        readonly property bool overAction: hovered && documentModuleDwellCodeActionMenu.visible
+                        onOverActionChanged: {
+                            if (overAction) mainTooltip.position = actionItem.mapToGlobal(point.position)
+                            mainTooltip.text = overAction ? actionItem.text : ""
+                        }
+                        onPointChanged: if (overAction) mainTooltip.position = actionItem.mapToGlobal(point.position)
+                    }
                 }
             }
         }

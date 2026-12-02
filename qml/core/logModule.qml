@@ -169,16 +169,18 @@ Item {
                 }
 
                 HoverHandler {
-                    id: hoverHandler
                     cursorShape: textArea.hoveredLink ? Qt.PointingHandCursor : Qt.IBeamCursor
-                }
-
-                ToolTip {
-                    id: tooltip
-                    visible: textArea.hoveredLink
-                    text: qsTr("Ctrl + Click")
-                    x: hoverHandler.point.position.x + 10
-                    y: hoverHandler.point.position.y + 10
+                    onHoveredChanged: {
+                        if (!hovered) mainTooltip.text = ""
+                    }
+                    onPointChanged: {
+                        if (textArea.hoveredLink) {
+                            mainTooltip.position = parent.mapToGlobal(point.position)
+                            mainTooltip.text = qsTr("Ctrl + Click")
+                        } else {
+                            mainTooltip.text = ""
+                        }
+                    }
                 }
 
                 TapHandler {

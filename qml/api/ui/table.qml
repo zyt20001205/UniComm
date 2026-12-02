@@ -34,9 +34,15 @@ Item {
                 icon.source: "qrc:/icon/share.svg"
                 icon.width: 16; icon.height: 16
                 Layout.preferredWidth: 24; Layout.preferredHeight: 24
-                ToolTip.text: exportButton.text
-                ToolTip.visible: hovered
-                ToolTip.delay: 400
+                HoverHandler {
+                    onHoveredChanged: {
+                        if (!hovered) mainTooltip.text = ""
+                    }
+                    onPointChanged: {
+                        mainTooltip.position = exportButton.mapToGlobal(point.position)
+                        mainTooltip.text = exportButton.text
+                    }
+                }
 
                 onClicked: exportDialog.open()
             }
