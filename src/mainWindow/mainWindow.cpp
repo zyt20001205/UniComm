@@ -210,8 +210,12 @@ void MainWindow::themeSet(const int theme) {
 }
 
 void MainWindow::tooltipSet(const QString &text) const {
-    if (!text.isEmpty()) m_tooltip->setProperty("position", QCursor::pos());
+    if (!text.isEmpty()) tooltipPositionSet(QCursor::pos());
     m_tooltip->setProperty("text", text);
+}
+
+void MainWindow::tooltipPositionSet(const QPointF &globalPosition) const {
+    m_tooltip->setProperty("position", globalPosition);
 }
 
 void MainWindow::workspaceOpen() {

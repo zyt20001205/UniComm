@@ -62,6 +62,8 @@ public:
 
     void tooltipSet(const QString &text) const;
 
+    void tooltipPositionSet(const QPointF &globalPosition) const;
+
     Q_INVOKABLE void workspaceOpen();
 
     Q_INVOKABLE void workspaceSave(const QUrl &configUrl = QUrl());

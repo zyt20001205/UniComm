@@ -1,6 +1,7 @@
 #include "mainWindow/kddw/dockTabBar.h"
 
 #include <QHelpEvent>
+#include <QMouseEvent>
 #include <QStyleOptionTab>
 #include <QUrl>
 #include <kddockwidgets/core/DockWidget.h>
@@ -41,10 +42,17 @@ bool DockTabBar::event(QEvent *event) {
         event->accept();
         return true;
     }
-    if (m_index >= 0 && (type == QEvent::Leave || type == QEvent::Hide || type == QEvent::MouseButtonPress
-                         || (type == QEvent::MouseMove && tabAt(static_cast<QMouseEvent *>(event)->position().toPoint()) != m_index))) {
-        g_globalManager->mainWindowGet()->tooltipSet({});
-        m_index = -1;
+    if (m_index >= 0) {
+        bool hideTip = type == QEvent::Leave || type == QEvent::Hide || type == QEvent::MouseButtonPress;
+        if (type == QEvent::MouseMove) {
+            const auto *mouse = static_cast<QMouseEvent *>(event);
+            hideTip = tabAt(mouse->position().toPoint()) != m_index;
+            if (!hideTip) g_globalManager->mainWindowGet()->tooltipPositionSet(mouse->globalPosition());
+        }
+        if (hideTip) {
+            g_globalManager->mainWindowGet()->tooltipSet({});
+            m_index = -1;
+        }
     }
     return TabBar::event(event);
 }
