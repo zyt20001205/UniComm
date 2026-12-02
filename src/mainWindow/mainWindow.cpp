@@ -167,11 +167,11 @@ void MainWindow::terminate() {
     QTimer::singleShot(0, this, [this] {
         KDDockWidgets::DockRegistry::self()->clear();
 
-        QList<QPointer<QQuickWidget>> widgets;
+        QList<QPointer<QQuickWidget> > widgets;
         for (auto *widget: QApplication::allWidgets()) {
             if (auto *quickWidget = qobject_cast<QQuickWidget *>(widget)) widgets.append(QPointer(quickWidget));
         }
-        QList<QPointer<QQuickView>> views;
+        QList<QPointer<QQuickView> > views;
         for (auto *window: QGuiApplication::allWindows()) {
             if (auto *view = qobject_cast<QQuickView *>(window); view && view != m_overlay) views.append(QPointer(view));
         }
@@ -499,19 +499,21 @@ void MainWindow::layoutInit() {
     if (!restored) {
         showMaximized();
 
-        addDockWidget(m_documentModule->welcomePage(), KDDockWidgets::Location_OnRight);
-        // left
-        addDockWidget(m_portModule, KDDockWidgets::Location_OnLeft, nullptr, KDDockWidgets::InitialOption(KDDockWidgets::Size(600, 0)));
-        addDockWidget(m_explorerModule, KDDockWidgets::Location_OnBottom, m_portModule);
-        m_explorerModule->addDockWidgetAsTab(m_gitCommitModule);
-        addDockWidget(m_structureModule, KDDockWidgets::Location_OnBottom, m_explorerModule);
-        // right
-        addDockWidget(m_agentModule, KDDockWidgets::Location_OnRight, nullptr, KDDockWidgets::InitialOption(KDDockWidgets::Size(800, 0)));
-        // bottom
-        addDockWidget(m_logModule, KDDockWidgets::Location_OnBottom, nullptr, KDDockWidgets::InitialOption(KDDockWidgets::Size(0, 200)));
+        auto *welcome = m_documentModule->welcomePage();
+        addDockWidget(welcome, KDDockWidgets::Location_OnRight);
+        addDockWidget(m_explorerModule, KDDockWidgets::Location_OnLeft, welcome, KDDockWidgets::InitialOption(KDDockWidgets::Size(360, 0)));
+        m_explorerModule->addDockWidgetAsTab(m_gitCommitModule, KDDockWidgets::InitialVisibilityOption::PreserveCurrentTab);
+        KDDockWidgets::InitialOption agentSize(KDDockWidgets::Size(360, 0));
+        agentSize.neighbourSqueezeStrategy = KDDockWidgets::NeighbourSqueezeStrategy::ImmediateNeighboursFirst;
+        addDockWidget(m_agentModule, KDDockWidgets::Location_OnRight, welcome, agentSize);
+
+        addDockWidget(m_portModule, KDDockWidgets::Location_OnBottom, m_explorerModule, KDDockWidgets::InitialOption(KDDockWidgets::Size(0, 480)));
+        m_portModule->addDockWidgetAsTab(m_structureModule, KDDockWidgets::InitialVisibilityOption::PreserveCurrentTab);
+
+        addDockWidget(m_logModule, KDDockWidgets::Location_OnBottom, welcome, KDDockWidgets::InitialOption(KDDockWidgets::Size(0, 240)));
         m_logModule->addDockWidgetAsTab(m_gitModule, KDDockWidgets::InitialVisibilityOption::PreserveCurrentTab);
         m_logModule->addDockWidgetAsTab(m_diagnosticsModule, KDDockWidgets::InitialVisibilityOption::PreserveCurrentTab);
-        addDockWidget(m_threadpoolModule, KDDockWidgets::Location_OnRight, m_logModule, KDDockWidgets::InitialOption(KDDockWidgets::Size(800, 0)));
+        m_logModule->addDockWidgetAsTab(m_threadpoolModule, KDDockWidgets::InitialVisibilityOption::StartHidden);
     }
     if (!serviceRestored && m_logModule->isOpen())
         m_logModule->addDockWidgetAsTab(m_serviceModule, KDDockWidgets::InitialVisibilityOption::StartHidden);

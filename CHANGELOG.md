@@ -29,6 +29,7 @@
 
 ## Workbench and Editor
 
+- Updated the initial layout: Explorer and Commit share the upper left, Ports and Structure share the lower left, Agent sits on the right, and output tabs sit below the editor.
 - Shared the application QML engine across modules, document pages, dialogs, and script-owned UI windows.
 - Replaced many injected UI-object references with registered C++ types, properties, and model bindings; centralized common type and style definitions.
 - Added Explorer drag-and-drop copying and refined file selection and context-menu behavior.
