@@ -274,7 +274,7 @@ DocumentPage *DocumentModule::documentConstruct(const QUrl &documentUrl) {
         const auto documentPath = documentUrl.toLocalFile();
         const QFileInfo documentInfo(documentPath);
         const auto suffix = documentInfo.suffix().toLower();
-        const QStringList codeType = {"lua"};
+        const QStringList codeType = {"lua", "qml"};
         static const auto mediaSuffixes = [] {
             QSet<QString> result;
             const auto formats = QMediaFormat().supportedFileFormats(QMediaFormat::Decode);
@@ -300,7 +300,6 @@ DocumentPage *DocumentModule::documentConstruct(const QUrl &documentUrl) {
         else if (codeType.contains(suffix)) {
             documentPage = new CodePage(m_config, documentUrl);
             auto *codePage = qobject_cast<CodePage *>(documentPage);
-            codePage->propertySet();
             connect(codePage, &CodePage::appendLog, this, &DocumentModule::appendLog);
             connect(codePage, &CodePage::changeSelection, this, &DocumentModule::selectionSet);
             connect(codePage, &CodePage::showContextMenu, this, &DocumentModule::showContextMenu);
@@ -322,6 +321,7 @@ DocumentPage *DocumentModule::documentConstruct(const QUrl &documentUrl) {
             connect(codePage, &CodePage::requestSpellCheck, this, &DocumentModule::requestSpellCheck);
             connect(codePage, &CodePage::requestTypeDefinition, this, &DocumentModule::typeDefinitionRequest);
             connect(codePage, &CodePage::showDiagnostic, m_codeAssistant, &CodeAssistant::diagnosticShow);
+            codePage->propertySet();
             codePage->diagnosticsNotification(m_diagnosticsHash[documentUrl]);
         }
         // markup page

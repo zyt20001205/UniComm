@@ -6,8 +6,6 @@
 #include "editorWidget.h"
 #include "ScintillaTypes.h"
 
-class EditorWidget;
-
 class CodeWidget final : public EditorWidget {
     Q_OBJECT
 

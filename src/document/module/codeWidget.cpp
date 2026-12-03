@@ -34,10 +34,8 @@ CodeWidget::CodeWidget(const QJsonObject &documentConfig, const QUrl &documentUr
 
 void CodeWidget::propertySet() {
     EditorWidget::propertySet();
-    QTimer::singleShot(0, [this] {
-        didOpenNotification();
-        contentChange();
-    });
+    didOpenNotification();
+    QTimer::singleShot(0, this, &CodeWidget::contentChange);
 }
 
 QString CodeWidget::documentSave() {
