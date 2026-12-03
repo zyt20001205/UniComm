@@ -201,12 +201,35 @@ void LspService::parser() {
             if (method == "initialize") {
                 // initialize response
                 // qDebug() << json;
-                const auto serverInfo = json["result"].toObject().value("serverInfo").toObject();
+                const auto result = json["result"].toObject();
+                const auto serverInfo = result["serverInfo"].toObject();
                 QString detail{};
                 if (const auto name = serverInfo.value("name").toString(); !name.isEmpty()) {
                     detail = QString("<b>%1</b><br>%2").arg(tr("Server:"), name.toHtmlEscaped());
                     if (const auto version = serverInfo.value("version").toString(); !version.isEmpty())
                         detail += QString("<br><b>%1</b><br>%2").arg(tr("Version:"), version.toHtmlEscaped());
+                }
+                const auto capabilities = result["capabilities"].toObject();
+                QStringList providers{};
+                for (const auto &[keyView, provider] : capabilities.asKeyValueRange()) {
+                    const auto key = keyView.toString();
+                    if (!key.endsWith("Provider") || key == "workspaceSymbolProvider" || key == "executeCommandProvider") continue;
+                    if (!provider.isObject() && !provider.toBool()) continue;
+                    const auto options = provider.toObject();
+                    auto triggers = options["triggerCharacters"].toArray();
+                    if (key == "documentOnTypeFormattingProvider") {
+                        triggers = options["moreTriggerCharacter"].toArray();
+                        if (const auto first = options["firstTriggerCharacter"]; first.isString()) triggers.prepend(first);
+                    }
+                    auto line = key;
+                    if (!triggers.isEmpty()) line += " " + QString::fromUtf8(QJsonDocument(triggers).toJson(QJsonDocument::Compact));
+                    if (const auto retriggers = options["retriggerCharacters"].toArray(); !retriggers.isEmpty())
+                        line += " retriggerCharacters " + QString::fromUtf8(QJsonDocument(retriggers).toJson(QJsonDocument::Compact));
+                    providers.append(line.toHtmlEscaped());
+                }
+                if (!providers.isEmpty()) {
+                    if (!detail.isEmpty()) detail += "<br><br>";
+                    detail += QString("<b>%1</b><br>%2").arg(tr("Document capabilities"), providers.join("<br>"));
                 }
                 detailSet(detail);
                 emit initialized(json);
@@ -221,13 +244,13 @@ void LspService::parser() {
                 emit responseCodeAction(documentUrl, result);
             } else if (method == "textDocument/completion") {
                 // completion response
-                if (!json["result"].isObject()) return; // null result
-                const auto result = json["result"].toObject();
-                const auto items = result["items"].toArray();
+                if (!success) continue;
+                const auto result = json["result"];
+                const auto items = result.isObject() ? result.toObject()["items"].toArray() : result.toArray();
                 emit responseCompletion(documentUrl, items);
             } else if (method == "textDocument/definition") {
                 // definition response
-                if (!json["result"].isArray()) return; // null result
+                if (!json["result"].isArray()) continue; // null result
                 const auto result = json["result"].toArray();
                 emit responseDefinition(documentUrl, result);
             } else if (method == "textDocument/documentHighlight") {
@@ -242,7 +265,7 @@ void LspService::parser() {
                 emit responseDocumentSymbol(documentUrl, result);
             } else if (method == "textDocument/foldingRange") {
                 // folding range response
-                if (!json["result"].isArray()) return; // null result
+                if (!json["result"].isArray()) continue; // null result
                 const auto result = json["result"].toArray();
                 emit responseFoldingRange(documentUrl, result);
             } else if (method == "textDocument/formatting") {
@@ -267,51 +290,51 @@ void LspService::parser() {
                 }
             } else if (method == "textDocument/implementation") {
                 // implementation response
-                if (!json["result"].isArray()) return; // null result
+                if (!json["result"].isArray()) continue; // null result
                 const auto result = json["result"].toArray();
                 emit responseImplementation(documentUrl, result);
             } else if (method == "textDocument/onTypeFormatting") {
                 // on type formatting response
-                if (!json["result"].isArray()) return; // null result
+                if (!json["result"].isArray()) continue; // null result
                 const auto result = json["result"].toArray();
                 const auto newText = result[0].toObject();
                 emit responseOnTypeFormatting(documentUrl, newText);
             } else if (method == "textDocument/prepareRename") {
-                if (!json["result"].isObject()) return; // null result
+                if (!json["result"].isObject()) continue; // null result
                 const auto result = json["result"].toObject();
                 const auto oldName = result["placeholder"].toString();
                 emit responsePrepareRename(documentUrl, oldName);
             } else if (method == "textDocument/rangeFormatting") {
                 // range formatting response
-                if (!json["result"].isArray()) return; // null result
+                if (!json["result"].isArray()) continue; // null result
                 const auto result = json["result"].toArray();
                 const auto newText = result[0]["newText"].toString();
                 emit responseRangeFormatting(documentUrl, newText);
             } else if (method == "textDocument/references") {
                 // references response
-                if (!json["result"].isArray()) return; // null result
+                if (!json["result"].isArray()) continue; // null result
                 const auto result = json["result"].toArray();
                 emit responseReferences(documentUrl, result);
             } else if (method == "textDocument/rename") {
                 // rename response
-                if (!json["result"].isObject()) return; // null result
+                if (!json["result"].isObject()) continue; // null result
                 const auto workspaceEdit = json["result"].toObject();
                 emit responseRename(documentUrl, workspaceEdit);
             } else if (method == "textDocument/semanticTokens/full") {
                 // semanticTokens response
-                if (!json["result"].isObject()) return; // null result
+                if (!json["result"].isObject()) continue; // null result
                 const auto result = json["result"].toObject();
                 const auto data = result["data"].toArray();
                 emit responseSemanticTokens(documentUrl, data);
             } else if (method == "textDocument/signatureHelp") {
                 // signatureHelp response
-                if (!json["result"].isObject()) return; // null result
+                if (!json["result"].isObject()) continue; // null result
                 const auto result = json["result"].toObject();
                 const auto signatures = result["signatures"].toArray();
                 emit responseSignatureHelp(documentUrl, signatures);
             } else if (method == "textDocument/typeDefinition") {
                 // typeDefinition response
-                if (!json["result"].isArray()) return; // null result
+                if (!json["result"].isArray()) continue; // null result
                 const auto result = json["result"].toArray();
                 emit responseTypeDefinition(documentUrl, result);
             } else {
