@@ -243,7 +243,7 @@ void CodeWidget::semanticTokensResponse(const QJsonArray &data) {
         const int tokenModifiers = data[i + 4].toInt();
         line += deltaLine;
         character = deltaLine > 0 ? deltaCharacter : character + deltaCharacter;
-        int type{};
+        int type;
         switch (tokenType) {
             case LspTokenType::Namespace:
                 type = ScintillaStyle::Namespace;
@@ -304,6 +304,7 @@ void CodeWidget::semanticTokensResponse(const QJsonArray &data) {
                 type = ScintillaStyle::Decorator;
                 break;
             default:
+                if (tokenType >= 0) qDebug() << "no semantic style for" << static_cast<LspTokenType::Value>(tokenType);
                 continue;
         }
         m_scintillaWidget->styleSet(type, line, character, length);

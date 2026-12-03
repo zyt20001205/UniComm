@@ -34,6 +34,7 @@ QtObject {
             case LspCompletionKind.Event:
                 return "qrc:/icon/symbolEvent.svg"
             default:
+                console.debug("no completion icon for", Qt.enumValueToString(LspCompletionKind.Kind, kind) || kind)
                 return "qrc:/icon/symbolMisc.svg"
         }
     }
@@ -74,6 +75,7 @@ QtObject {
             case LspCompletionKind.Operator:
                 return colors.operator.fore
             default:
+                console.debug("no completion color for", Qt.enumValueToString(LspCompletionKind.Kind, kind) || kind)
                 return global.theme.general.fore
         }
     }

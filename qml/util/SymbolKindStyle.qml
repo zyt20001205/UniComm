@@ -25,6 +25,7 @@ QtObject {
             case LspSymbolKind.Array:
                 return "qrc:/icon/symbolArray.svg"
             default:
+                console.debug("no symbol icon for", Qt.enumValueToString(LspSymbolKind.Value, kind) || kind)
                 return "qrc:/icon/symbolMisc.svg"
         }
     }
@@ -63,6 +64,7 @@ QtObject {
                 key = "object";
                 break
             default:
+                console.debug("no symbol color for", Qt.enumValueToString(LspSymbolKind.Value, kind) || kind)
                 return global.theme.general.fore
         }
         return global.theme.lua?.structure?.[key]?.fore ?? global.theme.general.fore

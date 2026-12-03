@@ -179,6 +179,7 @@ QList<int> LspManager::semanticTokensMap(const QJsonArray &names, const QMetaEnu
             mapped = meta.value(i);
             break;
         }
+        if (mapped == fallback) qDebug() << "unmapped semantic token:" << meta.scope() << name;
         values.append(mapped);
     }
     return values;
