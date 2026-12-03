@@ -186,7 +186,7 @@ public:
 
     void implementationResponse(const QUrl &documentUrl, const QJsonArray &implementations) const;
 
-    void onTypeFormattingRequest(const QUrl &documentUrl, int line, int character);
+    void onTypeFormattingRequest(const QUrl &documentUrl, int line, int character, QChar ch);
 
     void onTypeFormattingResponse(const QUrl &documentUrl, const QJsonObject &newText) const;
 

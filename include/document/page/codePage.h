@@ -69,7 +69,7 @@ signals:
 
     void requestImplementation(const QUrl &documentUrl, int line, int character);
 
-    void requestOnTypeFormatting(const QUrl &documentUrl, int line, int character);
+    void requestOnTypeFormatting(const QUrl &documentUrl, int line, int character, QChar ch);
 
     void requestPrepareRename(const QUrl &documentUrl, int line, int character);
 

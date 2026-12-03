@@ -972,7 +972,7 @@ void DocumentModule::implementationResponse(const QUrl &documentUrl, const QJson
     }
 }
 
-void DocumentModule::onTypeFormattingRequest(const QUrl &documentUrl, int line, int character) {
+void DocumentModule::onTypeFormattingRequest(const QUrl &documentUrl, int line, int character, const QChar ch) {
     // on type formatting request to lua language server
     const QJsonObject onTypeFormattingParams{
         {
@@ -986,7 +986,7 @@ void DocumentModule::onTypeFormattingRequest(const QUrl &documentUrl, int line, 
                 {"character", character}
             }
         },
-        {"ch", "\n"},
+        {"ch", QString(ch)},
         {
             "options", QJsonObject{
                 {"tabSize", 4},

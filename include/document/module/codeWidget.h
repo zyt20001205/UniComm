@@ -67,7 +67,7 @@ signals:
 
     void requestImplementation(const QUrl &documentUrl, int line, int character);
 
-    void requestOnTypeFormatting(const QUrl &documentUrl, int line, int character);
+    void requestOnTypeFormatting(const QUrl &documentUrl, int line, int character, QChar ch);
 
     void requestPrepareRename(const QUrl &documentUrl, int line, int character);
 
@@ -139,7 +139,7 @@ private:
 
     void referencesRequest();
 
-    void onTypeFormattingRequest();
+    void onTypeFormattingRequest(QChar ch);
 
     void semanticTokensRequest();
 
@@ -158,9 +158,6 @@ private:
     void navigationToggle(Scintilla::Position position = -1) const;
 
     QTimer *m_dwellTimer{};
-    QSet<QChar> m_completionTrigger{};
-    QSet<QChar> m_formattingTrigger{};
-    QSet<QChar> m_signatureHelpTrigger{};
 
     int m_version = 1;
     QJsonArray m_diagnostic{};

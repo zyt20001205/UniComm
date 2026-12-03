@@ -9,6 +9,8 @@
 #include "debug/breakpointModule.h"
 #include "document/module/scintillaWidget.h"
 #include "mainWindow/mainWindow.h"
+#include "service/lsp/lspManager.h"
+#include "service/serviceModule.h"
 #include "types/lspTypes.h"
 #include "types/scintillaEnums.h"
 #include "util/uniCast.h"
@@ -16,10 +18,7 @@
 // public
 CodeWidget::CodeWidget(const QJsonObject &documentConfig, const QUrl &documentUrl, QWidget *parent)
     : EditorWidget(documentConfig, documentUrl, parent),
-      m_dwellTimer(new QTimer(this)),
-      m_completionTrigger{'.', ':', '\'', '"', '[', '#', '*', '@', '|', '=', '-', '{', '+', '?'},
-      m_formattingTrigger{'\n'},
-      m_signatureHelpTrigger{'(', ','} {
+      m_dwellTimer(new QTimer(this)) {
     connect(m_scintillaWidget, &ScintillaEdit::charAdded, this, &CodeWidget::charAdd);
     connect(m_scintillaWidget, &ScintillaEdit::notify, this, [this](const Scintilla::NotificationData *event) {
         if (event->nmhdr.code == Scintilla::Notification::MarginClick && event->margin == 1)
@@ -708,17 +707,15 @@ void CodeWidget::charAdd(const int ch) {
     m_dwellTimer->stop();
     selectionChange();
     const QChar character(ch);
-    if (character.isLetter() || m_completionTrigger.contains(character)) {
-        didChangeNotification();
-        completionRequest();
-    } else if (m_signatureHelpTrigger.contains(character)) {
-        didChangeNotification();
-        completionRequest();
-        signatureHelpRequest();
-    } else if (m_formattingTrigger.contains(character)) {
-        didChangeNotification();
-        onTypeFormattingRequest();
-    }
+    const auto triggers = g_globalManager->serviceModuleGet()->lspManagerGet()->triggersGet(m_documentUrl);
+    const bool completion = character.isLetter() || triggers.completion.contains(character);
+    const bool signatureHelp = triggers.signatureHelp.contains(character);
+    const bool formatting = triggers.formatting.contains(character);
+    if (!completion && !signatureHelp && !formatting) return;
+    didChangeNotification();
+    if (completion) completionRequest();
+    if (signatureHelp) signatureHelpRequest();
+    if (formatting) onTypeFormattingRequest(character);
 }
 
 // private: slot
@@ -933,9 +930,9 @@ void CodeWidget::referencesRequest() {
     emit requestReferences(m_documentUrl, m_selection["line"], m_selection["character"]);
 }
 
-void CodeWidget::onTypeFormattingRequest() {
+void CodeWidget::onTypeFormattingRequest(const QChar ch) {
     // on type formatting request to script module
-    emit requestOnTypeFormatting(m_documentUrl, m_selection["line"], m_selection["character"]);
+    emit requestOnTypeFormatting(m_documentUrl, m_selection["line"], m_selection["character"], ch);
 }
 
 void CodeWidget::semanticTokensRequest() {

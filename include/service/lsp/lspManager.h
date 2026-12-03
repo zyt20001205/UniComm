@@ -7,6 +7,12 @@ class LspManager final : public QObject {
     Q_OBJECT
 
 public:
+    struct TriggerCharacters {
+        QSet<QChar> completion{};
+        QSet<QChar> formatting{};
+        QSet<QChar> signatureHelp{};
+    };
+
     explicit LspManager(QObject *parent = nullptr);
 
     ~LspManager() override;
@@ -14,6 +20,8 @@ public:
     void shutdown();
 
     [[nodiscard]] QList<LspService *> serversGet() const;
+
+    [[nodiscard]] TriggerCharacters triggersGet(const QUrl &documentUrl) const;
 
     void jsonRequest(const QString &method, const QJsonObject &params) const;
 
@@ -62,9 +70,7 @@ private:
         QSet<QString> supportedRequests{};
         QList<int> tokenTypes{};
         QList<int> tokenModifiers{};
-        QSet<QChar> completionTrigger{};
-        QSet<QChar> formattingTrigger{};
-        QSet<QChar> signatureHelpTrigger{};
+        TriggerCharacters triggers{};
     };
 
     void serverAdd(const QString &suffix, const QString &name, const QString &process, const QStringList &arguments = {});

@@ -40,6 +40,11 @@ QList<LspService *> LspManager::serversGet() const {
     return findChildren<LspService *>(Qt::FindDirectChildrenOnly);
 }
 
+LspManager::TriggerCharacters LspManager::triggersGet(const QUrl &documentUrl) const {
+    const auto it = m_session.constFind(QFileInfo(documentUrl.toLocalFile()).suffix());
+    return it == m_session.cend() ? TriggerCharacters{} : it->triggers;
+}
+
 void LspManager::jsonRequest(const QString &method, const QJsonObject &params) const {
     const auto textDocument = params["textDocument"].toObject();
     const auto url = QUrl(textDocument["uri"].toString());
@@ -150,21 +155,21 @@ void LspManager::sessionAppend(const QString &suffix, LspService *server, const 
     const auto legend = capabilities["semanticTokensProvider"].toObject()["legend"].toObject();
     session.tokenTypes = semanticTokensMap(legend["tokenTypes"].toArray(), QMetaEnum::fromType<LspTokenType::Value>(), -1);
     session.tokenModifiers = semanticTokensMap(legend["tokenModifiers"].toArray(), QMetaEnum::fromType<LspTokenModifiers::Value>(), 0);
-    // completion trigger
-    for (const auto &value: capabilities["completionProvider"].toObject()["triggerCharacters"].toArray()) {
-        const auto trigger = value.toString();
-        if (!trigger.isEmpty()) session.completionTrigger.insert(trigger.front());
-    }
-    // formatting trigger
-    {
-        const auto trigger = capabilities["documentOnTypeFormattingProvider"].toObject()["firstTriggerCharacter"].toString();
-        if (!trigger.isEmpty()) session.formattingTrigger.insert(trigger.front());
-    }
-    // signature help trigger
-    for (const auto &value: capabilities["signatureHelpProvider"].toObject()["triggerCharacters"].toArray()) {
-        const auto trigger = value.toString();
-        if (!trigger.isEmpty()) session.signatureHelpTrigger.insert(trigger.front());
-    }
+    // trigger characters
+    const auto triggerSet = [](const QJsonArray &values) {
+        QSet<QChar> chars;
+        for (const auto &value: values) {
+            const auto text = value.toString();
+            if (text.size() == 1) chars.insert(text.front());
+        }
+        return chars;
+    };
+    session.triggers.completion = triggerSet(capabilities["completionProvider"].toObject()["triggerCharacters"].toArray());
+    session.triggers.signatureHelp = triggerSet(capabilities["signatureHelpProvider"].toObject()["triggerCharacters"].toArray());
+    const auto formatting = capabilities["documentOnTypeFormattingProvider"].toObject();
+    auto characters = formatting["moreTriggerCharacter"].toArray();
+    characters.prepend(formatting["firstTriggerCharacter"]);
+    session.triggers.formatting = triggerSet(characters);
     m_session.insert(suffix, std::move(session));
 }
 
