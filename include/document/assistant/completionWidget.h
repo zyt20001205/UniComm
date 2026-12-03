@@ -75,14 +75,13 @@ signals:
     void showPosition(const QVariantMap &positionSession);
 
 private:
-    void placeholderExpand(const QString &placeholder, QVariantList &model) const;
+    static void candidateAppend(QVariantList &model, const QJsonObject &item, const QString &displayText, const QString &prefix);
 
     void sizesRefresh();
 
     QObject *m_popup{};
     bool m_visible{};
     QVariantHash m_completionSession{};
-    QSet<QString > m_placeholderSet{};
     QVariantList m_model{};
     QFont m_font{};
     qreal m_rowHeight{28};

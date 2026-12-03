@@ -11,11 +11,7 @@
 
 // public
 CompletionWidget::CompletionWidget(QObject *parent)
-    : QObject(parent),
-      m_placeholderSet({
-          "\"__PLACEHOLDER__PORTNAME__\"",
-          "\"__PLACEHOLDER__PASSWORD__\""
-      }) {
+    : QObject(parent) {
 }
 
 CompletionWidget::~CompletionWidget() {
@@ -26,7 +22,8 @@ void CompletionWidget::propertySet() {
     QQmlComponent component(g_globalManager->engineGet(), QUrl("qrc:/qml/document/assistant/completionWidget.qml"));
     m_popup = component.createWithInitialProperties({{"completionWidget", QVariant::fromValue(this)}});
     if (m_popup) m_popup->setParent(this);
-    else qWarning().noquote() << component.errorString();
+    else
+        qWarning().noquote() << component.errorString();
 }
 
 void CompletionWidget::fontSet(const QString &family, const int pointSize) {
@@ -41,50 +38,34 @@ void CompletionWidget::completionShow(const QVariantHash &completionSession, con
     m_completionSession = completionSession;
     QVariantList model{};
     int completionMode = Full;
-    const auto theme = g_globalManager->themeGet();
-    const auto general = theme["general"].toObject();
-    const int typed = completionSession["typed"].toInt();
+    const auto prefix = completionSession["prefix"].toString();
+    // _ENV check
     for (const auto &value: items) {
-        QJsonObject item = value.toObject();
-        const QString label = item["label"].toString();
-        const QString insertText = item["insertText"].toString(label);
+        auto item = value.toObject();
+        const auto label = item["label"].toString();
+        const auto insertText = item["insertText"].toString(label);
         if (insertText == "_ENV") {
             completionMode = Simple;
             break;
         }
     }
-    QString recordInsertText{};
     for (const auto &value: items) {
-        QJsonObject item = value.toObject();
+        auto item = value.toObject();
         const int kind = item["kind"].toInt();
         if (completionMode == Simple && kind != LspCompletionKind::EnumMember) continue;
-        const QString label = item["label"].toString();
-        const QString insertText = item["insertText"].toString(label);
+        const auto label = item["label"].toString();
+        const auto insertText = item["insertText"].toString(label);
         // placeholder check
-        if (m_placeholderSet.contains(insertText)) {
-            placeholderExpand(insertText, model);
+        if (insertText == "\"__PLACEHOLDER__PASSWORD__\"") continue;
+        if (insertText == "\"__PLACEHOLDER__PORTNAME__\"") {
+            const auto &ports = g_globalManager->portModuleGet()->portsGet();
+            for (const auto &port: ports) {
+                const auto name = port.toHash().value("name").toString();
+                candidateAppend(model, QJsonObject{{"label", name}, {"insertText", "\"" + name + "\""}, {"kind", static_cast<int>(LspCompletionKind::EnumMember)}}, name, prefix);
+            }
             continue;
         }
-        // duplicate item check
-        if (model.isEmpty() || insertText != recordInsertText) {
-            recordInsertText = insertText;
-            const auto displayText = QString("<span style='color: %1;'>%2</span>%3").arg(
-                general["foreDisabled"].toString(),
-                insertText.left(typed).toHtmlEscaped(),
-                insertText.mid(typed).toHtmlEscaped());
-            model.append(QVariantHash{
-                {"text", insertText},
-                {"displayText", displayText},
-                {"kind", kind},
-                {"labels", QStringList{label}}
-            });
-        } else {
-            auto item = model.last().toHash();
-            auto labels = item["labels"].toStringList();
-            labels.append(label);
-            item["labels"] = labels;
-            model.last() = item;
-        }
+        candidateAppend(model, item, insertText, prefix);
     }
     if (model.isEmpty()) {
         completionHide();
@@ -152,27 +133,27 @@ void CompletionWidget::textReplace(const int index) {
     completionHide();
 }
 
-void CompletionWidget::placeholderExpand(const QString &placeholder, QVariantList &model) const {
-    if (placeholder == "\"__PLACEHOLDER__PORTNAME__\"") {
-        const auto &ports = g_globalManager->portModuleGet()->portsGet();
-        const auto theme = g_globalManager->themeGet();
-        const auto general = theme["general"].toObject();
-        const int typed = m_completionSession["typed"].toInt();
-        for (const auto &port: ports) {
-            const QString insertText = "\"" + port.toHash().value("name").toString() + "\"";
-            const auto displayText = QString("<span style='color: %1;'>%2</span>%3").arg(
-                general["foreDisabled"].toString(),
-                insertText.left(typed).toHtmlEscaped(),
-                insertText.mid(typed).toHtmlEscaped());
-            model.append(QVariantHash{
-                {"text", insertText},
-                {"displayText", displayText},
-                {"kind", LspCompletionKind::EnumMember},
-                {"labels", QStringList{insertText}}
-            });
+// private
+void CompletionWidget::candidateAppend(QVariantList &model, const QJsonObject &item, const QString &displayText, const QString &prefix) {
+    const auto label = item["label"].toString();
+    if (!item["filterText"].toString(label).startsWith(prefix, Qt::CaseInsensitive)) return;
+    const auto insertText = item["insertText"].toString(label);
+    // duplicate check
+    if (!model.isEmpty()) {
+        auto &last = get<QVariantHash>(model.last());
+        if (last.value("text").toString() == insertText) {
+            get<QStringList>(last["labels"]).append(label);
+            return;
         }
-    } else if (placeholder == "\"__PLACEHOLDER__PASSWORD__\"") {
     }
+    const auto color = g_globalManager->themeGet()["general"].toObject()["foreDisabled"].toString();
+    const auto matched = displayText.startsWith(prefix, Qt::CaseInsensitive) ? prefix.size() : 0;
+    model.append(QVariantHash{
+        {"text", insertText},
+        {"displayText", QString("<span style='color: %1;'>%2</span>%3").arg(color, displayText.left(matched).toHtmlEscaped(), displayText.mid(matched).toHtmlEscaped())},
+        {"kind", item["kind"].toInt()},
+        {"labels", QStringList{label}}
+    });
 }
 
 void CompletionWidget::sizesRefresh() {

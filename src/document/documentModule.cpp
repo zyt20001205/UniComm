@@ -776,7 +776,7 @@ void DocumentModule::completionResponse(const QUrl &documentUrl, const QJsonArra
         const auto endLine = wordRange.end.line;
         const auto endCharacter = wordRange.end.character;
         const auto index = scintilla->cast<ScintillaWidget::Utf16Index>(scintilla->positionGet());
-        const auto typed = index.character - startCharacter;
+        const auto prefix = scintilla->textGet(startLine, startCharacter, index.line, index.character);
         const auto height = scintilla->heightGet();
         auto position = scintilla->cast<ScintillaWidget::GlobalPoint>(ScintillaWidget::Utf16Index{startLine, startCharacter}).value;
         position.ry() += height;
@@ -788,7 +788,7 @@ void DocumentModule::completionResponse(const QUrl &documentUrl, const QJsonArra
             {"startCharacter", startCharacter},
             {"endLine", endLine},
             {"endCharacter", endCharacter},
-            {"typed", typed}
+            {"prefix", prefix}
         };
         m_codeAssistant->completionShow(completionSession, items);
     }
