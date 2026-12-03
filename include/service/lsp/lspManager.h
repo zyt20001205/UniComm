@@ -60,6 +60,8 @@ private:
     struct Session {
         LspService *server{};
         QSet<QString> supportedRequests{};
+        QList<int> tokenTypes{};
+        QList<int> tokenModifiers{};
         QSet<QChar> completionTrigger{};
         QSet<QChar> formattingTrigger{};
         QSet<QChar> signatureHelpTrigger{};
@@ -68,6 +70,10 @@ private:
     void serverAdd(const QString &suffix, const QString &name, const QString &process, const QStringList &arguments = {});
 
     void sessionAppend(const QString &suffix, LspService *server, const QJsonObject &params);
+
+    [[nodiscard]] static QList<int> semanticTokensMap(const QJsonArray &names, const QMetaEnum &meta, int fallback);
+
+    void semanticTokensForward(const QString &suffix, const QUrl &documentUrl, QJsonArray data);
 
     QHash<QString, Session> m_session{};
 };

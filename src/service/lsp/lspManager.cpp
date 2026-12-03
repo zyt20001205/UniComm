@@ -5,7 +5,10 @@
 #include <QFileInfo>
 #include <QJsonArray>
 #include <QJsonObject>
+#include <QMetaEnum>
 #include <QUrl>
+
+#include "types/lspTypes.h"
 
 // public
 LspManager::LspManager(QObject *parent)
@@ -38,9 +41,9 @@ QList<LspService *> LspManager::serversGet() const {
 }
 
 void LspManager::jsonRequest(const QString &method, const QJsonObject &params) const {
-    const QJsonObject textDocument = params["textDocument"].toObject();
-    const QUrl url(textDocument["uri"].toString());
-    const QString suffix = QFileInfo(url.toLocalFile()).suffix().toLower();
+    const auto textDocument = params["textDocument"].toObject();
+    const auto url = QUrl(textDocument["uri"].toString());
+    const auto suffix = QFileInfo(url.toLocalFile()).suffix();
 
     // ignores unsupported requests
     const auto it = m_session.constFind(suffix);
@@ -57,9 +60,9 @@ void LspManager::jsonNotification(const QString &method, const QJsonObject &para
         return;
     }
     // file notification
-    const QJsonObject textDocument = params["textDocument"].toObject();
-    const QUrl url(textDocument["uri"].toString());
-    const QString suffix = QFileInfo(url.toLocalFile()).suffix().toLower();
+    const auto textDocument = params["textDocument"].toObject();
+    const auto url = QUrl(textDocument["uri"].toString());
+    const auto suffix = QFileInfo(url.toLocalFile()).suffix();
     const auto it = m_session.find(suffix);
     if (it != m_session.end()) it.value().server->jsonNotification(method, params);
 }
@@ -82,10 +85,14 @@ void LspManager::serverAdd(const QString &suffix, const QString &name, const QSt
     connect(server, &LspService::responseRangeFormatting, this, &LspManager::responseRangeFormatting);
     connect(server, &LspService::responseReferences, this, &LspManager::responseReferences);
     connect(server, &LspService::responseRename, this, &LspManager::responseRename);
-    connect(server, &LspService::responseSemanticTokens, this, &LspManager::responseSemanticTokens);
+    connect(server, &LspService::responseSemanticTokens, this, [this, suffix](const QUrl &documentUrl, const QJsonArray &data) {
+        semanticTokensForward(suffix, documentUrl, data);
+    });
     connect(server, &LspService::responseSignatureHelp, this, &LspManager::responseSignatureHelp);
     connect(server, &LspService::responseTypeDefinition, this, &LspManager::responseTypeDefinition);
-    connect(server, &LspService::initialized, this, [this, suffix, server](const QJsonObject &params) { sessionAppend(suffix, server, params); });
+    connect(server, &LspService::initialized, this, [this, suffix, server](const QJsonObject &params) {
+        sessionAppend(suffix, server, params);
+    });
     server->initialize();
 }
 
@@ -139,8 +146,10 @@ void LspManager::sessionAppend(const QString &suffix, LspService *server, const 
         for (const auto &key: keys) value = value.toObject().value(key);
         if (value.toBool() || value.isObject()) session.supportedRequests.insert(method);
     }
-    // 
-
+    // semantic token legend
+    const auto legend = capabilities["semanticTokensProvider"].toObject()["legend"].toObject();
+    session.tokenTypes = semanticTokensMap(legend["tokenTypes"].toArray(), QMetaEnum::fromType<LspTokenType::Value>(), -1);
+    session.tokenModifiers = semanticTokensMap(legend["tokenModifiers"].toArray(), QMetaEnum::fromType<LspTokenModifiers::Value>(), 0);
     // completion trigger
     for (const auto &value: capabilities["completionProvider"].toObject()["triggerCharacters"].toArray()) {
         const auto trigger = value.toString();
@@ -156,5 +165,37 @@ void LspManager::sessionAppend(const QString &suffix, LspService *server, const 
         const auto trigger = value.toString();
         if (!trigger.isEmpty()) session.signatureHelpTrigger.insert(trigger.front());
     }
-    m_session.insert(suffix.toLower(), std::move(session));
+    m_session.insert(suffix, std::move(session));
+}
+
+QList<int> LspManager::semanticTokensMap(const QJsonArray &names, const QMetaEnum &meta, const int fallback) {
+    QList<int> values{};
+    values.reserve(names.size());
+    for (const auto &value: names) {
+        const auto name = value.toString();
+        int mapped = fallback;
+        for (int i = 0; i < meta.keyCount(); ++i) {
+            if (name.compare(QLatin1StringView(meta.key(i)), Qt::CaseInsensitive) != 0) continue;
+            mapped = meta.value(i);
+            break;
+        }
+        values.append(mapped);
+    }
+    return values;
+}
+
+void LspManager::semanticTokensForward(const QString &suffix, const QUrl &documentUrl, QJsonArray data) {
+    const auto it = m_session.constFind(suffix);
+    if (it == m_session.cend()) return;
+    if (data.size() % 5 != 0) data = {};
+    for (qsizetype i = 0; i < data.size(); i += 5) {
+        data[i + 3] = it->tokenTypes.value(data.at(i + 3).toInt(-1), -1);
+        int modifiers = 0;
+        auto bits = static_cast<unsigned int>(data.at(i + 4).toInt());
+        for (int bit = 0; bits != 0; ++bit, bits >>= 1) {
+            if (bits & 1U) modifiers |= it->tokenModifiers.value(bit);
+        }
+        data[i + 4] = modifiers;
+    }
+    emit responseSemanticTokens(documentUrl, data);
 }
