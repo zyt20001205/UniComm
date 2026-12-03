@@ -11,9 +11,15 @@
 LspManager::LspManager(QObject *parent)
     : QObject(parent) {
     const QDir rootDir(QCoreApplication::applicationDirPath());
-    serverAdd("lua", tr("Lua Language Server"),
+    serverAdd(
+        "lua",
+        tr("Lua Language Server"),
         rootDir.absoluteFilePath("lua-language-server/bin/lua-language-server.exe"),
         {"--configpath", rootDir.absoluteFilePath("lua-language-server/meta/3rd/UniComm/.luarc.json")});
+    serverAdd(
+        "qml",
+        tr("QML Language Server"),
+        rootDir.absoluteFilePath("qmlls.exe"));
 }
 
 LspManager::~LspManager() {

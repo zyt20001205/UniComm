@@ -1,9 +1,9 @@
 file(TO_CMAKE_PATH "$ENV{DESTDIR}${CMAKE_INSTALL_PREFIX}" deployDir)
-set(executable "${deployDir}/UniComm.exe")
+set(executables "${deployDir}/UniComm.exe" "${deployDir}/qmlls.exe")
 # These optional SQL drivers need external database clients. UniComm uses SQLite.
 execute_process(
         COMMAND "${windeployqt}" --force --qtpaths "${qtpaths}" --qmldir "${qmlDir}"
-                --exclude-plugins qsqlibase,qsqlmysql,qsqlpsql --list relative "${executable}"
+                --exclude-plugins qsqlibase,qsqlmysql,qsqlpsql --list relative ${executables}
         OUTPUT_VARIABLE qtFiles
         OUTPUT_STRIP_TRAILING_WHITESPACE
         COMMAND_ERROR_IS_FATAL ANY)
@@ -29,7 +29,7 @@ if (POLICY CMP0207)
     cmake_policy(SET CMP0207 NEW)
 endif ()
 file(GET_RUNTIME_DEPENDENCIES
-        EXECUTABLES "${executable}"
+        EXECUTABLES ${executables}
         LIBRARIES ${libraries}
         MODULES ${plugins}
         DIRECTORIES "${deployDir}" "${ucrtBin}"

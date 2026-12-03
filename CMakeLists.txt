@@ -311,6 +311,7 @@ install(TARGETS UniComm ScintillaEdit lexilla
 )
 
 # Runtime
+install(PROGRAMS "$<TARGET_FILE_DIR:Qt6::Core>/qmlls.exe" DESTINATION "." COMPONENT Runtime)
 install(FILES ${UNICOMM_RUNTIME_DLLS} DESTINATION "." COMPONENT Runtime)
 install(FILES "${CMAKE_SOURCE_DIR}/resources/config/qt.conf" DESTINATION "." COMPONENT Runtime)
 install(CODE "
