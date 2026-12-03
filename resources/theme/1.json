@@ -66,6 +66,9 @@
       "function": {
         "fore": "#db5c5c"
       },
+      "constructor": {
+        "fore": "#548af7"
+      },
       "field": {
         "fore": "#b589ec"
       },
@@ -174,6 +177,9 @@
       },
       "method": {
         "fore": "#db5c5c"
+      },
+      "property": {
+        "fore": "#b589ec"
       },
       "function": {
         "fore": "#db5c5c"

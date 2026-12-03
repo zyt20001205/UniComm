@@ -11,19 +11,23 @@ QtObject {
                 return "qrc:/icon/symbolString.svg"
             case LspCompletionKind.Method:
             case LspCompletionKind.Function:
+            case LspCompletionKind.Constructor:
                 return "qrc:/icon/symbolMethod.svg"
             case LspCompletionKind.Field:
-            case LspCompletionKind.Property:
                 return "qrc:/icon/symbolField.svg"
             case LspCompletionKind.Variable:
+                return "qrc:/icon/symbolVariable.svg"
+            case LspCompletionKind.Class:
+                return "qrc:/icon/symbolClass.svg"
             case LspCompletionKind.Interface:
                 return "qrc:/icon/symbolVariable.svg"
+            case LspCompletionKind.Property:
+                return "qrc:/icon/symbolField.svg"
             case LspCompletionKind.Value:
                 return "qrc:/icon/symbolConstant.svg"
             case LspCompletionKind.Enum:
                 return "qrc:/icon/symbolEnum.svg"
             case LspCompletionKind.Keyword:
-            case LspCompletionKind.Operator:
                 return "qrc:/icon/symbolKeyword.svg"
             case LspCompletionKind.Snippet:
                 return "qrc:/icon/symbolSnippet.svg"
@@ -33,6 +37,8 @@ QtObject {
                 return "qrc:/icon/symbolEnumMember.svg"
             case LspCompletionKind.Event:
                 return "qrc:/icon/symbolEvent.svg"
+            case LspCompletionKind.Operator:
+                return "qrc:/icon/symbolKeyword.svg"
             default:
                 console.debug("no completion icon for", Qt.enumValueToString(LspCompletionKind.Kind, kind) || kind)
                 return "qrc:/icon/symbolMisc.svg"
@@ -48,6 +54,8 @@ QtObject {
                 return colors.method.fore
             case LspCompletionKind.Function:
                 return colors.function.fore
+            case LspCompletionKind.Constructor:
+                return colors.constructor.fore
             case LspCompletionKind.Field:
                 return colors.field.fore
             case LspCompletionKind.Variable:

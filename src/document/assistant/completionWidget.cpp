@@ -44,13 +44,15 @@ void CompletionWidget::completionShow(const QVariantHash &completionSession, con
         auto item = value.toObject();
         const auto label = item["label"].toString();
         const auto insertText = item["insertText"].toString(label);
-        if (insertText == "_ENV") {
+        if (insertText == "_ENV" && item["insertTextFormat"].toInt() != 2) {
             completionMode = Simple;
             break;
         }
     }
     for (const auto &value: items) {
         auto item = value.toObject();
+        // TODO: enable snippet completions once placeholder editing and Tab navigation work.
+        if (item["insertTextFormat"].toInt() == 2) continue;
         const int kind = item["kind"].toInt();
         if (completionMode == Simple && kind != LspCompletionKind::EnumMember) continue;
         const auto label = item["label"].toString();
