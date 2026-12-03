@@ -1,8 +1,6 @@
 #ifndef UNICOMM_LSPMANAGER_H
 #define UNICOMM_LSPMANAGER_H
 
-#include <QStringList>
-
 #include "lspService.h"
 
 class LspManager final : public QObject {
@@ -17,7 +15,7 @@ public:
 
     [[nodiscard]] QList<LspService *> serversGet() const;
 
-    void jsonRequest(const QString &method, const QJsonObject &params);
+    void jsonRequest(const QString &method, const QJsonObject &params) const;
 
     void jsonNotification(const QString &method, const QJsonObject &params) const;
 
@@ -61,12 +59,15 @@ signals:
 private:
     struct Session {
         LspService *server{};
+        QSet<QString> supportedRequests{};
         QSet<QChar> completionTrigger{};
         QSet<QChar> formattingTrigger{};
         QSet<QChar> signatureHelpTrigger{};
     };
 
     void serverAdd(const QString &suffix, const QString &name, const QString &process, const QStringList &arguments = {});
+
+    void sessionAppend(const QString &suffix, LspService *server, const QJsonObject &params);
 
     QHash<QString, Session> m_session{};
 };

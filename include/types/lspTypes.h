@@ -127,7 +127,8 @@ namespace LspTokenType {
         Number,
         RegExp,
         Operator,
-        Decorator
+        Decorator,
+        Label
     };
 
     Q_ENUM_NS(Value)
