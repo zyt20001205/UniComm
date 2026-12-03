@@ -24,6 +24,12 @@ QtObject {
                 return "qrc:/icon/symbolBoolean.svg"
             case LspSymbolKind.Array:
                 return "qrc:/icon/symbolArray.svg"
+            case LspSymbolKind.Object:
+                return "qrc:/icon/symbolNamespace.svg"
+            case LspSymbolKind.Key:
+                return "qrc:/icon/symbolString.svg"
+            case LspSymbolKind.Event:
+                return "qrc:/icon/symbolEvent.svg"
             default:
                 console.debug("no symbol icon for", Qt.enumValueToString(LspSymbolKind.Value, kind) || kind)
                 return "qrc:/icon/symbolMisc.svg"
@@ -62,6 +68,12 @@ QtObject {
                 break
             case LspSymbolKind.Object:
                 key = "object";
+                break
+            case LspSymbolKind.Key:
+                key = "key";
+                break
+            case LspSymbolKind.Event:
+                key = "event";
                 break
             default:
                 console.debug("no symbol color for", Qt.enumValueToString(LspSymbolKind.Value, kind) || kind)

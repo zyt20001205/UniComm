@@ -198,6 +198,12 @@
       },
       "object": {
         "fore": "#548af7"
+      },
+      "key": {
+        "fore": "#b589ec"
+      },
+      "event": {
+        "fore": "#548af7"
       }
     }
   },
