@@ -248,11 +248,11 @@ void CodeWidget::semanticTokensResponse(const QJsonArray &data) {
             case LspTokenType::Namespace:
                 type = ScintillaStyle::Namespace;
                 break;
-            case LspTokenType::Class:
-                type = ScintillaStyle::Class;
-                break;
             case LspTokenType::Type:
                 type = ScintillaStyle::Type;
+                break;
+            case LspTokenType::Class:
+                type = ScintillaStyle::Class;
                 break;
             case LspTokenType::Struct:
                 type = ScintillaStyle::Struct;
@@ -606,14 +606,14 @@ void CodeWidget::lexerInit() const {
             {"fore", ScintillaWidget::colorGet(luaTheme["namespace"].toObject()["fore"].toString())}
         });
     m_scintillaWidget->styleDefine(
-        ScintillaStyle::Class,
-        QVariantHash{
-            {"fore", ScintillaWidget::colorGet(luaTheme["class"].toObject()["fore"].toString())}
-        });
-    m_scintillaWidget->styleDefine(
         ScintillaStyle::Type,
         QVariantHash{
             {"fore", ScintillaWidget::colorGet(luaTheme["type"].toObject()["fore"].toString())}
+        });
+    m_scintillaWidget->styleDefine(
+        ScintillaStyle::Class,
+        QVariantHash{
+            {"fore", ScintillaWidget::colorGet(luaTheme["class"].toObject()["fore"].toString())}
         });
     m_scintillaWidget->styleDefine(
         ScintillaStyle::Struct,
@@ -989,8 +989,8 @@ bool CodeWidget::navigable(const Scintilla::Position position) const {
     const int type = m_scintillaWidget->styleGet(position);
     // semantic styles identify candidates; LuaLS resolves actual definition targets.
     switch (type) {
-        case ScintillaStyle::Class:
         case ScintillaStyle::Type:
+        case ScintillaStyle::Class:
         case ScintillaStyle::Struct:
         case ScintillaStyle::Parameter:
         case ScintillaStyle::Variable:

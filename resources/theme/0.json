@@ -110,10 +110,10 @@
       "namespace": {
         "fore": "#008080"
       },
-      "class": {
+      "type": {
         "fore": "#008080"
       },
-      "type": {
+      "class": {
         "fore": "#008080"
       },
       "struct": {
