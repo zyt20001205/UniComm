@@ -278,7 +278,14 @@ cv::Mat ImageProcess::colorMask(const cv::Mat &input, const cv::Scalar &lower, c
     if (input.channels() == 1) cv::cvtColor(input, bgr, cv::COLOR_GRAY2BGR);
     cv::Mat hsv{}, mask{};
     cv::cvtColor(bgr, hsv, cv::COLOR_BGR2HSV);
-    cv::inRange(hsv, lower, upper, mask);
+    if (lower[0] <= upper[0]) {
+        cv::inRange(hsv, lower, upper, mask);
+    } else {
+        cv::Mat lowHue;
+        cv::inRange(hsv, lower, cv::Scalar(179, upper[1], upper[2]), mask);
+        cv::inRange(hsv, cv::Scalar(0, lower[1], lower[2]), upper, lowHue);
+        cv::bitwise_or(mask, lowHue, mask);
+    }
     return mask;
 }
 

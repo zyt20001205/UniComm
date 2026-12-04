@@ -2144,12 +2144,17 @@ Item {
                                                     id: colorMaskSettings
                                                     ColumnLayout {
                                                         id: maskSettings
-                                                        readonly property color hueColor: Qt.hsva((hueRange.bounds[0] + hueRange.bounds[1]) / 360, 1, 1, 1)
+                                                        readonly property color hueColor: {
+                                                            const [start, end] = hueRange.bounds
+                                                            const span = (end - start + 180) % 180
+                                                            return Qt.hsva(((start + span / 2) % 180) / 180, 1, 1, 1)
+                                                        }
 
                                                         MaskRange {
                                                             id: hueRange
                                                             label: "H"; hint: qsTr("Hue")
                                                             maximum: 179
+                                                            crossingEnabled: true
                                                             bounds: stepRow.step.hue
                                                             onEdited: bounds => stepRow.setParameter("hue", bounds)
                                                             colors: Gradient {
@@ -2577,6 +2582,7 @@ Item {
         required property int maximum
         required property var bounds
         required property Gradient colors
+        property alias crossingEnabled: slider.crossingEnabled
         signal edited(var bounds)
         Layout.fillWidth: true
         spacing: 0
@@ -2618,12 +2624,14 @@ Item {
                     gradient: rangeRow.colors
                     transform: Scale { origin.x: track.width / 2; xScale: slider.mirrored ? -1 : 1 }
                     Rectangle {
-                        width: track.width * slider.first.position
+                        x: slider.handlesCrossed ? track.width * slider.second.position : 0
+                        width: track.width * slider.first.position - x
                         height: parent.height
                         color: "#80000000"
                     }
                     Rectangle {
                         anchors.right: parent.right
+                        visible: !slider.handlesCrossed
                         width: track.width * (1 - slider.second.position)
                         height: parent.height
                         color: "#80000000"
