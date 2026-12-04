@@ -22,11 +22,7 @@
 #include "api/smtp.h"
 #include "api/string.h"
 #include "api/thread.h"
-#include "api/ui/database.h"
-#include "api/ui/image.h"
-#include "api/ui/plot.h"
 #include "api/ui/qml.h"
-#include "api/ui/table.h"
 #include "api/ui/ui.h"
 #include "core/globalManager.h"
 #include "debug/breakpointModule.h"
@@ -375,28 +371,6 @@ LuaInterpreter::LuaInterpreter(const QVariantMap &luaSession, QObject *parent)
     // UI lib
     {
         auto ui = m_lua.create_table();
-        ui.new_usertype<UiDatabase>(
-            "Database",
-            sol::no_constructor,
-            "__close", [](UiDatabase &database, const sol::object &) { database.close(); },
-            "set", &UiDatabase::set,
-            "close", &UiDatabase::close
-        );
-        ui.new_usertype<UiImage>(
-            "Image",
-            sol::no_constructor,
-            "__close", [](UiImage &viewer, const sol::object &) { viewer.close(); },
-            "setData", &UiImage::setData,
-            "setPath", &UiImage::setPath,
-            "close", &UiImage::close
-        );
-        ui.new_usertype<UiPlot>(
-            "Plot",
-            sol::no_constructor,
-            "__close", [](UiPlot &plot, const sol::object &) { plot.close(); },
-            "append", &UiPlot::append,
-            "close", &UiPlot::close
-        );
         ui.new_usertype<UiQml>(
             "Qml",
             sol::no_constructor,
@@ -404,37 +378,8 @@ LuaInterpreter::LuaInterpreter(const QVariantMap &luaSession, QObject *parent)
             "set", &UiQml::set,
             "close", &UiQml::close
         );
-        ui.new_usertype<UiTable>(
-            "Table",
-            sol::no_constructor,
-            "__close", [](UiTable &table, const sol::object &) { table.close(); },
-            "append", &UiTable::append,
-            "export", &UiTable::_export,
-            "close", &UiTable::close
-        );
-        ui.set_function("database", [this](const sol::optional<std::string> &title, const sol::table &keys) {
-            return m_ui->database(title, keys);
-        });
-        ui.set_function("file", [this](const sol::optional<std::string> &title, const sol::optional<std::string> &mode) {
-            return m_ui->file(title, mode);
-        });
-        ui.set_function("image", [this](const sol::optional<std::string> &title, const sol::optional<std::string> &source) {
-            return m_ui->image(title, source);
-        });
-        ui.set_function("input", [this](const sol::optional<std::string> &title, const std::string &text, const sol::optional<std::string> &value) {
-            return m_ui->input(title, text, value);
-        });
-        ui.set_function("message", [this](const sol::optional<std::string> &title, const std::string &text, const sol::optional<sol::table> &button) {
-            return m_ui->message(title, text, button);
-        });
-        ui.set_function("plot", [this](const sol::optional<std::string> &title, const sol::table &keys) {
-            return m_ui->plot(title, keys);
-        });
         ui.set_function("qml", [this](const sol::optional<std::string> &title, const std::string &path, const sol::table &handlers) {
             return m_ui->qml(title, path, handlers);
-        });
-        ui.set_function("table", [this](const sol::optional<std::string> &title, const sol::table &keys) {
-            return m_ui->table(title, keys);
         });
         connect(m_ui, &Ui::callbackError, m_io, &IO::stdErr);
         m_lua["ui"] = ui;

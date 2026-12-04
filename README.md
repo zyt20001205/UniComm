@@ -107,7 +107,7 @@ as the boundary between those concerns:
 | Lua runtime            | Embedded execution, language-server support, diagnostics, debugging, multiple threads, and access to UniComm modules.                                                      |
 | Connectivity           | Serial, TCP, UDP, SSL, WebSocket, Bluetooth LE, and video/OCR-oriented port workflows.                                                                                     |
 | Protocols and services | Modbus RTU/ASCII/TCP, HTTP, FTP, SMTP, IMAP, and lower-level port I/O.                                                                                                     |
-| Data and workspace     | Script-owned database and table windows, CSV export, files, terminal sessions, Git tools, and document viewers.                                                            |
+| Data and workspace     | Custom QML windows with Lua callbacks, files, terminal sessions, Git tools, and document viewers. |
 
 Some transports and integrations are still experimental in the current pre-1.0 release.
 See the [capability overview](docs/capabilities.md) and

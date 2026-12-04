@@ -78,8 +78,7 @@ on top of configured ports.
 
 ## Data and observability
 
-Lua scripts can display current values in `ui.database` windows and append
-samples to `ui.table` windows with CSV export. The same workspace includes logs,
+The workspace includes logs,
 terminal sessions, notifications, Git, diagnostics, debugging, and document
 inspection so that a workflow can be built, observed, and repaired without
 switching applications.
