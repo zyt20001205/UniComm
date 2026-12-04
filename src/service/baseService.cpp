@@ -1,6 +1,7 @@
 #include "service/baseService.h"
 
 #include <QJsonDocument>
+#include <QProcess>
 #include <QTime>
 
 namespace {
@@ -35,4 +36,13 @@ void BaseService::eventAppend(const QString &event, const bool success, const QS
                                 new QStandardItem(event),
                                 detailItem
                             });
+}
+
+QString BaseService::errorHandler(QProcess &process) {
+    if (process.error() != QProcess::UnknownError && process.error() != QProcess::Crashed) return process.errorString();
+    auto detail = process.exitStatus() == QProcess::CrashExit ? tr("Process crashed") : tr("Process exited");
+    detail += tr(" (exit code: 0x%1)").arg(static_cast<quint32>(process.exitCode()), 8, 16, QLatin1Char('0'));
+    const auto error = QString::fromUtf8(process.readAllStandardError().right(4096)).trimmed();
+    if (!error.isEmpty()) detail += '\n' + error;
+    return detail;
 }

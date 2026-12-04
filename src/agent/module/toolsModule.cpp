@@ -1555,7 +1555,7 @@ ToolResult ToolsModule::toolExecute(const QString &name, const QJsonObject &obje
     if (name == "grep_search") {
         const auto pattern = object.value("pattern").toString();
         const auto result = g_globalManager->serviceModuleGet()->grepServiceGet()->grep(pattern);
-        return {.content = QString::fromUtf8(QJsonDocument(result).toJson(QJsonDocument::Compact))};
+        return {.content = QString::fromUtf8(QJsonDocument(result).toJson(QJsonDocument::Compact)), .success = !result.contains("error")};
     }
     if (name == "line_get") {
         const auto documentUrl = QUrl(object.value("document_url").toString());

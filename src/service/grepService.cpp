@@ -16,6 +16,7 @@ GrepService::GrepService(QObject *parent)
     if (m_process->waitForFinished() && m_process->exitStatus() == QProcess::NormalExit && m_process->exitCode() == 0) {
         detailSet(QString::fromUtf8(m_process->readAllStandardOutput()).trimmed().toHtmlEscaped().replace('\n', "<br>"));
     } else {
+        detailSet(errorHandler(*m_process).toHtmlEscaped().replace('\n', "<br>"));
         statusSet(Status::Error);
     }
     connect(m_process, &QProcess::started, this, [this] { statusSet(Status::Running); });
@@ -49,11 +50,16 @@ QJsonObject GrepService::grep(const QString &pattern) {
         }
     }
     statusSet(success ? Status::Stopped : Status::Error);
-    const QJsonObject response{
+    QJsonObject response{
         {"count", result.size()},
         {"truncated", truncated},
         {"result", result}
     };
-    eventAppend("grep", success, response);
+    if (success) eventAppend("grep", true, response);
+    else {
+        const auto error = errorHandler(*m_process);
+        response.insert("error", error);
+        eventAppend("grep", false, error);
+    }
     return response;
 }

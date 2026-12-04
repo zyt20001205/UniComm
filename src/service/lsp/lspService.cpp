@@ -18,8 +18,12 @@ LspService::LspService(const QString &name, const QString &program, const QStrin
         statusSet(Status::Error);
     });
     connect(m_process, &QProcess::finished, this, [this](const int exitCode, const QProcess::ExitStatus exitStatus) {
-        if (statusGet() == Status::Error) return;
-        statusSet(exitStatus == QProcess::NormalExit && exitCode == 0 ? Status::Stopped : Status::Error);
+        if (exitStatus == QProcess::NormalExit && exitCode == 0) {
+            if (statusGet() != Status::Error) statusSet(Status::Stopped);
+            return;
+        }
+        detailSet(errorHandler(*m_process).toHtmlEscaped().replace('\n', "<br>"));
+        statusSet(Status::Error);
     });
 }
 
@@ -29,7 +33,6 @@ void LspService::initialize() {
     if (!m_process->waitForStarted()) {
         detailSet(m_process->errorString().toHtmlEscaped());
         statusSet(Status::Error);
-        qDebug() << "failed to start language server";
         return;
     }
     const QString rootUriStr = g_workspaceUrl.toString();

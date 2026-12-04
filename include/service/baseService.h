@@ -5,6 +5,7 @@
 #include <QObject>
 
 class QJsonObject;
+class QProcess;
 
 class BaseService : public QObject {
     Q_OBJECT
@@ -54,6 +55,8 @@ protected:
             Error
         };
     };
+
+    static QString errorHandler(QProcess &process);
 
 private:
     [[nodiscard]] QAbstractItemModel *eventModelGet() const {
