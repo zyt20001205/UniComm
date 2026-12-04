@@ -19,10 +19,14 @@ public:
     using QObject::QObject;
 
 signals:
-    void post(const QString &name, const QVariantList &args);
+    void request(int id, const QString &name, const QVariantList &args);
+
+    void reply(int id, const QVariant &value, const QString &error);
 };
 
 class UiQml final : public QObject {
+    Q_OBJECT
+
 public:
     UiQml(const sol::optional<std::string> &title, const std::string &path, const sol::table &handlers, Ui *owner);
 
@@ -32,8 +36,11 @@ public:
 
     void set(const std::string &name, const sol::object &value) const;
 
+signals:
+    void reply(int id, const QVariant &value, const QString &error) const;
+
 private:
-    void invoke(const QString &name, const QVariantList &args) const;
+    void invoke(int id, const QString &name, const QVariantList &args) const;
 
     QPointer<QQuickView> m_window{};
     QString m_title{};

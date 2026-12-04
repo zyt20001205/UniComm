@@ -54,7 +54,7 @@ The Lua-facing declarations and examples live under
 
 ## Data and application modules
 
-- Custom QML windows with Lua signal handlers and property updates.
+- Custom QML windows can call Lua via `handlers.name(...)` and update properties from Lua. Calls return a Promise: a single boolean, number or string resolves to that value, nil or no return resolves to undefined, and Lua errors reject.
 - Integrated logs and notifications.
 - Terminal sessions based on ConPTY and the UniComm vterm fork.
 - Git status, history, diff, commit, push, merge/rebase, and conflict workflows.
