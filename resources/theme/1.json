@@ -172,6 +172,9 @@
       }
     },
     "structure": {
+      "module": {
+        "fore": "#548af7"
+      },
       "package": {
         "fore": "#ced0d6"
       },

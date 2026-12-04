@@ -7,6 +7,7 @@ import UniComm
 QtObject {
     function icon(kind: int): string {
         switch (kind) {
+            case LspSymbolKind.Module:
             case LspSymbolKind.Package:
                 return "qrc:/icon/symbolPackage.svg"
             case LspSymbolKind.Method:
@@ -42,6 +43,9 @@ QtObject {
     function color(kind: int): string {
         let key
         switch (kind) {
+            case LspSymbolKind.Module:
+                key = "module";
+                break
             case LspSymbolKind.Package:
                 key = "package";
                 break
