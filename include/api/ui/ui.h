@@ -16,9 +16,9 @@ public:
 
     [[nodiscard]] UiQml *qml(const sol::optional<std::string> &title, const std::string &path, const sol::table &handlers);
 
-    void windowOpened();
+    void opened();
 
-    void windowDestroyed();
+    void closed();
 
     void wait() const;
 

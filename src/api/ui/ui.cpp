@@ -16,11 +16,11 @@ UiQml *Ui::qml(const sol::optional<std::string> &title, const std::string &path,
     return page;
 }
 
-void Ui::windowOpened() {
+void Ui::opened() {
     ++m_windowCount;
 }
 
-void Ui::windowDestroyed() {
+void Ui::closed() {
     if (--m_windowCount == 0) emit close();
 }
 
