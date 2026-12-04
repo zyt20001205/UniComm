@@ -7,44 +7,50 @@
 ---
 ui = {}
 
----@alias MessageButton
----| "ok"
----| "cancel"
-
 ---@alias FileDialogMode
 ---| "open" # Select one existing file.
 ---| "save" # Choose a file path; the file does not need to exist.
 
----
----Displays a message window and waits for the user's choice.
----
----Only the calling script waits; the application and other scripts remain usable.
----Pass nil for title to use the current threadId. The default button list is {"ok"}.
----OK or Enter returns true. Cancel, Escape, or closing the window returns false.
----Enter accepts only when an OK button is present.
----In Run mode, stopping the script closes its window and terminates the wait.
----
----@param title? string (default: current threadId) Window title. Pass nil to use the default.
----@param text string Plain text to display. Newlines are supported.
----@param button? MessageButton[] (default: {"ok"}) Non-empty list of buttons to display.
----@return boolean accepted True for OK; false for cancellation or closing the window.
-function ui.message(title, text, button) end
+---@alias MessageButton
+---| "ok"
+---| "cancel"
 
 ---
----Displays a single-line input window and waits for the user's choice.
+---Opens a read-only database window and returns without waiting for it to close.
 ---
----Only the calling script waits; the application and other scripts remain usable.
----Pass nil for title to use the current threadId. Buttons are always OK and Cancel.
----OK or Enter in the input field returns the text, including an empty string.
----Cancel, Escape, or closing the window returns nil. No whitespace is trimmed.
----The result is always text; use tonumber or other Lua functions to convert it.
----In Run mode, stopping the script closes its window and terminates the wait.
+---Keys are fixed in the given order and each value starts empty. Duplicate keys
+---raise an error. Each window has independent data, which is discarded on close.
+---Garbage-collecting the handle does not close the window. The interpreter waits
+---for its open windows after the script returns normally. Use a `<close>` variable
+---to close this window on scope exit instead.
 ---
 ---@param title? string (default: current threadId) Window title. Pass nil to use the default.
----@param text string Plain-text prompt. Newlines are supported.
----@param value? string (default: "") Initial text shown in the input field.
----@return string|nil value Confirmed text, or nil if cancelled or closed.
-function ui.input(title, text, value) end
+---@param keys string[] Unique keys in display order.
+---@return Database db Handle for this database window.
+function ui.database(title, keys) end
+
+---@class Database
+---@field private __close fun(self: Database, error: any)
+local db = {}
+
+---
+---Replaces the displayed value of an existing key.
+---
+---Values are displayed as text. Use an empty string to blank a value. An unknown
+---key or a closed window raises a Lua error.
+---
+---@param key string A key declared when opening this window.
+---@param value boolean|number|string Value to display.
+---@return nil
+function db:set(key, value) end
+
+---
+---Closes this database window. Calling close again is harmless.
+---
+---This is also called automatically for a `<close>` variable when its scope ends.
+---
+---@return nil
+function db:close() end
 
 ---
 ---Displays a file chooser and waits for the user's choice.
@@ -115,41 +121,74 @@ function image:setPath(path) end
 function image:close() end
 
 ---
----Opens a read-only database window and returns without waiting for it to close.
+---Displays a single-line input window and waits for the user's choice.
 ---
----Keys are fixed in the given order and each value starts empty. Duplicate keys
----raise an error. Each window has independent data, which is discarded on close.
----Garbage-collecting the handle does not close the window. The interpreter waits
----for its open windows after the script returns normally. Use a `<close>` variable
----to close this window on scope exit instead.
+---Only the calling script waits; the application and other scripts remain usable.
+---Pass nil for title to use the current threadId. Buttons are always OK and Cancel.
+---OK or Enter in the input field returns the text, including an empty string.
+---Cancel, Escape, or closing the window returns nil. No whitespace is trimmed.
+---The result is always text; use tonumber or other Lua functions to convert it.
+---In Run mode, stopping the script closes its window and terminates the wait.
 ---
 ---@param title? string (default: current threadId) Window title. Pass nil to use the default.
----@param keys string[] Unique keys in display order.
----@return Database db Handle for this database window.
-function ui.database(title, keys) end
-
----@class Database
----@field private __close fun(self: Database, error: any)
-local db = {}
+---@param text string Plain-text prompt. Newlines are supported.
+---@param value? string (default: "") Initial text shown in the input field.
+---@return string|nil value Confirmed text, or nil if cancelled or closed.
+function ui.input(title, text, value) end
 
 ---
----Replaces the displayed value of an existing key.
+---Displays a message window and waits for the user's choice.
 ---
----Values are displayed as text. Use an empty string to blank a value. An unknown
----key or a closed window raises a Lua error.
+---Only the calling script waits; the application and other scripts remain usable.
+---Pass nil for title to use the current threadId. The default button list is {"ok"}.
+---OK or Enter returns true. Cancel, Escape, or closing the window returns false.
+---Enter accepts only when an OK button is present.
+---In Run mode, stopping the script closes its window and terminates the wait.
 ---
----@param key string A key declared when opening this window.
----@param value boolean|number|string Value to display.
+---@param title? string (default: current threadId) Window title. Pass nil to use the default.
+---@param text string Plain text to display. Newlines are supported.
+---@param button? MessageButton[] (default: {"ok"}) Non-empty list of buttons to display.
+---@return boolean accepted True for OK; false for cancellation or closing the window.
+function ui.message(title, text, button) end
+
+---
+---Opens a line plot window and returns without waiting for it to close.
+---
+---Keys are fixed, unique series names in legend order. All series share numeric X/Y axes.
+---Drag to box-zoom, use the wheel to zoom, or hold Alt while dragging to pan.
+---Manual navigation pauses automatic fitting; middle-click fits all data and resumes it.
+---The interpreter waits for open windows after a normal script return. Use a `<close>`
+---variable to close this window on scope exit instead. Stopping or an error closes it.
+---
+---@param title? string (default: current threadId) Window title. Pass nil to use the default.
+---@param keys string[] Unique series names in display order.
+---@return Plot plot Handle for this plot window.
+function ui.plot(title, keys) end
+
+---@class Plot
+---@field private __close fun(self: Plot, error: any)
+local plot = {}
+
+---
+---Appends one point at X to each supplied series.
+---
+---X is supplied by Lua, for example a sample index or elapsed seconds. Points connect
+---in append order without sorting. Omitted keys get no point, not zero or a line break.
+---Unknown keys or a closed window raise an error. History is retained until close;
+---there is no point limit or automatic removal of old points.
+---
+---@param x number X coordinate shared by the supplied points.
+---@param values table<string, number> Y coordinates keyed by series name.
 ---@return nil
-function db:set(key, value) end
+function plot:append(x, values) end
 
 ---
----Closes this database window. Calling close again is harmless.
+---Closes this plot window. Calling close again is harmless.
 ---
 ---This is also called automatically for a `<close>` variable when its scope ends.
 ---
 ---@return nil
-function db:close() end
+function plot:close() end
 
 ---
 ---Opens a read-only data table window and returns without waiting for it to close.
@@ -197,42 +236,3 @@ function tb:export(path) end
 ---
 ---@return nil
 function tb:close() end
-
----
----Opens a line plot window and returns without waiting for it to close.
----
----Keys are fixed, unique series names in legend order. All series share numeric X/Y axes.
----Drag to box-zoom, use the wheel to zoom, or hold Alt while dragging to pan.
----Manual navigation pauses automatic fitting; middle-click fits all data and resumes it.
----The interpreter waits for open windows after a normal script return. Use a `<close>`
----variable to close this window on scope exit instead. Stopping or an error closes it.
----
----@param title? string (default: current threadId) Window title. Pass nil to use the default.
----@param keys string[] Unique series names in display order.
----@return Plot plot Handle for this plot window.
-function ui.plot(title, keys) end
-
----@class Plot
----@field private __close fun(self: Plot, error: any)
-local plot = {}
-
----
----Appends one point at X to each supplied series.
----
----X is supplied by Lua, for example a sample index or elapsed seconds. Points connect
----in append order without sorting. Omitted keys get no point, not zero or a line break.
----Unknown keys or a closed window raise an error. History is retained until close;
----there is no point limit or automatic removal of old points.
----
----@param x number X coordinate shared by the supplied points.
----@param values table<string, number> Y coordinates keyed by series name.
----@return nil
-function plot:append(x, values) end
-
----
----Closes this plot window. Calling close again is harmless.
----
----This is also called automatically for a `<close>` variable when its scope ends.
----
----@return nil
-function plot:close() end
