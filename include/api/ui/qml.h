@@ -1,11 +1,9 @@
 #ifndef UNICOMM_UI_QML_H
 #define UNICOMM_UI_QML_H
 
-#include <QJsonArray>
-#include <QMap>
-#include <QObject>
 #include <QPointer>
 #include <QUrl>
+#include <QVariantList>
 #include <sol/protected_function.hpp>
 #include <sol/table.hpp>
 
@@ -21,7 +19,7 @@ public:
     using QObject::QObject;
 
 signals:
-    void post(const QString &name, const QJsonArray &args);
+    void post(const QString &name, const QVariantList &args);
 };
 
 class UiQml final : public QObject {
@@ -35,7 +33,7 @@ public:
     void set(const std::string &name, const sol::object &value) const;
 
 private:
-    void invoke(const QString &name, const QJsonArray &args) const;
+    void invoke(const QString &name, const QVariantList &args) const;
 
     QPointer<QQuickView> m_window{};
     QString m_title{};

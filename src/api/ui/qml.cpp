@@ -98,14 +98,14 @@ void UiQml::set(const std::string &name, const sol::object &value) const {
 }
 
 // private
-void UiQml::invoke(const QString &name, const QJsonArray &args) const {
+void UiQml::invoke(const QString &name, const QVariantList &args) const {
     const auto it = m_handlers.constFind(name);
     if (it == m_handlers.cend()) return;
     auto *owner = static_cast<Ui *>(parent());
     try {
         const auto fn = it.value();
         std::vector<sol::object> values{};
-        for (const auto &arg: args) values.push_back(uni_cast<sol::object>(fn.lua_state(), arg.toVariant()));
+        for (const auto &arg: args) values.push_back(uni_cast<sol::object>(fn.lua_state(), arg));
         const auto result = fn(sol::as_args(values));
         if (!result.valid()) throw result.get<sol::error>();
     } catch (const std::exception &error) {
