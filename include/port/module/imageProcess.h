@@ -2,7 +2,6 @@
 #define UNICOMM_IMAGEPROCESS_H
 
 #include <array>
-#include <memory>
 #include <QImage>
 #include <QJsonObject>
 #include <QList>
@@ -11,7 +10,6 @@
 #include <QVariantHash>
 #include <opencv2/core/mat.hpp>
 #include <opencv2/dnn.hpp>
-#include <tesseract/baseapi.h>
 
 class ImageProcess final {
 public:
@@ -54,7 +52,7 @@ private:
 
     [[nodiscard]] QVariantHash recognition(const cv::Mat &frame, const QJsonObject &recognition);
 
-    [[nodiscard]] QVariantHash ocr(const cv::Mat &gray);
+    [[nodiscard]] QVariantHash ocr(const cv::Mat &frame);
 
     [[nodiscard]] QVariantHash yolo(const cv::Mat &rgb, int minConfidence, const QJsonArray &classes);
 
@@ -67,7 +65,8 @@ private:
     QJsonObject m_config{};
     QUrl m_templateUrl{};
     cv::Mat m_template{};
-    std::unique_ptr<tesseract::TessBaseAPI> m_ocrEngine{};
+    cv::dnn::Net m_ocrNet{};
+    QStringList m_ocrCharacters{};
     cv::dnn::Net m_yoloNet{};
 };
 

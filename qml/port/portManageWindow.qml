@@ -2296,7 +2296,7 @@ Item {
                                     textRole: "text"; valueRole: "value"
                                     currentValue: root.portManageWindow.config.recognition?.mode ?? RecognitionMethod.OCR
                                     model: [
-                                        { text: qsTr("OCR · Tesseract"), value: RecognitionMethod.OCR },
+                                        { text: qsTr("OCR · PaddleOCR"), value: RecognitionMethod.OCR },
                                         { text: qsTr("Object Detection · YOLO"), value: RecognitionMethod.YOLO },
                                         { text: qsTr("Template Match"), value: RecognitionMethod.TemplateMatch },
                                         { text: qsTr("Corner"), value: RecognitionMethod.Corner }

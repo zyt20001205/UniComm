@@ -39,10 +39,6 @@ find_package(OpenSSL 3 REQUIRED COMPONENTS Crypto)
 find_package(PkgConfig REQUIRED)
 find_package(Qt6Keychain CONFIG REQUIRED)
 pkg_check_modules(LUA REQUIRED IMPORTED_TARGET lua5.5)
-# The UCRT64 Tesseract target references OpenMP and CURL.
-find_package(OpenMP REQUIRED COMPONENTS CXX)
-find_package(CURL CONFIG REQUIRED)
-find_package(Tesseract CONFIG REQUIRED)
 find_package(yaml-cpp CONFIG REQUIRED)
 
 if (CMAKE_BUILD_TYPE STREQUAL "Release")
@@ -199,9 +195,6 @@ endblock()
 set(SOL2_DIR "${CMAKE_SOURCE_DIR}/3rd/sol2")
 set(SOL2_INCLUDE "${SOL2_DIR}/include")
 
-set(Tesseract_Lang "${CMAKE_SOURCE_DIR}/3rd/tesseract/lang")
-set(OCR_DLLS "$<TARGET_FILE:Tesseract::libtesseract>" "$<TARGET_FILE:leptonica>")
-
 add_subdirectory(3rd/libvterm-enhanced)
 
 find_path(WEBVIEW2_INCLUDE NAMES WebView2.h REQUIRED)
@@ -230,7 +223,6 @@ target_include_directories(UniComm PRIVATE
         ${CMAKE_CURRENT_BINARY_DIR}/3rd/cmark-gfm/src
         ${DRMINGW_INCLUDE}
         ${SOL2_INCLUDE}
-        ${Tesseract_INCLUDE_DIRS}
         ${WEBVIEW2_INCLUDE}
 )
 
@@ -272,7 +264,6 @@ target_link_libraries(UniComm PRIVATE
         Qt6Keychain::Qt6Keychain
         ScintillaEdit
         simpleble::simpleble
-        Tesseract::libtesseract
         libvterm-enhanced
         "${WEBVIEW2_DLL}"
         yaml-cpp::yaml-cpp
@@ -300,7 +291,6 @@ set(UNICOMM_RUNTIME_DLLS
         "${KDDW_DLL}"
         "${LUA_DLL}"
         ${NUSPELL_DLL}
-        ${OCR_DLLS}
         "$<TARGET_FILE:opencv_core>"
         "$<TARGET_FILE:opencv_dnn>"
         "$<TARGET_FILE:opencv_features>"
@@ -341,8 +331,8 @@ install(CODE [[
 install(DIRECTORY "${CMAKE_SOURCE_DIR}/resources/meta/" DESTINATION "lua-language-server/meta" COMPONENT Resources)
 install(DIRECTORY "${Nuspell_Dict}/" DESTINATION "dict" COMPONENT Resources)
 install(FILES ${RIPGREP_FILES} DESTINATION "ripgrep" COMPONENT Resources)
-install(DIRECTORY "${Tesseract_Lang}/" DESTINATION "." COMPONENT Resources)
 install(FILES "${CMAKE_SOURCE_DIR}/3rd/yolo/yolo26s.onnx" DESTINATION "yolo" COMPONENT Resources)
+install(FILES "${CMAKE_SOURCE_DIR}/3rd/paddleocr/rec/inference.onnx" "${CMAKE_SOURCE_DIR}/3rd/paddleocr/rec/inference.yml" DESTINATION "paddleocr/rec" COMPONENT Resources)
 
 set_property(TARGET UniComm APPEND PROPERTY LINK_DEPENDS "${CMAKE_SOURCE_DIR}/cmake/DeployRuntime.cmake")
 add_custom_command(TARGET UniComm POST_BUILD

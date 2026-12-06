@@ -9,7 +9,7 @@
 #include <opencv2/features.hpp>
 #include <opencv2/geometry/2d.hpp>
 #include <opencv2/imgproc.hpp>
-#include <tesseract/resultiterator.h>
+#include <yaml-cpp/yaml.h>
 
 #include "types/portTypes.h"
 #include "util/uniCast.h"
@@ -235,7 +235,7 @@ QVariantHash ImageProcess::recognition(const cv::Mat &frame, const QJsonObject &
     QPoint point(-1, -1);
     switch (static_cast<RecognitionMethod::Value>(recognition["mode"].toInt())) {
         case RecognitionMethod::OCR:
-            return ocr(asGray(frame));
+            return ocr(frame);
         case RecognitionMethod::YOLO: {
             cv::Mat rgb = frame;
             if (frame.channels() == 1) cv::cvtColor(frame, rgb, cv::COLOR_GRAY2RGB);
@@ -274,43 +274,59 @@ QVariantHash ImageProcess::recognition(const cv::Mat &frame, const QJsonObject &
     };
 }
 
-QVariantHash ImageProcess::ocr(const cv::Mat &gray) {
-    if (!m_ocrEngine) {
-        auto engine = std::make_unique<tesseract::TessBaseAPI>();
-        if (engine->Init(nullptr, "eng") != 0) {
-            return {{"text", "OCR initialization failed"}, {"items", QVariantList{}}};
-        }
-        m_ocrEngine = std::move(engine);
-    }
-    m_ocrEngine->SetImage(gray.data, gray.cols, gray.rows, 1, static_cast<int>(gray.step[0]));
-    if (m_ocrEngine->Recognize(nullptr) != 0) return {{"text", "OCR failed"}, {"items", QVariantList{}}};
-
-    char *text = m_ocrEngine->GetUTF8Text();
-    const QString recognized = QString::fromUtf8(text).trimmed();
-    delete[] text;
-
-    QVariantList items{};
-    auto *iterator = m_ocrEngine->GetIterator();
-    if (iterator) {
-        constexpr auto level = tesseract::RIL_WORD;
-        do {
-            char *itemText = iterator->GetUTF8Text(level);
-            int left{}, top{}, right{}, bottom{};
-            if (itemText && iterator->BoundingBox(level, &left, &top, &right, &bottom)) {
-                items.append(QVariantHash{
-                    {"x", left},
-                    {"y", top},
-                    {"width", right - left},
-                    {"height", bottom - top},
-                    {"text", QString::fromUtf8(itemText).trimmed()},
-                    {"confidence", iterator->Confidence(level)}
-                });
+QVariantHash ImageProcess::ocr(const cv::Mat &frame) {
+    try {
+        if (m_ocrNet.empty()) {
+            const auto path = QCoreApplication::applicationDirPath() + "/paddleocr/rec/";
+            QFile config(path + "inference.yml"), model(path + "inference.onnx");
+            for (QFile *file: {&config, &model}) {
+                if (!file->open(QIODevice::ReadOnly))
+                    return {{"text", file->fileName() + ": " + file->errorString()}, {"items", QVariantList{}}};
             }
-            delete[] itemText;
-        } while (iterator->Next(level));
-        delete iterator;
+            const auto dictionary = YAML::Load(config.readAll().toStdString())["PostProcess"]["character_dict"];
+            if (!dictionary.IsSequence() || !dictionary.size())
+                return {{"text", "OCR character dictionary missing"}, {"items", QVariantList{}}};
+            QStringList characters{QString{}}; // CTC blank at index 0; Paddle appends space after the dictionary.
+            characters.reserve(dictionary.size() + 2);
+            for (const auto &entry: dictionary) characters.append(QString::fromStdString(entry.as<std::string>()));
+            characters.append(QStringLiteral(" "));
+            const auto bytes = model.readAll();
+            m_ocrNet = cv::dnn::readNetFromONNX(bytes.constData(), bytes.size(), cv::dnn::ENGINE_NEW);
+            m_ocrCharacters = std::move(characters);
+        }
+
+        constexpr int height = 48;
+        const int width = std::clamp(cvCeil(static_cast<double>(frame.cols) * height / frame.rows), 1, 3200);
+        cv::Mat resized, bgr;
+        cv::resize(frame, resized, {width, height});
+        cv::cvtColor(resized, bgr, frame.channels() == 1 ? cv::COLOR_GRAY2BGR : cv::COLOR_RGB2BGR);
+        cv::Mat input(height, std::max(320, width), CV_32FC3, cv::Scalar::all(0));
+        bgr.convertTo(input.colRange(0, width), CV_32F, 1.0 / 127.5, -1.0);
+        m_ocrNet.setInput(cv::dnn::blobFromImage(input));
+        const cv::Mat scores = m_ocrNet.forward();
+        CV_Assert(scores.type() == CV_32F && scores.dims == 3 && scores.size[0] == 1 && scores.size[2] == m_ocrCharacters.size());
+
+        QString text;
+        double confidence = 0;
+        int count = 0, previous = 0;
+        for (int step = 0; step < scores.size[1]; ++step) {
+            const auto *row = scores.ptr<float>(0, step);
+            const auto *best = std::max_element(row, row + scores.size[2]);
+            const int index = static_cast<int>(best - row);
+            if (index != 0 && index != previous) {
+                text += m_ocrCharacters.at(index);
+                confidence += *best;
+                ++count;
+            }
+            previous = index;
+        }
+        QVariantList items;
+        if (count) items.append(QVariantHash{{"x", 0}, {"y", 0}, {"width", frame.cols}, {"height", frame.rows},
+                                             {"text", text}, {"confidence", confidence * 100 / count}});
+        return {{"text", text}, {"items", items}};
+    } catch (const std::exception &error) {
+        return {{"text", QString::fromUtf8(error.what())}, {"items", QVariantList{}}};
     }
-    return {{"text", recognized}, {"items", items}};
 }
 
 QVariantHash ImageProcess::yolo(const cv::Mat &rgb, const int minConfidence, const QJsonArray &selectedClasses) {
