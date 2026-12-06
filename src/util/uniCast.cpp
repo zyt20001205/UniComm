@@ -7,6 +7,7 @@
 #include <cmark-gfm.h>
 #include <cmark-gfm-core-extensions.h>
 #include <cmark-gfm-extension_api.h>
+#include <opencv2/core/mat.hpp>
 #include <sol/state_view.hpp>
 #include <sol/table_core.hpp>
 #include <sol/utility/is_integer.hpp>
@@ -1308,6 +1309,26 @@ ModbusLRC uni_cast<ModbusLRC, QByteArray>(const QByteArray &s, const int depth) 
     checksum.append('\r');
     checksum.append('\n');
     return checksum;
+}
+
+// opencv -> qt
+template<>
+QImage uni_cast<QImage>(const cv::Mat &s, const QImage::Format format) {
+    if (s.empty() || s.dims != 2) return {};
+    QImage image(s.cols, s.rows, format);
+    auto destination = uni_cast<cv::Mat>(image);
+    if (destination.empty() || destination.type() != s.type()) return {};
+    s.copyTo(destination);
+    return image;
+}
+
+// qt -> opencv
+template<>
+cv::Mat uni_cast<cv::Mat, QImage>(const QImage &s, int) {
+    if (s.isNull()) return {};
+    const auto pixel = s.pixelFormat();
+    if (!(pixel.redSize() == 8 && pixel.greenSize() == 8 && pixel.blueSize() == 8) && s.format() != QImage::Format_Grayscale8) return {};
+    return cv::Mat(s.height(), s.width(), CV_8UC(s.depth() / 8), const_cast<uchar *>(s.constBits()), s.bytesPerLine());
 }
 
 // vterm -> qt

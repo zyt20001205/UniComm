@@ -1,7 +1,7 @@
 #ifndef UNICOMM_UNICAST_H
 #define UNICOMM_UNICAST_H
 
-#include <QColor>
+#include <QImage>
 #include <QJsonObject>
 #include <QList>
 #include <QSet>
@@ -10,26 +10,44 @@
 #include <sol/object.hpp>
 #include <vterm.h>
 #include <vterm_keycodes.h>
+#include <type_traits>
+
+namespace cv {
+    class Mat;
+}
 
 template<typename D, typename S>
-[[nodiscard]] D uni_cast(const S& s, int depth = 0);
+[[nodiscard]] D uni_cast(const S &s, int depth = 0);
 
 template<typename D, typename S>
-[[nodiscard]] D uni_cast(sol::this_state ts, const S& s, int depth = 0);
+[[nodiscard]] D uni_cast(sol::this_state ts, const S &s, int depth = 0);
 
 template<typename D, typename S>
-[[nodiscard]] D uni_cast(const VTermScreen *vts, const S& s, int depth = 0);
+[[nodiscard]] D uni_cast(const VTermScreen *vts, const S &s, int depth = 0);
+
+template<typename D>
+[[nodiscard]] D uni_cast(const cv::Mat &s, QImage::Format format);
+
+template<typename D, typename S>
+    requires (std::is_same_v<D, cv::Mat> && std::is_same_v<S, QImage>)
+D uni_cast(const S &&, int = 0) = delete;
 
 // lua -> qt
 struct LUrl {
     QString value;
-    LUrl(QString s) : value(std::move(s)) {}
+
+    LUrl(QString s) : value(std::move(s)) {
+    }
+
     operator QString() const { return value; }
 };
 
 struct LPath {
     QString value;
-    LPath(QString s) : value(std::move(s)) {}
+
+    LPath(QString s) : value(std::move(s)) {
+    }
+
     operator QString() const { return value; }
 };
 
@@ -66,10 +84,10 @@ template<>
 [[nodiscard]] sol::object uni_cast<sol::object, QVariantHash>(sol::this_state ts, const QVariantHash &s, int depth);
 
 template<>
-[[nodiscard]] sol::table uni_cast<sol::table, QSet<QString>>(sol::this_state ts, const QSet<QString> &s, int depth);
+[[nodiscard]] sol::table uni_cast<sol::table, QSet<QString> >(sol::this_state ts, const QSet<QString> &s, int depth);
 
 template<>
-[[nodiscard]] sol::table uni_cast<sol::table, QList<QVariant>>(sol::this_state ts, const QList<QVariant> &s, int depth);
+[[nodiscard]] sol::table uni_cast<sol::table, QList<QVariant> >(sol::this_state ts, const QList<QVariant> &s, int depth);
 
 // qt -> qt
 struct MarkdownTable {
@@ -105,49 +123,73 @@ struct MarkdownBlock {
 
 struct QFileIcon {
     QUrl value;
-    QFileIcon(QUrl s) : value(std::move(s)) {}
+
+    QFileIcon(QUrl s) : value(std::move(s)) {
+    }
+
     operator QUrl() const { return value; }
 };
 
 struct QHtmlString {
     QString value;
-    QHtmlString(QString s) : value(std::move(s)) {}
+
+    QHtmlString(QString s) : value(std::move(s)) {
+    }
+
     operator QString() const { return value; }
 };
 
 struct QFullHtmlString {
     QString value;
-    QFullHtmlString(QString s) : value(std::move(s)) {}
+
+    QFullHtmlString(QString s) : value(std::move(s)) {
+    }
+
     operator QString() const { return value; }
 };
 
 struct QDuration {
     QString value;
-    QDuration(QString s) : value(std::move(s)) {}
+
+    QDuration(QString s) : value(std::move(s)) {
+    }
+
     operator QString() const { return value; }
 };
 
 struct QCompactNumber {
     QString value;
-    QCompactNumber(QString s) : value(std::move(s)) {}
+
+    QCompactNumber(QString s) : value(std::move(s)) {
+    }
+
     operator QString() const { return value; }
 };
 
 struct QBluetoothUuidNormalized {
     QString value;
-    QBluetoothUuidNormalized(QString s) : value(std::move(s)) {}
+
+    QBluetoothUuidNormalized(QString s) : value(std::move(s)) {
+    }
+
     operator QString() const { return value; }
 };
 
 struct QBluetoothUuidShort {
     QString value;
-    QBluetoothUuidShort(QString s) : value(std::move(s)) {}
+
+    QBluetoothUuidShort(QString s) : value(std::move(s)) {
+    }
+
     operator QString() const { return value; }
 };
 
 struct QBluetoothUuidName {
     QString value;
-    QBluetoothUuidName(QString s) : value(std::move(s)) {}
+
+    QBluetoothUuidName(QString s) : value(std::move(s)) {
+    }
+
     operator QString() const { return value; }
 };
 
@@ -184,7 +226,10 @@ template<>
 // qt -> suffix
 struct ModbusCRC {
     QByteArray value;
-    ModbusCRC(QByteArray s) : value(std::move(s)) {}
+
+    ModbusCRC(QByteArray s) : value(std::move(s)) {
+    }
+
     operator QByteArray() const { return value; }
 };
 
@@ -193,12 +238,23 @@ template<>
 
 struct ModbusLRC {
     QByteArray value;
-    ModbusLRC(QByteArray s) : value(std::move(s)) {}
+
+    ModbusLRC(QByteArray s) : value(std::move(s)) {
+    }
+
     operator QByteArray() const { return value; }
 };
 
 template<>
 [[nodiscard]] ModbusLRC uni_cast<ModbusLRC, QByteArray>(const QByteArray &s, int depth);
+
+// opencv -> qt
+template<>
+[[nodiscard]] QImage uni_cast<QImage>(const cv::Mat &s, QImage::Format format);
+
+// qt -> opencv
+template<>
+[[nodiscard]] cv::Mat uni_cast<cv::Mat, QImage>(const QImage &s, int depth);
 
 // vterm -> qt
 struct TerminalCell;
@@ -212,7 +268,10 @@ template<>
 // qt-> vterm
 struct VTermButton {
     int value;
-    VTermButton(int s) : value(s) {}
+
+    VTermButton(int s) : value(s) {
+    }
+
     operator int() const { return value; }
 };
 
