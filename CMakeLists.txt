@@ -339,6 +339,7 @@ install(DIRECTORY "${CMAKE_SOURCE_DIR}/resources/meta/" DESTINATION "lua-languag
 install(DIRECTORY "${Nuspell_Dict}/" DESTINATION "dict" COMPONENT Resources)
 install(FILES ${RIPGREP_FILES} DESTINATION "ripgrep" COMPONENT Resources)
 install(DIRECTORY "${Tesseract_Lang}/" DESTINATION "." COMPONENT Resources)
+install(FILES "${CMAKE_SOURCE_DIR}/3rd/yolo/model.onnx" DESTINATION "yolo" COMPONENT Resources)
 
 set_property(TARGET UniComm APPEND PROPERTY LINK_DEPENDS "${CMAKE_SOURCE_DIR}/cmake/DeployRuntime.cmake")
 add_custom_command(TARGET UniComm POST_BUILD

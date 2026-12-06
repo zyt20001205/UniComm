@@ -27,6 +27,7 @@ CodePage::CodePage(const QJsonObject &documentConfig, const QUrl &documentUrl)
     connect(m_codeWidget, &CodeWidget::showContextMenu, this, &CodePage::showContextMenu);
     connect(m_codeWidget, &CodeWidget::toggleBreakpoint, this, &CodePage::toggleBreakpoint);
     connect(m_codeWidget, &CodeWidget::notificationJson, this, &CodePage::notificationJson);
+    connect(this, &DocumentPage::closeDocument, m_codeWidget, &CodeWidget::didCloseNotification);
     connect(m_codeWidget, &CodeWidget::requestCompletion, this, &CodePage::requestCompletion);
     connect(m_codeWidget, &CodeWidget::requestDefinition, this, &CodePage::requestDefinition);
     connect(m_codeWidget, &CodeWidget::requestDocumentHighlight, this, &CodePage::requestDocumentHighlight);

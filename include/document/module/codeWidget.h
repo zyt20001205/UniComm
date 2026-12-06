@@ -23,6 +23,8 @@ public:
     void menuCall(const QString &name) const;
 
     // public: lsp
+    void didCloseNotification();
+
     void diagnosticsNotification(const QJsonArray &diagnostics);
 
     void documentHighlightResponse(const QJsonArray &result) const;
@@ -116,8 +118,6 @@ private:
     void didChangeNotification();
 
     void didSaveNotification();
-
-    void didCloseNotification();
 
     void completionRequest();
 
