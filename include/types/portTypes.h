@@ -50,9 +50,22 @@ namespace RecognitionMethod {
 
     enum Value : int {
         OCR,
-        ShiTomasiCorner,
-        HarrisCorner,
-        TemplateMatch
+        YOLO,
+        TemplateMatch,
+        Corner
+    };
+
+    Q_ENUM_NS(Value)
+}
+
+namespace CornerAlgorithm {
+    Q_NAMESPACE
+
+    QML_ELEMENT
+
+    enum Value : int {
+        ShiTomasi,
+        Harris
     };
 
     Q_ENUM_NS(Value)

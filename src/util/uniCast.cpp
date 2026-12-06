@@ -7,7 +7,6 @@
 #include <cmark-gfm.h>
 #include <cmark-gfm-core-extensions.h>
 #include <cmark-gfm-extension_api.h>
-#include <opencv2/core/mat.hpp>
 #include <sol/state_view.hpp>
 #include <sol/table_core.hpp>
 #include <sol/utility/is_integer.hpp>

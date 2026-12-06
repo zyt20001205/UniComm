@@ -7,14 +7,11 @@
 #include <QSet>
 #include <QUrl>
 #include <QVariant>
+#include <opencv2/core/mat.hpp>
 #include <sol/object.hpp>
 #include <vterm.h>
 #include <vterm_keycodes.h>
 #include <type_traits>
-
-namespace cv {
-    class Mat;
-}
 
 template<typename D, typename S>
 [[nodiscard]] D uni_cast(const S &s, int depth = 0);

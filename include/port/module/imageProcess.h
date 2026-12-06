@@ -1,18 +1,17 @@
 #ifndef UNICOMM_IMAGEPROCESS_H
 #define UNICOMM_IMAGEPROCESS_H
 
+#include <array>
+#include <memory>
 #include <QImage>
 #include <QJsonObject>
 #include <QList>
 #include <QPoint>
 #include <QUrl>
 #include <QVariantHash>
-
-#include "opencv2/core/mat.hpp"
-
-namespace tesseract {
-    class TessBaseAPI;
-}
+#include <opencv2/core/mat.hpp>
+#include <opencv2/dnn.hpp>
+#include <tesseract/baseapi.h>
 
 class ImageProcess final {
 public:
@@ -22,22 +21,22 @@ public:
         QVariantHash result;
     };
 
-    ImageProcess();
-
-    ~ImageProcess();
-
     void configSet(const QJsonObject &config) {
         m_config = config;
     }
 
     [[nodiscard]] QList<ProcessResult> process(const QImage &frame);
 
+    [[nodiscard]] static const QStringList &yoloClasses();
+
 private:
-    [[nodiscard]] static QImage roi(const QImage &frame, const QJsonArray &roi);
+    [[nodiscard]] static cv::Mat roi(const cv::Mat &frame, const QJsonArray &region);
+
+    [[nodiscard]] static cv::Mat rectRoi(const cv::Mat &frame, const cv::Rect &rect);
+
+    [[nodiscard]] static cv::Mat quadRoi(const cv::Mat &frame, const std::array<cv::Point2f, 4> &corners);
 
     [[nodiscard]] static cv::Mat pipeline(cv::Mat frame, const QJsonArray &steps);
-
-    [[nodiscard]] QVariantHash recognition(const QImage &pipelineFrame, const QJsonObject &recognition);
 
     [[nodiscard]] static cv::Mat scale(const cv::Mat &input, float ratio, int interpolation);
 
@@ -53,16 +52,23 @@ private:
 
     [[nodiscard]] static cv::Mat morphology(const cv::Mat &input, int method, int kernelSize);
 
-    [[nodiscard]] static QPoint goodFeaturesToTrack(const QImage &image);
+    [[nodiscard]] QVariantHash recognition(const cv::Mat &frame, const QJsonObject &recognition);
 
-    [[nodiscard]] static QPoint cornerHarris(const QImage &image);
+    [[nodiscard]] QVariantHash ocr(const cv::Mat &gray);
 
-    [[nodiscard]] static QPoint templateMatch(const QImage &image, const QImage &t_image);
+    [[nodiscard]] QVariantHash yolo(const cv::Mat &rgb, int minConfidence, const QJsonArray &classes);
+
+    [[nodiscard]] static QPoint templateMatch(const cv::Mat &gray, const cv::Mat &pattern);
+
+    [[nodiscard]] static QPoint goodFeaturesToTrack(const cv::Mat &gray);
+
+    [[nodiscard]] static QPoint cornerHarris(const cv::Mat &gray);
 
     QJsonObject m_config{};
     QUrl m_templateUrl{};
-    QImage m_template{};
-    tesseract::TessBaseAPI *m_ocrEngine{};
+    cv::Mat m_template{};
+    std::unique_ptr<tesseract::TessBaseAPI> m_ocrEngine{};
+    cv::dnn::Net m_yoloNet{};
 };
 
 #endif //UNICOMM_IMAGEPROCESS_H

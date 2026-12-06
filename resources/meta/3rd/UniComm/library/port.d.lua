@@ -52,8 +52,8 @@ Port.Type = {
 ---@field y integer Vertical coordinate in the processed frame.
 ---@field width integer Recognition width. Zero with `height` zero represents a point.
 ---@field height integer Recognition height. Zero with `width` zero represents a point.
----@field text? string OCR text inside this area.
----@field confidence? number OCR confidence from 0 to 100.
+---@field text? string OCR text or detected object class.
+---@field confidence? number Recognition confidence from 0 to 100.
 
 ---@class VisionResult
 ---@field width integer Processed frame width.
