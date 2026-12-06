@@ -333,6 +333,7 @@ install(DIRECTORY "${Nuspell_Dict}/" DESTINATION "dict" COMPONENT Resources)
 install(FILES ${RIPGREP_FILES} DESTINATION "ripgrep" COMPONENT Resources)
 install(FILES "${CMAKE_SOURCE_DIR}/3rd/yolo/yolo26s.onnx" DESTINATION "yolo" COMPONENT Resources)
 install(FILES "${CMAKE_SOURCE_DIR}/3rd/paddleocr/rec/inference.onnx" "${CMAKE_SOURCE_DIR}/3rd/paddleocr/rec/inference.yml" DESTINATION "paddleocr/rec" COMPONENT Resources)
+install(FILES "${CMAKE_SOURCE_DIR}/3rd/paddleocr/det/inference.onnx" "${CMAKE_SOURCE_DIR}/3rd/paddleocr/det/inference.yml" DESTINATION "paddleocr/det" COMPONENT Resources)
 
 set_property(TARGET UniComm APPEND PROPERTY LINK_DEPENDS "${CMAKE_SOURCE_DIR}/cmake/DeployRuntime.cmake")
 add_custom_command(TARGET UniComm POST_BUILD

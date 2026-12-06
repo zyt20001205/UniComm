@@ -2,6 +2,8 @@
 #define UNICOMM_IMAGEPROCESS_H
 
 #include <array>
+#include <optional>
+#include <utility>
 #include <QImage>
 #include <QJsonObject>
 #include <QList>
@@ -52,7 +54,9 @@ private:
 
     [[nodiscard]] QVariantHash recognition(const cv::Mat &frame, const QJsonObject &recognition);
 
-    [[nodiscard]] QVariantHash ocr(const cv::Mat &frame);
+    [[nodiscard]] QVariantHash ocr(const cv::Mat &frame, bool detection);
+
+    [[nodiscard]] std::pair<QString, double> ocrLine(const cv::Mat &frame);
 
     [[nodiscard]] QVariantHash yolo(const cv::Mat &rgb, int minConfidence, const QJsonArray &classes);
 
@@ -66,6 +70,12 @@ private:
     QUrl m_templateUrl{};
     cv::Mat m_template{};
     cv::dnn::Net m_ocrNet{};
+    struct OcrDetector {
+        cv::dnn::Model model;
+        float threshold, boxThreshold, unclipRatio;
+        int maxCandidates;
+    };
+    std::optional<OcrDetector> m_ocrDetector{};
     QStringList m_ocrCharacters{};
     cv::dnn::Net m_yoloNet{};
 };

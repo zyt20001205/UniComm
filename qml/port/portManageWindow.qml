@@ -2304,6 +2304,17 @@ Item {
                                     onActivated: root.portManageWindow.config.recognition.mode = currentValue
                                 }
                                 Label {
+                                    text: qsTr("Detect text lines")
+                                    visible: detectionSwitch.visible
+                                }
+                                Switch {
+                                    id: detectionSwitch
+                                    visible: recognitionComboBox.currentValue === RecognitionMethod.OCR
+                                    checked: root.portManageWindow.config.recognition?.detection ?? false
+                                    Layout.alignment: Qt.AlignRight
+                                    onToggled: root.portManageWindow.config.recognition.detection = checked
+                                }
+                                Label {
                                     text: qsTr("Min Confidence (%)")
                                     visible: confidenceInput.visible
                                 }

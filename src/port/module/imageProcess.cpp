@@ -92,8 +92,8 @@ cv::Mat ImageProcess::rectRoi(const cv::Mat &frame, const cv::Rect &rect) {
 
 cv::Mat ImageProcess::quadRoi(const cv::Mat &frame, const std::array<cv::Point2f, 4> &corners) {
     if (!cv::isContourConvex(corners)) return {};
-    const int w = qRound(std::max(cv::norm(corners[1] - corners[0]), cv::norm(corners[3] - corners[2])));
-    const int h = qRound(std::max(cv::norm(corners[3] - corners[0]), cv::norm(corners[2] - corners[1])));
+    const int w = qRound(qMax(cv::norm(corners[1] - corners[0]), cv::norm(corners[3] - corners[2])));
+    const int h = qRound(qMax(cv::norm(corners[3] - corners[0]), cv::norm(corners[2] - corners[1])));
     if (w <= 0 || h <= 0) return {};
     const float right = static_cast<float>(w), bottom = static_cast<float>(h);
     const std::array<cv::Point2f, 4> dst{{{0, 0}, {right, 0}, {right, bottom}, {0, bottom}}};
@@ -232,15 +232,18 @@ QVariantHash ImageProcess::recognition(const cv::Mat &frame, const QJsonObject &
         cv::cvtColor(image, gray, cv::COLOR_RGB2GRAY);
         return gray;
     };
+    const auto asRgb = [](const cv::Mat &image) {
+        if (image.channels() == 3) return image;
+        cv::Mat rgb;
+        cv::cvtColor(image, rgb, cv::COLOR_GRAY2RGB);
+        return rgb;
+    };
     QPoint point(-1, -1);
     switch (static_cast<RecognitionMethod::Value>(recognition["mode"].toInt())) {
         case RecognitionMethod::OCR:
-            return ocr(frame);
-        case RecognitionMethod::YOLO: {
-            cv::Mat rgb = frame;
-            if (frame.channels() == 1) cv::cvtColor(frame, rgb, cv::COLOR_GRAY2RGB);
-            return yolo(rgb, recognition["minConfidence"].toInt(35), recognition["classes"].toArray());
-        }
+            return ocr(asRgb(frame), recognition["detection"].toBool());
+        case RecognitionMethod::YOLO:
+            return yolo(asRgb(frame), recognition["minConfidence"].toInt(35), recognition["classes"].toArray());
         case RecognitionMethod::TemplateMatch: {
             const auto templateUrl = recognition["template"].toString();
             if (m_templateUrl != templateUrl) {
@@ -274,7 +277,7 @@ QVariantHash ImageProcess::recognition(const cv::Mat &frame, const QJsonObject &
     };
 }
 
-QVariantHash ImageProcess::ocr(const cv::Mat &frame) {
+QVariantHash ImageProcess::ocr(const cv::Mat &frame, const bool detection) {
     try {
         if (m_ocrNet.empty()) {
             const auto path = QCoreApplication::applicationDirPath() + "/paddleocr/rec/";
@@ -295,38 +298,132 @@ QVariantHash ImageProcess::ocr(const cv::Mat &frame) {
             m_ocrCharacters = std::move(characters);
         }
 
-        constexpr int height = 48;
-        const int width = std::clamp(cvCeil(static_cast<double>(frame.cols) * height / frame.rows), 1, 3200);
-        cv::Mat resized, bgr;
-        cv::resize(frame, resized, {width, height});
-        cv::cvtColor(resized, bgr, frame.channels() == 1 ? cv::COLOR_GRAY2BGR : cv::COLOR_RGB2BGR);
-        cv::Mat input(height, std::max(320, width), CV_32FC3, cv::Scalar::all(0));
-        bgr.convertTo(input.colRange(0, width), CV_32F, 1.0 / 127.5, -1.0);
-        m_ocrNet.setInput(cv::dnn::blobFromImage(input));
-        const cv::Mat scores = m_ocrNet.forward();
-        CV_Assert(scores.type() == CV_32F && scores.dims == 3 && scores.size[0] == 1 && scores.size[2] == m_ocrCharacters.size());
-
-        QString text;
-        double confidence = 0;
-        int count = 0, previous = 0;
-        for (int step = 0; step < scores.size[1]; ++step) {
-            const auto *row = scores.ptr<float>(0, step);
-            const auto *best = std::max_element(row, row + scores.size[2]);
-            const int index = static_cast<int>(best - row);
-            if (index != 0 && index != previous) {
-                text += m_ocrCharacters.at(index);
-                confidence += *best;
-                ++count;
-            }
-            previous = index;
-        }
         QVariantList items;
-        if (count) items.append(QVariantHash{{"x", 0}, {"y", 0}, {"width", frame.cols}, {"height", frame.rows},
-                                             {"text", text}, {"confidence", confidence * 100 / count}});
-        return {{"text", text}, {"items", items}};
+        QStringList lines;
+        const auto appendLine = [&](const cv::Mat &image, const cv::Rect &box) {
+            const auto [text, confidence] = ocrLine(image);
+            if (text.isEmpty()) return;
+            lines.append(text);
+            items.append(QVariantHash{{"x", box.x}, {"y", box.y}, {"width", box.width}, {"height", box.height},
+                                      {"text", text}, {"confidence", confidence}});
+        };
+        const cv::Rect bounds(0, 0, frame.cols, frame.rows);
+        if (!detection) {
+            appendLine(frame, bounds);
+        } else {
+            if (!m_ocrDetector) {
+                const auto path = QCoreApplication::applicationDirPath() + "/paddleocr/det/";
+                QFile config(path + "inference.yml"), model(path + "inference.onnx");
+                for (QFile *file: {&config, &model}) {
+                    if (!file->open(QIODevice::ReadOnly))
+                        return {{"text", file->fileName() + ": " + file->errorString()}, {"items", QVariantList{}}};
+                }
+                const auto settings = YAML::Load(config.readAll().toStdString());
+                const auto post = settings["PostProcess"];
+                YAML::Node normalize, decode;
+                for (const auto &op: settings["PreProcess"]["transform_ops"]) {
+                    if (op["NormalizeImage"]) normalize = op["NormalizeImage"];
+                    if (op["DecodeImage"]) decode = op["DecodeImage"];
+                }
+                const auto order = decode["img_mode"].as<std::string>();
+                const auto fraction = QString::fromStdString(normalize["scale"].as<std::string>()).split('/');
+                const double scale = fraction.first().toDouble() / fraction.value(1, "1").toDouble();
+                cv::Scalar mean, gain;
+                for (int i = 0; i < 3; ++i) {
+                    mean[i] = normalize["mean"][i].as<double>() / scale;
+                    gain[i] = scale / normalize["std"][i].as<double>();
+                }
+                const auto bytes = model.readAll();
+                cv::dnn::Model network(cv::dnn::readNetFromONNX(bytes.constData(), bytes.size(), cv::dnn::ENGINE_NEW));
+                network.setInputMean(mean).setInputScale(gain).setInputSwapRB(order == "BGR");
+                m_ocrDetector.emplace(std::move(network), post["thresh"].as<float>(), post["box_thresh"].as<float>(),
+                                      post["unclip_ratio"].as<float>(), post["max_candidates"].as<int>());
+            }
+
+            const double scale = qMin(1.0, 960.0 / qMax(frame.cols, frame.rows));
+            const auto aligned = [scale](int size) { return 32 * qMax(1, qRound(size * scale / 32)); };
+            auto &detector = *m_ocrDetector;
+            detector.model.setInputSize({aligned(frame.cols), aligned(frame.rows)});
+            std::vector<cv::Mat> outputs;
+            detector.model.predict(frame, outputs);
+            const auto &out = outputs.at(0);
+            CV_Assert(out.dims == 4 && out.size[0] == 1 && out.size[1] == 1 && out.type() == CV_32F);
+            const auto scores = out.reshape(1, out.size[2]);
+            std::vector<std::vector<cv::Point>> contours;
+            cv::findContours(scores > detector.threshold, contours, cv::RETR_LIST, cv::CHAIN_APPROX_SIMPLE);
+            std::vector<std::array<cv::Point2f, 4>> boxes;
+            for (int i = 0; i < detector.maxCandidates && i < static_cast<int>(contours.size()); ++i) {
+                const auto &contour = contours[i];
+                auto box = cv::minAreaRect(contour);
+                if (qMin(box.size.width, box.size.height) < 3) continue;
+                const auto region = cv::boundingRect(contour);
+                cv::Mat mask = cv::Mat::zeros(region.size(), CV_8U);
+                cv::drawContours(mask, contours, i, cv::Scalar(255), cv::FILLED, cv::LINE_8, cv::noArray(), 0, -region.tl());
+                if (cv::mean(scores(region), mask)[0] < detector.boxThreshold) continue;
+                const float expand = box.size.area() * detector.unclipRatio / (box.size.width + box.size.height);
+                box.size.width += expand;
+                box.size.height += expand;
+                std::array<cv::Point2f, 4> corners;
+                box.points(corners.data());
+                std::ranges::sort(corners, {}, &cv::Point2f::x);
+                if (corners[0].y > corners[1].y) std::swap(corners[0], corners[1]);
+                if (corners[2].y > corners[3].y) std::swap(corners[2], corners[3]);
+                for (auto &pt: corners) {
+                    pt.x *= static_cast<float>(frame.cols) / scores.cols;
+                    pt.y *= static_cast<float>(frame.rows) / scores.rows;
+                }
+                boxes.push_back({corners[0], corners[2], corners[3], corners[1]}); // TL, TR, BR, BL
+            }
+
+            // Sort by top edge, then left to right within each horizontal row.
+            const auto boundsOf = [](const auto &box) { return cv::boundingRect(box); };
+            std::ranges::stable_sort(boxes, {}, [&](const auto &box) { return boundsOf(box).y; });
+            for (auto first = boxes.begin(); first != boxes.end();) {
+                const cv::Rect row = boundsOf(*first);
+                const auto end = std::find_if(std::next(first), boxes.end(), [&](const auto &box) {
+                    return boundsOf(box).y > row.y + row.height / 2;
+                });
+                std::stable_sort(first, end, [&](const auto &a, const auto &b) { return boundsOf(a).x < boundsOf(b).x; });
+                for (auto it = first; it != end; ++it) {
+                    const auto &box = *it;
+                    const auto line = quadRoi(frame, box);
+                    if (!line.empty()) appendLine(line, boundsOf(box) & bounds);
+                }
+                first = end;
+            }
+        }
+        return {{"text", lines.join('\n')}, {"items", items}};
     } catch (const std::exception &error) {
         return {{"text", QString::fromUtf8(error.what())}, {"items", QVariantList{}}};
     }
+}
+
+std::pair<QString, double> ImageProcess::ocrLine(const cv::Mat &frame) {
+    constexpr int height = 48;
+    const int width = qBound(1, cvCeil(static_cast<double>(frame.cols) * height / frame.rows), 3200);
+    cv::Mat resized;
+    cv::resize(frame, resized, {width, height});
+    cv::Mat input(height, qMax(320, width), CV_32FC3, cv::Scalar::all(0));
+    resized.convertTo(input.colRange(0, width), CV_32F, 1.0 / 127.5, -1.0);
+    m_ocrNet.setInput(cv::dnn::blobFromImage(input, 1.0, {}, {}, true));
+    const cv::Mat scores = m_ocrNet.forward();
+    CV_Assert(scores.type() == CV_32F && scores.dims == 3 && scores.size[0] == 1 && scores.size[2] == m_ocrCharacters.size());
+
+    QString text;
+    double confidence = 0;
+    int count = 0, previous = 0;
+    for (int step = 0; step < scores.size[1]; ++step) {
+        const auto *row = scores.ptr<float>(0, step);
+        const auto *best = std::max_element(row, row + scores.size[2]);
+        const int index = static_cast<int>(best - row);
+        if (index != 0 && index != previous) {
+            text += m_ocrCharacters.at(index);
+            confidence += *best;
+            ++count;
+        }
+        previous = index;
+    }
+    return {text, count ? confidence * 100 / count : 0};
 }
 
 QVariantHash ImageProcess::yolo(const cv::Mat &rgb, const int minConfidence, const QJsonArray &selectedClasses) {
@@ -342,8 +439,8 @@ QVariantHash ImageProcess::yolo(const cv::Mat &rgb, const int minConfidence, con
         }
 
         constexpr int side = 640;
-        const double scale = static_cast<double>(side) / std::max(rgb.cols, rgb.rows);
-        const cv::Size size(std::max(1, qRound(rgb.cols * scale)), std::max(1, qRound(rgb.rows * scale)));
+        const double scale = static_cast<double>(side) / qMax(rgb.cols, rgb.rows);
+        const cv::Size size(qMax(1, qRound(rgb.cols * scale)), qMax(1, qRound(rgb.rows * scale)));
         const cv::Rect content((side - size.width) / 2, (side - size.height) / 2, size.width, size.height);
         cv::Mat padded(side, side, CV_8UC3, cv::Scalar::all(114));
         cv::resize(rgb, padded(content), size);
@@ -354,8 +451,8 @@ QVariantHash ImageProcess::yolo(const cv::Mat &rgb, const int minConfidence, con
         QVariantList items;
         QStringList labels;
         // Rows contain x1, y1, x2, y2 in letterboxed pixels, confidence, and class ID.
-        const auto x = [&](float u) { return std::clamp(qRound((u - content.x) * rgb.cols / size.width), 0, rgb.cols); };
-        const auto y = [&](float v) { return std::clamp(qRound((v - content.y) * rgb.rows / size.height), 0, rgb.rows); };
+        const auto x = [&](float u) { return qBound(0, qRound((u - content.x) * rgb.cols / size.width), rgb.cols); };
+        const auto y = [&](float v) { return qBound(0, qRound((v - content.y) * rgb.rows / size.height), rgb.rows); };
         for (int row = 0; row < detections.size[1]; ++row) {
             const float *box = detections.ptr<float>(0, row);
             const float confidence = box[4];

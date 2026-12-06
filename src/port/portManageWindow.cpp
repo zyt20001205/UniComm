@@ -120,7 +120,7 @@ void PortManageWindow::typeSelect(const PortType::Value type) {
             m_config.insert("portName", deviceName);
             m_config.insert("rois", QVariantList{});
             m_config.insert("pipeline", QVariantList{});
-            m_config.insert("recognition", QVariantHash{{"mode", RecognitionMethod::OCR}});
+            m_config.insert("recognition", QVariantHash{{"mode", RecognitionMethod::OCR}, {"detection", false}});
             break;
         }
         case PortType::TcpClient:
@@ -167,6 +167,9 @@ void PortManageWindow::save() {
         const auto mode = draft.value("mode").toInt(RecognitionMethod::OCR);
         QJsonObject recognition{{"mode", mode}};
         switch (mode) {
+            case RecognitionMethod::OCR:
+                recognition["detection"] = draft.value("detection").toBool();
+                break;
             case RecognitionMethod::YOLO:
                 recognition["minConfidence"] = draft.value("minConfidence").toInt(35);
                 recognition["classes"] = draft.value("classes").toArray();

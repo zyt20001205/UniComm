@@ -120,7 +120,7 @@ QJsonObject PortModule::portConfigGet(const PortType::Value portType) {
                 {"defaults", QJsonObject{
                     {"rois", QJsonArray{}},
                     {"pipeline", QJsonArray{}},
-                    {"recognition", QJsonObject{{"mode", RecognitionMethod::OCR}}}
+                    {"recognition", QJsonObject{{"mode", RecognitionMethod::OCR}, {"detection", false}}}
                 }},
                 {
                     "properties", QJsonObject{
