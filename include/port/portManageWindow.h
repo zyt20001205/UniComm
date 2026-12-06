@@ -23,9 +23,11 @@ class PortManageWindow : public QQuickView {
     QML_ELEMENT
     QML_UNCREATABLE("PortManageWindow is created by C++.")
     Q_PROPERTY(QVariantHash config MEMBER m_config NOTIFY configChanged)
+    Q_PROPERTY(int previewIndex MEMBER m_previewIndex NOTIFY previewIndexChanged)
     Q_PROPERTY(QVariantList serialPorts READ serialPortsGet NOTIFY serialPortsChanged)
     Q_PROPERTY(QStringList localHosts READ localHostsGet NOTIFY localHostsChanged)
     Q_PROPERTY(QStringList visionSources READ visionSourcesGet NOTIFY visionSourcesChanged)
+    Q_PROPERTY(QStringList yoloClasses READ yoloClassesGet CONSTANT)
     Q_PROPERTY(QVariantList bluetoothPeripherals READ bluetoothPeripheralsGet NOTIFY bluetoothPeripheralsChanged)
     Q_PROPERTY(QAbstractItemModel *bluetoothServices READ bluetoothServicesGet CONSTANT)
     Q_PROPERTY(QString bluetoothServiceAddress READ bluetoothServiceAddressGet NOTIFY bluetoothServicesChanged)
@@ -47,10 +49,12 @@ public:
 
     Q_INVOKABLE void visionCapture(QVideoSink *videoSink);
 
-    Q_INVOKABLE [[nodiscard]] QVariantHash previewLoad(int index) const;
-
 signals:
     void configChanged();
+
+    void previewIndexChanged();
+
+    void previewReady(const QUrl &source, const QVariantHash &recognition);
 
     void serialPortsChanged();
 
@@ -73,6 +77,8 @@ private:
 
     [[nodiscard]] QStringList visionSourcesGet() const;
 
+    [[nodiscard]] QStringList yoloClassesGet() const;
+
     [[nodiscard]] QVariantList bluetoothPeripheralsGet() const;
 
     [[nodiscard]] QAbstractItemModel *bluetoothServicesGet() const;
@@ -84,6 +90,8 @@ private:
     void localHostRefresh();
 
     void visionRefresh();
+
+    void previewLoad();
 
     void bleRefresh();
 
@@ -99,6 +107,9 @@ private:
     QScreenCapture *m_screenCapture{};
     QCamera *m_cameraCapture{};
     ImageProvider *m_imageProvider{};
+    ImageProcess m_previewProcess{};
+    QFuture<ImageProcess::ProcessResult> m_previewFuture{};
+    int m_previewIndex{-1};
     QString m_oldPortName{};
     QVariantHash m_config{};
 };
@@ -113,14 +124,10 @@ public:
 
     QPixmap requestPixmap(const QString &id, QSize *size, const QSize &requestedSize) override;
 
-    void preview(const QVideoSink *videoSink, const QJsonObject &config);
-
-    [[nodiscard]] QVariantHash recognition() const;
+    void setPreview(const QImage &image);
 
 private:
     QPixmap m_preview{};
-    QVariantHash m_recognition{};
-    ImageProcess m_imageProcess{};
 };
 
 #endif //UNICOMM_PORTMANAGEWINDOW_H

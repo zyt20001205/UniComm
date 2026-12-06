@@ -1197,7 +1197,9 @@ Item {
                             selectionBehavior: TableView.SelectRows
                             selectionMode: TableView.SingleSelection
                             Keys.onEscapePressed: bluetoothTreeView.selectionModel.clear()
-                            selectionModel: ItemSelectionModel { model: bluetoothTreeView.model }
+                            selectionModel: ItemSelectionModel {
+                                model: bluetoothTreeView.model
+                            }
                             Layout.columnSpan: 2
                             Layout.fillWidth: true; Layout.fillHeight: true
                             Layout.preferredHeight: 180
@@ -2008,7 +2010,9 @@ Item {
                                                     GridLayout {
                                                         columns: 2
 
-                                                        Label { text: qsTr("Ratio") }
+                                                        Label {
+                                                            text: qsTr("Ratio")
+                                                        }
                                                         DoubleSpinBox {
                                                             value: stepRow.step?.ratio ?? 1
                                                             from: 0.1; to: 10; stepSize: 0.1
@@ -2019,7 +2023,9 @@ Item {
                                                             onValueModified: stepRow.setParameter("ratio", value)
                                                         }
 
-                                                        Label { text: qsTr("Interpolation") }
+                                                        Label {
+                                                            text: qsTr("Interpolation")
+                                                        }
                                                         ComboBox {
                                                             model: [qsTr("Nearest"), qsTr("Linear"), qsTr("Cubic"), qsTr("Area"), qsTr("Lanczos4"), qsTr("Linear Exact"), qsTr("Nearest Exact")]
                                                             currentIndex: stepRow.step?.interpolation ?? -1
@@ -2034,7 +2040,9 @@ Item {
                                                     GridLayout {
                                                         columns: 2
 
-                                                        Label { text: qsTr("Angle") }
+                                                        Label {
+                                                            text: qsTr("Angle")
+                                                        }
                                                         DoubleSpinBox {
                                                             id: angleInput
                                                             value: stepRow.step?.angle ?? 0
@@ -2042,7 +2050,9 @@ Item {
                                                             decimals: 1
                                                             editable: true
                                                             Layout.fillWidth: true
-                                                            validator: RegularExpressionValidator { regularExpression: /[+-]?\d{1,3}(\.\d)?°?/ }
+                                                            validator: RegularExpressionValidator {
+                                                                regularExpression: /[+-]?\d{1,3}(\.\d)?°?/
+                                                            }
                                                             textFromValue: value => value.toFixed(1) + "°"
                                                             valueFromText: text => Number(text.replace("°", ""))
                                                             onValueModified: stepRow.setParameter("angle", value)
@@ -2063,7 +2073,9 @@ Item {
                                                     GridLayout {
                                                         columns: 2
 
-                                                        Label { text: qsTr("Direction") }
+                                                        Label {
+                                                            text: qsTr("Direction")
+                                                        }
                                                         PipelineChoices {
                                                             options: [{ label: qsTr("Horizontal"), value: 1 }, { label: qsTr("Vertical"), value: 0 }]
                                                             value: stepRow.step?.direction ?? 1
@@ -2077,14 +2089,18 @@ Item {
                                                     GridLayout {
                                                         columns: 2
 
-                                                        Label { text: qsTr("Method") }
+                                                        Label {
+                                                            text: qsTr("Method")
+                                                        }
                                                         PipelineChoices {
                                                             options: [{ label: qsTr("Gaussian"), value: 0 }, { label: qsTr("Median"), value: 1 }]
                                                             value: stepRow.step?.method ?? 0
                                                             onSelected: method => stepRow.setParameter("method", method)
                                                         }
 
-                                                        Label { text: qsTr("Kernel Size") }
+                                                        Label {
+                                                            text: qsTr("Kernel Size")
+                                                        }
                                                         KernelSizeBox {
                                                             currentValue: stepRow.step?.kernelSize ?? 3
                                                             onActivated: stepRow.setParameter("kernelSize", currentValue)
@@ -2097,7 +2113,9 @@ Item {
                                                     GridLayout {
                                                         columns: 2
 
-                                                        Label { text: qsTr("Mode") }
+                                                        Label {
+                                                            text: qsTr("Mode")
+                                                        }
                                                         ComboBox {
                                                             model: [qsTr("Binary"), qsTr("Binary Inv"), qsTr("Trunc"), qsTr("To Zero"), qsTr("To Zero Inv")]
                                                             currentIndex: stepRow.mode
@@ -2105,7 +2123,9 @@ Item {
                                                             onActivated: stepRow.setParameter("mode", stepRow.method | currentIndex)
                                                         }
 
-                                                        Label { text: qsTr("Method") }
+                                                        Label {
+                                                            text: qsTr("Method")
+                                                        }
                                                         PipelineChoices {
                                                             options: [
                                                                 { label: qsTr("Manual"), value: 0 },
@@ -2116,7 +2136,10 @@ Item {
                                                             onSelected: flag => stepRow.setParameter("mode", stepRow.mode | flag)
                                                         }
 
-                                                        Label { text: qsTr("Threshold"); visible: thresholdInput.visible }
+                                                        Label {
+                                                            text: qsTr("Threshold")
+                                                            visible: thresholdInput.visible
+                                                        }
                                                         SpinBox {
                                                             id: thresholdInput
                                                             visible: stepRow.method === 0
@@ -2127,7 +2150,10 @@ Item {
                                                             onValueModified: stepRow.setParameter("thresh", value)
                                                         }
 
-                                                        Label { text: qsTr("Max Value"); visible: maxValueInput.visible }
+                                                        Label {
+                                                            text: qsTr("Max Value")
+                                                            visible: maxValueInput.visible
+                                                        }
                                                         SpinBox {
                                                             id: maxValueInput
                                                             visible: stepRow.mode === 0 || stepRow.mode === 1
@@ -2198,7 +2224,9 @@ Item {
                                                     GridLayout {
                                                         columns: 2
 
-                                                        Label { text: qsTr("Method") }
+                                                        Label {
+                                                            text: qsTr("Method")
+                                                        }
                                                         ComboBox {
                                                             model: [qsTr("Erode"), qsTr("Dilate"), qsTr("Open"), qsTr("Close")]
                                                             currentIndex: stepRow.step?.method ?? 2
@@ -2206,7 +2234,9 @@ Item {
                                                             onActivated: stepRow.setParameter("method", currentIndex)
                                                         }
 
-                                                        Label { text: qsTr("Kernel Size") }
+                                                        Label {
+                                                            text: qsTr("Kernel Size")
+                                                        }
                                                         KernelSizeBox {
                                                             currentValue: stepRow.step?.kernelSize ?? 3
                                                             onActivated: stepRow.setParameter("kernelSize", currentValue)
@@ -2224,7 +2254,7 @@ Item {
                         ColumnLayout {
                             id: recognitionLayout
                             SplitView.fillWidth: true
-                            SplitView.minimumHeight: recognitionHeader.implicitHeight
+                            SplitView.minimumHeight: expanded ? implicitHeight : recognitionHeader.implicitHeight
                             SplitView.maximumHeight: expanded ? Infinity : recognitionHeader.implicitHeight
                             property bool expanded: false
 
@@ -2250,29 +2280,133 @@ Item {
                                     elide: Text.ElideRight
                                     Layout.fillWidth: true
                                 }
-
-                                ComboBox {
-                                    id: recognitionComboBox
-                                    currentIndex: root.portManageWindow.config.recognition?.mode ?? RecognitionMethod.OCR
-                                    model: [
-                                        qsTr("OCR"),
-                                        qsTr("Shi-Tomasi Corner"),
-                                        qsTr("Harris Corner"),
-                                        qsTr("Template Match")
-                                    ]
-                                    onActivated: root.portManageWindow.config.recognition.mode = currentIndex
-                                }
                             }
 
-                            LineEdit {
-                                visible: recognitionLayout.expanded && recognitionComboBox.currentIndex === RecognitionMethod.TemplateMatch
-                                clearable: true
-                                browsable: true
-                                nameFilters: [qsTr("Image files (*.png)")]
+                            GridLayout {
+                                visible: recognitionLayout.expanded
+                                columns: 2
                                 Layout.fillWidth: true
-                                Binding on text { value: root.portManageWindow.config.recognition?.template ?? "" }
 
-                                onValueCommitted: root.portManageWindow.config.recognition.template = text
+                                Label {
+                                    text: qsTr("Method")
+                                }
+                                ComboBox {
+                                    id: recognitionComboBox
+                                    Layout.fillWidth: true
+                                    textRole: "text"; valueRole: "value"
+                                    currentValue: root.portManageWindow.config.recognition?.mode ?? RecognitionMethod.OCR
+                                    model: [
+                                        { text: qsTr("OCR · Tesseract"), value: RecognitionMethod.OCR },
+                                        { text: qsTr("Object Detection · YOLO"), value: RecognitionMethod.YOLO },
+                                        { text: qsTr("Template Match"), value: RecognitionMethod.TemplateMatch },
+                                        { text: qsTr("Corner"), value: RecognitionMethod.Corner }
+                                    ]
+                                    onActivated: root.portManageWindow.config.recognition.mode = currentValue
+                                }
+                                Label {
+                                    text: qsTr("Min Confidence (%)")
+                                    visible: confidenceInput.visible
+                                }
+                                SpinBox {
+                                    id: confidenceInput
+                                    visible: recognitionComboBox.currentValue === RecognitionMethod.YOLO
+                                    from: 0; to: 100
+                                    value: root.portManageWindow.config.recognition?.minConfidence ?? 35
+                                    editable: true
+                                    Layout.fillWidth: true
+                                    onValueModified: root.portManageWindow.config.recognition.minConfidence = value
+                                }
+
+                                Label {
+                                    text: qsTr("Classes")
+                                    visible: classesBox.visible
+                                }
+                                ComboBox {
+                                    id: classesBox
+                                    readonly property var selectedClasses: root.portManageWindow.config.recognition?.classes ?? []
+                                    visible: recognitionComboBox.currentValue === RecognitionMethod.YOLO
+                                    model: [qsTr("All"), ...root.portManageWindow.yoloClasses]
+                                    displayText: selectedClasses.length === 0 ? qsTr("All")
+                                        : selectedClasses.length === 1 ? selectedClasses[0] : qsTr("%1 selected").arg(selectedClasses.length)
+                                    Layout.fillWidth: true
+
+                                    function toggleClass(index) {
+                                        if (index < 0) return
+                                        const name = model[index]
+                                        const next = index === 0 ? [] : selectedClasses.includes(name)
+                                            ? selectedClasses.filter(item => item !== name) : selectedClasses.concat(name)
+                                        root.portManageWindow.config.recognition.classes = next.length === count - 1 ? [] : next
+                                    }
+
+                                    popup.popupType: Popup.Item
+                                    popup.closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+                                    popup.height: Math.min(count, 8) * 28 + popup.topPadding + popup.bottomPadding
+                                    popup.y: classesBox.height
+                                    popup.onOpened: classesList.forceActiveFocus()
+                                    popup.contentItem: ListView {
+                                        id: classesList
+                                        clip: true
+                                        model: classesBox.model
+                                        keyNavigationEnabled: true
+                                        Keys.onSpacePressed: classesBox.toggleClass(currentIndex)
+                                        Keys.onReturnPressed: classesBox.toggleClass(currentIndex)
+                                        ScrollBar.vertical: ScrollBar {
+                                            id: classesScroll
+                                            minimumSize: Math.min(1, 20 / Math.max(1, height))
+                                            palette {
+                                                mid: global.theme.general.stroke
+                                                dark: global.theme.general.strokePressed
+                                            }
+                                        }
+                                        delegate: CheckDelegate {
+                                            required property int index
+                                            required property string modelData
+                                            width: classesList.width - classesScroll.width
+                                            height: 28
+                                            text: modelData
+                                            checkable: index !== 0
+                                            checked: index === 0 ? classesBox.selectedClasses.length === 0
+                                                : classesBox.selectedClasses.includes(modelData)
+                                            highlighted: ListView.isCurrentItem
+                                            onClicked: {
+                                                classesList.currentIndex = index
+                                                classesBox.toggleClass(index)
+                                            }
+                                        }
+                                    }
+                                }
+
+                                Label {
+                                    text: qsTr("Template")
+                                    visible: templateInput.visible
+                                }
+                                LineEdit {
+                                    id: templateInput
+                                    visible: recognitionComboBox.currentValue === RecognitionMethod.TemplateMatch
+                                    clearable: true
+                                    browsable: true
+                                    nameFilters: [qsTr("Image files (*.png)")]
+                                    Layout.fillWidth: true
+                                    Binding on text { value: root.portManageWindow.config.recognition?.template ?? "" }
+                                    onValueCommitted: root.portManageWindow.config.recognition.template = text
+                                }
+
+                                Label {
+                                    text: qsTr("Algorithm")
+                                    visible: cornerBox.visible
+                                }
+                                ComboBox {
+                                    id: cornerBox
+                                    visible: recognitionComboBox.currentValue === RecognitionMethod.Corner
+                                    textRole: "text"; valueRole: "value"
+                                    currentValue: root.portManageWindow.config.recognition?.algorithm ?? CornerAlgorithm.ShiTomasi
+                                    model: [
+                                        { text: qsTr("Shi-Tomasi"), value: CornerAlgorithm.ShiTomasi },
+                                        { text: qsTr("Harris"), value: CornerAlgorithm.Harris }
+                                    ]
+                                    Layout.fillWidth: true
+                                    onActivated: root.portManageWindow.config.recognition.algorithm = currentValue
+                                }
                             }
                         }
 
@@ -2311,10 +2445,27 @@ Item {
                             ImageViewer {
                                 id: previewImage
                                 property var recognition: ({})
+                                readonly property int selectedIndex: root.pageIndex === 2 && root.portType === PortType.Vision
+                                    && root.portManageWindow.visible && previewLayout.expanded && roiSelection.step === 0
+                                    && roiListView.currentIndex < root.rois.length ? roiListView.currentIndex : -1
+                                property int framerate: 0
+                                property int frames: 0
+                                property double timestamp: 0
                                 visible: previewLayout.expanded
                                 Layout.fillWidth: true; Layout.fillHeight: true
                                 source: "qrc:/icon/null.svg"
                                 cache: false
+
+                                onSelectedIndexChanged: {
+                                    if (selectedIndex < 0) {
+                                        source = "qrc:/icon/null.svg"
+                                        recognition = ({})
+                                    }
+                                    framerate = 0
+                                    frames = 0
+                                    timestamp = Date.now()
+                                    root.portManageWindow.previewIndex = selectedIndex
+                                }
 
                                 annotations: [
                                     Repeater {
@@ -2371,47 +2522,21 @@ Item {
                                     }
                                 ]
 
-                                QtObject {
-                                    id: previewLoader
-                                    readonly property bool available: root.pageIndex === 2 && root.portType === PortType.Vision
-                                        && root.Window.window.visible && roiListView.currentIndex >= 0 && root.rois.length > 0
-                                    readonly property bool active: available && previewLayout.expanded && roiSelection.step === 0
-                                    property int framerate: 0
-                                    property int frames: 0
-                                    property double timestamp: 0
+                                Connections {
+                                    target: root.portManageWindow
 
-                                    onAvailableChanged: {
-                                        if (!available) {
-                                            previewImage.source = "qrc:/icon/null.svg"
-                                            previewImage.recognition = ({})
-                                        }
-                                    }
-
-                                    onActiveChanged: {
-                                        if (active) {
-                                            frames = 0
-                                            timestamp = Date.now()
-                                            Qt.callLater(next)
-                                        } else {
-                                            framerate = 0
-                                        }
-                                    }
-
-                                    function next() {
-                                        if (!active) return
-                                        const result = root.portManageWindow.previewLoad(roiListView.currentIndex)
-                                        if (result.source) {
-                                            previewImage.source = result.source
-                                            previewImage.recognition = result.recognition
-                                        }
-                                        ++frames
+                                    function onPreviewReady(source, recognition) {
+                                        if (previewImage.selectedIndex < 0) return
+                                        previewImage.source = source
+                                        previewImage.recognition = recognition
+                                        if (recognition.width === undefined) return
+                                        ++previewImage.frames
                                         const now = Date.now()
-                                        if (now - timestamp >= 1000) {
-                                            framerate = Math.round(frames * 1000 / (now - timestamp))
-                                            frames = 0
-                                            timestamp = now
+                                        if (now - previewImage.timestamp >= 1000) {
+                                            previewImage.framerate = Math.round(previewImage.frames * 1000 / (now - previewImage.timestamp))
+                                            previewImage.frames = 0
+                                            previewImage.timestamp = now
                                         }
-                                        Qt.callLater(next)
                                     }
                                 }
                             }
@@ -2436,7 +2561,7 @@ Item {
                                     rightPadding: 6
                                     horizontalAlignment: Text.AlignLeft; verticalAlignment: Text.AlignVCenter
                                     font.pixelSize: 20
-                                    text: previewLoader.framerate + " fps"
+                                    text: previewImage.framerate + " fps"
                                     elide: Text.ElideLeft
                                 }
                             }
@@ -2548,7 +2673,9 @@ Item {
         Layout.fillWidth: true
         spacing: 2
 
-        ButtonGroup { id: group }
+        ButtonGroup {
+            id: group
+        }
         Repeater {
             model: choices.options
             Button {
@@ -2600,7 +2727,9 @@ Item {
                     }
                 }
             }
-            Label { text: slider.first.value + " – " + slider.second.value }
+            Label {
+                text: slider.first.value + " – " + slider.second.value
+            }
         }
         RangeSlider {
             id: slider

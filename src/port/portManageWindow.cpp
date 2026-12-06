@@ -10,6 +10,7 @@
 #include <QQmlEngine>
 #include <QQuickItem>
 #include <QScreenCapture>
+#include <QUuid>
 #include <QtConcurrentRun>
 #include <simpleble/Peripheral.h>
 
@@ -27,6 +28,8 @@ PortManageWindow::PortManageWindow()
       m_bluetoothServices(new QStandardItemModel(this)),
       m_mediaCaptureSession(new QMediaCaptureSession(this)),
       m_imageProvider(new ImageProvider()) {
+    connect(this, &PortManageWindow::configChanged, this, &PortManageWindow::previewLoad);
+    connect(this, &PortManageWindow::previewIndexChanged, this, &PortManageWindow::previewLoad);
     m_bluetoothServices->setItemRoleNames({
         {Qt::DisplayRole, "uuid"},
         {Qt::UserRole + 1, "capabilities"},
@@ -36,6 +39,7 @@ PortManageWindow::PortManageWindow()
 }
 
 PortManageWindow::~PortManageWindow() {
+    m_previewFuture.waitForFinished();
     m_bleScanFuture.waitForFinished();
     m_bleConnectFuture.waitForFinished();
 }
@@ -162,10 +166,19 @@ void PortManageWindow::save() {
         const auto draft = portConfig.value("recognition").toObject();
         const auto mode = draft.value("mode").toInt(RecognitionMethod::OCR);
         QJsonObject recognition{{"mode", mode}};
-        if (mode == RecognitionMethod::TemplateMatch) {
-            const auto templateUrl = draft.value("template").toString();
-            if (templateUrl.isEmpty()) return;
-            recognition["template"] = templateUrl;
+        switch (mode) {
+            case RecognitionMethod::YOLO:
+                recognition["minConfidence"] = draft.value("minConfidence").toInt(35);
+                recognition["classes"] = draft.value("classes").toArray();
+                break;
+            case RecognitionMethod::TemplateMatch:
+                if (draft.value("template").toString().isEmpty()) return;
+                recognition["template"] = draft.value("template");
+                break;
+            case RecognitionMethod::Corner:
+                recognition["algorithm"] = draft.value("algorithm").toInt(CornerAlgorithm::ShiTomasi);
+                break;
+            default: break;
         }
         portConfig = {
             {"portType", PortType::Vision},
@@ -246,6 +259,8 @@ void PortManageWindow::visionCapture(QVideoSink *videoSink) {
         m_cameraCapture = nullptr;
     }
     m_mediaCaptureSession->setVideoSink(videoSink);
+    videoSink->setVideoFrame({});
+    connect(videoSink, &QVideoSink::videoFrameChanged, this, &PortManageWindow::previewLoad, Qt::UniqueConnection);
     const auto deviceName = m_config.value("deviceName").toString();
     for (QScreen *screen: QGuiApplication::screens()) {
         if (deviceName == screen->name()) {
@@ -266,26 +281,37 @@ void PortManageWindow::visionCapture(QVideoSink *videoSink) {
     }
 }
 
-QVariantHash PortManageWindow::previewLoad(const int index) const {
+// private
+void PortManageWindow::previewLoad() {
+    if (m_previewIndex < 0 || m_previewFuture.isRunning()) return;
     const auto rois = m_config.value("rois").toList();
-    if (index < 0 || index >= rois.size()) return {{"source", "qrc:/icon/null.svg"}, {"recognition", QVariantHash{}}};
-    const auto recognition = QJsonObject::fromVariantHash(m_config.value("recognition").toHash());
-    const auto mode = recognition.value("mode").toInt(RecognitionMethod::OCR);
-    if (mode < RecognitionMethod::OCR || mode > RecognitionMethod::TemplateMatch) return {};
-    if (mode == RecognitionMethod::TemplateMatch && recognition.value("template").toString().isEmpty()) return {};
+    if (m_previewIndex >= rois.size()) return;
+    const QImage image = m_mediaCaptureSession->videoSink()->videoFrame().toImage();
+    if (image.isNull()) return;
     const QJsonObject config{
-        {"rois", QJsonArray{QJsonValue::fromVariant(rois.at(index))}},
+        {"rois", QJsonArray{QJsonValue::fromVariant(rois.at(m_previewIndex))}},
         {"pipeline", QJsonArray::fromVariantList(m_config.value("pipeline").toList())},
-        {"recognition", recognition}
+        {"recognition", QJsonObject::fromVariantHash(m_config.value("recognition").toHash())}
     };
-    m_imageProvider->preview(m_mediaCaptureSession->videoSink(), config);
-    return {
-        {"source", "image://capture/" + QString::number(QDateTime::currentMSecsSinceEpoch())},
-        {"recognition", m_imageProvider->recognition()}
-    };
+    m_previewFuture = QtConcurrent::run([this, image, config] {
+        try {
+            m_previewProcess.configSet(config);
+            return m_previewProcess.process(image).value(0);
+        } catch (const std::exception &error) {
+            ImageProcess::ProcessResult result;
+            result.result.insert("text", QString::fromUtf8(error.what()));
+            return result;
+        }
+    });
+    m_previewFuture.then(this, [this](const ImageProcess::ProcessResult &result) {
+        m_imageProvider->setPreview(result.pipelineFrame);
+        const QUrl source = result.pipelineFrame.isNull()
+                                ? QUrl("qrc:/icon/null.svg")
+                                : QUrl("image://capture/" + QUuid::createUuid().toString(QUuid::WithoutBraces));
+        emit previewReady(source, result.result);
+    });
 }
 
-// private
 QVariantList PortManageWindow::serialPortsGet() const {
     return m_serialPorts;
 }
@@ -296,6 +322,10 @@ QStringList PortManageWindow::localHostsGet() const {
 
 QStringList PortManageWindow::visionSourcesGet() const {
     return m_visionSources;
+}
+
+QStringList PortManageWindow::yoloClassesGet() const {
+    return ImageProcess::yoloClasses();
 }
 
 QVariantList PortManageWindow::bluetoothPeripheralsGet() const {
@@ -352,8 +382,8 @@ void PortManageWindow::bleRefresh() {
                         auto current = peripheral.toHash();
                         if (current.value("address").toString().compare(address, Qt::CaseInsensitive) != 0) continue;
                         if (current.value("adapterAddress").toString().compare(device.value("adapterAddress").toString(), Qt::CaseInsensitive) != 0) return;
-                        if (current.value("peripheral").isValid()
-                            && (device.value("name").toString().isEmpty() || current.value("name") == device.value("name"))) return;
+                        if (current.value("peripheral").isValid() && (device.value("name").toString().isEmpty() || current.value("name") == device.value("name")))
+                            return;
                         auto updated = device;
                         updated["address"] = current.value("address");
                         if (device.value("name").toString().isEmpty()) {
@@ -385,26 +415,6 @@ QPixmap ImageProvider::requestPixmap(const QString &, QSize *, const QSize &) {
     return m_preview;
 }
 
-void ImageProvider::preview(const QVideoSink *videoSink, const QJsonObject &config) {
-    m_preview = {};
-    m_recognition = {};
-    if (!videoSink) {
-        return;
-    }
-    const auto videoFrame = videoSink->videoFrame();
-    const auto image = videoFrame.toImage();
-    if (image.isNull()) {
-        return;
-    }
-    m_imageProcess.configSet(config);
-    const auto results = m_imageProcess.process(image);
-    if (results.isEmpty()) {
-        return;
-    }
-    m_preview = QPixmap::fromImage(results.first().pipelineFrame);
-    m_recognition = results.first().result;
-}
-
-QVariantHash ImageProvider::recognition() const {
-    return m_recognition;
+void ImageProvider::setPreview(const QImage &image) {
+    m_preview = QPixmap::fromImage(image);
 }
