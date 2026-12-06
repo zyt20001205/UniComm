@@ -43,6 +43,7 @@ pkg_check_modules(LUA REQUIRED IMPORTED_TARGET lua5.5)
 find_package(OpenMP REQUIRED COMPONENTS CXX)
 find_package(CURL CONFIG REQUIRED)
 find_package(Tesseract CONFIG REQUIRED)
+find_package(yaml-cpp CONFIG REQUIRED)
 
 if (CMAKE_BUILD_TYPE STREQUAL "Release")
     set(GUI_TYPE WIN32)
@@ -274,6 +275,7 @@ target_link_libraries(UniComm PRIVATE
         Tesseract::libtesseract
         libvterm-enhanced
         "${WEBVIEW2_DLL}"
+        yaml-cpp::yaml-cpp
         ole32
 )
 
@@ -306,6 +308,7 @@ set(UNICOMM_RUNTIME_DLLS
         "$<TARGET_FILE:opencv_imgproc>"
         "${QTKEYCHAIN_DLL}"
         "${WEBVIEW2_DLL}"
+        "$<TARGET_FILE:yaml-cpp::yaml-cpp>"
 )
 
 install(TARGETS UniComm ScintillaEdit lexilla
@@ -339,7 +342,7 @@ install(DIRECTORY "${CMAKE_SOURCE_DIR}/resources/meta/" DESTINATION "lua-languag
 install(DIRECTORY "${Nuspell_Dict}/" DESTINATION "dict" COMPONENT Resources)
 install(FILES ${RIPGREP_FILES} DESTINATION "ripgrep" COMPONENT Resources)
 install(DIRECTORY "${Tesseract_Lang}/" DESTINATION "." COMPONENT Resources)
-install(FILES "${CMAKE_SOURCE_DIR}/3rd/yolo/model.onnx" DESTINATION "yolo" COMPONENT Resources)
+install(FILES "${CMAKE_SOURCE_DIR}/3rd/yolo/yolo26s.onnx" DESTINATION "yolo" COMPONENT Resources)
 
 set_property(TARGET UniComm APPEND PROPERTY LINK_DEPENDS "${CMAKE_SOURCE_DIR}/cmake/DeployRuntime.cmake")
 add_custom_command(TARGET UniComm POST_BUILD

@@ -317,7 +317,7 @@ QVariantHash ImageProcess::yolo(const cv::Mat &rgb, const int minConfidence, con
     const auto &classes = yoloClasses();
     try {
         if (m_yoloNet.empty()) {
-            QFile file(QCoreApplication::applicationDirPath() + "/yolo/model.onnx");
+            QFile file(QCoreApplication::applicationDirPath() + "/yolo/yolo26s.onnx");
             if (!file.open(QIODevice::ReadOnly)) {
                 return {{"text", file.fileName() + ": " + file.errorString()}, {"items", QVariantList{}}};
             }
@@ -332,30 +332,25 @@ QVariantHash ImageProcess::yolo(const cv::Mat &rgb, const int minConfidence, con
         cv::Mat padded(side, side, CV_8UC3, cv::Scalar::all(114));
         cv::resize(rgb, padded(content), size);
         m_yoloNet.setInput(cv::dnn::blobFromImage(padded, 1.0 / 255));
-        std::vector<cv::Mat> outputs;
-        static const std::vector<cv::String> outputNames{"logits", "pred_boxes"};
-        m_yoloNet.forward(outputs, outputNames);
-        const auto &scores = outputs.at(0), &boxes = outputs.at(1);
-        CV_Assert(scores.dims == 3 && scores.size[0] == 1 && scores.size[2] == classes.size() &&
-            boxes.dims == 3 && boxes.size[0] == 1 && boxes.size[1] == scores.size[1] && boxes.size[2] == 4 &&
-            scores.type() == CV_32F && boxes.type() == CV_32F);
+        const cv::Mat detections = m_yoloNet.forward();
+        CV_Assert(detections.dims == 3 && detections.size[0] == 1 && detections.size[2] == 6 && detections.type() == CV_32F);
 
         QVariantList items;
         QStringList labels;
-        for (int row = 0; row < scores.size[1]; ++row) {
-            const float *logits = scores.ptr<float>(0, row);
-            const auto best = std::max_element(logits, logits + classes.size());
-            const float confidence = 1.f / (1.f + std::exp(-*best));
+        // Rows contain x1, y1, x2, y2 in letterboxed pixels, confidence, and class ID.
+        const auto x = [&](float u) { return std::clamp(qRound((u - content.x) * rgb.cols / size.width), 0, rgb.cols); };
+        const auto y = [&](float v) { return std::clamp(qRound((v - content.y) * rgb.rows / size.height), 0, rgb.rows); };
+        for (int row = 0; row < detections.size[1]; ++row) {
+            const float *box = detections.ptr<float>(0, row);
+            const float confidence = box[4];
             if (confidence * 100 < minConfidence) continue;
-            const auto &label = classes.at(best - logits);
+            const int classId = static_cast<int>(box[5]);
+            if (classId < 0 || classId >= classes.size()) continue;
+            const auto &label = classes.at(classId);
             if (!selectedClasses.isEmpty() && !selectedClasses.contains(label)) continue;
 
-            // The model returns normalized center/size in the padded image, not ROI pixels.
-            const float *box = boxes.ptr<float>(0, row);
-            const auto x = [&](float u) { return std::clamp(qRound((u * side - content.x) * rgb.cols / size.width), 0, rgb.cols); };
-            const auto y = [&](float v) { return std::clamp(qRound((v * side - content.y) * rgb.rows / size.height), 0, rgb.rows); };
-            const int left = x(box[0] - box[2] / 2), right = x(box[0] + box[2] / 2);
-            const int top = y(box[1] - box[3] / 2), bottom = y(box[1] + box[3] / 2);
+            const int left = x(box[0]), right = x(box[2]);
+            const int top = y(box[1]), bottom = y(box[3]);
             if (right <= left || bottom <= top) continue;
             labels.append(label);
             items.append(QVariantHash{
