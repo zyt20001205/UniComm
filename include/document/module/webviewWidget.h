@@ -1,13 +1,13 @@
 #ifndef UNICOMM_WEBVIEWWIDGET_H
 #define UNICOMM_WEBVIEWWIDGET_H
 
+#include <QPointer>
 #include <QUrl>
 #include <QWidget>
 
 struct ICoreWebView2;
-struct ICoreWebView2_28;
 struct ICoreWebView2Controller;
-struct ICoreWebView2Environment;
+class WebviewService;
 
 class WebviewWidget final : public QWidget {
     Q_OBJECT
@@ -21,45 +21,31 @@ public:
 
     void setHtml(const QString &html);
 
-    void reload() const;
-
-    void stop() const;
-
-    [[nodiscard]] bool isReady() const;
-
     bool eventFilter(QObject *watched, QEvent *event) override;
 
 signals:
-    void readyChanged(bool ready);
-
-    void loadFinished(bool ok);
-
     void errorOccurred(const QString &message);
 
 protected:
     void showEvent(QShowEvent *event) override;
 
 private:
+    class ControllerHandler;
+
     void ensureCreated();
 
     void resizeWebView() const;
 
-    void closeWebView();
-
     void themeApply() const;
 
-    void registerEvents();
-
     QWidget *m_host{};
-    bool m_oleInitialized{};
-    bool m_creating{};
-    bool m_ready{};
+    QPointer<WebviewService> m_service;
+    ControllerHandler *const m_handler;
+    bool m_controllerPending{};
     QString m_pendingUrl{};
     QString m_pendingHtml{};
-    ICoreWebView2Environment *m_environment{};
     ICoreWebView2Controller *m_controller{};
     ICoreWebView2 *m_webView{};
-    ICoreWebView2_28 *m_webView28{};
 };
 
 #endif //UNICOMM_WEBVIEWWIDGET_H

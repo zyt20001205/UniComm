@@ -13,9 +13,13 @@ public:
     explicit EnvironmentHandler(WebviewService *service) : m_service(service) {
     }
 
-    void detach() { m_service = nullptr; }
+    void detach() {
+        m_service = nullptr;
+    }
 
-    ULONG STDMETHODCALLTYPE AddRef() override { return ++m_refs; }
+    ULONG STDMETHODCALLTYPE AddRef() override {
+        return ++m_refs;
+    }
 
     ULONG STDMETHODCALLTYPE Release() override {
         const auto refs = --m_refs;

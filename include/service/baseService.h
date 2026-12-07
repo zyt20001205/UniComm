@@ -16,6 +16,14 @@ class BaseService : public QObject {
     Q_PROPERTY(QAbstractItemModel *eventModel READ eventModelGet CONSTANT)
 
 public:
+    struct Status {
+        enum {
+            Stopped = 0,
+            Running,
+            Error
+        };
+    };
+
     explicit BaseService(const QString &name, QObject *parent = nullptr);
 
     [[nodiscard]] int statusGet() const {
@@ -47,14 +55,6 @@ protected:
     void eventAppend(const QString &event, bool success, const QJsonObject &response) const;
 
     void eventAppend(const QString &event, bool success, const QString &detail, const QString &toolTip = {}) const;
-
-    struct Status {
-        enum {
-            Stopped = 0,
-            Running,
-            Error
-        };
-    };
 
     static QString errorHandler(QProcess &process);
 

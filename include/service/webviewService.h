@@ -13,6 +13,10 @@ public:
 
     ~WebviewService() override;
 
+    [[nodiscard]] ICoreWebView2Environment *environmentGet() const {
+        return m_environment;
+    }
+
 private:
     class EnvironmentHandler;
 
