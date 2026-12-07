@@ -1,6 +1,7 @@
 #include "document/module/webviewWidget.h"
 
 #include <QColor>
+#include <QDebug>
 #include <QTimer>
 #include <QVBoxLayout>
 
@@ -52,53 +53,51 @@ public:
         }
         m_widget->m_controllerPending = false;
         if (FAILED(result) || !controller) {
-            emit m_widget->errorOccurred("Failed to create WebView2 controller");
+            qWarning("WebView2 controller unavailable (HRESULT 0x%08lx)", static_cast<unsigned long>(result));
             return S_OK;
         }
-        if (FAILED(controller->get_CoreWebView2(&m_widget->m_webView))) {
+        if (const auto hr = controller->get_CoreWebView2(&m_widget->m_webView); FAILED(hr)) {
             controller->Close();
-            emit m_widget->errorOccurred("Failed to get WebView2");
+            qWarning("WebView2 get_CoreWebView2 failed (HRESULT 0x%08lx)", static_cast<unsigned long>(hr));
             return S_OK;
         }
         controller->AddRef();
         m_widget->m_controller = controller;
-        if (g_globalManager) {
-            const auto theme = g_globalManager->themeGet();
-            ICoreWebView2_13 *webView13{};
-            if (SUCCEEDED(m_widget->m_webView->QueryInterface(IID_ICoreWebView2_13, reinterpret_cast<void **>(&webView13)))) {
-                ICoreWebView2Profile *profile{};
-                if (SUCCEEDED(webView13->get_Profile(&profile))) {
-                    const auto colorScheme = theme["mode"].toInt() == Theme::Light
-                                                 ? COREWEBVIEW2_PREFERRED_COLOR_SCHEME_LIGHT
-                                                 : COREWEBVIEW2_PREFERRED_COLOR_SCHEME_DARK;
-                    profile->put_PreferredColorScheme(colorScheme);
-                    profile->Release();
-                }
-                webView13->Release();
+        const auto theme = g_globalManager->themeGet();
+        ICoreWebView2_13 *webView13{};
+        if (SUCCEEDED(m_widget->m_webView->QueryInterface(IID_ICoreWebView2_13, reinterpret_cast<void **>(&webView13)))) {
+            ICoreWebView2Profile *profile{};
+            if (SUCCEEDED(webView13->get_Profile(&profile))) {
+                const auto colorScheme = theme["mode"].toInt() == Theme::Light
+                                             ? COREWEBVIEW2_PREFERRED_COLOR_SCHEME_LIGHT
+                                             : COREWEBVIEW2_PREFERRED_COLOR_SCHEME_DARK;
+                profile->put_PreferredColorScheme(colorScheme);
+                profile->Release();
             }
-
-            ICoreWebView2Controller2 *controller2{};
-            if (SUCCEEDED(controller->QueryInterface(IID_ICoreWebView2Controller2, reinterpret_cast<void **>(&controller2)))) {
-                const QColor background(theme["general"].toObject()["back"].toString());
-                const COREWEBVIEW2_COLOR color{
-                    255,
-                    static_cast<BYTE>(background.red()),
-                    static_cast<BYTE>(background.green()),
-                    static_cast<BYTE>(background.blue())
-                };
-                controller2->put_DefaultBackgroundColor(color);
-                controller2->Release();
-            }
+            webView13->Release();
         }
 
-        ICoreWebView2_28 *webView28{};
-        if (SUCCEEDED(m_widget->m_webView->QueryInterface(IID_ICoreWebView2_28, reinterpret_cast<void **>(&webView28)))) {
+        ICoreWebView2Controller2 *controller2{};
+        if (SUCCEEDED(controller->QueryInterface(IID_ICoreWebView2Controller2, reinterpret_cast<void **>(&controller2)))) {
+            const QColor background(theme["general"].toObject()["back"].toString());
+            const COREWEBVIEW2_COLOR color{
+                255,
+                static_cast<BYTE>(background.red()),
+                static_cast<BYTE>(background.green()),
+                static_cast<BYTE>(background.blue())
+            };
+            controller2->put_DefaultBackgroundColor(color);
+            controller2->Release();
+        }
+
+        ICoreWebView2_3 *webView3{};
+        if (SUCCEEDED(m_widget->m_webView->QueryInterface(IID_ICoreWebView2_3, reinterpret_cast<void **>(&webView3)))) {
             const auto path = (QCoreApplication::applicationDirPath() + "/javascript").toStdWString();
-            webView28->SetVirtualHostNameToFolderMapping(L"unicomm", path.c_str(), COREWEBVIEW2_HOST_RESOURCE_ACCESS_KIND_ALLOW);
-            webView28->Release();
+            webView3->SetVirtualHostNameToFolderMapping(L"unicomm", path.c_str(), COREWEBVIEW2_HOST_RESOURCE_ACCESS_KIND_ALLOW);
+            webView3->Release();
         }
 
-        m_widget->resizeWebView();
+        m_widget->_resize();
         QTimer::singleShot(0, m_widget, [widget = m_widget] {
             for (auto *ancestor = widget->parentWidget(); ancestor; ancestor = ancestor->parentWidget()) ancestor->update();
         });
@@ -141,18 +140,20 @@ void WebviewWidget::navigate(const QUrl &url) {
     if (!m_webView) return;
 
     const auto hr = m_webView->Navigate(url.toString().toStdWString().c_str());
-    if (FAILED(hr)) emit errorOccurred("Failed to navigate");
+    if (FAILED(hr))
+        qWarning("WebView2 Navigate failed (HRESULT 0x%08lx)", static_cast<unsigned long>(hr));
 }
 
 void WebviewWidget::navigateToString(const QString &htmlContent) {
     if (!m_webView) return;
 
     const auto hr = m_webView->NavigateToString(htmlContent.toStdWString().c_str());
-    if (FAILED(hr)) emit errorOccurred("Failed to render HTML");
+    if (FAILED(hr))
+        qWarning("WebView2 NavigateToString failed (HRESULT 0x%08lx)", static_cast<unsigned long>(hr));
 }
 
 bool WebviewWidget::eventFilter(QObject *watched, QEvent *event) {
-    if (watched == m_host && event->type() == QEvent::Resize) resizeWebView();
+    if (watched == m_host && event->type() == QEvent::Resize) _resize();
     return QWidget::eventFilter(watched, event);
 }
 
@@ -165,23 +166,17 @@ void WebviewWidget::showEvent(QShowEvent *event) {
 // private
 void WebviewWidget::ensureCreated() {
     if (m_webView || m_controllerPending || !isVisible() || !m_service) return;
-    switch (m_service->statusGet()) {
-        case WebviewService::Status::Running: break;
-        case WebviewService::Status::Error:
-            emit errorOccurred(m_service->detailGet());
-            return;
-        default: return;
-    }
+    if (m_service->statusGet() != WebviewService::Status::Running) return;
 
     m_controllerPending = true;
     const auto hr = m_service->environmentGet()->CreateCoreWebView2Controller(reinterpret_cast<HWND>(m_host->winId()), m_handler);
     if (FAILED(hr)) {
         m_controllerPending = false;
-        emit errorOccurred("Failed to request WebView2 controller");
+        qWarning("WebView2 CreateCoreWebView2Controller failed (HRESULT 0x%08lx)", static_cast<unsigned long>(hr));
     }
 }
 
-void WebviewWidget::resizeWebView() const {
+void WebviewWidget::_resize() const {
     if (!m_controller) return;
 
     RECT bounds{};

@@ -26,8 +26,6 @@ public:
 signals:
     void controllerCreated();
 
-    void errorOccurred(const QString &message);
-
 protected:
     void showEvent(QShowEvent *event) override;
 
@@ -36,7 +34,7 @@ private:
 
     void ensureCreated();
 
-    void resizeWebView() const;
+    void _resize() const;
 
     QWidget *m_host{};
     QPointer<WebviewService> m_service;
