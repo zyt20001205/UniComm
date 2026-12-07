@@ -4,6 +4,7 @@
 #include <QJsonArray>
 #include <QLayout>
 #include <QMouseEvent>
+#include <QQmlContext>
 
 #include "globals.h"
 #include "core/globalManager.h"
@@ -33,7 +34,14 @@ void DwellWidget::propertySet(const QVariantHash &objects) {
         .arg(general["back"].toString(), general["stroke"].toString()));
     m_preview->layout()->setContentsMargins(4, 4, 4, 4);
     m_preview->resize(500, 200);
+    connect(m_preview, &WebviewWidget::controllerCreated, m_preview, &WebviewWidget::navigationIntercept);
     connect(m_preview, &WebviewWidget::controllerCreated, this, &DwellWidget::templateLoad);
+    auto *linkMenu = g_globalManager->engineGet()->rootContext()->contextProperty("mainLinkMenu").value<QObject *>();
+    connect(m_preview, &WebviewWidget::navigationIntercepted, this, [this, linkMenu](const QUrl &url) {
+        dwellHide();
+        linkMenu->setProperty("url", url);
+        QMetaObject::invokeMethod(linkMenu, "popup");
+    });
     connect(m_preview, &WebviewWidget::navigationCompleted, this, [this](const bool success) {
         if (success && m_preview->isVisible()) m_preview->postWebMessageAsString(m_hoverHtml);
     });
