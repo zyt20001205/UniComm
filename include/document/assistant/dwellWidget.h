@@ -2,9 +2,10 @@
 #define UNICOMM_DWELLWIDGET_H
 
 #include <QUrl>
+#include <QPoint>
 #include <QObject>
 
-class QTextBrowser;
+class WebviewWidget;
 
 class DwellWidget final : public QObject {
     Q_OBJECT
@@ -18,11 +19,11 @@ public:
 
     void diagnosticShow(const QVariantHash &diagnosticSession, const QString &message);
 
-    void hoverShow(const QVariantHash &hoverSession, const QString &message) const;
+    void hoverShow(const QVariantHash &hoverSession, const QString &message);
 
     void codeActionShow(const QUrl &documentUrl, const QJsonArray &result) const;
 
-    Q_INVOKABLE void dwellHide() const;
+    Q_INVOKABLE void dwellHide();
 
     Q_INVOKABLE void linkClick(const QUrl &customUrl);
 
@@ -36,6 +37,11 @@ signals:
     void requestCodeAction(const QUrl &documentUrl, int startLine, int startCharacter, int endLine, int endCharacter);
 
 private:
+    bool eventFilter(QObject *watched, QEvent *event) override;
+
+    WebviewWidget *m_preview{};
+    QPoint m_hoverPosition{};
+    QString m_hoverHtml{};
     QObject *m_tooltip{};
     QObject *m_diagnosticTextArea{};
     QObject *m_hoverTextArea{};

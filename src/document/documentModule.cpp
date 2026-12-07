@@ -928,9 +928,10 @@ void DocumentModule::hoverRequest(const QUrl &documentUrl, int line, int charact
     emit requestJson("textDocument/hover", hoverParams);
 }
 
-void DocumentModule::hoverResponse(const QUrl &, const QString &message) const {
+void DocumentModule::hoverResponse(const QUrl &documentUrl, const QString &message) const {
     // call hover show
     const QVariantHash hoverSession = {
+        {"documentUrl", documentUrl},
         {"position", QCursor::pos()}
     };
     m_codeAssistant->hoverShow(hoverSession, message);

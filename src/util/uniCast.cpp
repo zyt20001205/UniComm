@@ -462,6 +462,7 @@ QFullHtmlString uni_cast<QFullHtmlString, QString>(const QString &s, const int d
 <html>
 <head>
 <meta charset="utf-8">
+<link rel="stylesheet" href="http://unicomm/@highlightTheme">
 <style>
 html, body {
     margin: 0;
@@ -488,12 +489,15 @@ code {
 }
 pre {
     overflow: auto;
-    padding: 8px;
+    padding: 8px 12px;
+    border-radius: 4px;
     background: @hover;
 }
-pre code {
+pre > code,
+pre > code.hljs {
     padding: 0;
     border: 0;
+    border-radius: 0;
     background: transparent;
 }
 table {
@@ -520,11 +524,7 @@ img {
 .mermaid svg {
     max-width: 100%;
 }
-.hljs {
-    background: transparent;
-}
 </style>
-<link rel="stylesheet" href="http://unicomm/@highlightTheme">
 <script src="http://unicomm/mermaid.min.js"></script>
 <script src="http://unicomm/highlight.min.js"></script>
 <script>
