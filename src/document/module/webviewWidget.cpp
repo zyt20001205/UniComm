@@ -75,7 +75,7 @@ public:
         QTimer::singleShot(0, m_widget, [widget = m_widget] {
             for (auto *ancestor = widget->parentWidget(); ancestor; ancestor = ancestor->parentWidget()) ancestor->update();
         });
-        if (!m_widget->m_pendingHtml.isEmpty()) m_widget->setHtml(m_widget->m_pendingHtml);
+        if (!m_widget->m_pendingHtml.isEmpty()) m_widget->navigateToString(m_widget->m_pendingHtml);
         else if (!m_widget->m_pendingUrl.isEmpty()) m_widget->navigate(m_widget->m_pendingUrl);
         return S_OK;
     }
@@ -121,7 +121,7 @@ void WebviewWidget::navigate(const QUrl &url) {
     if (FAILED(hr)) emit errorOccurred("Failed to navigate");
 }
 
-void WebviewWidget::setHtml(const QString &html) {
+void WebviewWidget::navigateToString(const QString &html) {
     m_pendingUrl.clear();
     m_pendingHtml = html;
     ensureCreated();

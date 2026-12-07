@@ -19,7 +19,7 @@ public:
 
     void navigate(const QUrl &url);
 
-    void setHtml(const QString &html);
+    void navigateToString(const QString &html);
 
     bool eventFilter(QObject *watched, QEvent *event) override;
 

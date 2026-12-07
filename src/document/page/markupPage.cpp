@@ -46,9 +46,9 @@ bool MarkupPage::documentModified() const {
 void MarkupPage::previewUpdate() const {
     const auto text = handler()->textGet();
     if (QFileInfo(m_documentUrl.toLocalFile()).suffix().toLower() == "md") {
-        m_webviewWidget->setHtml(uni_cast<QFullHtmlString>(text));
+        m_webviewWidget->navigateToString(uni_cast<QFullHtmlString>(text));
     } else {
-        m_webviewWidget->setHtml(text);
+        m_webviewWidget->navigateToString(text);
     }
 }
 
