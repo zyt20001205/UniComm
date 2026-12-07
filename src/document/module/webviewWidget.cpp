@@ -62,7 +62,34 @@ public:
         }
         controller->AddRef();
         m_widget->m_controller = controller;
-        m_widget->themeApply();
+        if (g_globalManager) {
+            const auto theme = g_globalManager->themeGet();
+            ICoreWebView2_13 *webView13{};
+            if (SUCCEEDED(m_widget->m_webView->QueryInterface(IID_ICoreWebView2_13, reinterpret_cast<void **>(&webView13)))) {
+                ICoreWebView2Profile *profile{};
+                if (SUCCEEDED(webView13->get_Profile(&profile))) {
+                    const auto colorScheme = theme["mode"].toInt() == Theme::Light
+                                                 ? COREWEBVIEW2_PREFERRED_COLOR_SCHEME_LIGHT
+                                                 : COREWEBVIEW2_PREFERRED_COLOR_SCHEME_DARK;
+                    profile->put_PreferredColorScheme(colorScheme);
+                    profile->Release();
+                }
+                webView13->Release();
+            }
+
+            ICoreWebView2Controller2 *controller2{};
+            if (SUCCEEDED(controller->QueryInterface(IID_ICoreWebView2Controller2, reinterpret_cast<void **>(&controller2)))) {
+                const QColor background(theme["general"].toObject()["back"].toString());
+                const COREWEBVIEW2_COLOR color{
+                    255,
+                    static_cast<BYTE>(background.red()),
+                    static_cast<BYTE>(background.green()),
+                    static_cast<BYTE>(background.blue())
+                };
+                controller2->put_DefaultBackgroundColor(color);
+                controller2->Release();
+            }
+        }
 
         ICoreWebView2_28 *webView28{};
         if (SUCCEEDED(m_widget->m_webView->QueryInterface(IID_ICoreWebView2_28, reinterpret_cast<void **>(&webView28)))) {
@@ -75,8 +102,7 @@ public:
         QTimer::singleShot(0, m_widget, [widget = m_widget] {
             for (auto *ancestor = widget->parentWidget(); ancestor; ancestor = ancestor->parentWidget()) ancestor->update();
         });
-        if (!m_widget->m_pendingHtml.isEmpty()) m_widget->navigateToString(m_widget->m_pendingHtml);
-        else if (!m_widget->m_pendingUrl.isEmpty()) m_widget->navigate(m_widget->m_pendingUrl);
+        emit m_widget->controllerCreated();
         return S_OK;
     }
 
@@ -112,22 +138,16 @@ WebviewWidget::~WebviewWidget() {
 }
 
 void WebviewWidget::navigate(const QUrl &url) {
-    m_pendingHtml.clear();
-    m_pendingUrl = url.toString();
-    ensureCreated();
     if (!m_webView) return;
 
-    const auto hr = m_webView->Navigate(m_pendingUrl.toStdWString().c_str());
+    const auto hr = m_webView->Navigate(url.toString().toStdWString().c_str());
     if (FAILED(hr)) emit errorOccurred("Failed to navigate");
 }
 
-void WebviewWidget::navigateToString(const QString &html) {
-    m_pendingUrl.clear();
-    m_pendingHtml = html;
-    ensureCreated();
+void WebviewWidget::navigateToString(const QString &htmlContent) {
     if (!m_webView) return;
 
-    const auto hr = m_webView->NavigateToString(m_pendingHtml.toStdWString().c_str());
+    const auto hr = m_webView->NavigateToString(htmlContent.toStdWString().c_str());
     if (FAILED(hr)) emit errorOccurred("Failed to render HTML");
 }
 
@@ -166,34 +186,4 @@ void WebviewWidget::resizeWebView() const {
 
     RECT bounds{};
     if (GetClientRect(reinterpret_cast<HWND>(m_host->winId()), &bounds)) m_controller->put_Bounds(bounds);
-}
-
-void WebviewWidget::themeApply() const {
-    if (!g_globalManager || !m_controller || !m_webView) return;
-
-    ICoreWebView2_13 *webView13{};
-    if (SUCCEEDED(m_webView->QueryInterface(IID_ICoreWebView2_13, reinterpret_cast<void **>(&webView13)))) {
-        ICoreWebView2Profile *profile{};
-        if (SUCCEEDED(webView13->get_Profile(&profile))) {
-            const auto colorScheme = g_globalManager->themeGet()["mode"].toInt() == Theme::Light
-                                         ? COREWEBVIEW2_PREFERRED_COLOR_SCHEME_LIGHT
-                                         : COREWEBVIEW2_PREFERRED_COLOR_SCHEME_DARK;
-            profile->put_PreferredColorScheme(colorScheme);
-            profile->Release();
-        }
-        webView13->Release();
-    }
-
-    ICoreWebView2Controller2 *controller2{};
-    if (SUCCEEDED(m_controller->QueryInterface(IID_ICoreWebView2Controller2, reinterpret_cast<void **>(&controller2)))) {
-        const QColor background(g_globalManager->themeGet()["general"].toObject()["back"].toString());
-        const COREWEBVIEW2_COLOR color{
-            255,
-            static_cast<BYTE>(background.red()),
-            static_cast<BYTE>(background.green()),
-            static_cast<BYTE>(background.blue())
-        };
-        controller2->put_DefaultBackgroundColor(color);
-        controller2->Release();
-    }
 }

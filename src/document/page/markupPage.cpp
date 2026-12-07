@@ -19,8 +19,8 @@ MarkupPage::MarkupPage(const QJsonObject &documentConfig, const QUrl &documentUr
     splitter->setStretchFactor(0, 1);
     splitter->setStretchFactor(1, 1);
     splitter->setSizes({600, 600});
+    connect(m_webviewWidget, &WebviewWidget::controllerCreated, this, &MarkupPage::previewUpdate);
     setWidget(splitter);
-    previewUpdate();
     connect(m_editorWidget, &EditorWidget::appendLog, this, &MarkupPage::appendLog);
     connect(m_editorWidget, &EditorWidget::changeSavepoint, this, &MarkupPage::savepointChange);
     connect(m_editorWidget, &EditorWidget::changeSelection, this, &MarkupPage::changeSelection);

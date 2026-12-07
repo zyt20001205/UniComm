@@ -19,11 +19,13 @@ public:
 
     void navigate(const QUrl &url);
 
-    void navigateToString(const QString &html);
+    void navigateToString(const QString &htmlContent);
 
     bool eventFilter(QObject *watched, QEvent *event) override;
 
 signals:
+    void controllerCreated();
+
     void errorOccurred(const QString &message);
 
 protected:
@@ -36,14 +38,10 @@ private:
 
     void resizeWebView() const;
 
-    void themeApply() const;
-
     QWidget *m_host{};
     QPointer<WebviewService> m_service;
     ControllerHandler *const m_handler;
     bool m_controllerPending{};
-    QString m_pendingUrl{};
-    QString m_pendingHtml{};
     ICoreWebView2Controller *m_controller{};
     ICoreWebView2 *m_webView{};
 };
