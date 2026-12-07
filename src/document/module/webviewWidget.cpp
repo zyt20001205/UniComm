@@ -136,7 +136,7 @@ WebviewWidget::~WebviewWidget() {
     if (m_controller) m_controller->Release();
 }
 
-void WebviewWidget::navigate(const QUrl &url) {
+void WebviewWidget::navigate(const QUrl &url) const {
     if (!m_webView) return;
 
     const auto hr = m_webView->Navigate(url.toString().toStdWString().c_str());
@@ -144,7 +144,7 @@ void WebviewWidget::navigate(const QUrl &url) {
         qWarning("WebView2 Navigate failed (HRESULT 0x%08lx)", static_cast<unsigned long>(hr));
 }
 
-void WebviewWidget::navigateToString(const QString &htmlContent) {
+void WebviewWidget::navigateToString(const QString &htmlContent) const {
     if (!m_webView) return;
 
     const auto hr = m_webView->NavigateToString(htmlContent.toStdWString().c_str());

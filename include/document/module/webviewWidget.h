@@ -17,9 +17,9 @@ public:
 
     ~WebviewWidget() override;
 
-    void navigate(const QUrl &url);
+    void navigate(const QUrl &url) const;
 
-    void navigateToString(const QString &htmlContent);
+    void navigateToString(const QString &htmlContent) const;
 
     bool eventFilter(QObject *watched, QEvent *event) override;
 
