@@ -1,11 +1,9 @@
 #include "document/assistant/dwellWidget.h"
 
-#include <QCursor>
 #include <QFile>
 #include <QJsonArray>
 #include <QLayout>
 #include <QMouseEvent>
-#include <QScreen>
 
 #include "globals.h"
 #include "core/globalManager.h"
@@ -34,9 +32,16 @@ void DwellWidget::propertySet(const QVariantHash &objects) {
     m_preview->setStyleSheet(QString("#dwellPreview { background-color: %1; border: 1px solid %2; border-radius: 4px; }")
         .arg(general["back"].toString(), general["stroke"].toString()));
     m_preview->layout()->setContentsMargins(4, 4, 4, 4);
+    m_preview->resize(500, 200);
     connect(m_preview, &WebviewWidget::controllerCreated, this, &DwellWidget::templateLoad);
     connect(m_preview, &WebviewWidget::navigationCompleted, this, [this](const bool success) {
         if (success && m_preview->isVisible()) m_preview->postWebMessageAsString(m_hoverHtml);
+    });
+    connect(m_preview, &WebviewWidget::webMessageReceived, this, [this](const QJsonObject &message) {
+        const int height = message["height"].toInt();
+        if (height <= 0 || !m_preview->isVisible()) return;
+        const auto margins = m_preview->layout()->contentsMargins();
+        m_preview->resize(m_preview->width(), qMin(height, QWIDGETSIZE_MAX) + margins.top() + margins.bottom());
     });
     qApp->installEventFilter(this);
 #endif
@@ -79,14 +84,7 @@ void DwellWidget::hoverShow(const QVariantHash &hoverSession, const QString &mes
             dwellHide();
             return;
         }
-        auto *screen = QGuiApplication::screenAt(m_hoverPosition);
-        if (!screen) return;
-        const auto area = screen->availableGeometry();
-        m_preview->resize(QSize(500, 200).boundedTo(area.size()));
-        const int below = m_hoverPosition.y() + 12;
-        const int y = below + m_preview->height() <= area.bottom() + 1 ? below : m_hoverPosition.y() - m_preview->height() - 8;
-        m_preview->move(qBound(area.left(), m_hoverPosition.x() + 10, area.right() - m_preview->width() + 1),
-                        qBound(area.top(), y, area.bottom() - m_preview->height() + 1));
+        m_preview->move(m_hoverPosition + QPoint(10, 12));
         m_hoverHtml = uni_cast<QHtmlFragment>(message);
         m_preview->postWebMessageAsString(m_hoverHtml);
         m_preview->show();

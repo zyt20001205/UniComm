@@ -1,8 +1,8 @@
 #ifndef UNICOMM_WEBVIEWWIDGET_H
 #define UNICOMM_WEBVIEWWIDGET_H
 
+#include <QJsonObject>
 #include <QPointer>
-#include <QUrl>
 #include <QWidget>
 
 struct ICoreWebView2;
@@ -29,6 +29,8 @@ signals:
     void controllerCreated();
 
     void navigationCompleted(bool success);
+
+    void webMessageReceived(const QJsonObject &message);
 
 protected:
     void showEvent(QShowEvent *event) override;

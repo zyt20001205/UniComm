@@ -36,6 +36,7 @@
         window.chrome.webview.addEventListener("message", ({ data }) => {
             content.innerHTML = data;
             if (window.hljs) content.querySelectorAll("pre > code").forEach(code => hljs.highlightElement(code));
+            window.chrome.webview.postMessage({ height: Math.ceil(document.body.getBoundingClientRect().height) });
         });
     </script>
 </body>

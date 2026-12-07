@@ -2,6 +2,7 @@
 
 #include <QColor>
 #include <QDebug>
+#include <QJsonDocument>
 #include <QTimer>
 #include <QVBoxLayout>
 
@@ -17,7 +18,8 @@
 #include "service/webviewService.h"
 
 class WebviewWidget::ControllerHandler final : public ICoreWebView2CreateCoreWebView2ControllerCompletedHandler,
-                                               public ICoreWebView2NavigationCompletedEventHandler {
+                                               public ICoreWebView2NavigationCompletedEventHandler,
+                                               public ICoreWebView2WebMessageReceivedEventHandler {
 public:
     explicit ControllerHandler(WebviewWidget *widget) : m_widget(widget) {
     }
@@ -42,6 +44,8 @@ public:
             *object = static_cast<ICoreWebView2CreateCoreWebView2ControllerCompletedHandler *>(this);
         } else if (iid == IID_ICoreWebView2NavigationCompletedEventHandler) {
             *object = static_cast<ICoreWebView2NavigationCompletedEventHandler *>(this);
+        } else if (iid == IID_ICoreWebView2WebMessageReceivedEventHandler) {
+            *object = static_cast<ICoreWebView2WebMessageReceivedEventHandler *>(this);
         } else {
             *object = nullptr;
             return E_NOINTERFACE;
@@ -107,6 +111,7 @@ public:
         });
         EventRegistrationToken token{};
         m_widget->m_webView->add_NavigationCompleted(this, &token);
+        m_widget->m_webView->add_WebMessageReceived(this, &token);
         emit m_widget->controllerCreated();
         return S_OK;
     }
@@ -114,6 +119,15 @@ public:
     HRESULT STDMETHODCALLTYPE Invoke(ICoreWebView2 *, ICoreWebView2NavigationCompletedEventArgs *args) override {
         BOOL success{};
         if (m_widget && SUCCEEDED(args->get_IsSuccess(&success))) emit m_widget->navigationCompleted(success);
+        return S_OK;
+    }
+
+    HRESULT STDMETHODCALLTYPE Invoke(ICoreWebView2 *, ICoreWebView2WebMessageReceivedEventArgs *args) override {
+        LPWSTR json{};
+        if (!m_widget || FAILED(args->get_WebMessageAsJson(&json))) return S_OK;
+        const auto document = QJsonDocument::fromJson(QString::fromWCharArray(json).toUtf8());
+        CoTaskMemFree(json);
+        if (document.isObject()) emit m_widget->webMessageReceived(document.object());
         return S_OK;
     }
 
