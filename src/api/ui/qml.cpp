@@ -134,7 +134,8 @@ void UiQml::invoke(const int id, const QString &name, const QVariantList &args) 
             const auto object = result.get<sol::object>();
             const auto type = object.get_type();
             if (type != sol::type::nil) {
-                if (type != sol::type::boolean && type != sol::type::number && type != sol::type::string) throw sol::error("expected a scalar return value");
+                if (type != sol::type::boolean && type != sol::type::number && type != sol::type::string && type != sol::type::table)
+                    throw sol::error("expected a scalar or table return value");
                 value = uni_cast<QVariant>(object);
             }
         }
