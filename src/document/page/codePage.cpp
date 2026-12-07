@@ -59,6 +59,10 @@ QString CodePage::documentSave() {
     return m_codeWidget->documentSave();
 }
 
+bool CodePage::documentModified() const {
+    return handler()->modifyGet();
+}
+
 QVariantHash CodePage::menuLoad(const QString &name) const {
     return m_codeWidget->menuLoad(name);
 }
@@ -106,11 +110,6 @@ void CodePage::semanticTokensResponse(const QJsonArray &data) const {
 
 void CodePage::spellCheckResponse(const QVariantList &typos) const {
     m_codeWidget->spellCheckResponse(typos);
-}
-
-// protected
-bool CodePage::documentModified() const {
-    return handler()->modifyGet();
 }
 
 // private

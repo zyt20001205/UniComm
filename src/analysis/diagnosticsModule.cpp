@@ -124,7 +124,7 @@ void DiagnosticsModule::diagnosticsSet(QStandardItemModel *model, const QUrl &do
         row[Code]->setData(diagnostic["code"].toVariant(), Qt::DisplayRole);
         row[Data] = new QStandardItem(); // NOLINT
         row[Data]->setData(diagnostic["data"].toVariant(), Qt::DisplayRole);
-        row[Message] = new QStandardItem(uni_cast<QHtmlString>(message)); // NOLINT
+        row[Message] = new QStandardItem(uni_cast<QStyledHtmlFragment>(message)); // NOLINT
         for (auto *item: row) {
             item->setData(severity, SeverityRole);
             item->setData(documentUrl, DocumentUrlRole);

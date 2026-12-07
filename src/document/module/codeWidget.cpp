@@ -880,7 +880,7 @@ void CodeWidget::hoverRequest() {
         // qDebug() << message << parsed;
         const QString customUrl = QString("request.code.action://reserved/%1/%2/%3/%4").arg(
             QString::number(startLine), QString::number(startCharacter), QString::number(endLine), QString::number(endCharacter));
-        auto html = uni_cast<QHtmlString>(message).value;
+        auto html = uni_cast<QStyledHtmlFragment>(message).value;
         if (html.startsWith("<p>") && html.endsWith("</p>\n")) {
             html = html.mid(3, html.size() - 8);
         }

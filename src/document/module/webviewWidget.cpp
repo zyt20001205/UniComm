@@ -16,7 +16,8 @@
 #include "service/serviceModule.h"
 #include "service/webviewService.h"
 
-class WebviewWidget::ControllerHandler final : public ICoreWebView2CreateCoreWebView2ControllerCompletedHandler {
+class WebviewWidget::ControllerHandler final : public ICoreWebView2CreateCoreWebView2ControllerCompletedHandler,
+                                               public ICoreWebView2NavigationCompletedEventHandler {
 public:
     explicit ControllerHandler(WebviewWidget *widget) : m_widget(widget) {
     }
@@ -39,11 +40,14 @@ public:
         if (!object) return E_POINTER;
         if (iid == IID_IUnknown || iid == IID_ICoreWebView2CreateCoreWebView2ControllerCompletedHandler) {
             *object = static_cast<ICoreWebView2CreateCoreWebView2ControllerCompletedHandler *>(this);
-            AddRef();
-            return S_OK;
+        } else if (iid == IID_ICoreWebView2NavigationCompletedEventHandler) {
+            *object = static_cast<ICoreWebView2NavigationCompletedEventHandler *>(this);
+        } else {
+            *object = nullptr;
+            return E_NOINTERFACE;
         }
-        *object = nullptr;
-        return E_NOINTERFACE;
+        AddRef();
+        return S_OK;
     }
 
     HRESULT STDMETHODCALLTYPE Invoke(HRESULT result, ICoreWebView2Controller *controller) override {
@@ -101,7 +105,15 @@ public:
         QTimer::singleShot(0, m_widget, [widget = m_widget] {
             for (auto *ancestor = widget->parentWidget(); ancestor; ancestor = ancestor->parentWidget()) ancestor->update();
         });
+        EventRegistrationToken token{};
+        m_widget->m_webView->add_NavigationCompleted(this, &token);
         emit m_widget->controllerCreated();
+        return S_OK;
+    }
+
+    HRESULT STDMETHODCALLTYPE Invoke(ICoreWebView2 *, ICoreWebView2NavigationCompletedEventArgs *args) override {
+        BOOL success{};
+        if (m_widget && SUCCEEDED(args->get_IsSuccess(&success))) emit m_widget->navigationCompleted(success);
         return S_OK;
     }
 
@@ -136,10 +148,10 @@ WebviewWidget::~WebviewWidget() {
     if (m_controller) m_controller->Release();
 }
 
-void WebviewWidget::navigate(const QUrl &url) const {
+void WebviewWidget::navigate(const QUrl &uri) const {
     if (!m_webView) return;
 
-    const auto hr = m_webView->Navigate(url.toString().toStdWString().c_str());
+    const auto hr = m_webView->Navigate(uri.toString().toStdWString().c_str());
     if (FAILED(hr))
         qWarning("WebView2 Navigate failed (HRESULT 0x%08lx)", static_cast<unsigned long>(hr));
 }
@@ -150,6 +162,14 @@ void WebviewWidget::navigateToString(const QString &htmlContent) const {
     const auto hr = m_webView->NavigateToString(htmlContent.toStdWString().c_str());
     if (FAILED(hr))
         qWarning("WebView2 NavigateToString failed (HRESULT 0x%08lx)", static_cast<unsigned long>(hr));
+}
+
+void WebviewWidget::postWebMessageAsString(const QString &webMessageAsString) const {
+    if (!m_webView) return;
+
+    const auto hr = m_webView->PostWebMessageAsString(webMessageAsString.toStdWString().c_str());
+    if (FAILED(hr))
+        qWarning("WebView2 PostWebMessageAsString failed (HRESULT 0x%08lx)", static_cast<unsigned long>(hr));
 }
 
 bool WebviewWidget::eventFilter(QObject *watched, QEvent *event) {

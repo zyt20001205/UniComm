@@ -1,6 +1,7 @@
 #include "document/assistant/dwellWidget.h"
 
 #include <QCursor>
+#include <QFile>
 #include <QJsonArray>
 #include <QLayout>
 #include <QMouseEvent>
@@ -31,10 +32,11 @@ void DwellWidget::propertySet(const QVariantHash &objects) {
     m_preview->setAttribute(Qt::WA_StyledBackground);
     const auto general = g_globalManager->themeGet()["general"].toObject();
     m_preview->setStyleSheet(QString("#dwellPreview { background-color: %1; border: 1px solid %2; border-radius: 4px; }")
-                                 .arg(general["back"].toString(), general["stroke"].toString()));
+        .arg(general["back"].toString(), general["stroke"].toString()));
     m_preview->layout()->setContentsMargins(4, 4, 4, 4);
-    connect(m_preview, &WebviewWidget::controllerCreated, this, [this] {
-        if (m_preview->isVisible()) m_preview->navigateToString(m_hoverHtml);
+    connect(m_preview, &WebviewWidget::controllerCreated, this, &DwellWidget::templateLoad);
+    connect(m_preview, &WebviewWidget::navigationCompleted, this, [this](const bool success) {
+        if (success && m_preview->isVisible()) m_preview->postWebMessageAsString(m_hoverHtml);
     });
     qApp->installEventFilter(this);
 #endif
@@ -71,7 +73,8 @@ void DwellWidget::diagnosticShow(const QVariantHash &diagnosticSession, const QS
 void DwellWidget::hoverShow(const QVariantHash &hoverSession, const QString &message) {
     if (m_preview) {
         if (m_documentUrl.isEmpty() || hoverSession["documentUrl"].toUrl() != m_documentUrl ||
-            QCursor::pos() != m_hoverPosition || qApp->applicationState() != Qt::ApplicationActive) return;
+            QCursor::pos() != m_hoverPosition || qApp->applicationState() != Qt::ApplicationActive)
+            return;
         if (message.isEmpty()) {
             dwellHide();
             return;
@@ -84,9 +87,8 @@ void DwellWidget::hoverShow(const QVariantHash &hoverSession, const QString &mes
         const int y = below + m_preview->height() <= area.bottom() + 1 ? below : m_hoverPosition.y() - m_preview->height() - 8;
         m_preview->move(qBound(area.left(), m_hoverPosition.x() + 10, area.right() - m_preview->width() + 1),
                         qBound(area.top(), y, area.bottom() - m_preview->height() + 1));
-        m_hoverHtml = uni_cast<QFullHtmlString>(message);
-        m_hoverHtml.insert(m_hoverHtml.indexOf("</head>"), "<style>pre { background: transparent; }</style>");
-        m_preview->navigateToString(m_hoverHtml);
+        m_hoverHtml = uni_cast<QHtmlFragment>(message);
+        m_preview->postWebMessageAsString(m_hoverHtml);
         m_preview->show();
         return;
     }
@@ -127,18 +129,6 @@ void DwellWidget::dwellHide() {
     QMetaObject::invokeMethod(m_tooltip, "close");
     m_diagnosticTextArea->setProperty("text", "");
     m_hoverTextArea->setProperty("text", "");
-}
-
-bool DwellWidget::eventFilter(QObject *watched, QEvent *event) {
-    if (g_terminating) return QObject::eventFilter(watched, event);
-    if (event->type() == QEvent::MouseButtonPress) {
-        const auto position = static_cast<QMouseEvent *>(event)->globalPosition().toPoint();
-        if (!m_preview->isVisible() || !m_preview->frameGeometry().contains(position)) dwellHide();
-    } else if ((event->type() == QEvent::KeyPress && static_cast<QKeyEvent *>(event)->key() == Qt::Key_Escape) ||
-               (event->type() == QEvent::ApplicationStateChange && qApp->applicationState() != Qt::ApplicationActive)) {
-        dwellHide();
-    }
-    return QObject::eventFilter(watched, event);
 }
 
 void DwellWidget::linkClick(const QUrl &customUrl) {
@@ -187,4 +177,36 @@ void DwellWidget::codeActionAccept(const QJsonObject &codeAction) {
             emit textSet(documentUrl, newText, startLine, startCharacter, endLine, endCharacter);
         }
     }
+}
+
+bool DwellWidget::eventFilter(QObject *watched, QEvent *event) {
+    if (g_terminating) return QObject::eventFilter(watched, event);
+    if (event->type() == QEvent::MouseButtonPress) {
+        const auto position = static_cast<QMouseEvent *>(event)->globalPosition().toPoint();
+        if (!m_preview->isVisible() || !m_preview->frameGeometry().contains(position)) dwellHide();
+    } else if ((event->type() == QEvent::KeyPress && static_cast<QKeyEvent *>(event)->key() == Qt::Key_Escape) ||
+               (event->type() == QEvent::ApplicationStateChange && qApp->applicationState() != Qt::ApplicationActive)) {
+        dwellHide();
+    }
+    return QObject::eventFilter(watched, event);
+}
+
+// private
+void DwellWidget::templateLoad() const {
+    QFile file(":/html/dwell.html");
+    if (!file.open(QIODevice::ReadOnly)) {
+        qWarning() << "Cannot open dwell template:" << file.errorString();
+        return;
+    }
+    QString html = QString::fromUtf8(file.readAll());
+    const auto theme = g_globalManager->themeGet();
+    const auto colors = theme["general"].toObject();
+    const bool light = theme["mode"].toInt() == Theme::Light;
+    html.replace("@fore", colors["fore"].toString());
+    html.replace("@back", colors["back"].toString());
+    html.replace("@link", colors["brandLink"].toString());
+    html.replace("@hover", colors["backHover"].toString());
+    html.replace("@stroke", colors["stroke"].toString());
+    html.replace("@highlightTheme", light ? "highlight-light.min.css" : "highlight-dark.min.css");
+    m_preview->navigateToString(html);
 }

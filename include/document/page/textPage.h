@@ -18,11 +18,10 @@ public:
 
     [[nodiscard]] QString documentSave() override;
 
+    [[nodiscard]] bool documentModified() const override;
+
 signals:
     void changeSelection(const QHash<QString, int> &selection);
-
-protected:
-    [[nodiscard]] bool documentModified() const override;
 
 private:
     void savepointChange(bool status);

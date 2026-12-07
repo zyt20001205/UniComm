@@ -127,19 +127,19 @@ struct QFileIcon {
     operator QUrl() const { return value; }
 };
 
-struct QHtmlString {
+struct QHtmlFragment {
     QString value;
 
-    QHtmlString(QString s) : value(std::move(s)) {
+    QHtmlFragment(QString s) : value(std::move(s)) {
     }
 
     operator QString() const { return value; }
 };
 
-struct QFullHtmlString {
+struct QStyledHtmlFragment {
     QString value;
 
-    QFullHtmlString(QString s) : value(std::move(s)) {
+    QStyledHtmlFragment(QString s) : value(std::move(s)) {
     }
 
     operator QString() const { return value; }
@@ -200,10 +200,10 @@ template<>
 [[nodiscard]] QIcon uni_cast<QIcon, QUrl>(const QUrl &s, int depth);
 
 template<>
-[[nodiscard]] QHtmlString uni_cast<QHtmlString, QString>(const QString &s, int depth);
+[[nodiscard]] QHtmlFragment uni_cast<QHtmlFragment, QString>(const QString &s, int depth);
 
 template<>
-[[nodiscard]] QFullHtmlString uni_cast<QFullHtmlString, QString>(const QString &s, int depth);
+[[nodiscard]] QStyledHtmlFragment uni_cast<QStyledHtmlFragment, QString>(const QString &s, int depth);
 
 template<>
 [[nodiscard]] QDuration uni_cast<QDuration, qint64>(const qint64 &s, int depth);

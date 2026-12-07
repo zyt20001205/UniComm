@@ -27,13 +27,12 @@ public:
 
     [[nodiscard]] QString documentSave() override;
 
+    [[nodiscard]] bool documentModified() const override;
+
 signals:
     void changeSelection(const QHash<QString, int> &selection);
 
     void reloadDocument(const QString &documentPath);
-
-protected:
-    [[nodiscard]] bool documentModified() const override;
 
 private:
     void diffSet(ScintillaWidget *ours, ScintillaWidget *theirs, const GitDiffResult &oursDiff, const GitDiffResult &theirsDiff);

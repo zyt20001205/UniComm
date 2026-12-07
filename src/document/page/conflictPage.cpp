@@ -99,7 +99,6 @@ QString ConflictPage::documentSave() {
     return m_baseEditor->documentSave();
 }
 
-// protected
 bool ConflictPage::documentModified() const {
     return handler()->modifyGet();
 }

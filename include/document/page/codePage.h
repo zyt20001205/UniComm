@@ -20,6 +20,8 @@ public:
 
     [[nodiscard]] QString documentSave() override;
 
+    [[nodiscard]] bool documentModified() const override;
+
     [[nodiscard]] QVariantHash menuLoad(const QString &name) const;
 
     void menuCall(const QString &name) const;
@@ -86,9 +88,6 @@ signals:
     void notificationJson(const QString &method, const QJsonObject &params);
 
     void showDiagnostic(const QVariantHash &diagnosticSession, const QString &message);
-
-protected:
-    [[nodiscard]] bool documentModified() const override;
 
 private:
     void savepointChange(bool status);

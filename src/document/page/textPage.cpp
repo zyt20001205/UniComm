@@ -28,7 +28,6 @@ QString TextPage::documentSave() {
     return m_editorWidget->documentSave();
 }
 
-// protected
 bool TextPage::documentModified() const {
     return handler()->modifyGet();
 }

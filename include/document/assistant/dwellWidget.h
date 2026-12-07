@@ -31,13 +31,15 @@ public:
 
     Q_INVOKABLE void codeActionAccept(const QJsonObject &codeAction);
 
+    bool eventFilter(QObject *watched, QEvent *event) override;
+
 signals:
     void textSet(const QUrl &documentUrl, const QString &text, int startLine, int startCharacter, int endLine, int endCharacter);
 
     void requestCodeAction(const QUrl &documentUrl, int startLine, int startCharacter, int endLine, int endCharacter);
 
 private:
-    bool eventFilter(QObject *watched, QEvent *event) override;
+    void templateLoad() const;
 
     WebviewWidget *m_preview{};
     QPoint m_hoverPosition{};

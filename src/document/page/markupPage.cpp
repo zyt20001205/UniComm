@@ -3,6 +3,8 @@
 #include <QFileInfo>
 #include <QSplitter>
 
+#include "globals.h"
+#include "core/globalManager.h"
 #include "document/module/editorWidget.h"
 #include "document/module/scintillaWidget.h"
 #include "document/module/webviewWidget.h"
@@ -19,14 +21,28 @@ MarkupPage::MarkupPage(const QJsonObject &documentConfig, const QUrl &documentUr
     splitter->setStretchFactor(0, 1);
     splitter->setStretchFactor(1, 1);
     splitter->setSizes({600, 600});
-    connect(m_webviewWidget, &WebviewWidget::controllerCreated, this, &MarkupPage::previewUpdate);
     setWidget(splitter);
     connect(m_editorWidget, &EditorWidget::appendLog, this, &MarkupPage::appendLog);
     connect(m_editorWidget, &EditorWidget::changeSavepoint, this, &MarkupPage::savepointChange);
     connect(m_editorWidget, &EditorWidget::changeSelection, this, &MarkupPage::changeSelection);
     connect(m_editorWidget, &EditorWidget::gotoDocument, this, &DocumentPage::gotoDocument);
     connect(m_editorWidget, &EditorWidget::showPermissionDialog, this, &DocumentPage::showPermissionDialog);
-    connect(m_editorWidget, &EditorWidget::changeContent, this, &MarkupPage::previewUpdate);
+    if (QFileInfo(documentUrl.toLocalFile()).suffix().compare("md", Qt::CaseInsensitive) == 0) {
+        connect(m_webviewWidget, &WebviewWidget::controllerCreated, this, &MarkupPage::templateLoad);
+        connect(m_webviewWidget, &WebviewWidget::navigationCompleted, this, [this](bool success) {
+            if (success) m_webviewWidget->postWebMessageAsString(uni_cast<QHtmlFragment>(handler()->textGet()));
+        });
+        connect(m_editorWidget, &EditorWidget::changeContent, this, [this] {
+            m_webviewWidget->postWebMessageAsString(uni_cast<QHtmlFragment>(handler()->textGet()));
+        });
+    } else {
+        connect(m_webviewWidget, &WebviewWidget::controllerCreated, this, [this] {
+            m_webviewWidget->navigateToString(handler()->textGet());
+        });
+        connect(m_editorWidget, &EditorWidget::changeContent, this, [this] {
+            m_webviewWidget->navigateToString(handler()->textGet());
+        });
+    }
 }
 
 void MarkupPage::propertySet() const {
@@ -37,21 +53,11 @@ QString MarkupPage::documentSave() {
     return m_editorWidget->documentSave();
 }
 
-// protected
 bool MarkupPage::documentModified() const {
     return handler()->modifyGet();
 }
 
 // private
-void MarkupPage::previewUpdate() const {
-    const auto text = handler()->textGet();
-    if (QFileInfo(m_documentUrl.toLocalFile()).suffix().toLower() == "md") {
-        m_webviewWidget->navigateToString(uni_cast<QFullHtmlString>(text));
-    } else {
-        m_webviewWidget->navigateToString(text);
-    }
-}
-
 void MarkupPage::savepointChange(const bool status) {
     const QString pageName = title();
     if (status) {
@@ -59,4 +65,25 @@ void MarkupPage::savepointChange(const bool status) {
     } else {
         setTitle(pageName.chopped(1));
     }
+}
+
+void MarkupPage::templateLoad() const {
+    QFile file(":/html/markup.html");
+    if (!file.open(QIODevice::ReadOnly)) {
+        qWarning() << "Cannot open markup template:" << file.errorString();
+        return;
+    }
+    QString html = QString::fromUtf8(file.readAll());
+    const auto theme = g_globalManager->themeGet();
+    const auto colors = theme["general"].toObject();
+    const bool light = theme["mode"].toInt() == Theme::Light;
+    html.replace("@fore", colors["fore"].toString());
+    html.replace("@back", colors["back"].toString());
+    html.replace("@link", colors["brandLink"].toString());
+    html.replace("@hover", colors["backHover"].toString());
+    html.replace("@stroke", colors["stroke"].toString());
+    html.replace("@selected", colors["backSelected"].toString());
+    html.replace("@mermaidTheme", light ? "default" : "dark");
+    html.replace("@highlightTheme", light ? "highlight-light.min.css" : "highlight-dark.min.css");
+    m_webviewWidget->navigateToString(html);
 }

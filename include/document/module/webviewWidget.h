@@ -17,14 +17,18 @@ public:
 
     ~WebviewWidget() override;
 
-    void navigate(const QUrl &url) const;
+    void navigate(const QUrl &uri) const;
 
     void navigateToString(const QString &htmlContent) const;
+
+    void postWebMessageAsString(const QString &webMessageAsString) const;
 
     bool eventFilter(QObject *watched, QEvent *event) override;
 
 signals:
     void controllerCreated();
+
+    void navigationCompleted(bool success);
 
 protected:
     void showEvent(QShowEvent *event) override;

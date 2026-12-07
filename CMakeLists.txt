@@ -108,6 +108,14 @@ qt_add_resources(UniComm "config_resources"
         "resources/config/api.json"
 )
 
+qt_add_resources(UniComm "html_resources"
+        PREFIX "/html"
+        BASE "resources/html"
+        FILES
+        "resources/html/dwell.html"
+        "resources/html/markup.html"
+)
+
 set(UNICOMM_INCLUDE "${CMAKE_SOURCE_DIR}/include")
 set(THEME_DIR "${CMAKE_SOURCE_DIR}/resources/theme")
 
