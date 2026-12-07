@@ -5,6 +5,7 @@
 #include <QLayout>
 #include <QMouseEvent>
 #include <QQmlContext>
+#include <QSizeGrip>
 
 #include "globals.h"
 #include "core/globalManager.h"
@@ -32,7 +33,13 @@ void DwellWidget::propertySet(const QVariantHash &objects) {
     const auto general = g_globalManager->themeGet()["general"].toObject();
     m_preview->setStyleSheet(QString("#dwellPreview { background-color: %1; border: 1px solid %2; border-radius: 4px; }")
         .arg(general["back"].toString(), general["stroke"].toString()));
-    m_preview->layout()->setContentsMargins(4, 4, 4, 4);
+    auto *layout = m_preview->layout();
+    layout->setContentsMargins(4, 4, 4, 4);
+    layout->setSpacing(0);
+    auto *sizeGrip = new QSizeGrip(m_preview);
+    sizeGrip->setFixedSize(sizeGrip->sizeHint());
+    layout->addWidget(sizeGrip);
+    layout->setAlignment(sizeGrip, Qt::AlignRight);
     m_preview->resize(500, 200);
     connect(m_preview, &WebviewWidget::controllerCreated, m_preview, &WebviewWidget::navigationIntercept);
     connect(m_preview, &WebviewWidget::controllerCreated, this, &DwellWidget::templateLoad);
@@ -45,11 +52,11 @@ void DwellWidget::propertySet(const QVariantHash &objects) {
     connect(m_preview, &WebviewWidget::navigationCompleted, this, [this](const bool success) {
         if (success && m_preview->isVisible()) m_preview->postWebMessageAsString(m_hoverHtml);
     });
-    connect(m_preview, &WebviewWidget::webMessageReceived, this, [this](const QJsonObject &message) {
+    connect(m_preview, &WebviewWidget::webMessageReceived, this, [this, sizeGrip](const QJsonObject &message) {
         const int height = message["height"].toInt();
         if (height <= 0 || !m_preview->isVisible()) return;
         const auto margins = m_preview->layout()->contentsMargins();
-        m_preview->resize(m_preview->width(), qMin(height, QWIDGETSIZE_MAX) + margins.top() + margins.bottom());
+        m_preview->resize(m_preview->width(), qMin(height, QWIDGETSIZE_MAX) + margins.top() + margins.bottom() + sizeGrip->height());
     });
     qApp->installEventFilter(this);
 #endif
