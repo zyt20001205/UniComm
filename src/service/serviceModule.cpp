@@ -9,6 +9,7 @@
 #include "service/lsp/lspManager.h"
 #include "service/mcpService.h"
 #include "service/network/networkService.h"
+#include "service/webviewService.h"
 
 ServiceModule::ServiceModule()
     : DockWidget("Services"),
@@ -17,6 +18,7 @@ ServiceModule::ServiceModule()
       m_lspManager(new LspManager(this)),
       m_mcpService(new McpService(this)),
       m_networkService(new NetworkService(this)),
+      m_webviewService(new WebviewService(this)),
       m_widget(new QQuickWidget(g_globalManager->engineGet(), nullptr)) {
     setWidget(m_widget);
 }
@@ -32,7 +34,8 @@ QVariantList ServiceModule::servicesGet() const {
         QVariant::fromValue<BaseService *>(m_mcpService),
         QVariant::fromValue<BaseService *>(m_gitService),
         QVariant::fromValue<BaseService *>(m_grepService),
-        QVariant::fromValue<BaseService *>(m_networkService)
+        QVariant::fromValue<BaseService *>(m_networkService),
+        QVariant::fromValue<BaseService *>(m_webviewService)
     };
     for (auto *server: m_lspManager->serversGet()) {
         services.append(QVariant::fromValue<BaseService *>(server));

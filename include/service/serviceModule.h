@@ -10,6 +10,7 @@ class LspManager;
 class McpService;
 class NetworkService;
 class QQuickWidget;
+class WebviewService;
 
 Q_MOC_INCLUDE("service/git/gitService.h")
 
@@ -41,6 +42,10 @@ public:
         return m_networkService;
     }
 
+    [[nodiscard]] WebviewService *webviewServiceGet() const {
+        return m_webviewService;
+    }
+
     [[nodiscard]] QVariantList servicesGet() const;
 
 private:
@@ -49,6 +54,7 @@ private:
     LspManager *m_lspManager{};
     McpService *m_mcpService{};
     NetworkService *m_networkService{};
+    WebviewService *m_webviewService{};
     QQuickWidget *m_widget{};
 };
 
