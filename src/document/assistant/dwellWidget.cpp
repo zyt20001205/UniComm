@@ -21,7 +21,7 @@ DwellWidget::DwellWidget(QObject *parent)
 
 void DwellWidget::propertySet() {
     QQmlComponent component(g_globalManager->engineGet(), QUrl("qrc:/qml/document/assistant/dwellWidget.qml"));
-    auto *root = component.create();
+    auto *root = component.createWithInitialProperties({{"dwellWidget", QVariant::fromValue(this)}});
     if (root) root->setParent(this);
     else
         qWarning().noquote() << component.errorString();
@@ -62,10 +62,11 @@ void DwellWidget::propertySet() {
                 range[i] = parts[i + 1].toInt(&ok);
                 if (!ok || range[i] < 0) return;
             }
-            const auto [line, start, endLine, end] = range;
-            if (line != endLine || start >= end) return;
-            const auto word = g_globalManager->documentModuleGet()->textGet(m_documentUrl, line, start, line, end);
+            const auto [startLine, startCharacter, endLine, endCharacter] = range;
+            if (startLine != endLine || startCharacter >= endCharacter) return;
+            const auto word = g_globalManager->documentModuleGet()->textGet(m_documentUrl, startLine, startCharacter, endLine, endCharacter);
             if (word.isEmpty()) return;
+            m_spellingTarget = {m_documentUrl, {{startLine, startCharacter}, {endLine, endCharacter}}};
             menu = spellingMenu;
             menu->setProperty("word", word);
         } else {
@@ -114,6 +115,11 @@ void DwellWidget::dwellHide() {
     m_documentUrl.clear();
     m_diagnosticHtml.clear();
     m_hoverHtml.clear();
+}
+
+void DwellWidget::textSet(const QString &text) {
+    const auto &[start, end] = m_spellingTarget.range;
+    emit setText(m_spellingTarget.documentUrl, text, start.line, start.character, end.line, end.character);
 }
 
 bool DwellWidget::eventFilter(QObject *watched, QEvent *event) {

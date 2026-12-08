@@ -2,8 +2,8 @@
 #define UNICOMM_DWELLWIDGET_H
 
 #include <QUrl>
-#include <QPoint>
-#include <QObject>
+
+#include "document/module/scintillaWidget.h"
 
 class WebviewWidget;
 
@@ -23,15 +23,26 @@ public:
 
     void dwellHide();
 
+    Q_INVOKABLE void textSet(const QString &text);
+
     bool eventFilter(QObject *watched, QEvent *event) override;
 
+signals:
+    void setText(const QUrl &documentUrl, const QString &text, int startLine, int startCharacter, int endLine, int endCharacter);
+
 private:
+    struct Target {
+        QUrl documentUrl;
+        ScintillaWidget::Utf16IndexRange range;
+    };
+
     void previewUpdate() const;
 
     void templateLoad() const;
 
     WebviewWidget *m_preview{};
     QMetaObject::Connection m_hold{};
+    Target m_spellingTarget{};
     QPoint m_hoverPosition{};
     QString m_diagnosticHtml{};
     QString m_hoverHtml{};

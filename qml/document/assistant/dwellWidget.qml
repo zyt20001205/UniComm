@@ -4,6 +4,8 @@ import QtQuick
 import QtQuick.Controls
 
 Item {
+    id: root
+    required property QtObject dwellWidget
     readonly property alias spellingMenu: suggestionMenu
 
     Menu {
@@ -54,6 +56,7 @@ Item {
             delegate: MenuItem {
                 required property string modelData
                 text: modelData
+                onTriggered: root.dwellWidget.textSet(modelData)
             }
             onObjectAdded: (index, object) => suggestionMenu.insertItem(index, object)
             onObjectRemoved: (index, object) => suggestionMenu.removeItem(object)

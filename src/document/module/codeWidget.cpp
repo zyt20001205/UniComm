@@ -864,7 +864,7 @@ void CodeWidget::hoverRequest() {
         }
         const QString message = diagnostic["message"].toString();
         // qDebug() << message << parsed;
-        const QString customUrl = QString("request.code.action://reserved/%1/%2/%3/%4").arg(
+        const QString customUrl = QString("request.code.action:/%1/%2/%3/%4").arg(
             QString::number(startLine), QString::number(startCharacter), QString::number(endLine), QString::number(endCharacter));
         auto html = uni_cast<QStyledHtmlFragment>(message).value;
         if (html.startsWith("<p>") && html.endsWith("</p>\n")) {
@@ -883,8 +883,8 @@ void CodeWidget::hoverRequest() {
         if (line == startLine && character < startCharacter) continue;
         if (line == endLine && character > endCharacter) continue;
         const QString word = m_scintillaWidget->textGet(startLine, startCharacter, endLine, endCharacter);
-        const QString customUrl = QString("request.spell.suggestion://%1/%2/%3/%4/%5").arg(
-            word, QString::number(startLine), QString::number(startCharacter), QString::number(endLine), QString::number(endCharacter));
+        const QString customUrl = QString("request.spell.suggestion:/%1/%2/%3/%4").arg(
+            QString::number(startLine), QString::number(startCharacter), QString::number(endLine), QString::number(endCharacter));
         diagnosticText += QString("<tr><td><b>Typo</b>: In word '%1'</td><td align='right'><a href=\"%2\">Show Suggestions</a></td></tr>").arg(word.toHtmlEscaped(), customUrl.toHtmlEscaped());
     }
     // call diagnostic show
