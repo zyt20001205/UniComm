@@ -34,7 +34,7 @@ void DwellWidget::propertySet(const QVariantHash &objects) {
     m_preview->setStyleSheet(QString("#dwellPreview { background-color: %1; border: 1px solid %2; border-radius: 4px; }")
         .arg(general["back"].toString(), general["stroke"].toString()));
     auto *layout = m_preview->layout();
-    layout->setContentsMargins(4, 4, 4, 4);
+    layout->setContentsMargins(1, 1, 1, 1);
     layout->setSpacing(0);
     auto *sizeGrip = new QSizeGrip(m_preview);
     sizeGrip->setFixedSize(sizeGrip->sizeHint());
@@ -50,7 +50,7 @@ void DwellWidget::propertySet(const QVariantHash &objects) {
         QMetaObject::invokeMethod(linkMenu, "popup");
     });
     connect(m_preview, &WebviewWidget::navigationCompleted, this, [this](const bool success) {
-        if (success && m_preview->isVisible()) m_preview->postWebMessageAsString(m_hoverHtml);
+        if (success && m_preview->isVisible()) previewUpdate();
     });
     connect(m_preview, &WebviewWidget::webMessageReceived, this, [this, sizeGrip](const QJsonObject &message) {
         const int height = message["height"].toInt();
@@ -76,6 +76,8 @@ void DwellWidget::diagnosticShow(const QVariantHash &diagnosticSession, const QS
         if (url != m_documentUrl || position != m_hoverPosition) dwellHide();
         m_documentUrl = url;
         m_hoverPosition = position;
+        m_diagnosticHtml = message;
+        previewUpdate();
         return;
     }
     m_documentUrl = diagnosticSession["documentUrl"].toUrl();
@@ -95,14 +97,8 @@ void DwellWidget::hoverShow(const QVariantHash &hoverSession, const QString &mes
         if (m_documentUrl.isEmpty() || hoverSession["documentUrl"].toUrl() != m_documentUrl ||
             QCursor::pos() != m_hoverPosition || qApp->applicationState() != Qt::ApplicationActive)
             return;
-        if (message.isEmpty()) {
-            dwellHide();
-            return;
-        }
-        m_preview->move(m_hoverPosition + QPoint(10, 12));
-        m_hoverHtml = QStringLiteral("<section class=\"hover\">%1</section>").arg(uni_cast<QHtmlFragment>(message).value);
-        m_preview->postWebMessageAsString(m_hoverHtml);
-        m_preview->show();
+        m_hoverHtml = uni_cast<QHtmlFragment>(message);
+        previewUpdate();
         return;
     }
     m_hoverTextArea->setProperty("text", message);
@@ -136,6 +132,7 @@ void DwellWidget::dwellHide() {
     if (m_preview) {
         m_preview->hide();
         m_documentUrl.clear();
+        m_diagnosticHtml.clear();
         m_hoverHtml.clear();
         return;
     }
@@ -205,6 +202,21 @@ bool DwellWidget::eventFilter(QObject *watched, QEvent *event) {
 }
 
 // private
+void DwellWidget::previewUpdate() const {
+    QString content;
+    if (!m_diagnosticHtml.isEmpty())
+        content += QStringLiteral("<section class=\"diagnostic\">%1</section>").arg(m_diagnosticHtml);
+    if (!m_hoverHtml.isEmpty())
+        content += QStringLiteral("<section class=\"hover\">%1</section>").arg(m_hoverHtml);
+    if (content.isEmpty()) {
+        m_preview->hide();
+        return;
+    }
+    m_preview->move(m_hoverPosition + QPoint(10, 12));
+    m_preview->postWebMessageAsString(content);
+    m_preview->show();
+}
+
 void DwellWidget::templateLoad() const {
     QFile file(":/html/dwell.html");
     if (!file.open(QIODevice::ReadOnly)) {

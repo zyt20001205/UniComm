@@ -39,10 +39,13 @@ signals:
     void requestCodeAction(const QUrl &documentUrl, int startLine, int startCharacter, int endLine, int endCharacter);
 
 private:
+    void previewUpdate() const;
+
     void templateLoad() const;
 
     WebviewWidget *m_preview{};
     QPoint m_hoverPosition{};
+    QString m_diagnosticHtml{};
     QString m_hoverHtml{};
     QObject *m_tooltip{};
     QObject *m_diagnosticTextArea{};
