@@ -15,6 +15,8 @@ public:
 
     ~VisionSource() override;
 
+    [[nodiscard]] const QString &source() const { return m_source; }
+
     [[nodiscard]] QVideoSink *sink() const { return m_sink; }
 
     [[nodiscard]] bool isActive() const;

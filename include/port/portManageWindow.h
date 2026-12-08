@@ -12,11 +12,9 @@
 #include "port/module/imageProcess.h"
 #include "types/portTypes.h"
 
-class QCamera;
-class QMediaCaptureSession;
-class QScreenCapture;
-
 class ImageProvider;
+
+class VisionSource;
 
 class PortManageWindow : public QQuickView {
     Q_OBJECT
@@ -103,9 +101,7 @@ private:
     QString m_bluetoothServiceAddress{};
     QFuture<void> m_bleScanFuture{};
     QFuture<QVariantList> m_bleConnectFuture{};
-    QMediaCaptureSession *m_mediaCaptureSession{};
-    QScreenCapture *m_screenCapture{};
-    QCamera *m_cameraCapture{};
+    VisionSource *m_source{};
     ImageProvider *m_imageProvider{};
     ImageProcess m_previewProcess{};
     QFuture<ImageProcess::ProcessResult> m_previewFuture{};

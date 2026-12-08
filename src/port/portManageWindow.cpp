@@ -1,35 +1,32 @@
 #include "port/portManageWindow.h"
 
-#include <QCamera>
-#include <QCameraDevice>
 #include <QHostInfo>
 #include <QJsonArray>
 #include <QJsonObject>
-#include <QMediaCaptureSession>
-#include <QMediaDevices>
 #include <QQmlEngine>
 #include <QQuickItem>
-#include <QScreenCapture>
 #include <QUuid>
+#include <QVideoFrame>
 #include <QtConcurrentRun>
-#include <simpleble/Peripheral.h>
-
 #include <exception>
 #include <utility>
+#include <simpleble/Peripheral.h>
 
 #include "globals.h"
 #include "mainWindow/mainWindow.h"
+#include "mainWindow/toastModule.h"
 #include "core/globalManager.h"
 #include "port/module/deviceDiscovery.h"
+#include "port/module/visionSource.h"
 
 // public
 PortManageWindow::PortManageWindow()
     : QQuickView(g_globalManager->engineGet(), nullptr),
       m_bluetoothServices(new QStandardItemModel(this)),
-      m_mediaCaptureSession(new QMediaCaptureSession(this)),
       m_imageProvider(new ImageProvider()) {
     connect(this, &PortManageWindow::configChanged, this, &PortManageWindow::previewLoad);
     connect(this, &PortManageWindow::previewIndexChanged, this, &PortManageWindow::previewLoad);
+    connect(this, &QWindow::visibleChanged, this, [this](const bool visible) { if (!visible) visionCapture(nullptr); });
     m_bluetoothServices->setItemRoleNames({
         {Qt::DisplayRole, "uuid"},
         {Qt::UserRole + 1, "capabilities"},
@@ -39,6 +36,7 @@ PortManageWindow::PortManageWindow()
 }
 
 PortManageWindow::~PortManageWindow() {
+    visionCapture(nullptr);
     m_previewFuture.waitForFinished();
     m_bleScanFuture.waitForFinished();
     m_bleConnectFuture.waitForFinished();
@@ -115,9 +113,9 @@ void PortManageWindow::typeSelect(const PortType::Value type) {
             break;
         }
         case PortType::Vision: {
-            const auto deviceName = m_visionSources.value(0);
-            m_config.insert("deviceName", deviceName);
-            m_config.insert("portName", deviceName);
+            const auto source = m_visionSources.value(0);
+            m_config.insert("source", source);
+            m_config.insert("portName", source);
             m_config.insert("rois", QVariantList{});
             m_config.insert("pipeline", QVariantList{});
             m_config.insert("recognition", QVariantHash{{"mode", RecognitionMethod::OCR}, {"detection", false}});
@@ -152,17 +150,6 @@ void PortManageWindow::typeSelect(const PortType::Value type) {
 void PortManageWindow::save() {
     QJsonObject portConfig = QJsonObject::fromVariantHash(m_config);
     if (portConfig["portType"].toInt() == PortType::Vision) {
-        if (m_screenCapture) {
-            m_mediaCaptureSession->setScreenCapture(nullptr);
-            m_screenCapture->stop();
-            m_screenCapture->deleteLater();
-            m_screenCapture = nullptr;
-        } else if (m_cameraCapture) {
-            m_mediaCaptureSession->setCamera(nullptr);
-            m_cameraCapture->stop();
-            m_cameraCapture->deleteLater();
-            m_cameraCapture = nullptr;
-        }
         const auto draft = portConfig.value("recognition").toObject();
         const auto mode = draft.value("mode").toInt(RecognitionMethod::OCR);
         QJsonObject recognition{{"mode", mode}};
@@ -186,12 +173,13 @@ void PortManageWindow::save() {
         portConfig = {
             {"portType", PortType::Vision},
             {"portName", portConfig.value("portName")},
-            {"deviceName", portConfig.value("deviceName")},
+            {"source", portConfig.value("source")},
             {"rois", portConfig.value("rois").toArray()},
             {"pipeline", portConfig.value("pipeline").toArray()},
             {"recognition", recognition}
         };
     }
+    visionCapture(nullptr);
     if (m_oldPortName.isEmpty()) {
         emit insertPort(-1, portConfig, {});
     } else {
@@ -250,46 +238,28 @@ void PortManageWindow::bleConnect(const QVariant &peripheral) {
 }
 
 void PortManageWindow::visionCapture(QVideoSink *videoSink) {
-    if (m_screenCapture) {
-        m_mediaCaptureSession->setScreenCapture(nullptr);
-        m_screenCapture->stop();
-        m_screenCapture->deleteLater();
-        m_screenCapture = nullptr;
-    } else if (m_cameraCapture) {
-        m_mediaCaptureSession->setCamera(nullptr);
-        m_cameraCapture->stop();
-        m_cameraCapture->deleteLater();
-        m_cameraCapture = nullptr;
+    if (!videoSink) {
+        if (m_source) m_source->stop();
+        return;
     }
-    m_mediaCaptureSession->setVideoSink(videoSink);
-    videoSink->setVideoFrame({});
-    connect(videoSink, &QVideoSink::videoFrameChanged, this, &PortManageWindow::previewLoad, Qt::UniqueConnection);
-    const auto deviceName = m_config.value("deviceName").toString();
-    for (QScreen *screen: QGuiApplication::screens()) {
-        if (deviceName == screen->name()) {
-            m_screenCapture = new QScreenCapture(this);
-            m_screenCapture->setScreen(screen);
-            m_mediaCaptureSession->setScreenCapture(m_screenCapture);
-            m_screenCapture->start();
-            return;
-        }
+    const auto source = m_config.value("source").toString();
+    if (!m_source || m_source->source() != source || m_source->sink() != videoSink) {
+        delete std::exchange(m_source, nullptr);
+        m_source = new VisionSource(source, videoSink, this);
+        connect(m_source, &VisionSource::errorOccurred, this, [](int, const QString &reason) {
+            g_globalManager->toastModuleGet()->show(ToastLevel::Error, tr("Vision Preview"), reason);
+        });
+        connect(videoSink, &QVideoSink::videoFrameChanged, m_source, [this] { previewLoad(); });
     }
-    for (const QCameraDevice &camera: QMediaDevices::videoInputs()) {
-        if (deviceName == camera.description()) {
-            m_cameraCapture = new QCamera(camera, this);
-            m_mediaCaptureSession->setCamera(m_cameraCapture);
-            m_cameraCapture->start();
-            return;
-        }
-    }
+    m_source->start();
 }
 
 // private
 void PortManageWindow::previewLoad() {
-    if (m_previewIndex < 0 || m_previewFuture.isRunning()) return;
+    if (!m_source || !m_source->sink() || m_previewIndex < 0 || m_previewFuture.isRunning()) return;
     const auto rois = m_config.value("rois").toList();
     if (m_previewIndex >= rois.size()) return;
-    const QImage image = m_mediaCaptureSession->videoSink()->videoFrame().toImage();
+    const QImage image = m_source->sink()->videoFrame().toImage();
     if (image.isNull()) return;
     const QJsonObject config{
         {"rois", QJsonArray{QJsonValue::fromVariant(rois.at(m_previewIndex))}},
@@ -306,7 +276,8 @@ void PortManageWindow::previewLoad() {
             return result;
         }
     });
-    m_previewFuture.then(this, [this](const ImageProcess::ProcessResult &result) {
+    m_previewFuture.then(m_source, [this](const ImageProcess::ProcessResult &result) {
+        if (!m_source->isActive()) return;
         m_imageProvider->setPreview(result.pipelineFrame);
         const QUrl source = result.pipelineFrame.isNull()
                                 ? QUrl("qrc:/icon/null.svg")
