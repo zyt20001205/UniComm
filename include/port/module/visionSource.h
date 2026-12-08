@@ -17,6 +17,8 @@ public:
 
     [[nodiscard]] QVideoSink *sink() const { return m_sink; }
 
+    [[nodiscard]] bool isActive() const;
+
     [[nodiscard]] static bool isNetwork(const QString &source);
 
     [[nodiscard]] static bool isValid(const QString &source);
@@ -24,7 +26,7 @@ public:
     void start(const QString &source);
 
 signals:
-    void failed(const QString &reason);
+    void errorOccurred(int code, const QString &reason);
 
 private:
     QPointer<QVideoSink> m_sink;

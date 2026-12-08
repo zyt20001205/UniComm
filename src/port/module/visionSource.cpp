@@ -25,6 +25,14 @@ VisionSource::~VisionSource() {
     if (m_sink) m_sink->setVideoFrame({});
 }
 
+bool VisionSource::isActive() const {
+    if (m_player) return m_player->isPlaying();
+    if (!m_session) return false;
+    if (auto *camera = m_session->camera()) return camera->isActive();
+    if (auto *screen = m_session->screenCapture()) return screen->isActive();
+    return false;
+}
+
 bool VisionSource::isNetwork(const QString &source) {
     return source.startsWith("http://", Qt::CaseInsensitive) || source.startsWith("https://", Qt::CaseInsensitive);
 }
@@ -37,9 +45,9 @@ bool VisionSource::isValid(const QString &source) {
 void VisionSource::start(const QString &source) {
     if (isNetwork(source)) {
         m_player = new QMediaPlayer(this);
-        connect(m_player, &QMediaPlayer::errorOccurred, this, [this](QMediaPlayer::Error, const QString &reason) { emit failed(reason); });
-        connect(m_player, &QMediaPlayer::mediaStatusChanged, this, [this](QMediaPlayer::MediaStatus status) {
-            if (status == QMediaPlayer::EndOfMedia) emit failed(tr("Camera stream ended"));
+        connect(m_player, &QMediaPlayer::errorOccurred, this, &VisionSource::errorOccurred);
+        connect(m_player, &QMediaPlayer::mediaStatusChanged, this, [this](const QMediaPlayer::MediaStatus status) {
+            if (status == QMediaPlayer::EndOfMedia) emit errorOccurred(QMediaPlayer::NoError, tr("Camera stream ended"));
         });
         m_player->setVideoSink(m_sink);
         m_player->setSource(QUrl(source));
@@ -51,7 +59,7 @@ void VisionSource::start(const QString &source) {
     for (QScreen *screen: QGuiApplication::screens()) {
         if (screen->name() != source) continue;
         auto *capture = new QScreenCapture(this);
-        connect(capture, &QScreenCapture::errorOccurred, this, [this](QScreenCapture::Error, const QString &reason) { emit failed(reason); });
+        connect(capture, &QScreenCapture::errorOccurred, this, &VisionSource::errorOccurred);
         capture->setScreen(screen);
         m_session->setScreenCapture(capture);
         capture->start();
@@ -60,10 +68,10 @@ void VisionSource::start(const QString &source) {
     for (const auto &device: QMediaDevices::videoInputs()) {
         if (device.description() != source) continue;
         auto *camera = new QCamera(device, this);
-        connect(camera, &QCamera::errorOccurred, this, [this](QCamera::Error, const QString &reason) { emit failed(reason); });
+        connect(camera, &QCamera::errorOccurred, this, &VisionSource::errorOccurred);
         m_session->setCamera(camera);
         camera->start();
         return;
     }
-    emit failed(tr("Vision source is unavailable: %1").arg(source));
+    emit errorOccurred(QMediaPlayer::NoError, tr("Vision source is unavailable: %1").arg(source));
 }
