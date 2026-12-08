@@ -373,7 +373,6 @@ void MainWindow::moduleInit() {
 
     connect(m_documentModule, &DocumentModule::requestJson, lspManager, &LspManager::jsonRequest);
     connect(m_documentModule, &DocumentModule::notificationJson, lspManager, &LspManager::jsonNotification);
-    connect(m_documentModule, &DocumentModule::requestSpellCheck, m_nuspellModule, &NuspellModule::spellCheckRequest);
     connect(m_documentModule, &DocumentModule::appendLog, m_logModule, &LogModule::logAppend);
     connect(m_documentModule, &DocumentModule::updateDiff, m_agentModule, &AgentModule::diffUpdate);
     connect(m_documentModule, &DocumentModule::openWorkspace, this, &MainWindow::workspaceOpen);
@@ -393,8 +392,6 @@ void MainWindow::moduleInit() {
     connect(m_gitModule, &GitModule::appendBackground, m_statusModule, &StatusModule::backgroundAppend);
     connect(m_gitModule, &GitModule::removeBackground, m_statusModule, &StatusModule::backgroundRemove);
     connect(m_gitModule, &GitModule::refreshBackground, m_statusModule, &StatusModule::backgroundRefresh);
-
-    connect(m_nuspellModule, &NuspellModule::responseSpellCheck, m_documentModule, &DocumentModule::spellCheckResponse);
 
     connect(m_portModule, &PortModule::appendLog, m_logModule, &LogModule::logAppend);
 

@@ -3,8 +3,10 @@
 #include <QFileInfo>
 #include <QShortcut>
 #include <QTimer>
+#include <utility>
 
 #include "globals.h"
+#include "analysis/nuspellModule.h"
 #include "core/globalManager.h"
 #include "debug/breakpointModule.h"
 #include "document/module/scintillaWidget.h"
@@ -310,22 +312,6 @@ void CodeWidget::semanticTokensResponse(const QJsonArray &data) {
     }
 }
 
-// public: typo
-void CodeWidget::spellCheckResponse(const QVariantList &typos) {
-    m_typo = typos;
-    // clear
-    m_scintillaWidget->indicatorClear(ScintillaIndicator::Typo);
-    // publish
-    for (const auto &value: typos) {
-        auto typo = value.toMap();
-        const int startLine = typo["line"].toInt();
-        const int endLine = typo["line"].toInt();
-        const int startCharacter = typo["startCharacter"].toInt();
-        const int endCharacter = typo["endCharacter"].toInt();
-        m_scintillaWidget->indicatorFill(ScintillaIndicator::Typo, startLine, startCharacter, endLine, endCharacter);
-    }
-}
-
 bool CodeWidget::eventFilter(QObject *watched, QEvent *event) {
     if (watched == m_scintillaWidget->viewport()) {
         const QPoint globalPos = QCursor::pos();
@@ -396,8 +382,8 @@ void CodeWidget::contentChange() {
     documentSymbolRequest();
     foldingRangeRequest();
     semanticTokensRequest();
-    // nuspell request
-    spellCheckRequest();
+    // nuspell check
+    spellCheck();
 }
 
 bool CodeWidget::symbolPair(const QChar ch) {
@@ -951,9 +937,14 @@ void CodeWidget::typeDefinitionRequest() {
 }
 
 // private: typo
-void CodeWidget::spellCheckRequest() {
-    // spell check request to script module
-    emit requestSpellCheck(m_documentUrl, m_scintillaWidget->textGet());
+void CodeWidget::spellCheck() {
+    m_typo = g_globalManager->nuspellModuleGet()->check(m_scintillaWidget->textGet());
+    m_scintillaWidget->indicatorClear(ScintillaIndicator::Typo);
+    for (const auto &value : std::as_const(m_typo)) {
+        const auto typo = value.toMap();
+        const int line = typo["line"].toInt();
+        m_scintillaWidget->indicatorFill(ScintillaIndicator::Typo, line, typo["startCharacter"].toInt(), line, typo["endCharacter"].toInt());
+    }
 }
 
 // private: misc

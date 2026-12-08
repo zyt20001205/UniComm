@@ -41,9 +41,6 @@ public:
 
     void semanticTokensResponse(const QJsonArray &data);
 
-    // public: typo
-    void spellCheckResponse(const QVariantList &typos);
-
     bool eventFilter(QObject *watched, QEvent *event) override;
 
 signals:
@@ -78,8 +75,6 @@ signals:
     void requestSemanticTokens(const QUrl &documentUrl);
 
     void requestSignatureHelp(const QUrl &documentUrl, int line, int character);
-
-    void requestSpellCheck(const QUrl &documentUrl, const QString &script);
 
     void requestTypeDefinition(const QUrl &documentUrl, int line, int character);
 
@@ -148,7 +143,7 @@ private:
     void typeDefinitionRequest();
 
     // private: typo
-    void spellCheckRequest();
+    void spellCheck();
 
     // private: misc
     void commentToggle();

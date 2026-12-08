@@ -216,8 +216,6 @@ public:
 
     void typeDefinitionResponse(const QUrl &documentUrl, const QJsonArray &typeDefinitions) const;
 
-    void spellCheckResponse(const QUrl &documentUrl, const QVariantList &typos);
-
 signals:
     void showGotoDialog(const QUrl &documentUrl, int line, int character) const;
 
@@ -250,10 +248,6 @@ signals:
     void notificationJson(const QString &method, const QJsonObject &params);
 
     void responseCodeAction(const QUrl &documentUrl, const QJsonArray &result);
-
-    void requestSpellCheck(const QUrl &documentUrl, const QString &script);
-
-    void requestSpellSuggest(const QUrl &documentUrl, const QString &word);
 
 private:
     struct DocumentTextState {

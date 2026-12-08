@@ -316,7 +316,6 @@ DocumentPage *DocumentModule::documentConstruct(const QUrl &documentUrl) {
             connect(codePage, &CodePage::requestReferences, this, &DocumentModule::referencesRequest);
             connect(codePage, &CodePage::requestSemanticTokens, this, &DocumentModule::semanticTokensRequest);
             connect(codePage, &CodePage::requestSignatureHelp, this, &DocumentModule::signatureHelpRequest);
-            connect(codePage, &CodePage::requestSpellCheck, this, &DocumentModule::requestSpellCheck);
             connect(codePage, &CodePage::requestTypeDefinition, this, &DocumentModule::typeDefinitionRequest);
             connect(codePage, &CodePage::showDiagnostic, m_codeAssistant, &CodeAssistant::diagnosticShow);
             codePage->propertySet();
@@ -1252,12 +1251,6 @@ void DocumentModule::typeDefinitionResponse(const QUrl &documentUrl, const QJson
         };
         m_codeAssistant->navigationShow(navigationSession, typeDefinitions);
     }
-}
-
-// public: typo
-void DocumentModule::spellCheckResponse(const QUrl &documentUrl, const QVariantList &typos) {
-    if (!m_pageHash.contains(documentUrl)) documentOpen(documentUrl);
-    if (const auto *codePage = qobject_cast<CodePage *>(m_pageHash.value(documentUrl))) codePage->spellCheckResponse(typos);
 }
 
 // private

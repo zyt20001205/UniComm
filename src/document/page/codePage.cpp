@@ -41,7 +41,6 @@ CodePage::CodePage(const QJsonObject &documentConfig, const QUrl &documentUrl)
     connect(m_codeWidget, &CodeWidget::requestReferences, this, &CodePage::requestReferences);
     connect(m_codeWidget, &CodeWidget::requestSemanticTokens, this, &CodePage::requestSemanticTokens);
     connect(m_codeWidget, &CodeWidget::requestSignatureHelp, this, &CodePage::requestSignatureHelp);
-    connect(m_codeWidget, &CodeWidget::requestSpellCheck, this, &CodePage::requestSpellCheck);
     connect(m_codeWidget, &CodeWidget::requestTypeDefinition, this, &CodePage::requestTypeDefinition);
     connect(m_codeWidget, &CodeWidget::showDiagnostic, this, &CodePage::showDiagnostic);
     connect(m_codeWidget, &CodeWidget::showDocumentSymbol, m_symbolWidget, &SymbolWidget::documentSymbolShow);
@@ -106,10 +105,6 @@ void CodePage::renameResponse(const QJsonArray &changes) const {
 
 void CodePage::semanticTokensResponse(const QJsonArray &data) const {
     m_codeWidget->semanticTokensResponse(data);
-}
-
-void CodePage::spellCheckResponse(const QVariantList &typos) const {
-    m_codeWidget->spellCheckResponse(typos);
 }
 
 // private

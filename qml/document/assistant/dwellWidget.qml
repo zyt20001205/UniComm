@@ -37,8 +37,9 @@ Item {
         id: suggestionMenu
         parent: mainOverlay
         popupType: Popup.Item
-        property list<string> suggestions
+        property string word
 
+        onAboutToShow: suggestionItems.model = global.nuspellModule.suggest(word, 5)
         onOpened: {
             global.mainWindow.overlayFlagSet(false, true)
             mainOverlay.widgetCount += 1
@@ -46,7 +47,8 @@ Item {
         onClosed: mainOverlay.widgetCount -= 1
 
         Instantiator {
-            model: suggestionMenu.suggestions.slice(0, 5)
+            id: suggestionItems
+            model: []
             delegate: MenuItem {
                 required property string modelData
                 text: modelData

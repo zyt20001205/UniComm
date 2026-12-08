@@ -2,65 +2,66 @@
 
 #include <QCoreApplication>
 #include <QDir>
-#include <QUrl>
+#include <algorithm>
 #include <nuspell/finder.hxx>
 
 // public
 NuspellModule::NuspellModule(QObject *parent)
     : QObject(parent) {
-    const QDir rootDir(QCoreApplication::applicationDirPath());
-    QDir dictDir(rootDir.absoluteFilePath("dict"));
-    auto dirs = std::vector<std::filesystem::path>{dictDir.path().toStdString()};
-    nuspell::append_default_dir_paths(dirs);
-    const auto dictPath = nuspell::search_dirs_for_one_dict(dirs, "en_US");
-    m_dict.load_aff_dic(dictPath);
+    const auto dir = QDir(QCoreApplication::applicationDirPath()).filesystemPath() / "dict";
+    std::vector<std::filesystem::path> paths;
+    nuspell::search_dirs_for_dicts({dir}, paths);
+    m_dicts.reserve(paths.size());
+    for (const auto &path : paths) m_dicts.emplace_back().load_aff_dic(path);
 }
 
-void NuspellModule::spellCheckRequest(const QUrl &documentUrl, const QString &script) {
+QVariantList NuspellModule::check(const QString &text) const {
+    if (m_dicts.empty()) return {};
     QVariantList typos{};
-    int currentLine = 0;
-    // 1: separate script to lines
-    const QStringList lines = script.split("\r\n");
-    for (const QString &line: lines) {
-        // 2: separate words to check spelling
-        int currentIndex = 0;
-        while (currentIndex < line.size()) {
-            QChar ch = line[currentIndex];
-            if (!ch.isLetter()) {
-                ++currentIndex;
-                continue;
-            }
-            int startCharacter = currentIndex;
-            ++currentIndex;
-            int endCharacter = startCharacter;
-            while (currentIndex < line.size() && line[currentIndex].isLower()) {
-                endCharacter = currentIndex;
-                ++currentIndex;
-            }
-            const QString word = line.mid(startCharacter, endCharacter - startCharacter + 1);
-            if (!m_dict.spell(word.toStdString())) {
-                QVariantMap map = {};
-                map["line"] = currentLine;
-                map["startCharacter"] = startCharacter;
-                map["endCharacter"] = endCharacter + 1;
-                typos.append(map);
-            }
+    int line = 0;
+    qsizetype lineStart = 0;
+    for (qsizetype i = 0; i < text.size();) {
+        const auto start = i++;
+        const auto ch = text[start];
+        if (ch == '\r' || ch == '\n') {
+            if (ch == '\r' && i < text.size() && text[i] == '\n') ++i;
+            ++line;
+            lineStart = i;
+            continue;
         }
-        currentLine++;
+        if (ch.isUpper()) {
+            while (i < text.size() && text[i].isUpper()) {
+                // In HTTPServer, the S belongs to Server.
+                if (i + 1 < text.size() && text[i + 1].isLower()) break;
+                ++i;
+            }
+            if (i - start >= 2) continue;
+        } else if (!ch.isLower()) {
+            continue;
+        }
+        while (i < text.size() && text[i].isLower()) ++i;
+        const auto word = QStringView{text}.sliced(start, i - start).toUtf8();
+        if (std::ranges::any_of(m_dicts, [&word](const auto &dict) { return dict.spell(word); })) continue;
+        typos.append(QVariantMap{
+            {"line", line},
+            {"startCharacter", start - lineStart},
+            {"endCharacter", i - lineStart}
+        });
     }
-    emit responseSpellCheck(documentUrl, typos);
+    return typos;
 }
 
-QStringList NuspellModule::spellSuggestRequest(const QString &word) const {
-    if (word.isEmpty()) return{};
-    // send to nuspell
+QStringList NuspellModule::suggest(const QString &word, const int limit) const {
+    if (word.isEmpty() || limit <= 0) return {};
     QStringList suggestions{};
-    std::vector<std::string> sugs;
-    m_dict.suggest(word.toStdString(), sugs);
-    const int count = qMin(sugs.size(), static_cast<size_t>(5));
-    for (int i = 0; i < count; ++i) {
-        const QString suggestion = QString::fromStdString(sugs[i]);
-        suggestions.append(suggestion);
+    const auto text = word.toStdString();
+    for (const auto &dict : m_dicts) {
+        std::vector<std::string> candidates;
+        dict.suggest(text, candidates);
+        for (const auto &candidate : candidates) {
+            suggestions.append(QString::fromStdString(candidate));
+            if (suggestions.size() == limit) return suggestions;
+        }
     }
     return suggestions;
 }

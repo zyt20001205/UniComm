@@ -45,9 +45,6 @@ public:
 
     void semanticTokensResponse(const QJsonArray &data) const;
 
-    // public: typo
-    void spellCheckResponse(const QVariantList &typos) const;
-
 signals:
     void changeSelection(const QHash<QString, int> &selection);
 
@@ -80,8 +77,6 @@ signals:
     void requestSemanticTokens(const QUrl &documentUrl);
 
     void requestSignatureHelp(const QUrl &documentUrl, int line, int character);
-
-    void requestSpellCheck(const QUrl &documentUrl, const QString &script);
 
     void requestTypeDefinition(const QUrl &documentUrl, int line, int character);
 
