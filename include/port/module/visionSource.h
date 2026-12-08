@@ -11,7 +11,7 @@ class VisionSource final : public QObject {
     Q_OBJECT
 
 public:
-    explicit VisionSource(QVideoSink *sink, QObject *parent);
+    VisionSource(const QString &source, QVideoSink *sink, QObject *parent);
 
     ~VisionSource() override;
 
@@ -23,12 +23,15 @@ public:
 
     [[nodiscard]] static bool isValid(const QString &source);
 
-    void start(const QString &source);
+    void start();
+
+    void stop() const;
 
 signals:
     void errorOccurred(int code, const QString &reason);
 
 private:
+    QString m_source;
     QPointer<QVideoSink> m_sink;
     QMediaCaptureSession *m_session{};
     QMediaPlayer *m_player{};
