@@ -1,20 +1,16 @@
 #include "port/vision.h"
 
-#include <QCamera>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
 #include <QJsonArray>
 #include <QJsonDocument>
-#include <QMediaCaptureSession>
-#include <QMediaDevices>
 #include <QProcess>
-#include <QScreenCapture>
 #include <QTimer>
 #include <QVideoFrame>
-#include <QVideoSink>
 
 #include "globals.h"
+#include "port/module/visionSource.h"
 
 // public
 Vision::Vision(const QJsonObject &portConfig, QObject *parent)
@@ -36,69 +32,42 @@ QJsonObject Vision::config() {
 }
 
 bool Vision::open() {
-    // port init
-    if (m_mediaCaptureSession == nullptr) {
-        const auto deviceName = m_portConfig["deviceName"].toString();
-        for (QScreen *screen: QGuiApplication::screens()) {
-            if (deviceName == screen->name()) {
-                m_screenCapture = new QScreenCapture(this);
-                m_screenCapture->setScreen(screen);
-                break;
-            }
-        }
-        if (!m_screenCapture) {
-            for (const QCameraDevice &camera: QMediaDevices::videoInputs()) {
-                if (deviceName == camera.description()) {
-                    m_cameraCapture = new QCamera(camera, this);
-                    break;
-                }
-            }
-            if (!m_cameraCapture) {
-                emit refreshPort(m_portConfig["portName"].toString(), false);
-                emit appendLog(LogType::Error, QString("[%1]").arg(m_portConfig["portName"].toString()), QString("vision source is unavailable: %1").arg(deviceName));
-                return false;
-            }
-        }
-
-        m_mediaCaptureSession = new QMediaCaptureSession(this);
+    if (!m_source) {
         m_videoSink = new QVideoSink(this);
-        m_mediaCaptureSession->setVideoSink(m_videoSink);
-        if (m_screenCapture) m_mediaCaptureSession->setScreenCapture(m_screenCapture);
-        else m_mediaCaptureSession->setCamera(m_cameraCapture);
-    }
-    // port open
+        m_source = new VisionSource(m_portConfig["source"].toString(), m_videoSink, this);
+        connect(m_source, &VisionSource::errorOccurred, this, [this](int, const QString &reason) {
+            emit refreshPort(m_portConfig["portName"].toString(), false);
+            emit appendLog(LogType::Error, QString("[%1]").arg(m_portConfig["portName"].toString()), reason);
+        });
+    } else if (m_source->isActive() && m_videoSink->videoFrame().isValid()) return true;
+
     QEventLoop loop;
-    bool frameReady = false;
-    connect(m_videoSink, &QVideoSink::videoFrameChanged, &loop, [&loop, &frameReady](const QVideoFrame &frame) {
-        if (!frame.isValid()) return;
-        frameReady = true;
+    bool failed = false;
+    connect(m_source, &VisionSource::errorOccurred, &loop, [&] {
+        failed = true;
         loop.quit();
     });
-    if (m_screenCapture) {
-        connect(m_screenCapture, &QScreenCapture::errorOccurred, &loop, &QEventLoop::quit);
-        m_screenCapture->start();
-    } else {
-        connect(m_cameraCapture, &QCamera::errorOccurred, &loop, &QEventLoop::quit);
-        m_cameraCapture->start();
-    }
+    connect(m_videoSink, &QVideoSink::videoFrameChanged, &loop, [&loop](const QVideoFrame &frame) {
+        if (frame.isValid()) loop.quit();
+    });
+    m_source->start();
     QTimer::singleShot(30000, &loop, &QEventLoop::quit);
-    if (!frameReady) loop.exec();
-    if (!frameReady) {
-        if (m_screenCapture) m_screenCapture->stop();
-        else m_cameraCapture->stop();
+    if (!failed && !m_videoSink->videoFrame().isValid()) loop.exec();
+    if (failed) return false;
+    if (!m_videoSink->videoFrame().isValid()) {
+        m_source->stop();
         emit refreshPort(m_portConfig["portName"].toString(), false);
-        emit appendLog(LogType::Error, QString("[%1]").arg(m_portConfig["portName"].toString()), "open failed");
+        emit appendLog(LogType::Error, QString("[%1]").arg(m_portConfig["portName"].toString()), tr("First frame timed out"));
         return false;
     }
+
     emit refreshPort(m_portConfig["portName"].toString(), true);
     emit appendLog(LogType::Info, QString("[%1]").arg(m_portConfig["portName"].toString()), "opened");
     return true;
 }
 
 void Vision::close() {
-    // port close
-    if (m_screenCapture) m_screenCapture->stop();
-    else if (m_cameraCapture) m_cameraCapture->stop();
+    if (m_source) m_source->stop();
     clear();
     emit refreshPort(m_portConfig["portName"].toString(), false);
     emit appendLog(LogType::Info, QString("[%1]").arg(m_portConfig["portName"].toString()), "closed");
@@ -111,12 +80,8 @@ QVariantHash Vision::info() {
     return {};
 }
 
-bool Vision::write(const QByteArray &txData, const QString &logFormat, const QString &txSuffix) {
-    bool status = false;
-    if (m_screenCapture) status = m_screenCapture->isActive();
-    else if (m_cameraCapture) status = m_cameraCapture->isActive();
-    // check port status
-    if (!status) {
+bool Vision::write(const QByteArray &txData, const QString &, const QString &) {
+    if (!m_source || !m_source->isActive()) {
         emit appendLog(LogType::Error, QString("[%1]").arg(m_portConfig["portName"].toString()), "not opened");
         return {};
     }
@@ -180,11 +145,7 @@ bool Vision::write(const QByteArray &txData, const QString &logFormat, const QSt
 }
 
 QVariantList Vision::read(const int timeout) {
-    bool status = false;
-    if (m_screenCapture) status = m_screenCapture->isActive();
-    else if (m_cameraCapture) status = m_cameraCapture->isActive();
-    // check port status
-    if (!status) {
+    if (!m_source || !m_source->isActive()) {
         emit appendLog(LogType::Error, QString("[%1]").arg(m_portConfig["portName"].toString()), "not opened");
         return {};
     }
@@ -200,6 +161,7 @@ QVariantList Vision::read(const int timeout) {
 QImage Vision::snapshot(const int timeout) const {
     QEventLoop loop;
     QImage image{};
+    connect(m_source, &VisionSource::errorOccurred, &loop, &QEventLoop::quit);
     connect(m_videoSink, &QVideoSink::videoFrameChanged, &loop, [&loop, &image](const QVideoFrame &frame) {
         image = frame.toImage();
         loop.quit();

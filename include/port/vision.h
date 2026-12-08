@@ -4,12 +4,9 @@
 #include "port/basePort.h"
 #include "port/module/imageProcess.h"
 
-class QCamera;
-class QEventLoop;
-class QImageCapture;
-class QMediaCaptureSession;
-class QScreenCapture;
 class QVideoSink;
+
+class VisionSource;
 
 class Vision final : public BasePort {
     Q_OBJECT
@@ -38,10 +35,8 @@ public:
 private:
     [[nodiscard]] QImage snapshot(int timeout) const;
 
-    QMediaCaptureSession *m_mediaCaptureSession{};
     QVideoSink *m_videoSink{};
-    QScreenCapture *m_screenCapture{};
-    QCamera *m_cameraCapture{};
+    VisionSource *m_source{};
     // port config
     QJsonObject m_portConfig{};
     ImageProcess m_imageProcess{};
