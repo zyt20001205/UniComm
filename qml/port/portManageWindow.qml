@@ -308,21 +308,26 @@ Item {
                         }
 
                         Label {
-                            text: qsTr("Device Name")
+                            text: qsTr("Source")
                             font.pointSize: 12
                             Layout.fillWidth: true
                         }
 
                         ComboBox {
-                            id: visionDeviceNameComboBox
-                            currentValue: root.portManageWindow.config.deviceName
-                            font.pointSize: 12
+                            id: visionSourceComboBox
+                            editable: true
+                            selectTextByMouse: true
                             model: root.portManageWindow.visionSources
+                            currentValue: root.portManageWindow.config.source
+                            editText: root.portManageWindow.config.source ?? ""
+                            font.pointSize: 12
                             Layout.fillWidth: true
 
-                            onActivated: {
-                                root.portManageWindow.config.deviceName = currentValue
-                                root.portManageWindow.config.portName = currentValue
+                            onActivated: root.portManageWindow.config.source = currentText
+
+                            Connections {
+                                target: visionSourceComboBox.contentItem
+                                function onEditingFinished() { root.portManageWindow.config.source = visionSourceComboBox.contentItem.text.trim() }
                             }
                         }
                     }
@@ -410,6 +415,7 @@ Item {
                         ComboBox {
                             id: tcpServerLocalHost
                             editable: true
+                            selectTextByMouse: true
                             model: root.portManageWindow.localHosts
                             currentValue: root.portManageWindow.config.localHost
                             editText: root.portManageWindow.config.localHost ?? ""
@@ -617,6 +623,7 @@ Item {
                         ComboBox {
                             id: sslServerLocalHost
                             editable: true
+                            selectTextByMouse: true
                             model: root.portManageWindow.localHosts
                             currentValue: root.portManageWindow.config.localHost
                             editText: root.portManageWindow.config.localHost ?? ""
@@ -905,6 +912,7 @@ Item {
                         ComboBox {
                             id: webSocketServerLocalHost
                             editable: true
+                            selectTextByMouse: true
                             model: root.portManageWindow.localHosts
                             currentValue: root.portManageWindow.config.localHost
                             editText: root.portManageWindow.config.localHost ?? ""
@@ -2593,6 +2601,8 @@ Item {
                 flat: true
 
                 onClicked: {
+                    if (swipeView.currentIndex === 2 && root.portType === PortType.Vision)
+                        root.portManageWindow.visionCapture(null)
                     swipeView.currentIndex = swipeView.currentIndex - 1
                     root.portManageWindow.width = 600
                     root.portManageWindow.height = 500
@@ -2626,7 +2636,9 @@ Item {
                         if (!serialPortDeviceNameComboBox.currentText) return qsTr("Invalid Device Name")
                         break
                     case PortType.Vision:
-                        if (!visionDeviceNameComboBox.currentText) return qsTr("Invalid Device Name")
+                        if (!config.source) return qsTr("Invalid Source")
+                        if (!root.portManageWindow.visionSources.includes(config.source) && !/^https?:\/\/[^/?#\s]+/i.test(config.source))
+                            return qsTr("Invalid Stream URL")
                         break
                     case PortType.TcpClient:
                     case PortType.SslClient:
