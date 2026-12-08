@@ -866,7 +866,7 @@ void CodeWidget::hoverRequest() {
         // qDebug() << message << parsed;
         const QString customUrl = QString("request.code.action:/%1/%2/%3/%4").arg(
             QString::number(startLine), QString::number(startCharacter), QString::number(endLine), QString::number(endCharacter));
-        auto html = uni_cast<QStyledHtmlFragment>(message).value;
+        auto html = uni_cast<QHtmlFragment>(message).value;
         if (html.startsWith("<p>") && html.endsWith("</p>\n")) {
             html = html.mid(3, html.size() - 8);
         }
@@ -885,7 +885,7 @@ void CodeWidget::hoverRequest() {
         const QString word = m_scintillaWidget->textGet(startLine, startCharacter, endLine, endCharacter);
         const QString customUrl = QString("request.spell.suggestion:/%1/%2/%3/%4").arg(
             QString::number(startLine), QString::number(startCharacter), QString::number(endLine), QString::number(endCharacter));
-        diagnosticText += QString("<tr><td><b>Typo</b>: In word '%1'</td><td align='right'><a href=\"%2\">Show Suggestions</a></td></tr>").arg(word.toHtmlEscaped(), customUrl.toHtmlEscaped());
+        diagnosticText += QString("<tr><td><b>Typo</b>: In word <code>%1</code></td><td align='right'><a href=\"%2\">Show Suggestions</a></td></tr>").arg(word.toHtmlEscaped(), customUrl.toHtmlEscaped());
     }
     // call diagnostic show
     const QVariantHash diagnosticSession = {
