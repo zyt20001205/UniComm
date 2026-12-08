@@ -237,7 +237,8 @@ function port:info() end
 ---Single-buffer byte ports clear old receive data before a fresh open.
 ---Calling open again on an already active port does not clear data.
 ---
----A Vision port waits up to 30 seconds for its first valid frame.
+---A Vision port waits up to 30 seconds for its first valid frame. Its `source`
+---is a screen name, local camera name, or HTTP(S) media stream URL (such as an MJPEG camera).
 ---A Bluetooth LE port first matches existing scan results, paired devices, or connected devices.
 ---Otherwise, it scans for up to 5 seconds and stops as soon as the configured device is found.
 ---It then connects synchronously and caches the Service/Characteristic capabilities and Descriptor UUIDs for `info()`.

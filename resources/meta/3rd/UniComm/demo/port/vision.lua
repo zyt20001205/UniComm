@@ -1,4 +1,6 @@
 -- Configure a Vision port named "Vision" and its ROIs/pipeline in port settings.
+-- For an MJPEG camera, choose Network Camera and enter its HTTP(S) stream URL.
+-- The same script works for a screen, local camera, or network camera.
 local vision = Port.get("Vision")
 vision:open()
 
