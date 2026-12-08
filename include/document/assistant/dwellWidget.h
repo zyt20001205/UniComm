@@ -1,6 +1,7 @@
 #ifndef UNICOMM_DWELLWIDGET_H
 #define UNICOMM_DWELLWIDGET_H
 
+#include <QJsonObject>
 #include <QUrl>
 
 #include "document/module/scintillaWidget.h"
@@ -23,7 +24,11 @@ public:
 
     void dwellHide();
 
-    Q_INVOKABLE void textSet(const QString &text);
+    Q_INVOKABLE bool codeActionEnabled(const QJsonObject &action) const;
+
+    Q_INVOKABLE void codeActionAccept(const QJsonObject &action);
+
+    Q_INVOKABLE void suggestionAccept(const QString &text);
 
     bool eventFilter(QObject *watched, QEvent *event) override;
 
@@ -42,7 +47,7 @@ private:
 
     WebviewWidget *m_preview{};
     QMetaObject::Connection m_hold{};
-    Target m_spellingTarget{};
+    Target m_target{};
     QPoint m_hoverPosition{};
     QString m_diagnosticHtml{};
     QString m_hoverHtml{};

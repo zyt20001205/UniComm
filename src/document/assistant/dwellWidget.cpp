@@ -1,6 +1,7 @@
 #include "document/assistant/dwellWidget.h"
 
 #include <QFile>
+#include <QJsonArray>
 #include <QLayout>
 #include <QMouseEvent>
 #include <QQmlContext>
@@ -46,16 +47,15 @@ void DwellWidget::propertySet() {
     connect(m_preview, &WebviewWidget::controllerCreated, m_preview, &WebviewWidget::navigationIntercept);
     connect(m_preview, &WebviewWidget::controllerCreated, this, &DwellWidget::templateLoad);
     auto *linkMenu = g_globalManager->engineGet()->rootContext()->contextProperty("mainLinkMenu").value<QObject *>();
+    auto *actionMenu = root ? root->property("actionMenu").value<QObject *>() : nullptr;
     auto *spellingMenu = root ? root->property("spellingMenu").value<QObject *>() : nullptr;
-    connect(m_preview, &WebviewWidget::navigationIntercepted, this, [this, linkMenu, spellingMenu](const QUrl &url) {
+    connect(m_preview, &WebviewWidget::navigationIntercepted, this, [this, linkMenu, actionMenu, spellingMenu](const QUrl &url) {
         if (m_hold) return;
         const auto scheme = url.scheme();
-        if (scheme == "request.code.action") return;
-        auto *menu = linkMenu;
-        if (scheme == "request.spell.suggestion") {
-            if (!spellingMenu) return;
+        QObject *menu;
+        if (scheme == "request.spell.suggestion" || scheme == "request.code.action") {
             const auto parts = url.path().split('/');
-            if (parts.size() != 5 || !parts.first().isEmpty()) return;
+            if (m_documentUrl.isEmpty() || parts.size() != 5 || !parts.first().isEmpty()) return;
             std::array<int, 4> range;
             for (int i = 0; i < 4; ++i) {
                 bool ok;
@@ -63,18 +63,27 @@ void DwellWidget::propertySet() {
                 if (!ok || range[i] < 0) return;
             }
             const auto [startLine, startCharacter, endLine, endCharacter] = range;
-            if (startLine != endLine || startCharacter >= endCharacter) return;
-            const auto word = g_globalManager->documentModuleGet()->textGet(m_documentUrl, startLine, startCharacter, endLine, endCharacter);
-            if (word.isEmpty()) return;
-            m_spellingTarget = {m_documentUrl, {{startLine, startCharacter}, {endLine, endCharacter}}};
-            menu = spellingMenu;
-            menu->setProperty("word", word);
+            if (endLine < startLine || (endLine == startLine && endCharacter < startCharacter)) return;
+            auto *documentModule = g_globalManager->documentModuleGet();
+            if (scheme == "request.spell.suggestion") {
+                const auto word = documentModule->textGet(m_documentUrl, startLine, startCharacter, endLine, endCharacter);
+                m_target = {m_documentUrl, {{startLine, startCharacter}, {endLine, endCharacter}}};
+                menu = spellingMenu;
+                menu->setProperty("word", word);
+            } else {
+                menu = actionMenu;
+                documentModule->codeActionRequest(m_documentUrl, startLine, startCharacter, endLine, endCharacter);
+            }
         } else {
+            menu = linkMenu;
             menu->setProperty("url", url);
         }
         const auto *meta = menu->metaObject();
         const auto closed = meta->method(meta->indexOfSignal("closed()"));
-        m_hold = QMetaObject::connect(menu, closed, this, &DwellWidget::dwellHide);
+        m_hold = QMetaObject::connect(menu, closed, this, [this] {
+            if (m_preview->frameGeometry().contains(QCursor::pos())) disconnect(m_hold);
+            else dwellHide();
+        });
         const auto topRight = m_preview->mapToGlobal(QPoint(m_preview->width(), 0));
         const auto *parentItem = menu->property("parent").value<QQuickItem *>();
         QMetaObject::invokeMethod(menu, "popup", parentItem->mapFromGlobal(topRight));
@@ -117,9 +126,28 @@ void DwellWidget::dwellHide() {
     m_hoverHtml.clear();
 }
 
-void DwellWidget::textSet(const QString &text) {
-    const auto &[start, end] = m_spellingTarget.range;
-    emit setText(m_spellingTarget.documentUrl, text, start.line, start.character, end.line, end.character);
+bool DwellWidget::codeActionEnabled(const QJsonObject &action) const {
+    const auto edit = action["edit"].toObject();
+    if (action.contains("disabled") || action.contains("command") || edit.contains("documentChanges")) return false;
+    const auto changes = edit["changes"].toObject();
+    return changes.size() == 1 && changes.begin().value().toArray().size() == 1
+        && uni_cast<QUrl>(LUrl(changes.begin().key())) == m_documentUrl;
+}
+
+void DwellWidget::codeActionAccept(const QJsonObject &action) {
+    const auto changes = action["edit"].toObject()["changes"].toObject();
+    const auto change = changes.begin();
+    const auto edit = change.value().toArray().first().toObject();
+    const auto range = edit["range"].toObject();
+    const auto start = range["start"].toObject();
+    const auto end = range["end"].toObject();
+    emit setText(uni_cast<QUrl>(LUrl(change.key())), edit["newText"].toString(),
+                 start["line"].toInt(), start["character"].toInt(), end["line"].toInt(), end["character"].toInt());
+}
+
+void DwellWidget::suggestionAccept(const QString &text) {
+    const auto &[start, end] = m_target.range;
+    emit setText(m_target.documentUrl, text, start.line, start.character, end.line, end.character);
 }
 
 bool DwellWidget::eventFilter(QObject *watched, QEvent *event) {
