@@ -100,7 +100,7 @@ void DwellWidget::hoverShow(const QVariantHash &hoverSession, const QString &mes
             return;
         }
         m_preview->move(m_hoverPosition + QPoint(10, 12));
-        m_hoverHtml = uni_cast<QHtmlFragment>(message);
+        m_hoverHtml = QStringLiteral("<section class=\"hover\">%1</section>").arg(uni_cast<QHtmlFragment>(message).value);
         m_preview->postWebMessageAsString(m_hoverHtml);
         m_preview->show();
         return;
