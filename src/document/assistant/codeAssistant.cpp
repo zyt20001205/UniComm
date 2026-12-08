@@ -21,8 +21,6 @@ CodeAssistant::CodeAssistant(QWidget *parent)
     connect(m_completionWidget, &CompletionWidget::setIndex, this, &CodeAssistant::setIndex);
     connect(m_completionWidget, &CompletionWidget::setText, this, &CodeAssistant::setText);
     connect(m_completionWidget, &CompletionWidget::showPosition, m_positionWidget, &PositionWidget::positionShow);
-    connect(m_dwellWidget, &DwellWidget::textSet, this, &CodeAssistant::setText);
-    connect(m_dwellWidget, &DwellWidget::requestCodeAction, this, &CodeAssistant::requestCodeAction);
     connect(m_navigationWidget, &NavigationWidget::setIndex, this, &CodeAssistant::setIndex);
     connect(m_navigationWidget, &NavigationWidget::getText, this, &CodeAssistant::getText);
     connect(m_navigationWidget, &NavigationWidget::insertIndicator, this, &CodeAssistant::insertIndicator);
@@ -34,15 +32,9 @@ CodeAssistant::CodeAssistant(QWidget *parent)
     connect(m_signatureWidget, &SignatureWidget::setTextSelected, this, &CodeAssistant::setTextSelected);
 }
 
-void CodeAssistant::propertySet(const QVariantHash &objects) const {
+void CodeAssistant::propertySet() const {
     m_completionWidget->propertySet();
-    m_dwellWidget->propertySet(QVariantHash{
-        {"documentModuleDwellToolTip", objects["documentModuleDwellToolTip"]},
-        {"documentModuleDwellDiagnosticTextArea", objects["documentModuleDwellDiagnosticTextArea"]},
-        {"documentModuleDwellHoverTextArea", objects["documentModuleDwellHoverTextArea"]},
-        {"documentModuleDwellCodeActionMenu", objects["documentModuleDwellCodeActionMenu"]},
-        {"documentModuleDwellSuggestionMenu", objects["documentModuleDwellSuggestionMenu"]}
-    });
+    m_dwellWidget->propertySet();
     m_navigationWidget->propertySet();
     m_positionWidget->propertySet();
     m_searchWindow->propertySet();
@@ -69,10 +61,6 @@ void CodeAssistant::diagnosticShow(const QVariantHash &diagnosticSession, const 
 
 void CodeAssistant::hoverShow(const QVariantHash &hoverSession, const QString &message) const {
     m_dwellWidget->hoverShow(hoverSession, message);
-}
-
-void CodeAssistant::codeActionShow(const QUrl &documentUrl, const QJsonArray &result) const {
-    m_dwellWidget->codeActionShow(documentUrl, result);
 }
 
 void CodeAssistant::dwellHide() const {

@@ -20,7 +20,7 @@ public:
 
     ~CodeAssistant() override = default;
 
-    void propertySet(const QVariantHash &objects) const;
+    void propertySet() const;
 
     void fontSet(const QString &family, int pointSize) const;
 
@@ -31,8 +31,6 @@ public:
     void diagnosticShow(const QVariantHash &diagnosticSession, const QString &message) const;
 
     void hoverShow(const QVariantHash &hoverSession, const QString &message) const;
-
-    void codeActionShow(const QUrl &documentUrl, const QJsonArray &result) const;
 
     void dwellHide() const;
 
@@ -58,8 +56,6 @@ signals:
     void addMarker(const QUrl &documentUrl, ScintillaMarker::Value type, int line, int time);
 
     void insertIndicator(const QUrl &documentUrl, ScintillaIndicator::Value type, int startLine, int startCharacter, int endLine, int endCharacter, int time);
-
-    void requestCodeAction(const QUrl &documentUrl, int startLine, int startCharacter, int endLine, int endCharacter);
 
     void recordNavigation(const QUrl &documentUrl, int line, int character);
 

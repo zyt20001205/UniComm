@@ -49,7 +49,6 @@ DocumentModule::DocumentModule(QWidget *parent)
     qApp->installEventFilter(m_codeAssistant);
     connect(m_welcomePage, &WelcomePage::openWorkspace, this, &DocumentModule::openWorkspace);
     connect(m_welcomePage, &WelcomePage::openDocument, this, &DocumentModule::documentOpen, Qt::QueuedConnection);
-    connect(this, &DocumentModule::responseCodeAction, m_codeAssistant, &CodeAssistant::codeActionShow);
     connect(m_codeAssistant, &CodeAssistant::addChar, this, &DocumentModule::charAdd);
     connect(m_codeAssistant, &CodeAssistant::setIndex, this, &DocumentModule::indexSet);
     connect(m_codeAssistant, &CodeAssistant::getText, this, &DocumentModule::textGet);
@@ -57,7 +56,6 @@ DocumentModule::DocumentModule(QWidget *parent)
     connect(m_codeAssistant, &CodeAssistant::setTextSelected, this, &DocumentModule::textSetSelected);
     connect(m_codeAssistant, &CodeAssistant::addMarker, this, &DocumentModule::markerAdd);
     connect(m_codeAssistant, &CodeAssistant::insertIndicator, this, &DocumentModule::indicatorFill);
-    connect(m_codeAssistant, &CodeAssistant::requestCodeAction, this, &DocumentModule::codeActionRequest);
     connect(m_codeAssistant, &CodeAssistant::recordNavigation, this, &DocumentModule::navigationRecord);
 }
 
@@ -66,7 +64,7 @@ DocumentModule::~DocumentModule() {
     qDebug() << QString("[%1] document module destructed").arg(timestamp);
 }
 
-void DocumentModule::propertySet(const QVariantHash &objects) {
+void DocumentModule::propertySet() {
     QQmlComponent component(g_globalManager->engineGet(), QUrl("qrc:/qml/document/documentModule.qml"));
     if (auto *root = component.create()) root->setParent(this);
     else qWarning().noquote() << component.errorString();
@@ -79,7 +77,7 @@ void DocumentModule::propertySet(const QVariantHash &objects) {
     // }
 
     m_welcomePage->propertySet();
-    m_codeAssistant->propertySet(objects);
+    m_codeAssistant->propertySet();
     m_codeAssistant->fontSet(m_config["fontFamily"].toString(), m_config["fontSize"].toInt());
 }
 

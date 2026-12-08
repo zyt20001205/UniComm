@@ -899,7 +899,7 @@ void CodeWidget::hoverRequest() {
         const QString word = m_scintillaWidget->textGet(startLine, startCharacter, endLine, endCharacter);
         const QString customUrl = QString("request.spell.suggestion://%1/%2/%3/%4/%5").arg(
             word, QString::number(startLine), QString::number(startCharacter), QString::number(endLine), QString::number(endCharacter));
-        diagnosticText += QString("<tr><td><b>Typo</b>: In word '%1'</td><td align='right'><a href='%2'>Show Suggestions</a></td></tr>").arg(word, customUrl);
+        diagnosticText += QString("<tr><td><b>Typo</b>: In word '%1'</td><td align='right'><a href=\"%2\">Show Suggestions</a></td></tr>").arg(word.toHtmlEscaped(), customUrl.toHtmlEscaped());
     }
     // call diagnostic show
     const QVariantHash diagnosticSession = {

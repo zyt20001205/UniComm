@@ -39,7 +39,7 @@ public:
 
     ~DocumentModule() override;
 
-    void propertySet(const QVariantHash &objects);
+    void propertySet();
 
     [[nodiscard]] QUrl focusedUrlGet() const {
         return m_pageHash.contains(m_focusedUrl) ? m_focusedUrl : QUrl{};

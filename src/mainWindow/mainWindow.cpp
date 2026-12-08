@@ -96,14 +96,7 @@ void MainWindow::propertyGet(const QVariantMap &objects) {
     m_breakpointModule->propertySet();
     m_debugModule->propertySet();
     m_diagnosticsModule->propertySet();
-    const QVariantHash documentObjects = {
-        {"documentModuleDwellToolTip", objects["documentModuleDwellToolTip"]},
-        {"documentModuleDwellDiagnosticTextArea", objects["documentModuleDwellDiagnosticTextArea"]},
-        {"documentModuleDwellHoverTextArea", objects["documentModuleDwellHoverTextArea"]},
-        {"documentModuleDwellCodeActionMenu", objects["documentModuleDwellCodeActionMenu"]},
-        {"documentModuleDwellSuggestionMenu", objects["documentModuleDwellSuggestionMenu"]}
-    };
-    m_documentModule->propertySet(documentObjects);
+    m_documentModule->propertySet();
     m_explorerModule->propertySet();
     m_gitCommitModule->propertySet();
     m_gitModule->propertySet();
