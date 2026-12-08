@@ -19,6 +19,7 @@
 #include "port/sslServer.h"
 #include "port/udpSocket.h"
 #include "port/vision.h"
+#include "port/module/visionSource.h"
 #include "port/webSocketClient.h"
 #include "port/webSocketServer.h"
 
@@ -116,7 +117,7 @@ QJsonObject PortModule::portConfigGet(const PortType::Value portType) {
             devices.removeDuplicates();
             portConfig = {
                 {"type", "object"},
-                {"required", QJsonArray{"portName", "deviceName"}},
+                {"required", QJsonArray{"portName", "source"}},
                 {"defaults", QJsonObject{
                     {"rois", QJsonArray{}},
                     {"pipeline", QJsonArray{}},
@@ -126,10 +127,10 @@ QJsonObject PortModule::portConfigGet(const PortType::Value portType) {
                     "properties", QJsonObject{
                         {"portName", QJsonObject{{"type", "string"}}},
                         {
-                            "deviceName", QJsonObject{
+                            "source", QJsonObject{
                                 {"type", "string"},
-                                {"enum", QJsonArray::fromStringList(devices)},
-                                {"description", "The exact name of an available screen or camera."}
+                                {"examples", QJsonArray::fromStringList(devices)},
+                                {"description", "Screen or camera name, or an HTTP(S) camera stream URL."}
                             }
                         }
                     }
@@ -417,7 +418,9 @@ QString PortModule::portCheck(const QJsonObject &portConfig, const QString &oldP
             break;
         }
         case PortType::Vision: {
-            if (portConfig.value("deviceName").toString().trimmed().isEmpty()) return "Port check failed: deviceName is empty.";
+            const auto source = portConfig.value("source").toString();
+            if (source.trimmed().isEmpty()) return "Port check failed: source is empty.";
+            if (!VisionSource::isValid(source)) return "Port check failed: invalid camera stream URL.";
             return {};
         }
         case PortType::TcpClient: {

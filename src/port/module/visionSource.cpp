@@ -35,8 +35,9 @@ bool VisionSource::isNetwork(const QString &source) {
 }
 
 bool VisionSource::isValid(const QString &source) {
+    if (!isNetwork(source)) return !source.trimmed().isEmpty();
     const QUrl url(source, QUrl::StrictMode);
-    return isNetwork(source) && url.isValid() && !url.host().isEmpty();
+    return url.isValid() && !url.host().isEmpty();
 }
 
 void VisionSource::start() {
