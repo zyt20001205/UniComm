@@ -3,12 +3,14 @@
 #include <QFile>
 #include <QLayout>
 #include <QMouseEvent>
-#include <QQmlComponent>
 #include <QQmlContext>
+#include <QQuickItem>
 #include <QSizeGrip>
+#include <array>
 
 #include "globals.h"
 #include "core/globalManager.h"
+#include "document/documentModule.h"
 #include "document/module/webviewWidget.h"
 #include "util/uniCast.h"
 
@@ -19,7 +21,8 @@ DwellWidget::DwellWidget(QObject *parent)
 
 void DwellWidget::propertySet() {
     QQmlComponent component(g_globalManager->engineGet(), QUrl("qrc:/qml/document/assistant/dwellWidget.qml"));
-    if (auto *root = component.create()) root->setParent(this);
+    auto *root = component.create();
+    if (root) root->setParent(this);
     else
         qWarning().noquote() << component.errorString();
 
@@ -43,13 +46,37 @@ void DwellWidget::propertySet() {
     connect(m_preview, &WebviewWidget::controllerCreated, m_preview, &WebviewWidget::navigationIntercept);
     connect(m_preview, &WebviewWidget::controllerCreated, this, &DwellWidget::templateLoad);
     auto *linkMenu = g_globalManager->engineGet()->rootContext()->contextProperty("mainLinkMenu").value<QObject *>();
-    connect(m_preview, &WebviewWidget::navigationIntercepted, this, [this, linkMenu](const QUrl &url) {
+    auto *spellingMenu = root ? root->property("spellingMenu").value<QObject *>() : nullptr;
+    connect(m_preview, &WebviewWidget::navigationIntercepted, this, [this, linkMenu, spellingMenu](const QUrl &url) {
         if (m_hold) return;
-        const auto *meta = linkMenu->metaObject();
+        const auto scheme = url.scheme();
+        if (scheme == "request.code.action") return;
+        auto *menu = linkMenu;
+        if (scheme == "request.spell.suggestion") {
+            if (!spellingMenu) return;
+            const auto parts = url.path().split('/');
+            if (parts.size() != 5 || !parts.first().isEmpty()) return;
+            std::array<int, 4> range;
+            for (int i = 0; i < 4; ++i) {
+                bool ok;
+                range[i] = parts[i + 1].toInt(&ok);
+                if (!ok || range[i] < 0) return;
+            }
+            const auto [line, start, endLine, end] = range;
+            if (line != endLine || start >= end) return;
+            const auto word = g_globalManager->documentModuleGet()->textGet(m_documentUrl, line, start, line, end);
+            if (word.isEmpty()) return;
+            menu = spellingMenu;
+            menu->setProperty("word", word);
+        } else {
+            menu->setProperty("url", url);
+        }
+        const auto *meta = menu->metaObject();
         const auto closed = meta->method(meta->indexOfSignal("closed()"));
-        m_hold = QMetaObject::connect(linkMenu, closed, this, &DwellWidget::dwellHide);
-        linkMenu->setProperty("url", url);
-        QMetaObject::invokeMethod(linkMenu, "popup");
+        m_hold = QMetaObject::connect(menu, closed, this, &DwellWidget::dwellHide);
+        const auto topRight = m_preview->mapToGlobal(QPoint(m_preview->width(), 0));
+        const auto *parentItem = menu->property("parent").value<QQuickItem *>();
+        QMetaObject::invokeMethod(menu, "popup", parentItem->mapFromGlobal(topRight));
     });
     connect(m_preview, &WebviewWidget::navigationCompleted, this, [this](const bool success) {
         if (success && m_preview->isVisible()) previewUpdate();

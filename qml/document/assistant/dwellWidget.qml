@@ -4,6 +4,8 @@ import QtQuick
 import QtQuick.Controls
 
 Item {
+    readonly property alias spellingMenu: suggestionMenu
+
     Menu {
         id: codeActionMenu
         parent: mainOverlay

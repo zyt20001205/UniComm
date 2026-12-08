@@ -158,7 +158,7 @@ ToolTip {
 
     ToolTip {
         id: detailTooltip
-        x: root.width - 5
+        x: root.width - root.leftPadding
         y: {
             const rowHeight = root.completionWidget.rowHeight
             const rowY = listView.previewIndex * rowHeight - listView.contentY
