@@ -31,6 +31,7 @@ private:
     void templateLoad() const;
 
     WebviewWidget *m_preview{};
+    QMetaObject::Connection m_hold{};
     QPoint m_hoverPosition{};
     QString m_diagnosticHtml{};
     QString m_hoverHtml{};

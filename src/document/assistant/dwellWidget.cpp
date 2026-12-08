@@ -20,7 +20,8 @@ DwellWidget::DwellWidget(QObject *parent)
 void DwellWidget::propertySet() {
     QQmlComponent component(g_globalManager->engineGet(), QUrl("qrc:/qml/document/assistant/dwellWidget.qml"));
     if (auto *root = component.create()) root->setParent(this);
-    else qWarning().noquote() << component.errorString();
+    else
+        qWarning().noquote() << component.errorString();
 
     m_preview = new WebviewWidget(qobject_cast<QWidget *>(parent()));
     m_preview->setWindowFlags(Qt::Tool | Qt::FramelessWindowHint | Qt::WindowDoesNotAcceptFocus);
@@ -43,7 +44,10 @@ void DwellWidget::propertySet() {
     connect(m_preview, &WebviewWidget::controllerCreated, this, &DwellWidget::templateLoad);
     auto *linkMenu = g_globalManager->engineGet()->rootContext()->contextProperty("mainLinkMenu").value<QObject *>();
     connect(m_preview, &WebviewWidget::navigationIntercepted, this, [this, linkMenu](const QUrl &url) {
-        dwellHide();
+        if (m_hold) return;
+        const auto *meta = linkMenu->metaObject();
+        const auto closed = meta->method(meta->indexOfSignal("closed()"));
+        m_hold = QMetaObject::connect(linkMenu, closed, this, &DwellWidget::dwellHide);
         linkMenu->setProperty("url", url);
         QMetaObject::invokeMethod(linkMenu, "popup");
     });
@@ -60,6 +64,7 @@ void DwellWidget::propertySet() {
 }
 
 void DwellWidget::diagnosticShow(const QVariantHash &diagnosticSession, const QString &message) {
+    if (m_hold) return;
     const auto position = diagnosticSession["position"].toPoint();
     if (m_preview->isVisible() && m_preview->frameGeometry().contains(position)) return;
     const auto url = diagnosticSession["documentUrl"].toUrl();
@@ -71,14 +76,13 @@ void DwellWidget::diagnosticShow(const QVariantHash &diagnosticSession, const QS
 }
 
 void DwellWidget::hoverShow(const QVariantHash &hoverSession, const QString &message) {
-    if (m_documentUrl.isEmpty() || hoverSession["documentUrl"].toUrl() != m_documentUrl ||
-        QCursor::pos() != m_hoverPosition || qApp->applicationState() != Qt::ApplicationActive)
-        return;
+    if (m_hold || m_documentUrl.isEmpty() || hoverSession["documentUrl"].toUrl() != m_documentUrl || QCursor::pos() != m_hoverPosition) return;
     m_hoverHtml = uni_cast<QHtmlFragment>(message);
     previewUpdate();
 }
 
 void DwellWidget::dwellHide() {
+    disconnect(m_hold);
     m_preview->hide();
     m_documentUrl.clear();
     m_diagnosticHtml.clear();
@@ -86,12 +90,11 @@ void DwellWidget::dwellHide() {
 }
 
 bool DwellWidget::eventFilter(QObject *watched, QEvent *event) {
-    if (g_terminating) return QObject::eventFilter(watched, event);
+    if (g_terminating || m_hold) return QObject::eventFilter(watched, event);
     if (event->type() == QEvent::MouseButtonPress) {
         const auto position = static_cast<QMouseEvent *>(event)->globalPosition().toPoint();
         if (!m_preview->isVisible() || !m_preview->frameGeometry().contains(position)) dwellHide();
-    } else if ((event->type() == QEvent::KeyPress && static_cast<QKeyEvent *>(event)->key() == Qt::Key_Escape) ||
-               (event->type() == QEvent::ApplicationStateChange && qApp->applicationState() != Qt::ApplicationActive)) {
+    } else if (event->type() == QEvent::KeyPress && static_cast<QKeyEvent *>(event)->key() == Qt::Key_Escape) {
         dwellHide();
     }
     return QObject::eventFilter(watched, event);
