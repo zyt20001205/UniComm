@@ -54,7 +54,7 @@ void DwellWidget::propertySet() {
         const int height = message["height"].toInt();
         if (height <= 0 || !m_preview->isVisible()) return;
         const auto margins = m_preview->layout()->contentsMargins();
-        m_preview->resize(m_preview->width(), qMin(height, QWIDGETSIZE_MAX) + margins.top() + margins.bottom() + sizeGrip->height());
+        m_preview->resize(m_preview->width(), height + margins.top() + margins.bottom() + sizeGrip->height());
     });
     qApp->installEventFilter(this);
 }
