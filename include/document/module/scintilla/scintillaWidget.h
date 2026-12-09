@@ -94,6 +94,25 @@ public:
 
     [[nodiscard]] Utf16IndexRange wordIndexGet(Scintilla::Position position = -1, bool onlyWordCharacters = true) const;
 
+    // scintillaDecoration
+    void annotationClear() const;
+
+    void annotationSet(int line, const QString &annotation) const;
+
+    void eolAnnotationClear() const;
+
+    void eolAnnotationSet(int line, const QString &annotation) const;
+
+    void braceHighlight(const QSet<QChar> &braces) const;
+
+    void indicatorDefine(ScintillaIndicator::Value type, const QVariantHash &session) const;
+
+    void indicatorFill(ScintillaIndicator::Value type, int startLine, int startCharacter, int endLine, int endCharacter, int time = -1) const;
+
+    void indicatorClear(ScintillaIndicator::Value type, int startLine = -1, int startCharacter = -1, int endLine = -1, int endCharacter = -1) const;
+
+    [[nodiscard]] int indicatorGet(Scintilla::Position position) const;
+
     // scintillaDocument
     [[nodiscard]] ScintillaCodePage::Value codePageGet() const;
 
@@ -176,16 +195,6 @@ public:
 
     void eolViewSet(bool status) const;
 
-    void annotationClear() const;
-
-    void annotationSet(int line, const QString &annotation) const;
-
-    void eolAnnotationClear() const;
-
-    void eolAnnotationSet(int line, const QString &annotation) const;
-
-    void braceHighlight(const QSet<QChar> &braces) const;
-
     void focusSet(bool status) const;
 
     void foldLevelSet(int line, int level) const;
@@ -197,14 +206,6 @@ public:
     void foldExpandRecursively() const;
 
     [[nodiscard]] int heightGet() const;
-
-    void indicatorDefine(ScintillaIndicator::Value type, const QVariantHash &session) const;
-
-    void indicatorFill(ScintillaIndicator::Value type, int startLine, int startCharacter, int endLine, int endCharacter, int time = -1) const;
-
-    void indicatorClear(ScintillaIndicator::Value type, int startLine = -1, int startCharacter = -1, int endLine = -1, int endCharacter = -1) const;
-
-    [[nodiscard]] int indicatorGet(Scintilla::Position position) const;
 
     void lineDuplicate() const;
 

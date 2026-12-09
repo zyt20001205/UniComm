@@ -145,7 +145,7 @@ void CodeWidget::diagnosticsNotification(const QJsonArray &diagnostics) {
                 break;
             case 4: type = ScintillaIndicator::Hint;
                 break;
-            default: break;
+            default: continue;
         }
         m_scintillaWidget->indicatorFill(type, startLine, startCharacter, endLine, endCharacter);
     }
@@ -404,7 +404,7 @@ void CodeWidget::indicatorInit() const {
             {"fore", ScintillaWidget::colorGet(general["successFore3"].toString())},
             {"alpha", 255},
             {"outlineAlpha", 255},
-            {"setUnder", false}
+            {"under", false}
         });
     m_scintillaWidget->indicatorDefine(
         ScintillaIndicator::Hint,
@@ -413,7 +413,7 @@ void CodeWidget::indicatorInit() const {
             {"fore", ScintillaWidget::colorGet(general["brandBack"].toString())},
             {"alpha", 255},
             {"outlineAlpha", 255},
-            {"setUnder", false}
+            {"under", false}
         });
     m_scintillaWidget->indicatorDefine(
         ScintillaIndicator::Info,
@@ -422,27 +422,27 @@ void CodeWidget::indicatorInit() const {
             {"fore", ScintillaWidget::colorGet(general["warningFore3"].toString())},
             {"alpha", 255},
             {"outlineAlpha", 255},
-            {"setUnder", false}
+            {"under", false}
         });
     m_scintillaWidget->indicatorDefine(
         ScintillaIndicator::Warning,
         QVariantHash{
             {"style", INDIC_SQUIGGLE},
             {"fore", ScintillaWidget::colorGet(general["warningFore3"].toString())},
-            {"strokeWidth", 200},
+            {"strokeWidth", 2},
             {"alpha", 255},
             {"outlineAlpha", 255},
-            {"setUnder", false}
+            {"under", false}
         });
     m_scintillaWidget->indicatorDefine(
         ScintillaIndicator::Error,
         QVariantHash{
             {"style", INDIC_SQUIGGLE},
             {"fore", ScintillaWidget::colorGet(general["dangerFore3"].toString())},
-            {"strokeWidth", 200},
+            {"strokeWidth", 2},
             {"alpha", 255},
             {"outlineAlpha", 255},
-            {"setUnder", false}
+            {"under", false}
         });
     m_scintillaWidget->indicatorDefine(
         ScintillaIndicator::Password,
@@ -451,8 +451,8 @@ void CodeWidget::indicatorInit() const {
             {"fore", ScintillaWidget::colorGet(general["back"].toString())},
             {"alpha", 255},
             {"outlineAlpha", 255},
-            {"setUnder", false},
-            {"hoverStyle", 5}
+            {"under", false},
+            {"hoverStyle", INDIC_HIDDEN}
         });
     m_scintillaWidget->indicatorDefine(
         ScintillaIndicator::Highlight,
@@ -461,7 +461,7 @@ void CodeWidget::indicatorInit() const {
             {"fore", ScintillaWidget::colorGet(general["stroke"].toString())},
             {"alpha", 255},
             {"outlineAlpha", 255},
-            {"setUnder", true}
+            {"under", true}
         });
     m_scintillaWidget->indicatorDefine(
         ScintillaIndicator::Read,
@@ -470,7 +470,7 @@ void CodeWidget::indicatorInit() const {
             {"fore", ScintillaWidget::colorGet(general["successFore3"].toString())},
             {"alpha", 255},
             {"outlineAlpha", 255},
-            {"setUnder", false}
+            {"under", false}
         });
     m_scintillaWidget->indicatorDefine(
         ScintillaIndicator::Write,
@@ -479,7 +479,7 @@ void CodeWidget::indicatorInit() const {
             {"fore", ScintillaWidget::colorGet(general["warningFore3"].toString())},
             {"alpha", 255},
             {"outlineAlpha", 255},
-            {"setUnder", false}
+            {"under", false}
         });
     m_scintillaWidget->indicatorDefine(
         ScintillaIndicator::Result,
@@ -488,17 +488,17 @@ void CodeWidget::indicatorInit() const {
             {"fore", ScintillaWidget::colorGet(general["brandBack"].toString())},
             {"alpha", 128},
             {"outlineAlpha", 128},
-            {"setUnder", true}
+            {"under", true}
         });
     m_scintillaWidget->indicatorDefine(
         ScintillaIndicator::Current,
         QVariantHash{
             {"style", INDIC_BOX},
             {"fore", ScintillaWidget::colorGet(general["stroke"].toString())},
-            {"strokeWidth", 200},
+            {"strokeWidth", 2},
             {"alpha", 255},
             {"outlineAlpha", 255},
-            {"setUnder", false}
+            {"under", false}
         });
     m_scintillaWidget->indicatorDefine(
         ScintillaIndicator::Hyperlink,
@@ -507,7 +507,7 @@ void CodeWidget::indicatorInit() const {
             {"fore", ScintillaWidget::colorGet(general["brandLink"].toString())},
             {"alpha", 255},
             {"outlineAlpha", 255},
-            {"setUnder", false}
+            {"under", false}
         });
 }
 

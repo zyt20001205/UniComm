@@ -44,7 +44,7 @@ namespace ScintillaIndicator {
     QML_ELEMENT
 
     enum Value {
-        Typo,
+        Typo = 8,
         Hint,
         Info,
         Warning,

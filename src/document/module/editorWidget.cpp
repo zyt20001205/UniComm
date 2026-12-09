@@ -243,17 +243,17 @@ void EditorWidget::indicatorInit() const {
             {"fore", ScintillaWidget::colorGet(general["brandBack"].toString())},
             {"alpha", 128},
             {"outlineAlpha", 128},
-            {"setUnder", true}
+            {"under", true}
         });
     m_scintillaWidget->indicatorDefine(
         ScintillaIndicator::Current,
         QVariantHash{
             {"style", INDIC_STRAIGHTBOX},
             {"fore", ScintillaWidget::colorGet(general["fore"].toString())},
-            {"strokeWidth", 200},
+            {"strokeWidth", 2},
             {"alpha", 0},
             {"outlineAlpha", 255},
-            {"setUnder", false}
+            {"under", false}
         });
 }
 
