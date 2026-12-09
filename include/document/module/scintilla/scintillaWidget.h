@@ -135,6 +135,23 @@ public:
 
     void undoClear() const;
 
+    // scintillaMargin
+    void marginDefine(int type, const QVariantHash &session) const;
+
+    void marginTextSet(int line, const QString &text) const;
+
+    [[nodiscard]] int marginCountGet() const;
+
+    [[nodiscard]] int marginWidthGet(int col = -1) const;
+
+    void markerDefine(ScintillaMarker::Value type, const QVariantHash &session) const;
+
+    void markerAdd(ScintillaMarker::Value type, int line, int time = -1) const;
+
+    void markerDelete(ScintillaMarker::Value type, int line = -1) const;
+
+    [[nodiscard]] int markerGet(int line) const;
+
     // scintillaStyle
     [[nodiscard]] static int colorGet(const QString &color);
 
@@ -196,22 +213,6 @@ public:
     [[nodiscard]] QString linesGet(int startLine, int lineCount) const;
 
     void linesSet(const QStringList &texts, const QList<int> &startLines, const QList<int> &lineCounts) const;
-
-    void marginDefine(int type, const QVariantHash &session) const;
-
-    void marginTextSet(int line, const QString &text) const;
-
-    [[nodiscard]] int marginCountGet() const;
-
-    [[nodiscard]] int marginWidthGet(int col = -1) const;
-
-    void markerDefine(ScintillaMarker::Value type, const QVariantHash &session) const;
-
-    void markerAdd(ScintillaMarker::Value type, int line, int time = -1) const;
-
-    void markerDelete(ScintillaMarker::Value type, int line = -1) const;
-
-    [[nodiscard]] int markerGet(int line) const;
 
     void searchFlagsSet(bool matchCase, bool wholeWord, bool wordStart, bool regExp) const;
 

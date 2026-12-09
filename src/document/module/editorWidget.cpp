@@ -289,50 +289,58 @@ void EditorWidget::markerInit() const {
         QVariantHash{
             {"symbol", SC_MARK_BOXPLUSCONNECTED},
             {"fore", ScintillaWidget::colorGet(general["back"].toString())},
-            {"back", ScintillaWidget::colorGet(general["stroke"].toString())}
+            {"back", ScintillaWidget::colorGet(general["stroke"].toString())},
+            {"backSelected", ScintillaWidget::colorGet(general["brandStroke"].toString())}
         });
     m_scintillaWidget->markerDefine(
         ScintillaMarker::FolderOpenMid,
         QVariantHash{
             {"symbol", SC_MARK_BOXMINUSCONNECTED},
             {"fore", ScintillaWidget::colorGet(general["back"].toString())},
-            {"back", ScintillaWidget::colorGet(general["stroke"].toString())}
+            {"back", ScintillaWidget::colorGet(general["stroke"].toString())},
+            {"backSelected", ScintillaWidget::colorGet(general["brandStroke"].toString())}
         });
     m_scintillaWidget->markerDefine(
         ScintillaMarker::FolderMidTail,
         QVariantHash{
             {"symbol", SC_MARK_TCORNER},
             {"fore", ScintillaWidget::colorGet(general["back"].toString())},
-            {"back", ScintillaWidget::colorGet(general["stroke"].toString())}
+            {"back", ScintillaWidget::colorGet(general["stroke"].toString())},
+            {"backSelected", ScintillaWidget::colorGet(general["brandStroke"].toString())}
         });
     m_scintillaWidget->markerDefine(
         ScintillaMarker::FolderTail,
         QVariantHash{
             {"symbol", SC_MARK_LCORNER},
             {"fore", ScintillaWidget::colorGet(general["back"].toString())},
-            {"back", ScintillaWidget::colorGet(general["stroke"].toString())}
+            {"back", ScintillaWidget::colorGet(general["stroke"].toString())},
+            {"backSelected", ScintillaWidget::colorGet(general["brandStroke"].toString())}
         });
     m_scintillaWidget->markerDefine(
         ScintillaMarker::FolderSub,
         QVariantHash{
             {"symbol", SC_MARK_VLINE},
             {"fore", ScintillaWidget::colorGet(general["back"].toString())},
-            {"back", ScintillaWidget::colorGet(general["stroke"].toString())}
+            {"back", ScintillaWidget::colorGet(general["stroke"].toString())},
+            {"backSelected", ScintillaWidget::colorGet(general["brandStroke"].toString())}
         });
     m_scintillaWidget->markerDefine(
         ScintillaMarker::Folder,
         QVariantHash{
             {"symbol", SC_MARK_BOXPLUS},
             {"fore", ScintillaWidget::colorGet(general["back"].toString())},
-            {"back", ScintillaWidget::colorGet(general["stroke"].toString())}
+            {"back", ScintillaWidget::colorGet(general["stroke"].toString())},
+            {"backSelected", ScintillaWidget::colorGet(general["brandStroke"].toString())}
         });
     m_scintillaWidget->markerDefine(
         ScintillaMarker::FolderOpen,
         QVariantHash{
             {"symbol", SC_MARK_BOXMINUS},
             {"fore", ScintillaWidget::colorGet(general["back"].toString())},
-            {"back", ScintillaWidget::colorGet(general["stroke"].toString())}
+            {"back", ScintillaWidget::colorGet(general["stroke"].toString())},
+            {"backSelected", ScintillaWidget::colorGet(general["brandStroke"].toString())}
         });
+    m_scintillaWidget->markerEnableHighlight(true);
 }
 
 void EditorWidget::styleInit() const {
