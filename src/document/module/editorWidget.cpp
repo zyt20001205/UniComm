@@ -391,10 +391,10 @@ void EditorWidget::lexerInit() const {
     // html
     if (suffix == "html") {
         const auto htmlTheme = g_globalManager->themeGet()["html"].toObject();
-        m_scintillaWidget->lexerSet("hypertext");
-        m_scintillaWidget->send(SCI_SETPROPERTY, reinterpret_cast<sptr_t>("lexer.html.allow.php"), reinterpret_cast<sptr_t>("0"));
-        m_scintillaWidget->send(SCI_SETPROPERTY, reinterpret_cast<sptr_t>("lexer.html.allow.asp"), reinterpret_cast<sptr_t>("0"));
-        m_scintillaWidget->send(SCI_SETPROPERTY, reinterpret_cast<sptr_t>("fold.html"), reinterpret_cast<sptr_t>("1"));
+        m_scintillaWidget->lexerCreate("hypertext");
+        m_scintillaWidget->lexerPropertySet("lexer.html.allow.php", "0");
+        m_scintillaWidget->lexerPropertySet("lexer.html.allow.asp", "0");
+        m_scintillaWidget->lexerPropertySet("fold.html", "1");
         m_scintillaWidget->styleDefine(
             SCE_H_TAG,
             QVariantHash{
@@ -457,12 +457,18 @@ void EditorWidget::lexerInit() const {
             });
     }
     // json
-    else if (suffix == "json") {
+    else if (suffix == "json" || suffix == "jsonc" || suffix == "jsonld") {
         const auto jsonTheme = g_globalManager->themeGet()["json"].toObject();
-        m_scintillaWidget->lexerSet("json");
-        m_scintillaWidget->send(SCI_SETPROPERTY, reinterpret_cast<sptr_t>("lexer.json.escape.sequence"), reinterpret_cast<sptr_t>("1"));
-        m_scintillaWidget->send(SCI_SETPROPERTY, reinterpret_cast<sptr_t>("lexer.json.allow.comments"), reinterpret_cast<sptr_t>("1"));
-        m_scintillaWidget->send(SCI_SETKEYWORDS, 0, reinterpret_cast<sptr_t>("true false null"));
+        m_scintillaWidget->lexerCreate("json");
+        m_scintillaWidget->lexerPropertySet("lexer.json.escape.sequence", "1");
+        m_scintillaWidget->lexerPropertySet("lexer.json.allow.comments", "1");
+        m_scintillaWidget->lexerKeywordsSet(0, "true false null");
+        m_scintillaWidget->lexerKeywordsSet(
+            1,
+            "@base @container @context @direction @graph @id "
+            "@import @included @index @json @language @list "
+            "@nest @none @prefix @propagate @protected @reverse "
+            "@set @type @value @version @vocab");
         m_scintillaWidget->styleDefine(
             SCE_JSON_NUMBER,
             QVariantHash{
@@ -533,7 +539,7 @@ void EditorWidget::lexerInit() const {
     // markdown
     else if (suffix == "md") {
         const auto markdownTheme = g_globalManager->themeGet()["markdown"].toObject();
-        m_scintillaWidget->lexerSet("markdown");
+        m_scintillaWidget->lexerCreate("markdown");
         m_scintillaWidget->styleDefine(
             SCE_MARKDOWN_STRONG1,
             QVariantHash{
@@ -633,7 +639,7 @@ void EditorWidget::lexerInit() const {
     // powershell
     else if (suffix == "ps1") {
         const auto powershellTheme = g_globalManager->themeGet()["powershell"].toObject();
-        m_scintillaWidget->lexerSet("powershell");
+        m_scintillaWidget->lexerCreate("powershell");
         m_scintillaWidget->styleDefine(
             SCE_POWERSHELL_COMMENT,
             QVariantHash{
@@ -718,7 +724,7 @@ void EditorWidget::lexerInit() const {
     // toml
     else if (suffix == "toml") {
         const auto tomlTheme = g_globalManager->themeGet()["toml"].toObject();
-        m_scintillaWidget->lexerSet("toml");
+        m_scintillaWidget->lexerCreate("toml");
         m_scintillaWidget->styleDefine(
             SCE_TOML_COMMENT,
             QVariantHash{
@@ -799,8 +805,8 @@ void EditorWidget::lexerInit() const {
     else {
         return;
     }
-    m_scintillaWidget->send(SCI_SETPROPERTY, reinterpret_cast<sptr_t>("fold"), reinterpret_cast<sptr_t>("1"));
-    m_scintillaWidget->send(SCI_COLOURISE, 0, -1); // NOLINT
+    m_scintillaWidget->lexerPropertySet("fold", "1");
+    m_scintillaWidget->lexerColourise();
 }
 
 void EditorWidget::searchShow() const {

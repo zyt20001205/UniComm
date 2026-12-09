@@ -273,7 +273,7 @@ QFileIcon uni_cast<QFileIcon, QUrl>(const QUrl &s, const int depth) {
     if (suffix == "csv") return QUrl("qrc:/icon/fileTypeCsv.svg");
     if (suffix == "exe") return QUrl("qrc:/icon/fileTypeExe.svg");
     if (suffix == "gitignore") return QUrl("qrc:/icon/fileTypeGit.svg");
-    if (suffix == "json") return QUrl("qrc:/icon/fileTypeJson.svg");
+    if (suffix == "json" || suffix == "jsonc" || suffix == "jsonld") return QUrl("qrc:/icon/fileTypeJson.svg");
     if (libType.contains(suffix)) return QUrl("qrc:/icon/fileTypeLib.svg");
     if (suffix == "lua") return QUrl("qrc:/icon/fileTypeLua.svg");
     if (suffix == "md") return QUrl("qrc:/icon/fileTypeMarkdown.svg");

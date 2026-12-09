@@ -140,7 +140,13 @@ public:
 
     [[nodiscard]] static int colorGet(const QString &color, int alpha);
 
-    void lexerSet(const char *name) const;
+    void lexerCreate(const QString &name) const;
+
+    void lexerPropertySet(const QString &key, const QString &value) const;
+
+    void lexerKeywordsSet(int index, const QString &keywords) const;
+
+    void lexerColourise() const;
 
     void styleDefine(int type, const QVariantHash &session) const;
 
