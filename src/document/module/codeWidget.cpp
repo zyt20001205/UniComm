@@ -368,6 +368,8 @@ void CodeWidget::shortcutInit() {
 
 void CodeWidget::selectionChange() {
     EditorWidget::selectionChange();
+    const auto *session = g_globalManager->serviceModuleGet()->lspManagerGet()->sessionGet(m_documentUrl);
+    if (session) m_scintillaWidget->braceHighlight(session->braces);
     if (m_scintillaWidget->selectionEmpty()) {
         documentHighlightRequest();
         emit showDocumentSymbol(m_selection["line"], m_selection["character"]);

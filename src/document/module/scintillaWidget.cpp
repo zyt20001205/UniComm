@@ -93,6 +93,22 @@ void ScintillaWidget::eolAnnotationSet(const int line, const QString &annotation
     send(SCI_EOLANNOTATIONSETSTYLE, line, CustomStyle::EolAnnotation); // NOLINT
 }
 
+// public: brace
+void ScintillaWidget::braceHighlight(const QSet<QChar> &braces) const {
+    const Position position = positionGet();
+    const Position previous = send(SCI_POSITIONBEFORE, position);
+    for (const Position brace : {previous, position}) {
+        const auto ch = QChar::fromLatin1(static_cast<char>(send(SCI_GETCHARAT, brace)));
+        if (!braces.contains(ch)) continue;
+        const Position match = send(SCI_BRACEMATCH, brace, 0);
+        if (match == -1) send(SCI_BRACEBADLIGHT, brace); // NOLINT
+        else send(SCI_BRACEHIGHLIGHT, brace, match); // NOLINT
+        return;
+    }
+    send(SCI_BRACEHIGHLIGHT, -1, -1); // NOLINT
+}
+
+// public: focus
 void ScintillaWidget::focusSet(const bool status) const {
     send(SCI_SETFOCUS, status); // NOLINT
 }

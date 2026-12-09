@@ -22,7 +22,7 @@ LspManager::LspManager(QObject *parent)
             .lineComment = "--",
             .blockCommentStart = "--[[",
             .blockCommentEnd = "]]",
-            .brackets = {'(', ')', '[', ']', '{', '}'}
+            .braces = {'(', ')', '[', ']', '{', '}'}
         },
         {"--configpath", rootDir.absoluteFilePath("lua-language-server/meta/3rd/UniComm/.luarc.json")});
     serverAdd(
@@ -33,7 +33,7 @@ LspManager::LspManager(QObject *parent)
             .lineComment = "//",
             .blockCommentStart = "/*",
             .blockCommentEnd = "*/",
-            .brackets = {'(', ')', '[', ']', '{', '}'}
+            .braces = {'(', ')', '[', ']', '{', '}'}
         });
 }
 

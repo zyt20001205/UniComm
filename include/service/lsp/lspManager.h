@@ -11,7 +11,7 @@ public:
         QString lineComment{};
         QString blockCommentStart{};
         QString blockCommentEnd{};
-        QSet<QChar> brackets{};
+        QSet<QChar> braces{};
 
         LspService *server{};
         QSet<QString> supportedRequests{};
