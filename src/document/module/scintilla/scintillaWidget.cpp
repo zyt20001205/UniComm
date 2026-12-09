@@ -44,41 +44,6 @@ void ScintillaWidget::linesSet(const QStringList &texts, const QList<int> &start
     undoEnd();
 }
 
-// public: search
-void ScintillaWidget::searchFlagsSet(const bool matchCase, const bool wholeWord, const bool wordStart, const bool regExp) const {
-    auto flags = SCFIND_NONE;
-    if (matchCase) flags |= SCFIND_MATCHCASE;
-    if (wholeWord) flags |= SCFIND_WHOLEWORD;
-    if (wordStart) flags |= SCFIND_WORDSTART;
-    if (regExp) flags |= SCFIND_REGEXP;
-    send(SCI_SETSEARCHFLAGS, flags); // NOLINT
-}
-
-Scintilla::Position ScintillaWidget::targetGetStart() const {
-    return send(SCI_GETTARGETSTART);
-}
-
-void ScintillaWidget::targetSetStart(const Scintilla::Position position) const {
-    send(SCI_SETTARGETSTART, position); // NOLINT
-}
-
-Scintilla::Position ScintillaWidget::targetGetEnd() const {
-    return send(SCI_GETTARGETEND);
-}
-
-void ScintillaWidget::targetSetEnd(const Scintilla::Position position) const {
-    send(SCI_SETTARGETEND, position); // NOLINT
-}
-
-void ScintillaWidget::targetSetWhole() const {
-    send(SCI_TARGETWHOLEDOCUMENT); // NOLINT
-}
-
-Scintilla::Position ScintillaWidget::targetSearch(const QString &text) const {
-    const auto utf8 = text.toUtf8();
-    return send(SCI_SEARCHINTARGET, utf8.size(), reinterpret_cast<uptr_t>(utf8.constData())); // NOLINT
-}
-
 // public: selection
 QHash<QString, int> ScintillaWidget::selectionGet() const {
     const auto index = indexGet();

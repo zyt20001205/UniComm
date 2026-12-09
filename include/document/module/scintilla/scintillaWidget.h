@@ -171,6 +171,15 @@ public:
 
     [[nodiscard]] int markerGet(int line) const;
 
+    // scintillaSearch
+    void searchFlagsSet(bool matchCase, bool wholeWord, bool wordStart, bool regExp) const;
+
+    [[nodiscard]] PositionRange targetGet() const;
+
+    void targetSet(const PositionRange &range) const;
+
+    [[nodiscard]] Scintilla::Position targetSearch(const QString &text) const;
+
     // scintillaStyle
     void elementDefine(const QVariantHash &session) const;
 
@@ -215,20 +224,6 @@ public:
     [[nodiscard]] QString linesGet(int startLine, int lineCount) const;
 
     void linesSet(const QStringList &texts, const QList<int> &startLines, const QList<int> &lineCounts) const;
-
-    void searchFlagsSet(bool matchCase, bool wholeWord, bool wordStart, bool regExp) const;
-
-    [[nodiscard]] Scintilla::Position targetGetStart() const;
-
-    void targetSetStart(Scintilla::Position position) const;
-
-    [[nodiscard]] Scintilla::Position targetGetEnd() const;
-
-    void targetSetEnd(Scintilla::Position position) const;
-
-    void targetSetWhole() const;
-
-    [[nodiscard]] Scintilla::Position targetSearch(const QString &text) const;
 
     [[nodiscard]] QHash<QString, int> selectionGet() const;
 

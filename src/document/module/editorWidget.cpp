@@ -873,13 +873,11 @@ void EditorWidget::searchRequest(const QString &text) {
     if (!text.isEmpty()) {
         int current = 0;
 
-        m_scintillaWidget->targetSetWhole();
+        const auto length = m_scintillaWidget->lengthGet();
+        m_scintillaWidget->targetSet({0, length});
         while (true) {
             if (m_scintillaWidget->targetSearch(text) == -1) break;
-            const auto range = ScintillaWidget::PositionRange{
-                m_scintillaWidget->targetGetStart(),
-                m_scintillaWidget->targetGetEnd()
-            };
+            const auto range = m_scintillaWidget->targetGet();
             m_search.matches.append(range);
             const auto indexRange = m_scintillaWidget->cast<ScintillaWidget::Utf16Index>(range);
             m_scintillaWidget->indicatorFill(
@@ -890,8 +888,7 @@ void EditorWidget::searchRequest(const QString &text) {
                 indexRange.end.character
             );
             if (m_selection["startPosition"] > range.start) current++;
-            m_scintillaWidget->targetSetStart(range.end);
-            m_scintillaWidget->targetSetEnd(m_scintillaWidget->lengthGet());
+            m_scintillaWidget->targetSet({range.end, length});
         }
         const auto total = static_cast<int>(m_search.matches.size());
         if (current == total && total > 0) current--;
