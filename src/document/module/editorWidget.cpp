@@ -353,6 +353,17 @@ void EditorWidget::styleInit() const {
             {"back", ScintillaWidget::colorGet(general["back"].toString())}
         });
     m_scintillaWidget->styleDefine(
+        CustomStyle::BraceLight,
+        QVariantHash{
+            {"fore", ScintillaWidget::colorGet(general["fore"].toString())},
+            {"back", ScintillaWidget::colorGet(general["stroke"].toString())}
+        });
+    m_scintillaWidget->styleDefine(
+        CustomStyle::BraceBad,
+        QVariantHash{
+            {"fore", ScintillaWidget::colorGet(general["dangerFore3"].toString())}
+        });
+    m_scintillaWidget->styleDefine(
         CustomStyle::FoldDisplayText,
         QVariantHash{
             {"fore", ScintillaWidget::colorGet(general["fore"].toString())},
