@@ -7,42 +7,6 @@ ScintillaWidget::ScintillaWidget(QWidget *parent)
     setFrameStyle(NoFrame);
 }
 
-// public: view
-bool ScintillaWidget::eolViewGet() const {
-    return send(SCI_GETVIEWEOL);
-}
-
-void ScintillaWidget::eolViewSet(const bool status) const {
-    send(SCI_SETVIEWEOL, status); // NOLINT
-}
-
-// public: focus
-void ScintillaWidget::focusSet(const bool status) const {
-    send(SCI_SETFOCUS, status); // NOLINT
-}
-
-// public: fold
-void ScintillaWidget::foldLevelSet(const int line, const int level) const {
-    send(SCI_SETFOLDLEVEL, line, level); // NOLINT
-}
-
-void ScintillaWidget::foldContractTop() const {
-    send(SCI_FOLDALL, SC_FOLDACTION_CONTRACT); // NOLINT
-}
-
-void ScintillaWidget::foldContractRecursively() const {
-    send(SCI_FOLDALL, SC_FOLDACTION_CONTRACT | SC_FOLDACTION_CONTRACT_EVERY_LEVEL); // NOLINT
-}
-
-void ScintillaWidget::foldExpandRecursively() const {
-    send(SCI_FOLDALL, SC_FOLDACTION_EXPAND); // NOLINT
-}
-
-// public: height
-int ScintillaWidget::heightGet() const {
-    return static_cast<int>(send(SCI_TEXTHEIGHT, 0));
-}
-
 // public: line
 void ScintillaWidget::lineDuplicate() const {
     send(SCI_LINEDUPLICATE); // NOLINT

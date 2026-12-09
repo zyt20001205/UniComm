@@ -10,7 +10,7 @@ void ScintillaWidget::marginDefine(const int type, const QVariantHash &session) 
     if (const auto it = session.constFind("mask"); it != end) send(SCI_SETMARGINMASKN, type, it->toInt()); // NOLINT
     if (const auto it = session.constFind("sensitive"); it != end) send(SCI_SETMARGINSENSITIVEN, type, it->toBool()); // NOLINT
     // if (const auto it = session.constFind("cursor"); it != end) send(SCI_SETMARGINCURSORN, type, it->toInt()); // NOLINT
-    if (const auto it = session.constFind("back"); it != end) send(SCI_SETMARGINBACKN, type, it->toInt()); // NOLINT
+    if (const auto it = session.constFind("back"); it != end) send(SCI_SETMARGINBACKN, type, colorGet(it->toString())); // NOLINT
 
     // Per-line settings require a line number.
     // if (const auto it = session.constFind("text"); it != end) send(SCI_MARGINSETTEXT, line, reinterpret_cast<sptr_t>(it->toString().toUtf8().constData())); // NOLINT
@@ -41,11 +41,11 @@ int ScintillaWidget::marginWidthGet(const int col) const {
 void ScintillaWidget::markerDefine(const ScintillaMarker::Value type, const QVariantHash &session) const {
     const auto end = session.cend();
     if (const auto it = session.constFind("symbol"); it != end) send(SCI_MARKERDEFINE, type, it->toInt()); // NOLINT
-    if (const auto it = session.constFind("fore"); it != end) send(SCI_MARKERSETFORE, type, it->toInt()); // NOLINT
+    if (const auto it = session.constFind("fore"); it != end) send(SCI_MARKERSETFORE, type, colorGet(it->toString())); // NOLINT
     // if (const auto it = session.constFind("foreTranslucent"); it != end) send(SCI_MARKERSETFORETRANSLUCENT, type, it->toInt()); // NOLINT
-    if (const auto it = session.constFind("back"); it != end) send(SCI_MARKERSETBACK, type, it->toInt()); // NOLINT
+    if (const auto it = session.constFind("back"); it != end) send(SCI_MARKERSETBACK, type, colorGet(it->toString())); // NOLINT
     // if (const auto it = session.constFind("backTranslucent"); it != end) send(SCI_MARKERSETBACKTRANSLUCENT, type, it->toInt()); // NOLINT
-    if (const auto it = session.constFind("backSelected"); it != end) send(SCI_MARKERSETBACKSELECTED, type, it->toInt()); // NOLINT
+    if (const auto it = session.constFind("backSelected"); it != end) send(SCI_MARKERSETBACKSELECTED, type, colorGet(it->toString())); // NOLINT
     // if (const auto it = session.constFind("backSelectedTranslucent"); it != end) send(SCI_MARKERSETBACKSELECTEDTRANSLUCENT, type, it->toInt()); // NOLINT
     // if (const auto it = session.constFind("strokeWidth"); it != end) send(SCI_MARKERSETSTROKEWIDTH, type, it->toInt()); // NOLINT
     if (const auto it = session.constFind("layer"); it != end) send(SCI_MARKERSETLAYER, type, it->toInt()); // NOLINT

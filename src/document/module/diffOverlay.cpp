@@ -45,7 +45,7 @@ QVariantList DiffOverlay::regionsGet() const {
         const QRect view(origin(editor->viewport()), editor->viewport()->size());
         textAreas[i] = view.adjusted(editor->marginWidthGet() + editor->send(SCI_GETMARGINLEFT), 0, -editor->send(SCI_GETMARGINRIGHT), 0);
         first[i] = editor->firstVisibleLine();
-        height[i] = editor->heightGet();
+        height[i] = editor->lineHeightGet();
     }
 
     // Alternate text areas and gaps. Each is clipped to its own visible editor height.

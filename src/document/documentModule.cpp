@@ -774,7 +774,7 @@ void DocumentModule::completionResponse(const QUrl &documentUrl, const QJsonArra
         const auto endCharacter = wordRange.end.character;
         const auto index = scintilla->indexGet();
         const auto prefix = scintilla->textGet(startLine, startCharacter, index.line, index.character);
-        const auto height = scintilla->heightGet();
+        const auto height = scintilla->lineHeightGet();
         auto position = scintilla->cast<ScintillaWidget::GlobalPoint>(ScintillaWidget::Utf16Index{startLine, startCharacter}).value;
         position.ry() += height;
         // call completion show
@@ -814,7 +814,7 @@ void DocumentModule::definitionResponse(const QUrl &documentUrl, const QJsonArra
         const auto wordRange = scintilla->wordIndexGet();
         const auto startLine = wordRange.start.line;
         const auto startCharacter = wordRange.start.character;
-        const auto height = scintilla->heightGet();
+        const auto height = scintilla->lineHeightGet();
         auto position = scintilla->cast<ScintillaWidget::GlobalPoint>(ScintillaWidget::Utf16Index{startLine, startCharacter}).value;
         position.ry() += height;
         // call navigation show
@@ -957,7 +957,7 @@ void DocumentModule::implementationResponse(const QUrl &documentUrl, const QJson
         const auto wordRange = scintilla->wordIndexGet();
         const auto startLine = wordRange.start.line;
         const auto startCharacter = wordRange.start.character;
-        const auto height = scintilla->heightGet();
+        const auto height = scintilla->lineHeightGet();
         auto position = scintilla->cast<ScintillaWidget::GlobalPoint>(ScintillaWidget::Utf16Index{startLine, startCharacter}).value;
         position.ry() += height;
         // call navigation show
@@ -1091,7 +1091,7 @@ void DocumentModule::referencesResponse(const QUrl &documentUrl, const QJsonArra
         const auto wordRange = scintilla->wordIndexGet();
         const auto startLine = wordRange.start.line;
         const auto startCharacter = wordRange.start.character;
-        const auto height = scintilla->heightGet();
+        const auto height = scintilla->lineHeightGet();
         auto position = scintilla->cast<ScintillaWidget::GlobalPoint>(ScintillaWidget::Utf16Index{startLine, startCharacter}).value;
         position.ry() += height;
         // call navigation show
@@ -1240,7 +1240,7 @@ void DocumentModule::typeDefinitionResponse(const QUrl &documentUrl, const QJson
         const auto wordRange = scintilla->wordIndexGet();
         const auto startLine = wordRange.start.line;
         const auto startCharacter = wordRange.start.character;
-        const auto height = scintilla->heightGet();
+        const auto height = scintilla->lineHeightGet();
         auto position = scintilla->cast<ScintillaWidget::GlobalPoint>(ScintillaWidget::Utf16Index{startLine, startCharacter}).value;
         position.ry() += height;
         // call navigation show

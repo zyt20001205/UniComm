@@ -3,14 +3,32 @@
 #include <ILexer.h>
 #include <Lexilla.h>
 
-// public: color
-int ScintillaWidget::colorGet(const QString &color) {
-    const auto _color = QColor(color);
-    return _color.red() | _color.green() << 8 | _color.blue() << 16;
-}
-
-int ScintillaWidget::colorGet(const QString &color, const int alpha) {
-    return colorGet(color) | (alpha << 24);
+// public: element
+void ScintillaWidget::elementDefine(const QVariantHash &session) const {
+    const auto end = session.cend();
+    // if (const auto it = session.constFind("list"); it != end) send(SCI_SETELEMENTCOLOUR, SC_ELEMENT_LIST, colorAlphaGet(it->toString())); // NOLINT
+    // if (const auto it = session.constFind("listBack"); it != end) send(SCI_SETELEMENTCOLOUR, SC_ELEMENT_LIST_BACK, colorAlphaGet(it->toString())); // NOLINT
+    // if (const auto it = session.constFind("listSelected"); it != end) send(SCI_SETELEMENTCOLOUR, SC_ELEMENT_LIST_SELECTED, colorAlphaGet(it->toString())); // NOLINT
+    // if (const auto it = session.constFind("listSelectedBack"); it != end) send(SCI_SETELEMENTCOLOUR, SC_ELEMENT_LIST_SELECTED_BACK, colorAlphaGet(it->toString())); // NOLINT
+    // if (const auto it = session.constFind("selectionText"); it != end) send(SCI_SETELEMENTCOLOUR, SC_ELEMENT_SELECTION_TEXT, colorAlphaGet(it->toString())); // NOLINT
+    if (const auto it = session.constFind("selectionBack"); it != end) send(SCI_SETELEMENTCOLOUR, SC_ELEMENT_SELECTION_BACK, colorAlphaGet(it->toString())); // NOLINT
+    // if (const auto it = session.constFind("selectionAdditionalText"); it != end) send(SCI_SETELEMENTCOLOUR, SC_ELEMENT_SELECTION_ADDITIONAL_TEXT, colorAlphaGet(it->toString())); // NOLINT
+    if (const auto it = session.constFind("selectionAdditionalBack"); it != end) send(SCI_SETELEMENTCOLOUR, SC_ELEMENT_SELECTION_ADDITIONAL_BACK, colorAlphaGet(it->toString())); // NOLINT
+    // if (const auto it = session.constFind("selectionSecondaryText"); it != end) send(SCI_SETELEMENTCOLOUR, SC_ELEMENT_SELECTION_SECONDARY_TEXT, colorAlphaGet(it->toString())); // NOLINT
+    // if (const auto it = session.constFind("selectionSecondaryBack"); it != end) send(SCI_SETELEMENTCOLOUR, SC_ELEMENT_SELECTION_SECONDARY_BACK, colorAlphaGet(it->toString())); // NOLINT
+    // if (const auto it = session.constFind("selectionInactiveText"); it != end) send(SCI_SETELEMENTCOLOUR, SC_ELEMENT_SELECTION_INACTIVE_TEXT, colorAlphaGet(it->toString())); // NOLINT
+    if (const auto it = session.constFind("selectionInactiveBack"); it != end) send(SCI_SETELEMENTCOLOUR, SC_ELEMENT_SELECTION_INACTIVE_BACK, colorAlphaGet(it->toString())); // NOLINT
+    // if (const auto it = session.constFind("selectionInactiveAdditionalText"); it != end) send(SCI_SETELEMENTCOLOUR, SC_ELEMENT_SELECTION_INACTIVE_ADDITIONAL_TEXT, colorAlphaGet(it->toString())); // NOLINT
+    if (const auto it = session.constFind("selectionInactiveAdditionalBack"); it != end) send(SCI_SETELEMENTCOLOUR, SC_ELEMENT_SELECTION_INACTIVE_ADDITIONAL_BACK, colorAlphaGet(it->toString())); // NOLINT
+    if (const auto it = session.constFind("caret"); it != end) send(SCI_SETELEMENTCOLOUR, SC_ELEMENT_CARET, colorAlphaGet(it->toString())); // NOLINT
+    if (const auto it = session.constFind("caretAdditional"); it != end) send(SCI_SETELEMENTCOLOUR, SC_ELEMENT_CARET_ADDITIONAL, colorAlphaGet(it->toString())); // NOLINT
+    if (const auto it = session.constFind("caretLineBack"); it != end) send(SCI_SETELEMENTCOLOUR, SC_ELEMENT_CARET_LINE_BACK, colorAlphaGet(it->toString())); // NOLINT
+    if (const auto it = session.constFind("whiteSpace"); it != end) send(SCI_SETELEMENTCOLOUR, SC_ELEMENT_WHITE_SPACE, colorAlphaGet(it->toString())); // NOLINT
+    // if (const auto it = session.constFind("whiteSpaceBack"); it != end) send(SCI_SETELEMENTCOLOUR, SC_ELEMENT_WHITE_SPACE_BACK, colorAlphaGet(it->toString())); // NOLINT
+    // if (const auto it = session.constFind("hotSpotActive"); it != end) send(SCI_SETELEMENTCOLOUR, SC_ELEMENT_HOT_SPOT_ACTIVE, colorAlphaGet(it->toString())); // NOLINT
+    // if (const auto it = session.constFind("hotSpotActiveBack"); it != end) send(SCI_SETELEMENTCOLOUR, SC_ELEMENT_HOT_SPOT_ACTIVE_BACK, colorAlphaGet(it->toString())); // NOLINT
+    // if (const auto it = session.constFind("foldLine"); it != end) send(SCI_SETELEMENTCOLOUR, SC_ELEMENT_FOLD_LINE, colorAlphaGet(it->toString())); // NOLINT
+    // if (const auto it = session.constFind("hiddenLine"); it != end) send(SCI_SETELEMENTCOLOUR, SC_ELEMENT_HIDDEN_LINE, colorAlphaGet(it->toString())); // NOLINT
 }
 
 // public: lexer
@@ -42,8 +60,8 @@ void ScintillaWidget::styleDefine(const int type, const QVariantHash &session) c
     // if (const auto it = session.constFind("stretch"); it != end) send(SCI_STYLESETSTRETCH, type, it->toInt()); // NOLINT
     if (const auto it = session.constFind("italic"); it != end) send(SCI_STYLESETITALIC, type, it->toBool()); // NOLINT
     if (const auto it = session.constFind("underline"); it != end) send(SCI_STYLESETUNDERLINE, type, it->toBool()); // NOLINT
-    if (const auto it = session.constFind("fore"); it != end) send(SCI_STYLESETFORE, type, it->toInt()); // NOLINT
-    if (const auto it = session.constFind("back"); it != end) send(SCI_STYLESETBACK, type, it->toInt()); // NOLINT
+    if (const auto it = session.constFind("fore"); it != end) send(SCI_STYLESETFORE, type, colorGet(it->toString())); // NOLINT
+    if (const auto it = session.constFind("back"); it != end) send(SCI_STYLESETBACK, type, colorGet(it->toString())); // NOLINT
     // if (const auto it = session.constFind("eolFilled"); it != end) send(SCI_STYLESETEOLFILLED, type, it->toBool()); // NOLINT
     // if (const auto it = session.constFind("characterSet"); it != end) send(SCI_STYLESETCHARACTERSET, type, it->toInt()); // NOLINT
     // if (const auto it = session.constFind("case"); it != end) send(SCI_STYLESETCASE, type, it->toInt()); // NOLINT
@@ -69,4 +87,14 @@ void ScintillaWidget::styleSet(const int type, const int startLine, const int st
     if (start < 0 || end > documentLength || end <= start) return;
     send(SCI_STARTSTYLING, start); // NOLINT
     send(SCI_SETSTYLING, end - start, type); // NOLINT
+}
+
+// private: color
+int ScintillaWidget::colorGet(const QString &color) {
+    return colorAlphaGet(color) & 0xFFFFFF;
+}
+
+int ScintillaWidget::colorAlphaGet(const QString &color) {
+    const auto _color = QColor(color);
+    return _color.red() | _color.green() << 8 | _color.blue() << 16 | _color.alpha() << 24;
 }

@@ -212,19 +212,32 @@ void EditorWidget::miscInit() const {
     m_scintillaWidget->send(SCI_ANNOTATIONSETVISIBLE, ANNOTATION_STANDARD); // NOLINT
     m_scintillaWidget->send(SCI_EOLANNOTATIONSETVISIBLE, ANNOTATION_STANDARD); // NOLINT
     // folding
-    m_scintillaWidget->send(SCI_SETAUTOMATICFOLD, SC_AUTOMATICFOLD_SHOW | SC_AUTOMATICFOLD_CLICK | SC_AUTOMATICFOLD_CHANGE); // NOLINT
-    m_scintillaWidget->send(SCI_SETFOLDMARGINCOLOUR, true, ScintillaWidget::colorGet(general["back"].toString())); // NOLINT
-    m_scintillaWidget->send(SCI_SETFOLDMARGINHICOLOUR, true, ScintillaWidget::colorGet(general["back"].toString())); // NOLINT
-    m_scintillaWidget->send(SCI_FOLDDISPLAYTEXTSETSTYLE, SC_FOLDDISPLAYTEXT_STANDARD); // NOLINT
-    m_scintillaWidget->send(SCI_SETDEFAULTFOLDDISPLAYTEXT, 0, reinterpret_cast<sptr_t>("...")); // NOLINT
+    m_scintillaWidget->foldDefine(
+        QVariantHash{
+            {"automatic", SC_AUTOMATICFOLD_SHOW | SC_AUTOMATICFOLD_CLICK | SC_AUTOMATICFOLD_CHANGE},
+            {"displayTextStyle", SC_FOLDDISPLAYTEXT_STANDARD},
+            {"defaultDisplayText", "..."},
+            {"marginColour", general["back"].toString()},
+            {"marginHiColour", general["back"].toString()}
+        });
     // scrollbar
     m_scintillaWidget->send(SCI_SETSCROLLWIDTH, 1); // NOLINT
     m_scintillaWidget->send(SCI_SETSCROLLWIDTHTRACKING, true); // NOLINT
-    // selection
-    m_scintillaWidget->send(SCI_SETELEMENTCOLOUR, SC_ELEMENT_SELECTION_BACK, ScintillaWidget::colorGet(general["brandBack"].toString(), 128)); // NOLINT
+    // element
+    const auto selectionBack = general["brandBack"].toString().insert(1, "80");
+    const auto selectionInactiveBack = general["brandBack"].toString().insert(1, "40");
+    m_scintillaWidget->elementDefine(
+        QVariantHash{
+            {"selectionBack", selectionBack},
+            {"selectionAdditionalBack", selectionBack},
+            {"selectionInactiveBack", selectionInactiveBack},
+            {"selectionInactiveAdditionalBack", selectionInactiveBack},
+            {"caret", general["fore"].toString()},
+            {"caretAdditional", general["fore"].toString()},
+            {"caretLineBack", general["backSelected"].toString().insert(1, "80")},
+            {"whiteSpace", general["stroke"].toString()}
+        });
     m_scintillaWidget->send(SCI_SETSELECTIONLAYER, SC_LAYER_UNDER_TEXT); // NOLINT
-    m_scintillaWidget->send(SCI_SETELEMENTCOLOUR, SC_ELEMENT_CARET, ScintillaWidget::colorGet(general["fore"].toString(), 255)); // NOLINT
-    m_scintillaWidget->send(SCI_SETELEMENTCOLOUR, SC_ELEMENT_CARET_LINE_BACK, ScintillaWidget::colorGet(general["backSelected"].toString(), 128)); // NOLINT
     m_scintillaWidget->send(SCI_SETCARETLINELAYER, SC_LAYER_UNDER_TEXT); // NOLINT
     // tab
     m_scintillaWidget->useTabsSet(false);
@@ -240,7 +253,7 @@ void EditorWidget::indicatorInit() const {
         ScintillaIndicator::Result,
         QVariantHash{
             {"style", INDIC_STRAIGHTBOX},
-            {"fore", ScintillaWidget::colorGet(general["brandBack"].toString())},
+            {"fore", general["brandBack"].toString()},
             {"alpha", 128},
             {"outlineAlpha", 128},
             {"under", true}
@@ -249,7 +262,7 @@ void EditorWidget::indicatorInit() const {
         ScintillaIndicator::Current,
         QVariantHash{
             {"style", INDIC_STRAIGHTBOX},
-            {"fore", ScintillaWidget::colorGet(general["fore"].toString())},
+            {"fore", general["fore"].toString()},
             {"strokeWidth", 2},
             {"alpha", 0},
             {"outlineAlpha", 255},
@@ -271,7 +284,7 @@ void EditorWidget::marginInit() const {
             {"width", 16},
             {"mask", static_cast<int>(SC_MASK_FOLDERS)},
             {"sensitive", true},
-            {"back", ScintillaWidget::colorGet(g_globalManager->themeGet()["general"].toObject()["back"].toString())}
+            {"back", g_globalManager->themeGet()["general"].toObject()["back"].toString()}
         });
     m_scintillaWidget->marginDefine(
         2,
@@ -288,57 +301,57 @@ void EditorWidget::markerInit() const {
         ScintillaMarker::FolderEnd,
         QVariantHash{
             {"symbol", SC_MARK_BOXPLUSCONNECTED},
-            {"fore", ScintillaWidget::colorGet(general["back"].toString())},
-            {"back", ScintillaWidget::colorGet(general["stroke"].toString())},
-            {"backSelected", ScintillaWidget::colorGet(general["brandStroke"].toString())}
+            {"fore", general["back"].toString()},
+            {"back", general["stroke"].toString()},
+            {"backSelected", general["brandStroke"].toString()}
         });
     m_scintillaWidget->markerDefine(
         ScintillaMarker::FolderOpenMid,
         QVariantHash{
             {"symbol", SC_MARK_BOXMINUSCONNECTED},
-            {"fore", ScintillaWidget::colorGet(general["back"].toString())},
-            {"back", ScintillaWidget::colorGet(general["stroke"].toString())},
-            {"backSelected", ScintillaWidget::colorGet(general["brandStroke"].toString())}
+            {"fore", general["back"].toString()},
+            {"back", general["stroke"].toString()},
+            {"backSelected", general["brandStroke"].toString()}
         });
     m_scintillaWidget->markerDefine(
         ScintillaMarker::FolderMidTail,
         QVariantHash{
             {"symbol", SC_MARK_TCORNER},
-            {"fore", ScintillaWidget::colorGet(general["back"].toString())},
-            {"back", ScintillaWidget::colorGet(general["stroke"].toString())},
-            {"backSelected", ScintillaWidget::colorGet(general["brandStroke"].toString())}
+            {"fore", general["back"].toString()},
+            {"back", general["stroke"].toString()},
+            {"backSelected", general["brandStroke"].toString()}
         });
     m_scintillaWidget->markerDefine(
         ScintillaMarker::FolderTail,
         QVariantHash{
             {"symbol", SC_MARK_LCORNER},
-            {"fore", ScintillaWidget::colorGet(general["back"].toString())},
-            {"back", ScintillaWidget::colorGet(general["stroke"].toString())},
-            {"backSelected", ScintillaWidget::colorGet(general["brandStroke"].toString())}
+            {"fore", general["back"].toString()},
+            {"back", general["stroke"].toString()},
+            {"backSelected", general["brandStroke"].toString()}
         });
     m_scintillaWidget->markerDefine(
         ScintillaMarker::FolderSub,
         QVariantHash{
             {"symbol", SC_MARK_VLINE},
-            {"fore", ScintillaWidget::colorGet(general["back"].toString())},
-            {"back", ScintillaWidget::colorGet(general["stroke"].toString())},
-            {"backSelected", ScintillaWidget::colorGet(general["brandStroke"].toString())}
+            {"fore", general["back"].toString()},
+            {"back", general["stroke"].toString()},
+            {"backSelected", general["brandStroke"].toString()}
         });
     m_scintillaWidget->markerDefine(
         ScintillaMarker::Folder,
         QVariantHash{
             {"symbol", SC_MARK_BOXPLUS},
-            {"fore", ScintillaWidget::colorGet(general["back"].toString())},
-            {"back", ScintillaWidget::colorGet(general["stroke"].toString())},
-            {"backSelected", ScintillaWidget::colorGet(general["brandStroke"].toString())}
+            {"fore", general["back"].toString()},
+            {"back", general["stroke"].toString()},
+            {"backSelected", general["brandStroke"].toString()}
         });
     m_scintillaWidget->markerDefine(
         ScintillaMarker::FolderOpen,
         QVariantHash{
             {"symbol", SC_MARK_BOXMINUS},
-            {"fore", ScintillaWidget::colorGet(general["back"].toString())},
-            {"back", ScintillaWidget::colorGet(general["stroke"].toString())},
-            {"backSelected", ScintillaWidget::colorGet(general["brandStroke"].toString())}
+            {"fore", general["back"].toString()},
+            {"back", general["stroke"].toString()},
+            {"backSelected", general["brandStroke"].toString()}
         });
     m_scintillaWidget->markerEnableHighlight(true);
 }
@@ -350,44 +363,44 @@ void EditorWidget::styleInit() const {
         QVariantHash{
             {"font", m_config["fontFamily"].toString()},
             {"size", m_config["fontSize"].toDouble()},
-            {"fore", ScintillaWidget::colorGet(general["fore"].toString())},
-            {"back", ScintillaWidget::colorGet(general["back"].toString())},
+            {"fore", general["fore"].toString()},
+            {"back", general["back"].toString()},
             {"checkMonospaced", true}
         });
     m_scintillaWidget->styleClearAll();
     m_scintillaWidget->styleDefine(
         CustomStyle::LineNumber,
         QVariantHash{
-            {"fore", ScintillaWidget::colorGet(general["stroke"].toString())},
-            {"back", ScintillaWidget::colorGet(general["back"].toString())}
+            {"fore", general["stroke"].toString()},
+            {"back", general["back"].toString()}
         });
     m_scintillaWidget->styleDefine(
         CustomStyle::BraceLight,
         QVariantHash{
-            {"fore", ScintillaWidget::colorGet(general["fore"].toString())},
-            {"back", ScintillaWidget::colorGet(general["stroke"].toString())}
+            {"fore", general["fore"].toString()},
+            {"back", general["stroke"].toString()}
         });
     m_scintillaWidget->styleDefine(
         CustomStyle::BraceBad,
         QVariantHash{
-            {"fore", ScintillaWidget::colorGet(general["dangerFore3"].toString())}
+            {"fore", general["dangerFore3"].toString()}
         });
     m_scintillaWidget->styleDefine(
         CustomStyle::FoldDisplayText,
         QVariantHash{
-            {"fore", ScintillaWidget::colorGet(general["fore"].toString())},
-            {"back", ScintillaWidget::colorGet(general["backSelected"].toString())}
+            {"fore", general["fore"].toString()},
+            {"back", general["backSelected"].toString()}
         });
     m_scintillaWidget->styleDefine(
         CustomStyle::Annotation,
         QVariantHash{
-            {"fore", ScintillaWidget::colorGet(general["stroke"].toString())},
-            {"back", ScintillaWidget::colorGet(general["back"].toString())}
+            {"fore", general["stroke"].toString()},
+            {"back", general["back"].toString()}
         });
     m_scintillaWidget->styleDefine(
         CustomStyle::EolAnnotation,
         QVariantHash{
-            {"fore", ScintillaWidget::colorGet(general["warningFore2"].toString())},
+            {"fore", general["warningFore2"].toString()},
             {"italic", true}
         });
 }
@@ -405,62 +418,62 @@ void EditorWidget::lexerInit() const {
         m_scintillaWidget->styleDefine(
             SCE_H_TAG,
             QVariantHash{
-                {"fore", ScintillaWidget::colorGet(htmlTheme["tag"].toObject()["fore"].toString())}
+                {"fore", htmlTheme["tag"].toObject()["fore"].toString()}
             });
         m_scintillaWidget->styleDefine(
             SCE_H_TAGUNKNOWN,
             QVariantHash{
-                {"fore", ScintillaWidget::colorGet(htmlTheme["tagUnknown"].toObject()["fore"].toString())}
+                {"fore", htmlTheme["tagUnknown"].toObject()["fore"].toString()}
             });
         m_scintillaWidget->styleDefine(
             SCE_H_ATTRIBUTE,
             QVariantHash{
-                {"fore", ScintillaWidget::colorGet(htmlTheme["attribute"].toObject()["fore"].toString())}
+                {"fore", htmlTheme["attribute"].toObject()["fore"].toString()}
             });
         m_scintillaWidget->styleDefine(
             SCE_H_ATTRIBUTEUNKNOWN,
             QVariantHash{
-                {"fore", ScintillaWidget::colorGet(htmlTheme["attributeUnknown"].toObject()["fore"].toString())}
+                {"fore", htmlTheme["attributeUnknown"].toObject()["fore"].toString()}
             });
         m_scintillaWidget->styleDefine(
             SCE_H_NUMBER,
             QVariantHash{
-                {"fore", ScintillaWidget::colorGet(htmlTheme["number"].toObject()["fore"].toString())}
+                {"fore", htmlTheme["number"].toObject()["fore"].toString()}
             });
         m_scintillaWidget->styleDefine(
             SCE_H_DOUBLESTRING,
             QVariantHash{
-                {"fore", ScintillaWidget::colorGet(htmlTheme["doubleString"].toObject()["fore"].toString())}
+                {"fore", htmlTheme["doubleString"].toObject()["fore"].toString()}
             });
         m_scintillaWidget->styleDefine(
             SCE_H_SINGLESTRING,
             QVariantHash{
-                {"fore", ScintillaWidget::colorGet(htmlTheme["singleString"].toObject()["fore"].toString())}
+                {"fore", htmlTheme["singleString"].toObject()["fore"].toString()}
             });
         m_scintillaWidget->styleDefine(
             SCE_H_OTHER,
             QVariantHash{
-                {"fore", ScintillaWidget::colorGet(htmlTheme["other"].toObject()["fore"].toString())}
+                {"fore", htmlTheme["other"].toObject()["fore"].toString()}
             });
         m_scintillaWidget->styleDefine(
             SCE_H_COMMENT,
             QVariantHash{
-                {"fore", ScintillaWidget::colorGet(htmlTheme["comment"].toObject()["fore"].toString())}
+                {"fore", htmlTheme["comment"].toObject()["fore"].toString()}
             });
         m_scintillaWidget->styleDefine(
             SCE_H_ENTITY,
             QVariantHash{
-                {"fore", ScintillaWidget::colorGet(htmlTheme["entity"].toObject()["fore"].toString())}
+                {"fore", htmlTheme["entity"].toObject()["fore"].toString()}
             });
         m_scintillaWidget->styleDefine(
             SCE_H_TAGEND,
             QVariantHash{
-                {"fore", ScintillaWidget::colorGet(htmlTheme["tagEnd"].toObject()["fore"].toString())}
+                {"fore", htmlTheme["tagEnd"].toObject()["fore"].toString()}
             });
         m_scintillaWidget->styleDefine(
             SCE_H_VALUE,
             QVariantHash{
-                {"fore", ScintillaWidget::colorGet(htmlTheme["value"].toObject()["fore"].toString())}
+                {"fore", htmlTheme["value"].toObject()["fore"].toString()}
             });
     }
     // json
@@ -479,68 +492,68 @@ void EditorWidget::lexerInit() const {
         m_scintillaWidget->styleDefine(
             SCE_JSON_NUMBER,
             QVariantHash{
-                {"fore", ScintillaWidget::colorGet(jsonTheme["number"].toObject()["fore"].toString())}
+                {"fore", jsonTheme["number"].toObject()["fore"].toString()}
             });
         m_scintillaWidget->styleDefine(
             SCE_JSON_STRING,
             QVariantHash{
-                {"fore", ScintillaWidget::colorGet(jsonTheme["string"].toObject()["fore"].toString())}
+                {"fore", jsonTheme["string"].toObject()["fore"].toString()}
             });
         m_scintillaWidget->styleDefine(
             SCE_JSON_STRINGEOL,
             QVariantHash{
-                {"fore", ScintillaWidget::colorGet(jsonTheme["stringEOL"].toObject()["fore"].toString())}
+                {"fore", jsonTheme["stringEOL"].toObject()["fore"].toString()}
             });
         m_scintillaWidget->styleDefine(
             SCE_JSON_PROPERTYNAME,
             QVariantHash{
-                {"fore", ScintillaWidget::colorGet(jsonTheme["propertyName"].toObject()["fore"].toString())}
+                {"fore", jsonTheme["propertyName"].toObject()["fore"].toString()}
             });
         m_scintillaWidget->styleDefine(
             SCE_JSON_ESCAPESEQUENCE,
             QVariantHash{
-                {"fore", ScintillaWidget::colorGet(jsonTheme["escapeSequence"].toObject()["fore"].toString())}
+                {"fore", jsonTheme["escapeSequence"].toObject()["fore"].toString()}
             });
         m_scintillaWidget->styleDefine(
             SCE_JSON_LINECOMMENT,
             QVariantHash{
-                {"fore", ScintillaWidget::colorGet(jsonTheme["lineComment"].toObject()["fore"].toString())}
+                {"fore", jsonTheme["lineComment"].toObject()["fore"].toString()}
             });
         m_scintillaWidget->styleDefine(
             SCE_JSON_BLOCKCOMMENT,
             QVariantHash{
-                {"fore", ScintillaWidget::colorGet(jsonTheme["blockComment"].toObject()["fore"].toString())}
+                {"fore", jsonTheme["blockComment"].toObject()["fore"].toString()}
             });
         m_scintillaWidget->styleDefine(
             SCE_JSON_OPERATOR,
             QVariantHash{
-                {"fore", ScintillaWidget::colorGet(jsonTheme["operator"].toObject()["fore"].toString())}
+                {"fore", jsonTheme["operator"].toObject()["fore"].toString()}
             });
         m_scintillaWidget->styleDefine(
             SCE_JSON_URI,
             QVariantHash{
-                {"fore", ScintillaWidget::colorGet(jsonTheme["uri"].toObject()["fore"].toString())},
+                {"fore", jsonTheme["uri"].toObject()["fore"].toString()},
                 {"underline", jsonTheme["uri"].toObject()["underline"].toBool()}
             });
         m_scintillaWidget->styleDefine(
             SCE_JSON_COMPACTIRI,
             QVariantHash{
-                {"fore", ScintillaWidget::colorGet(jsonTheme["compactIri"].toObject()["fore"].toString())}
+                {"fore", jsonTheme["compactIri"].toObject()["fore"].toString()}
             });
         m_scintillaWidget->styleDefine(
             SCE_JSON_KEYWORD,
             QVariantHash{
-                {"fore", ScintillaWidget::colorGet(jsonTheme["keyword"].toObject()["fore"].toString())}
+                {"fore", jsonTheme["keyword"].toObject()["fore"].toString()}
             });
         m_scintillaWidget->styleDefine(
             SCE_JSON_LDKEYWORD,
             QVariantHash{
-                {"fore", ScintillaWidget::colorGet(jsonTheme["ldKeyword"].toObject()["fore"].toString())}
+                {"fore", jsonTheme["ldKeyword"].toObject()["fore"].toString()}
             });
         m_scintillaWidget->styleDefine(
             SCE_JSON_ERROR,
             QVariantHash{
-                {"fore", ScintillaWidget::colorGet(jsonTheme["error"].toObject()["fore"].toString())}
+                {"fore", jsonTheme["error"].toObject()["fore"].toString()}
             });
     }
     // markdown
@@ -550,97 +563,97 @@ void EditorWidget::lexerInit() const {
         m_scintillaWidget->styleDefine(
             SCE_MARKDOWN_STRONG1,
             QVariantHash{
-                {"fore", ScintillaWidget::colorGet(markdownTheme["strong1"].toObject()["fore"].toString())}
+                {"fore", markdownTheme["strong1"].toObject()["fore"].toString()}
             });
         m_scintillaWidget->styleDefine(
             SCE_MARKDOWN_STRONG2,
             QVariantHash{
-                {"fore", ScintillaWidget::colorGet(markdownTheme["strong2"].toObject()["fore"].toString())}
+                {"fore", markdownTheme["strong2"].toObject()["fore"].toString()}
             });
         m_scintillaWidget->styleDefine(
             SCE_MARKDOWN_EM1,
             QVariantHash{
-                {"fore", ScintillaWidget::colorGet(markdownTheme["em1"].toObject()["fore"].toString())}
+                {"fore", markdownTheme["em1"].toObject()["fore"].toString()}
             });
         m_scintillaWidget->styleDefine(
             SCE_MARKDOWN_EM2,
             QVariantHash{
-                {"fore", ScintillaWidget::colorGet(markdownTheme["em2"].toObject()["fore"].toString())}
+                {"fore", markdownTheme["em2"].toObject()["fore"].toString()}
             });
         m_scintillaWidget->styleDefine(
             SCE_MARKDOWN_HEADER1,
             QVariantHash{
-                {"fore", ScintillaWidget::colorGet(markdownTheme["header1"].toObject()["fore"].toString())}
+                {"fore", markdownTheme["header1"].toObject()["fore"].toString()}
             });
         m_scintillaWidget->styleDefine(
             SCE_MARKDOWN_HEADER2,
             QVariantHash{
-                {"fore", ScintillaWidget::colorGet(markdownTheme["header2"].toObject()["fore"].toString())}
+                {"fore", markdownTheme["header2"].toObject()["fore"].toString()}
             });
         m_scintillaWidget->styleDefine(
             SCE_MARKDOWN_HEADER3,
             QVariantHash{
-                {"fore", ScintillaWidget::colorGet(markdownTheme["header3"].toObject()["fore"].toString())}
+                {"fore", markdownTheme["header3"].toObject()["fore"].toString()}
             });
         m_scintillaWidget->styleDefine(
             SCE_MARKDOWN_HEADER4,
             QVariantHash{
-                {"fore", ScintillaWidget::colorGet(markdownTheme["header4"].toObject()["fore"].toString())}
+                {"fore", markdownTheme["header4"].toObject()["fore"].toString()}
             });
         m_scintillaWidget->styleDefine(
             SCE_MARKDOWN_HEADER5,
             QVariantHash{
-                {"fore", ScintillaWidget::colorGet(markdownTheme["header5"].toObject()["fore"].toString())}
+                {"fore", markdownTheme["header5"].toObject()["fore"].toString()}
             });
         m_scintillaWidget->styleDefine(
             SCE_MARKDOWN_HEADER6,
             QVariantHash{
-                {"fore", ScintillaWidget::colorGet(markdownTheme["header6"].toObject()["fore"].toString())}
+                {"fore", markdownTheme["header6"].toObject()["fore"].toString()}
             });
         m_scintillaWidget->styleDefine(
             SCE_MARKDOWN_ULIST_ITEM,
             QVariantHash{
-                {"fore", ScintillaWidget::colorGet(markdownTheme["ulistItem"].toObject()["fore"].toString())}
+                {"fore", markdownTheme["ulistItem"].toObject()["fore"].toString()}
             });
         m_scintillaWidget->styleDefine(
             SCE_MARKDOWN_OLIST_ITEM,
             QVariantHash{
-                {"fore", ScintillaWidget::colorGet(markdownTheme["olistItem"].toObject()["fore"].toString())}
+                {"fore", markdownTheme["olistItem"].toObject()["fore"].toString()}
             });
         m_scintillaWidget->styleDefine(
             SCE_MARKDOWN_BLOCKQUOTE,
             QVariantHash{
-                {"fore", ScintillaWidget::colorGet(markdownTheme["blockquote"].toObject()["fore"].toString())}
+                {"fore", markdownTheme["blockquote"].toObject()["fore"].toString()}
             });
         m_scintillaWidget->styleDefine(
             SCE_MARKDOWN_STRIKEOUT,
             QVariantHash{
-                {"fore", ScintillaWidget::colorGet(markdownTheme["strikeout"].toObject()["fore"].toString())}
+                {"fore", markdownTheme["strikeout"].toObject()["fore"].toString()}
             });
         m_scintillaWidget->styleDefine(
             SCE_MARKDOWN_HRULE,
             QVariantHash{
-                {"fore", ScintillaWidget::colorGet(markdownTheme["hRule"].toObject()["fore"].toString())}
+                {"fore", markdownTheme["hRule"].toObject()["fore"].toString()}
             });
         m_scintillaWidget->styleDefine(
             SCE_MARKDOWN_LINK,
             QVariantHash{
-                {"fore", ScintillaWidget::colorGet(markdownTheme["link"].toObject()["fore"].toString())}
+                {"fore", markdownTheme["link"].toObject()["fore"].toString()}
             });
         m_scintillaWidget->styleDefine(
             SCE_MARKDOWN_CODE,
             QVariantHash{
-                {"fore", ScintillaWidget::colorGet(markdownTheme["code"].toObject()["fore"].toString())}
+                {"fore", markdownTheme["code"].toObject()["fore"].toString()}
             });
         m_scintillaWidget->styleDefine(
             SCE_MARKDOWN_CODE2,
             QVariantHash{
-                {"fore", ScintillaWidget::colorGet(markdownTheme["code2"].toObject()["fore"].toString())}
+                {"fore", markdownTheme["code2"].toObject()["fore"].toString()}
             });
         m_scintillaWidget->styleDefine(
             SCE_MARKDOWN_CODEBK,
             QVariantHash{
-                {"fore", ScintillaWidget::colorGet(markdownTheme["codeBk"].toObject()["fore"].toString())}
+                {"fore", markdownTheme["codeBk"].toObject()["fore"].toString()}
             });
     }
     // powershell
@@ -650,82 +663,82 @@ void EditorWidget::lexerInit() const {
         m_scintillaWidget->styleDefine(
             SCE_POWERSHELL_COMMENT,
             QVariantHash{
-                {"fore", ScintillaWidget::colorGet(powershellTheme["comment"].toObject()["fore"].toString())}
+                {"fore", powershellTheme["comment"].toObject()["fore"].toString()}
             });
         m_scintillaWidget->styleDefine(
             SCE_POWERSHELL_STRING,
             QVariantHash{
-                {"fore", ScintillaWidget::colorGet(powershellTheme["string"].toObject()["fore"].toString())}
+                {"fore", powershellTheme["string"].toObject()["fore"].toString()}
             });
         m_scintillaWidget->styleDefine(
             SCE_POWERSHELL_CHARACTER,
             QVariantHash{
-                {"fore", ScintillaWidget::colorGet(powershellTheme["character"].toObject()["fore"].toString())}
+                {"fore", powershellTheme["character"].toObject()["fore"].toString()}
             });
         m_scintillaWidget->styleDefine(
             SCE_POWERSHELL_NUMBER,
             QVariantHash{
-                {"fore", ScintillaWidget::colorGet(powershellTheme["number"].toObject()["fore"].toString())}
+                {"fore", powershellTheme["number"].toObject()["fore"].toString()}
             });
         m_scintillaWidget->styleDefine(
             SCE_POWERSHELL_VARIABLE,
             QVariantHash{
-                {"fore", ScintillaWidget::colorGet(powershellTheme["variable"].toObject()["fore"].toString())}
+                {"fore", powershellTheme["variable"].toObject()["fore"].toString()}
             });
         m_scintillaWidget->styleDefine(
             SCE_POWERSHELL_OPERATOR,
             QVariantHash{
-                {"fore", ScintillaWidget::colorGet(powershellTheme["operator"].toObject()["fore"].toString())}
+                {"fore", powershellTheme["operator"].toObject()["fore"].toString()}
             });
         m_scintillaWidget->styleDefine(
             SCE_POWERSHELL_IDENTIFIER,
             QVariantHash{
-                {"fore", ScintillaWidget::colorGet(powershellTheme["identifier"].toObject()["fore"].toString())}
+                {"fore", powershellTheme["identifier"].toObject()["fore"].toString()}
             });
         m_scintillaWidget->styleDefine(
             SCE_POWERSHELL_KEYWORD,
             QVariantHash{
-                {"fore", ScintillaWidget::colorGet(powershellTheme["keyword"].toObject()["fore"].toString())}
+                {"fore", powershellTheme["keyword"].toObject()["fore"].toString()}
             });
         m_scintillaWidget->styleDefine(
             SCE_POWERSHELL_CMDLET,
             QVariantHash{
-                {"fore", ScintillaWidget::colorGet(powershellTheme["cmdlet"].toObject()["fore"].toString())}
+                {"fore", powershellTheme["cmdlet"].toObject()["fore"].toString()}
             });
         m_scintillaWidget->styleDefine(
             SCE_POWERSHELL_ALIAS,
             QVariantHash{
-                {"fore", ScintillaWidget::colorGet(powershellTheme["alias"].toObject()["fore"].toString())}
+                {"fore", powershellTheme["alias"].toObject()["fore"].toString()}
             });
         m_scintillaWidget->styleDefine(
             SCE_POWERSHELL_FUNCTION,
             QVariantHash{
-                {"fore", ScintillaWidget::colorGet(powershellTheme["function"].toObject()["fore"].toString())}
+                {"fore", powershellTheme["function"].toObject()["fore"].toString()}
             });
         m_scintillaWidget->styleDefine(
             SCE_POWERSHELL_USER1,
             QVariantHash{
-                {"fore", ScintillaWidget::colorGet(powershellTheme["user1"].toObject()["fore"].toString())}
+                {"fore", powershellTheme["user1"].toObject()["fore"].toString()}
             });
         m_scintillaWidget->styleDefine(
             SCE_POWERSHELL_COMMENTSTREAM,
             QVariantHash{
-                {"fore", ScintillaWidget::colorGet(powershellTheme["commentStream"].toObject()["fore"].toString())}
+                {"fore", powershellTheme["commentStream"].toObject()["fore"].toString()}
             });
         m_scintillaWidget->styleDefine(
             SCE_POWERSHELL_HERE_STRING,
             QVariantHash{
-                {"fore", ScintillaWidget::colorGet(powershellTheme["hereString"].toObject()["fore"].toString())}
+                {"fore", powershellTheme["hereString"].toObject()["fore"].toString()}
             });
         m_scintillaWidget->styleDefine(
             SCE_POWERSHELL_HERE_CHARACTER,
             QVariantHash{
-                {"fore", ScintillaWidget::colorGet(powershellTheme["hereCharacter"].toObject()["fore"].toString())}
+                {"fore", powershellTheme["hereCharacter"].toObject()["fore"].toString()}
             });
         m_scintillaWidget->styleDefine(
             SCE_POWERSHELL_COMMENTDOCKEYWORD,
             QVariantHash{
-                {"fore", ScintillaWidget::colorGet(powershellTheme["commentDocKeyword"].toObject()["fore"].toString())}
+                {"fore", powershellTheme["commentDocKeyword"].toObject()["fore"].toString()}
             });
     }
     // toml
@@ -735,77 +748,77 @@ void EditorWidget::lexerInit() const {
         m_scintillaWidget->styleDefine(
             SCE_TOML_COMMENT,
             QVariantHash{
-                {"fore", ScintillaWidget::colorGet(tomlTheme["comment"].toObject()["fore"].toString())}
+                {"fore", tomlTheme["comment"].toObject()["fore"].toString()}
             });
         m_scintillaWidget->styleDefine(
             SCE_TOML_IDENTIFIER,
             QVariantHash{
-                {"fore", ScintillaWidget::colorGet(tomlTheme["identifier"].toObject()["fore"].toString())}
+                {"fore", tomlTheme["identifier"].toObject()["fore"].toString()}
             });
         m_scintillaWidget->styleDefine(
             SCE_TOML_KEYWORD,
             QVariantHash{
-                {"fore", ScintillaWidget::colorGet(tomlTheme["keyword"].toObject()["fore"].toString())}
+                {"fore", tomlTheme["keyword"].toObject()["fore"].toString()}
             });
         m_scintillaWidget->styleDefine(
             SCE_TOML_NUMBER,
             QVariantHash{
-                {"fore", ScintillaWidget::colorGet(tomlTheme["number"].toObject()["fore"].toString())}
+                {"fore", tomlTheme["number"].toObject()["fore"].toString()}
             });
         m_scintillaWidget->styleDefine(
             SCE_TOML_TABLE,
             QVariantHash{
-                {"fore", ScintillaWidget::colorGet(tomlTheme["table"].toObject()["fore"].toString())}
+                {"fore", tomlTheme["table"].toObject()["fore"].toString()}
             });
         m_scintillaWidget->styleDefine(
             SCE_TOML_KEY,
             QVariantHash{
-                {"fore", ScintillaWidget::colorGet(tomlTheme["key"].toObject()["fore"].toString())}
+                {"fore", tomlTheme["key"].toObject()["fore"].toString()}
             });
         m_scintillaWidget->styleDefine(
             SCE_TOML_ERROR,
             QVariantHash{
-                {"fore", ScintillaWidget::colorGet(tomlTheme["error"].toObject()["fore"].toString())}
+                {"fore", tomlTheme["error"].toObject()["fore"].toString()}
             });
         m_scintillaWidget->styleDefine(
             SCE_TOML_OPERATOR,
             QVariantHash{
-                {"fore", ScintillaWidget::colorGet(tomlTheme["operator"].toObject()["fore"].toString())}
+                {"fore", tomlTheme["operator"].toObject()["fore"].toString()}
             });
         m_scintillaWidget->styleDefine(
             SCE_TOML_STRING_SQ,
             QVariantHash{
-                {"fore", ScintillaWidget::colorGet(tomlTheme["stringSQ"].toObject()["fore"].toString())}
+                {"fore", tomlTheme["stringSQ"].toObject()["fore"].toString()}
             });
         m_scintillaWidget->styleDefine(
             SCE_TOML_STRING_DQ,
             QVariantHash{
-                {"fore", ScintillaWidget::colorGet(tomlTheme["stringDQ"].toObject()["fore"].toString())}
+                {"fore", tomlTheme["stringDQ"].toObject()["fore"].toString()}
             });
         m_scintillaWidget->styleDefine(
             SCE_TOML_TRIPLE_STRING_SQ,
             QVariantHash{
-                {"fore", ScintillaWidget::colorGet(tomlTheme["tripleStringSQ"].toObject()["fore"].toString())}
+                {"fore", tomlTheme["tripleStringSQ"].toObject()["fore"].toString()}
             });
         m_scintillaWidget->styleDefine(
             SCE_TOML_TRIPLE_STRING_DQ,
             QVariantHash{
-                {"fore", ScintillaWidget::colorGet(tomlTheme["tripleStringDQ"].toObject()["fore"].toString())}
+                {"fore", tomlTheme["tripleStringDQ"].toObject()["fore"].toString()}
             });
         m_scintillaWidget->styleDefine(
             SCE_TOML_ESCAPECHAR,
             QVariantHash{
-                {"fore", ScintillaWidget::colorGet(tomlTheme["escapeChar"].toObject()["fore"].toString())}
+                {"fore", tomlTheme["escapeChar"].toObject()["fore"].toString()}
             });
         m_scintillaWidget->styleDefine(
             SCE_TOML_DATETIME,
             QVariantHash{
-                {"fore", ScintillaWidget::colorGet(tomlTheme["datetime"].toObject()["fore"].toString())}
+                {"fore", tomlTheme["datetime"].toObject()["fore"].toString()}
             });
         m_scintillaWidget->styleDefine(
             SCE_TOML_STRINGEOL,
             QVariantHash{
-                {"fore", ScintillaWidget::colorGet(tomlTheme["stringEOL"].toObject()["fore"].toString())}
+                {"fore", tomlTheme["stringEOL"].toObject()["fore"].toString()}
             });
     }
     // more to go

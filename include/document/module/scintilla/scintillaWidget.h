@@ -172,9 +172,7 @@ public:
     [[nodiscard]] int markerGet(int line) const;
 
     // scintillaStyle
-    [[nodiscard]] static int colorGet(const QString &color);
-
-    [[nodiscard]] static int colorGet(const QString &color, int alpha);
+    void elementDefine(const QVariantHash &session) const;
 
     void lexerCreate(const QString &name) const;
 
@@ -190,12 +188,14 @@ public:
 
     void styleSet(int type, int startLine = -1, int startCharacter = -1, int length = -1) const;
 
-    // view
+    // scintillaView
     [[nodiscard]] bool eolViewGet() const;
 
     void eolViewSet(bool status) const;
 
     void focusSet(bool status) const;
+
+    void foldDefine(const QVariantHash &session) const;
 
     void foldLevelSet(int line, int level) const;
 
@@ -205,8 +205,9 @@ public:
 
     void foldExpandRecursively() const;
 
-    [[nodiscard]] int heightGet() const;
+    [[nodiscard]] int lineHeightGet() const;
 
+    // line
     void lineDuplicate() const;
 
     [[nodiscard]] int lineGet(Scintilla::Position position) const;
@@ -292,6 +293,11 @@ private:
     [[nodiscard]] Utf32Index utf32IndexFrom(Scintilla::Position position) const;
 
     [[nodiscard]] ViewportPoint viewportPointFrom(Scintilla::Position position) const;
+
+    // scintillaStyle
+    [[nodiscard]] static int colorGet(const QString &color);
+
+    [[nodiscard]] static int colorAlphaGet(const QString &color);
 };
 
 #endif //UNICOMM_SCINTILLAWIDGET_H

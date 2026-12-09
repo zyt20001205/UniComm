@@ -3,6 +3,7 @@
 #include <QFileInfo>
 #include <QShortcut>
 #include <QTimer>
+#include <QVector>
 #include <utility>
 
 #include "globals.h"
@@ -174,21 +175,24 @@ void CodeWidget::documentHighlightResponse(const QJsonArray &result) const {
 }
 
 void CodeWidget::foldingRangeResponse(const QJsonArray &result) const {
-    QHash<int, int> deltaDepthHash{};
+    const int lineCount = m_scintillaWidget->lineCountGet();
+    QVector<int> deltaDepth(lineCount, 0);
     for (const auto &value: result) {
-        const QJsonObject valueObject = value.toObject();
-        const int startLine = valueObject["startLine"].toInt();
-        const int endLine = valueObject["endLine"].toInt();
-        deltaDepthHash.insert(startLine + 1, deltaDepthHash.value(startLine + 1, 0) + 1);
-        deltaDepthHash.insert(endLine + 1, deltaDepthHash.value(endLine + 1, 0) - 1);
+        const auto range = value.toObject();
+        const int start = range["startLine"].toInt(-1);
+        const int end = range["endLine"].toInt(-1);
+        if (start < 0 || start >= end || end >= lineCount) continue;
+        ++deltaDepth[start];
+        --deltaDepth[end];
     }
+
     int depth = 0;
-    for (int line = 0; line < m_scintillaWidget->lineCountGet(); line++) {
-        const int deltaDepth = deltaDepthHash.value(line, 0);
-        depth += deltaDepth;
+    for (int line = 0; line < lineCount; ++line) {
+        const int delta = deltaDepth[line];
         int level = SC_FOLDLEVELBASE + depth;
-        if (deltaDepthHash.value(line + 1, 0) > 0) level |= SC_FOLDLEVELHEADERFLAG;
+        if (delta > 0) level |= SC_FOLDLEVELHEADERFLAG;
         m_scintillaWidget->foldLevelSet(line, level);
+        depth += delta;
     }
 }
 
@@ -401,7 +405,7 @@ void CodeWidget::indicatorInit() const {
         ScintillaIndicator::Typo,
         QVariantHash{
             {"style", INDIC_SQUIGGLE},
-            {"fore", ScintillaWidget::colorGet(general["successFore3"].toString())},
+            {"fore", general["successFore3"].toString()},
             {"alpha", 255},
             {"outlineAlpha", 255},
             {"under", false}
@@ -410,7 +414,7 @@ void CodeWidget::indicatorInit() const {
         ScintillaIndicator::Hint,
         QVariantHash{
             {"style", INDIC_SQUIGGLE},
-            {"fore", ScintillaWidget::colorGet(general["brandBack"].toString())},
+            {"fore", general["brandBack"].toString()},
             {"alpha", 255},
             {"outlineAlpha", 255},
             {"under", false}
@@ -419,7 +423,7 @@ void CodeWidget::indicatorInit() const {
         ScintillaIndicator::Info,
         QVariantHash{
             {"style", INDIC_SQUIGGLE},
-            {"fore", ScintillaWidget::colorGet(general["warningFore3"].toString())},
+            {"fore", general["warningFore3"].toString()},
             {"alpha", 255},
             {"outlineAlpha", 255},
             {"under", false}
@@ -428,7 +432,7 @@ void CodeWidget::indicatorInit() const {
         ScintillaIndicator::Warning,
         QVariantHash{
             {"style", INDIC_SQUIGGLE},
-            {"fore", ScintillaWidget::colorGet(general["warningFore3"].toString())},
+            {"fore", general["warningFore3"].toString()},
             {"strokeWidth", 2},
             {"alpha", 255},
             {"outlineAlpha", 255},
@@ -438,7 +442,7 @@ void CodeWidget::indicatorInit() const {
         ScintillaIndicator::Error,
         QVariantHash{
             {"style", INDIC_SQUIGGLE},
-            {"fore", ScintillaWidget::colorGet(general["dangerFore3"].toString())},
+            {"fore", general["dangerFore3"].toString()},
             {"strokeWidth", 2},
             {"alpha", 255},
             {"outlineAlpha", 255},
@@ -448,7 +452,7 @@ void CodeWidget::indicatorInit() const {
         ScintillaIndicator::Password,
         QVariantHash{
             {"style", INDIC_STRAIGHTBOX},
-            {"fore", ScintillaWidget::colorGet(general["back"].toString())},
+            {"fore", general["back"].toString()},
             {"alpha", 255},
             {"outlineAlpha", 255},
             {"under", false},
@@ -458,7 +462,7 @@ void CodeWidget::indicatorInit() const {
         ScintillaIndicator::Highlight,
         QVariantHash{
             {"style", INDIC_STRAIGHTBOX},
-            {"fore", ScintillaWidget::colorGet(general["stroke"].toString())},
+            {"fore", general["stroke"].toString()},
             {"alpha", 255},
             {"outlineAlpha", 255},
             {"under", true}
@@ -467,7 +471,7 @@ void CodeWidget::indicatorInit() const {
         ScintillaIndicator::Read,
         QVariantHash{
             {"style", INDIC_POINT},
-            {"fore", ScintillaWidget::colorGet(general["successFore3"].toString())},
+            {"fore", general["successFore3"].toString()},
             {"alpha", 255},
             {"outlineAlpha", 255},
             {"under", false}
@@ -476,7 +480,7 @@ void CodeWidget::indicatorInit() const {
         ScintillaIndicator::Write,
         QVariantHash{
             {"style", INDIC_POINT_TOP},
-            {"fore", ScintillaWidget::colorGet(general["warningFore3"].toString())},
+            {"fore", general["warningFore3"].toString()},
             {"alpha", 255},
             {"outlineAlpha", 255},
             {"under", false}
@@ -485,7 +489,7 @@ void CodeWidget::indicatorInit() const {
         ScintillaIndicator::Result,
         QVariantHash{
             {"style", INDIC_STRAIGHTBOX},
-            {"fore", ScintillaWidget::colorGet(general["brandBack"].toString())},
+            {"fore", general["brandBack"].toString()},
             {"alpha", 128},
             {"outlineAlpha", 128},
             {"under", true}
@@ -494,7 +498,7 @@ void CodeWidget::indicatorInit() const {
         ScintillaIndicator::Current,
         QVariantHash{
             {"style", INDIC_BOX},
-            {"fore", ScintillaWidget::colorGet(general["stroke"].toString())},
+            {"fore", general["stroke"].toString()},
             {"strokeWidth", 2},
             {"alpha", 255},
             {"outlineAlpha", 255},
@@ -504,7 +508,7 @@ void CodeWidget::indicatorInit() const {
         ScintillaIndicator::Hyperlink,
         QVariantHash{
             {"style", INDIC_TEXTFORE},
-            {"fore", ScintillaWidget::colorGet(general["brandLink"].toString())},
+            {"fore", general["brandLink"].toString()},
             {"alpha", 255},
             {"outlineAlpha", 255},
             {"under", false}
@@ -518,7 +522,7 @@ void CodeWidget::marginInit() const {
         QVariantHash{
             {"type", SC_MARGIN_NUMBER},
             {"width", 32},
-            {"back", ScintillaWidget::colorGet(general["back"].toString())}
+            {"back", general["back"].toString()}
         });
     m_scintillaWidget->marginDefine(
         1,
@@ -527,7 +531,7 @@ void CodeWidget::marginInit() const {
             {"width", 16},
             {"mask", static_cast<int>(~SC_MASK_FOLDERS & ~SC_MASK_HISTORY)},
             {"sensitive", true},
-            {"back", ScintillaWidget::colorGet(general["back"].toString())}
+            {"back", general["back"].toString()}
         });
     m_scintillaWidget->marginDefine(
         2,
@@ -536,7 +540,7 @@ void CodeWidget::marginInit() const {
             {"width", 16},
             {"mask", static_cast<int>(SC_MASK_FOLDERS)},
             {"sensitive", true},
-            {"back", ScintillaWidget::colorGet(general["back"].toString())}
+            {"back", general["back"].toString()}
         });
     m_scintillaWidget->marginDefine(
         3,
@@ -544,7 +548,7 @@ void CodeWidget::marginInit() const {
             {"type", SC_MARGIN_SYMBOL},
             {"width", 4},
             {"mask", SC_MASK_HISTORY},
-            {"back", ScintillaWidget::colorGet(general["back"].toString())}
+            {"back", general["back"].toString()}
         });
 }
 
@@ -555,34 +559,34 @@ void CodeWidget::markerInit() const {
         ScintillaMarker::BreakpointEnabled,
         QVariantHash{
             {"symbol", SC_MARK_CIRCLE},
-            {"fore", ScintillaWidget::colorGet(general["dangerFore2"].toString())},
-            {"back", ScintillaWidget::colorGet(general["dangerBack2"].toString())}
+            {"fore", general["dangerFore2"].toString()},
+            {"back", general["dangerBack2"].toString()}
         });
     m_scintillaWidget->markerDefine(
         ScintillaMarker::BreakpointDisabled,
         QVariantHash{
             {"symbol", SC_MARK_CIRCLE},
-            {"fore", ScintillaWidget::colorGet(general["dangerFore2"].toString())},
-            {"back", ScintillaWidget::colorGet(general["back"].toString())}
+            {"fore", general["dangerFore2"].toString()},
+            {"back", general["back"].toString()}
         });
     m_scintillaWidget->markerDefine(
         ScintillaMarker::Debug,
         QVariantHash{
             {"symbol", SC_MARK_ARROW},
-            {"fore", ScintillaWidget::colorGet(general["warningFore2"].toString())},
-            {"back", ScintillaWidget::colorGet(general["warningFore2"].toString())}
+            {"fore", general["warningFore2"].toString()},
+            {"back", general["warningFore2"].toString()}
         });
     m_scintillaWidget->markerDefine(
         ScintillaMarker::DebugLine,
         QVariantHash{
             {"symbol", SC_MARK_BACKGROUND},
-            {"back", ScintillaWidget::colorGet(general["stroke"].toString())}
+            {"back", general["stroke"].toString()}
         });
     m_scintillaWidget->markerDefine(
         ScintillaMarker::Hint,
         QVariantHash{
             {"symbol", SC_MARK_BACKGROUND},
-            {"back", ScintillaWidget::colorGet(general["stroke"].toString())}
+            {"back", general["stroke"].toString()}
         });
 }
 
@@ -591,102 +595,102 @@ void CodeWidget::lexerInit() const {
     m_scintillaWidget->styleDefine(
         ScintillaStyle::Namespace,
         QVariantHash{
-            {"fore", ScintillaWidget::colorGet(luaTheme["namespace"].toObject()["fore"].toString())}
+            {"fore", luaTheme["namespace"].toObject()["fore"].toString()}
         });
     m_scintillaWidget->styleDefine(
         ScintillaStyle::Type,
         QVariantHash{
-            {"fore", ScintillaWidget::colorGet(luaTheme["type"].toObject()["fore"].toString())}
+            {"fore", luaTheme["type"].toObject()["fore"].toString()}
         });
     m_scintillaWidget->styleDefine(
         ScintillaStyle::Class,
         QVariantHash{
-            {"fore", ScintillaWidget::colorGet(luaTheme["class"].toObject()["fore"].toString())}
+            {"fore", luaTheme["class"].toObject()["fore"].toString()}
         });
     m_scintillaWidget->styleDefine(
         ScintillaStyle::Struct,
         QVariantHash{
-            {"fore", ScintillaWidget::colorGet(luaTheme["struct"].toObject()["fore"].toString())}
+            {"fore", luaTheme["struct"].toObject()["fore"].toString()}
         });
     m_scintillaWidget->styleDefine(
         ScintillaStyle::TypeParameter,
         QVariantHash{
-            {"fore", ScintillaWidget::colorGet(luaTheme["typeParameter"].toObject()["fore"].toString())}
+            {"fore", luaTheme["typeParameter"].toObject()["fore"].toString()}
         });
     m_scintillaWidget->styleDefine(
         ScintillaStyle::Parameter,
         QVariantHash{
-            {"fore", ScintillaWidget::colorGet(luaTheme["parameter"].toObject()["fore"].toString())}
+            {"fore", luaTheme["parameter"].toObject()["fore"].toString()}
         });
     m_scintillaWidget->styleDefine(
         ScintillaStyle::Variable,
         QVariantHash{
-            {"fore", ScintillaWidget::colorGet(luaTheme["variable"].toObject()["fore"].toString())}
+            {"fore", luaTheme["variable"].toObject()["fore"].toString()}
         });
     m_scintillaWidget->styleDefine(
         ScintillaStyle::Property,
         QVariantHash{
-            {"fore", ScintillaWidget::colorGet(luaTheme["property"].toObject()["fore"].toString())}
+            {"fore", luaTheme["property"].toObject()["fore"].toString()}
         });
     m_scintillaWidget->styleDefine(
         ScintillaStyle::EnumMember,
         QVariantHash{
-            {"fore", ScintillaWidget::colorGet(luaTheme["enumMember"].toObject()["fore"].toString())}
+            {"fore", luaTheme["enumMember"].toObject()["fore"].toString()}
         });
     m_scintillaWidget->styleDefine(
         ScintillaStyle::Event,
         QVariantHash{
-            {"fore", ScintillaWidget::colorGet(luaTheme["event"].toObject()["fore"].toString())}
+            {"fore", luaTheme["event"].toObject()["fore"].toString()}
         });
     m_scintillaWidget->styleDefine(
         ScintillaStyle::FunctionCall,
         QVariantHash{
-            {"fore", ScintillaWidget::colorGet(luaTheme["functionCall"].toObject()["fore"].toString())}
+            {"fore", luaTheme["functionCall"].toObject()["fore"].toString()}
         });
     m_scintillaWidget->styleDefine(
         ScintillaStyle::FunctionDeclaration,
         QVariantHash{
-            {"fore", ScintillaWidget::colorGet(luaTheme["functionDeclaration"].toObject()["fore"].toString())}
+            {"fore", luaTheme["functionDeclaration"].toObject()["fore"].toString()}
         });
     m_scintillaWidget->styleDefine(
         ScintillaStyle::Method,
         QVariantHash{
-            {"fore", ScintillaWidget::colorGet(luaTheme["method"].toObject()["fore"].toString())}
+            {"fore", luaTheme["method"].toObject()["fore"].toString()}
         });
     m_scintillaWidget->styleDefine(
         ScintillaStyle::Macro,
         QVariantHash{
-            {"fore", ScintillaWidget::colorGet(luaTheme["macro"].toObject()["fore"].toString())}
+            {"fore", luaTheme["macro"].toObject()["fore"].toString()}
         });
     m_scintillaWidget->styleDefine(
         ScintillaStyle::Keyword,
         QVariantHash{
-            {"fore", ScintillaWidget::colorGet(luaTheme["keyword"].toObject()["fore"].toString())}
+            {"fore", luaTheme["keyword"].toObject()["fore"].toString()}
         });
     m_scintillaWidget->styleDefine(
         ScintillaStyle::Comment,
         QVariantHash{
-            {"fore", ScintillaWidget::colorGet(luaTheme["comment"].toObject()["fore"].toString())}
+            {"fore", luaTheme["comment"].toObject()["fore"].toString()}
         });
     m_scintillaWidget->styleDefine(
         ScintillaStyle::String,
         QVariantHash{
-            {"fore", ScintillaWidget::colorGet(luaTheme["string"].toObject()["fore"].toString())}
+            {"fore", luaTheme["string"].toObject()["fore"].toString()}
         });
     m_scintillaWidget->styleDefine(
         ScintillaStyle::Number,
         QVariantHash{
-            {"fore", ScintillaWidget::colorGet(luaTheme["number"].toObject()["fore"].toString())}
+            {"fore", luaTheme["number"].toObject()["fore"].toString()}
         });
     m_scintillaWidget->styleDefine(
         ScintillaStyle::Operator,
         QVariantHash{
-            {"fore", ScintillaWidget::colorGet(luaTheme["operator"].toObject()["fore"].toString())}
+            {"fore", luaTheme["operator"].toObject()["fore"].toString()}
         });
     m_scintillaWidget->styleDefine(
         ScintillaStyle::Decorator,
         QVariantHash{
-            {"fore", ScintillaWidget::colorGet(luaTheme["decorator"].toObject()["fore"].toString())}
+            {"fore", luaTheme["decorator"].toObject()["fore"].toString()}
         });
 }
 
