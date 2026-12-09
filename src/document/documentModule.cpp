@@ -400,7 +400,7 @@ void DocumentModule::diffOpen(const QString &leftTitle, const QByteArray &leftCo
 void DocumentModule::documentGoto() const {
     const auto *handler = handlerGet(m_focusedUrl);
     if (handler == nullptr) return;
-    const auto index = handler->cast<ScintillaWidget::Utf16Index>(handler->positionGet());
+    const auto index = handler->indexGet();
     emit showGotoDialog(m_focusedUrl, index.line, index.character);
 }
 
@@ -772,7 +772,7 @@ void DocumentModule::completionResponse(const QUrl &documentUrl, const QJsonArra
         const auto startCharacter = wordRange.start.character;
         const auto endLine = wordRange.end.line;
         const auto endCharacter = wordRange.end.character;
-        const auto index = scintilla->cast<ScintillaWidget::Utf16Index>(scintilla->positionGet());
+        const auto index = scintilla->indexGet();
         const auto prefix = scintilla->textGet(startLine, startCharacter, index.line, index.character);
         const auto height = scintilla->heightGet();
         auto position = scintilla->cast<ScintillaWidget::GlobalPoint>(ScintillaWidget::Utf16Index{startLine, startCharacter}).value;
@@ -1626,7 +1626,7 @@ void DocumentModule::navigationRecord(const QUrl &documentUrl, const int line, c
     m_navigationHistory["index"] = m_navigationHistory["index"].toInt() + 1;
     // src index
     if (documentUrl.isEmpty()) {
-        const auto index = handler->cast<ScintillaWidget::Utf16Index>(handler->positionGet());
+        const auto index = handler->indexGet();
         const auto navigationSession = QVariantHash{
             {"documentUrl", m_focusedUrl},
             {"line", index.line},

@@ -79,6 +79,21 @@ public:
 
     ~ScintillaWidget() override = default;
 
+    // scintillaCoordinate
+    [[nodiscard]] Scintilla::Position positionGet(int line = -1, int character = -1) const;
+
+    void positionSet(Scintilla::Position position) const;
+
+    [[nodiscard]] Scintilla::Position closePositionGet(const ViewportPoint &point) const;
+
+    [[nodiscard]] Utf16Index indexGet() const;
+
+    void indexSet(int line, int character) const;
+
+    [[nodiscard]] bool atLineEnd() const;
+
+    [[nodiscard]] Utf16IndexRange wordIndexGet(Scintilla::Position position = -1, bool onlyWordCharacters = true) const;
+
     // scintillaDocument
     [[nodiscard]] ScintillaCodePage::Value codePageGet() const;
 
@@ -151,10 +166,6 @@ public:
 
     [[nodiscard]] int heightGet() const;
 
-    [[nodiscard]] Utf16IndexRange wordIndexGet(Scintilla::Position position = -1, bool onlyWordCharacters = true) const;
-
-    void indexSet(int line, int character) const;
-
     void indicatorDefine(ScintillaIndicator::Value type, const QVariantHash &session) const;
 
     void indicatorFill(ScintillaIndicator::Value type, int startLine, int startCharacter, int endLine, int endCharacter, int time = -1) const;
@@ -188,14 +199,6 @@ public:
     void markerDelete(ScintillaMarker::Value type, int line = -1) const;
 
     [[nodiscard]] int markerGet(int line) const;
-
-    [[nodiscard]] bool atLineEnd() const;
-
-    [[nodiscard]] Scintilla::Position positionGet(int line = -1, int character = -1) const;
-
-    [[nodiscard]] Scintilla::Position closePositionGet(const QPoint &point) const;
-
-    void positionSet(Scintilla::Position position) const;
 
     void searchFlagsSet(bool matchCase, bool wholeWord, bool wordStart, bool regExp) const;
 
@@ -264,6 +267,7 @@ private:
         else return viewportPointFrom(position);
     }
 
+    // scintillaCoordinate
     [[nodiscard]] Scintilla::Position positionFrom(const Utf8Index &index) const;
 
     [[nodiscard]] Scintilla::Position positionFrom(const Utf16Index &index) const;
@@ -271,8 +275,6 @@ private:
     [[nodiscard]] Scintilla::Position positionFrom(const Utf32Index &index) const;
 
     [[nodiscard]] Scintilla::Position positionFrom(const ViewportPoint &point) const;
-
-    [[nodiscard]] Scintilla::Position positionResolve(int line, int character) const;
 
     [[nodiscard]] Utf8Index utf8IndexFrom(Scintilla::Position position) const;
 

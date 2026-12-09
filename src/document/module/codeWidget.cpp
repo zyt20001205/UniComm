@@ -822,10 +822,9 @@ void CodeWidget::formattingRequest() {
 }
 
 void CodeWidget::hoverRequest() {
-    const auto globalPos = QCursor::pos();
-    const auto localPos = m_scintillaWidget->mapFromGlobal(globalPos);
-    if (!rect().contains(localPos)) return;
-    const auto closePosition = m_scintillaWidget->closePositionGet(localPos);
+    const auto point = m_scintillaWidget->cast<ScintillaWidget::ViewportPoint>(ScintillaWidget::GlobalPoint{QCursor::pos()});
+    if (!m_scintillaWidget->viewport()->rect().contains(point.value)) return;
+    const auto closePosition = m_scintillaWidget->closePositionGet(point);
     if (closePosition == -1) return;
     const auto index = m_scintillaWidget->cast<ScintillaWidget::Utf16Index>(closePosition);
     const auto line = index.line;
@@ -958,8 +957,7 @@ void CodeWidget::commentToggle() {
     if (!session) return;
     auto text = m_scintillaWidget->textGetSelected();
     if (text.isEmpty()) {
-        const auto position = m_scintillaWidget->positionGet();
-        const auto index = m_scintillaWidget->cast<ScintillaWidget::Utf16Index>(position);
+        const auto index = m_scintillaWidget->indexGet();
         text = m_scintillaWidget->textGet(index.line, 0, index.line, -1);
         const auto &prefix = session->lineComment;
         qsizetype offset = 0;
