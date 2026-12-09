@@ -341,7 +341,7 @@ bool CodeWidget::eventFilter(QObject *watched, QEvent *event) {
                 }
             }
             if (mouseEvent->button() == Qt::RightButton) {
-                if (m_scintillaWidget->textGetSelected().isEmpty()) m_scintillaWidget->positionSet(position);
+                if (!m_scintillaWidget->copiable()) m_scintillaWidget->positionSet(position);
                 emit showContextMenu();
                 return true;
             }
