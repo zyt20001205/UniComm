@@ -18,13 +18,23 @@ LspManager::LspManager(QObject *parent)
         "lua",
         tr("Lua Language Server"),
         rootDir.absoluteFilePath("lua-language-server/bin/lua-language-server.exe"),
-        Session{.lineComment = "--", .blockCommentStart = "--[[", .blockCommentEnd = "]]"},
+        Session{
+            .lineComment = "--",
+            .blockCommentStart = "--[[",
+            .blockCommentEnd = "]]",
+            .brackets = {'(', ')', '[', ']', '{', '}'}
+        },
         {"--configpath", rootDir.absoluteFilePath("lua-language-server/meta/3rd/UniComm/.luarc.json")});
     serverAdd(
         "qml",
         tr("QML Language Server"),
         rootDir.absoluteFilePath("qmlls.exe"),
-        Session{.lineComment = "//", .blockCommentStart = "/*", .blockCommentEnd = "*/"});
+        Session{
+            .lineComment = "//",
+            .blockCommentStart = "/*",
+            .blockCommentEnd = "*/",
+            .brackets = {'(', ')', '[', ']', '{', '}'}
+        });
 }
 
 LspManager::~LspManager() {
