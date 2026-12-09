@@ -57,7 +57,7 @@ QVariantHash CodeWidget::menuLoad(const QString &name) const {
     } else if (name == "nav") {
         menuSession = {
             {"documentUrl", m_documentUrl},
-            {"line", m_selection["startLine"]},
+            {"line", m_selection["line"]},
             {"character", m_selection["character"]},
             {"navigation", navigable(m_scintillaWidget->currentPos())}
         };

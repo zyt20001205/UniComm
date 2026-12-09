@@ -180,6 +180,19 @@ public:
 
     [[nodiscard]] Scintilla::Position targetSearch(const QString &text) const;
 
+    // scintillaSelection
+    [[nodiscard]] QHash<QString, int> selectionGet() const;
+
+    void selectionSet(int startLine, int startCharacter, int endLine, int endCharacter) const;
+
+    [[nodiscard]] QString textGetSelected() const;
+
+    void textSetSelected(const QString &text) const;
+
+    [[nodiscard]] bool copiable() const;
+
+    [[nodiscard]] bool pastable() const;
+
     // scintillaStyle
     void elementDefine(const QVariantHash &session) const;
 
@@ -196,6 +209,23 @@ public:
     [[nodiscard]] int styleGet(Scintilla::Position position) const;
 
     void styleSet(int type, int startLine = -1, int startCharacter = -1, int length = -1) const;
+
+    // scintillaText
+    void lineDuplicate() const;
+
+    [[nodiscard]] int lineGet(Scintilla::Position position) const;
+
+    [[nodiscard]] QString linesGet(int startLine, int lineCount) const;
+
+    void linesSet(const QStringList &texts, const QList<int> &startLines, const QList<int> &lineCounts) const;
+
+    void textAppend(const QString &text) const;
+
+    void textClear() const;
+
+    [[nodiscard]] QString textGet(int startLine = -1, int startCharacter = -1, int endLine = -1, int endCharacter = -1) const;
+
+    void textSet(const QString &text, int startLine = -1, int startCharacter = -1, int endLine = -1, int endCharacter = -1) const;
 
     // scintillaView
     [[nodiscard]] bool eolViewGet() const;
@@ -215,35 +245,6 @@ public:
     void foldExpandRecursively() const;
 
     [[nodiscard]] int lineHeightGet() const;
-
-    // line
-    void lineDuplicate() const;
-
-    [[nodiscard]] int lineGet(Scintilla::Position position) const;
-
-    [[nodiscard]] QString linesGet(int startLine, int lineCount) const;
-
-    void linesSet(const QStringList &texts, const QList<int> &startLines, const QList<int> &lineCounts) const;
-
-    [[nodiscard]] QHash<QString, int> selectionGet() const;
-
-    void selectionSet(int startLine, int startCharacter, int endLine, int endCharacter) const;
-
-    void textAppend(const QString &text) const;
-
-    void textClear() const;
-
-    [[nodiscard]] QString textGet(int startLine = -1, int startCharacter = -1, int endLine = -1, int endCharacter = -1) const;
-
-    [[nodiscard]] QString textGetSelected() const;
-
-    void textSet(const QString &text, int startLine = -1, int startCharacter = -1, int endLine = -1, int endCharacter = -1) const;
-
-    void textSetSelected(const QString &text) const;
-
-    [[nodiscard]] bool copiable() const;
-
-    [[nodiscard]] bool pastable() const;
 
 private:
     template<typename T>
