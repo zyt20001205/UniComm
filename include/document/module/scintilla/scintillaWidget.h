@@ -178,6 +178,8 @@ public:
 
     void targetSet(const PositionRange &range) const;
 
+    void targetReplace(const QString &text) const;
+
     [[nodiscard]] Scintilla::Position targetSearch(const QString &text) const;
 
     // scintillaSelection

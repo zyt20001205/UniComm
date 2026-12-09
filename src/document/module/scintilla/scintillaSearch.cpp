@@ -11,14 +11,16 @@ void ScintillaWidget::searchFlagsSet(const bool matchCase, const bool wholeWord,
 }
 
 ScintillaWidget::PositionRange ScintillaWidget::targetGet() const {
-    return PositionRange{
-        send(SCI_GETTARGETSTART),
-        send(SCI_GETTARGETEND)
-    };
+    return PositionRange{.start = send(SCI_GETTARGETSTART), .end = send(SCI_GETTARGETEND)};
 }
 
 void ScintillaWidget::targetSet(const PositionRange &range) const {
     send(SCI_SETTARGETRANGE, range.start, range.end); // NOLINT
+}
+
+void ScintillaWidget::targetReplace(const QString &text) const {
+    const auto utf8 = text.toUtf8();
+    send(SCI_REPLACETARGET, utf8.size(), reinterpret_cast<sptr_t>(utf8.constData()));
 }
 
 Scintilla::Position ScintillaWidget::targetSearch(const QString &text) const {

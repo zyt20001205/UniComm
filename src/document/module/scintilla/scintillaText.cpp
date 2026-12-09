@@ -39,8 +39,8 @@ void ScintillaWidget::linesSet(const QStringList &texts, const QList<int> &start
 
 // public: text
 void ScintillaWidget::textAppend(const QString &text) const {
-    const auto ba = text.toUtf8();
-    send(SCI_APPENDTEXT, ba.size(), reinterpret_cast<sptr_t>(ba.constData()));
+    const auto utf8 = text.toUtf8();
+    send(SCI_APPENDTEXT, utf8.size(), reinterpret_cast<sptr_t>(utf8.constData()));
 }
 
 void ScintillaWidget::textClear() const {
@@ -48,32 +48,30 @@ void ScintillaWidget::textClear() const {
 }
 
 QString ScintillaWidget::textGet(const int startLine, const int startCharacter, const int endLine, const int endCharacter) const {
-    Scintilla::Position startPosition{};
-    Scintilla::Position endPosition{};
-    Scintilla::Position length{};
-    if (startLine == -1) {
-        endPosition = lengthGet();
-        length = lengthGet();
-    } else {
+    const Scintilla::Position documentLength = lengthGet();
+    Scintilla::Position start{};
+    Scintilla::Position end = documentLength;
+    if (startLine != -1) {
         const auto lineCount = lineCountGet();
         if (startLine < 0 || startLine >= lineCount || endLine < startLine) return {};
-        startPosition = positionGet(startLine, startCharacter);
-        endPosition = positionGet(qMin(endLine, lineCount - 1), endCharacter);
-        length = endPosition - startPosition;
+        start = positionGet(startLine, startCharacter);
+        end = positionGet(qMin(endLine, lineCount - 1), endCharacter);
     }
-    if (length < 0 || length > static_cast<int>(lengthGet())) return {};
-    QByteArray buffer(static_cast<int>(length + 1), '\0');
-    Sci_TextRange tr = {{static_cast<int>(startPosition), static_cast<int>(endPosition)}, buffer.data()};
-    send(SCI_GETTEXTRANGE, 0, reinterpret_cast<sptr_t>(&tr));
-    buffer.chop(1); // Remove extra NUL
-    return QString::fromUtf8(buffer.constData(), static_cast<int>(length));
+    if (start < 0 || end > documentLength || end < start) return {};
+    const Scintilla::Position length = end - start;
+    QByteArray buffer(length + 1, Qt::Uninitialized);
+    Sci_TextRangeFull range{.chrg = {.cpMin = start, .cpMax = end}, .lpstrText = buffer.data()};
+    send(SCI_GETTEXTRANGEFULL, 0, reinterpret_cast<sptr_t>(&range));
+    return QString::fromUtf8(buffer.constData(), length);
 }
 
 void ScintillaWidget::textSet(const QString &text, const int startLine, const int startCharacter, const int endLine, const int endCharacter) const {
     if (startLine == -1) {
-        send(SCI_SETTEXT, 0, reinterpret_cast<sptr_t>(text.toUtf8().constData())); // NOLINT
+        targetSet({.start = 0, .end = lengthGet()});
     } else {
-        selectionSet(startLine, startCharacter, endLine, endCharacter);
-        textSetSelected(text);
+        const auto start = positionGet(startLine, startCharacter);
+        const auto end = positionGet(endLine, endCharacter);
+        targetSet({.start = qMin(start, end), .end = qMax(start, end)});
     }
+    targetReplace(text);
 }
