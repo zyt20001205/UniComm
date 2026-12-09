@@ -29,11 +29,18 @@ void ScintillaWidget::braceHighlight(const QSet<QChar> &braces) const {
         const auto ch = QChar::fromLatin1(static_cast<char>(send(SCI_GETCHARAT, brace)));
         if (!braces.contains(ch)) continue;
         const Scintilla::Position match = send(SCI_BRACEMATCH, brace, 0);
-        if (match == -1) send(SCI_BRACEBADLIGHT, brace); // NOLINT
-        else send(SCI_BRACEHIGHLIGHT, brace, match); // NOLINT
+        if (match == -1) {
+            send(SCI_BRACEBADLIGHT, brace); // NOLINT
+            send(SCI_SETHIGHLIGHTGUIDE, 0); // NOLINT
+        } else {
+            send(SCI_BRACEHIGHLIGHT, brace, match); // NOLINT
+            const auto column = qMin(send(SCI_GETCOLUMN, brace), send(SCI_GETCOLUMN, match));
+            send(SCI_SETHIGHLIGHTGUIDE, column); // NOLINT
+        }
         return;
     }
     send(SCI_BRACEHIGHLIGHT, -1, -1); // NOLINT
+    send(SCI_SETHIGHLIGHTGUIDE, 0); // NOLINT
 }
 
 // public: indicator

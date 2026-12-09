@@ -210,7 +210,7 @@ void EditorWidget::miscInit() const {
     const auto general = g_globalManager->themeGet()["general"].toObject();
     // annotation
     m_scintillaWidget->send(SCI_ANNOTATIONSETVISIBLE, ANNOTATION_STANDARD); // NOLINT
-    m_scintillaWidget->send(SCI_EOLANNOTATIONSETVISIBLE, ANNOTATION_STANDARD); // NOLINT
+    m_scintillaWidget->send(SCI_EOLANNOTATIONSETVISIBLE, EOLANNOTATION_STANDARD); // NOLINT
     // folding
     m_scintillaWidget->foldDefine(
         QVariantHash{
@@ -244,7 +244,7 @@ void EditorWidget::miscInit() const {
     m_scintillaWidget->indentWidthSet(4);
     m_scintillaWidget->tabIndentsSet(true);
     m_scintillaWidget->backspaceUnindentsSet(true);
-    m_scintillaWidget->send(SCI_SETINDENTATIONGUIDES, SC_IV_REAL); // NOLINT
+    m_scintillaWidget->send(SCI_SETINDENTATIONGUIDES, SC_IV_LOOKBOTH); // NOLINT
 }
 
 void EditorWidget::indicatorInit() const {
@@ -384,6 +384,12 @@ void EditorWidget::styleInit() const {
         CustomStyle::BraceBad,
         QVariantHash{
             {"fore", general["dangerFore3"].toString()}
+        });
+    m_scintillaWidget->styleDefine(
+        CustomStyle::IndentGuide,
+        QVariantHash{
+            {"fore", general["stroke"].toString()},
+            {"back", general["back"].toString()}
         });
     m_scintillaWidget->styleDefine(
         CustomStyle::FoldDisplayText,
