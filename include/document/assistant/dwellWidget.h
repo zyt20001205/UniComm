@@ -4,7 +4,7 @@
 #include <QJsonObject>
 #include <QUrl>
 
-#include "document/module/scintillaWidget.h"
+#include "document/module/scintilla/scintillaWidget.h"
 
 class WebviewWidget;
 

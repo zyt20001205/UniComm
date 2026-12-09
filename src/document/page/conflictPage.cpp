@@ -13,7 +13,7 @@
 #include "document/module/diffOverlay.h"
 #include "document/module/editorWidget.h"
 #include "document/module/resolveWidget.h"
-#include "document/module/scintillaWidget.h"
+#include "document/module/scintilla/scintillaWidget.h"
 #include "service/git/gitModule.h"
 #include "service/git/gitService.h"
 #include "service/serviceModule.h"

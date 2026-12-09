@@ -6,7 +6,7 @@
 #include "globals.h"
 #include "core/globalManager.h"
 #include "document/module/editorWidget.h"
-#include "document/module/scintillaWidget.h"
+#include "document/module/scintilla/scintillaWidget.h"
 #include "document/module/webviewWidget.h"
 #include "util/uniCast.h"
 

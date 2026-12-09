@@ -5,7 +5,7 @@
 
 #include "globals.h"
 #include "core/globalManager.h"
-#include "document/module/scintillaWidget.h"
+#include "document/module/scintilla/scintillaWidget.h"
 
 DiffOverlay::DiffOverlay(const QList<ScintillaWidget *> &editors, QWidget *parent)
     : QQuickWidget(g_globalManager->engineGet(), parent), m_editors(editors) {

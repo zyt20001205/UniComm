@@ -79,27 +79,51 @@ public:
 
     ~ScintillaWidget() override = default;
 
+    // scintillaDocument
     [[nodiscard]] ScintillaCodePage::Value codePageGet() const;
 
     [[nodiscard]] ScintillaEolMode::Value eolModeGet() const;
 
     void eolModeSet(ScintillaEolMode::Value eolMode) const;
 
-    [[nodiscard]] bool eolViewGet() const;
-
-    void eolViewSet(bool status) const;
-
-    [[nodiscard]] bool useTabsGet() const;
-
-    [[nodiscard]] int indentWidthGet() const;
-
     [[nodiscard]] bool modifyGet() const;
-
-    void readonlySet(bool status) const;
 
     [[nodiscard]] bool readonlyGet() const;
 
+    void readonlySet(bool status) const;
+
     void savepointSet() const;
+
+    [[nodiscard]] Scintilla::Position lengthGet() const;
+
+    [[nodiscard]] int lineCountGet() const;
+
+    [[nodiscard]] bool useTabsGet() const;
+
+    void useTabsSet(bool status) const;
+
+    [[nodiscard]] int indentWidthGet() const;
+
+    void indentWidthSet(int width) const;
+
+    void tabIndentsSet(bool status) const;
+
+    void backspaceUnindentsSet(bool status) const;
+
+    [[nodiscard]] bool undoable() const;
+
+    [[nodiscard]] bool redoable() const;
+
+    void undoBegin() const;
+
+    void undoEnd() const;
+
+    void undoClear() const;
+
+    // view
+    [[nodiscard]] bool eolViewGet() const;
+
+    void eolViewSet(bool status) const;
 
     [[nodiscard]] static int colorGet(const QString &color);
 
@@ -139,11 +163,7 @@ public:
 
     [[nodiscard]] int indicatorGet(Scintilla::Position position) const;
 
-    [[nodiscard]] Scintilla::Position lengthGet() const;
-
     void lexerSet(const char *name) const;
-
-    [[nodiscard]] int lineCountGet() const;
 
     void lineDuplicate() const;
 
@@ -216,14 +236,6 @@ public:
     [[nodiscard]] bool copiable() const;
 
     [[nodiscard]] bool pastable() const;
-
-    [[nodiscard]] bool undoable() const;
-
-    [[nodiscard]] bool redoable() const;
-
-    void undoBegin() const;
-
-    void undoEnd() const;
 
 private:
     template<typename T>

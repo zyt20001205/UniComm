@@ -10,7 +10,7 @@
 
 #include "globals.h"
 #include "core/globalManager.h"
-#include "document/module/scintillaWidget.h"
+#include "document/module/scintilla/scintillaWidget.h"
 #include "document/module/searchWidget.h"
 #include "mainWindow/toastModule.h"
 #include "types/scintillaEnums.h"
@@ -227,10 +227,10 @@ void EditorWidget::miscInit() const {
     m_scintillaWidget->send(SCI_SETELEMENTCOLOUR, SC_ELEMENT_CARET_LINE_BACK, ScintillaWidget::colorGet(general["backSelected"].toString(), 128)); // NOLINT
     m_scintillaWidget->send(SCI_SETCARETLINELAYER, SC_LAYER_UNDER_TEXT); // NOLINT
     // tab
-    m_scintillaWidget->send(SCI_SETUSETABS, false); // NOLINT
-    m_scintillaWidget->send(SCI_SETINDENT, 4); // NOLINT
-    m_scintillaWidget->send(SCI_SETTABINDENTS, true); // NOLINT
-    m_scintillaWidget->send(SCI_SETBACKSPACEUNINDENTS, true); // NOLINT
+    m_scintillaWidget->useTabsSet(false);
+    m_scintillaWidget->indentWidthSet(4);
+    m_scintillaWidget->tabIndentsSet(true);
+    m_scintillaWidget->backspaceUnindentsSet(true);
     m_scintillaWidget->send(SCI_SETINDENTATIONGUIDES, SC_IV_REAL); // NOLINT
 }
 
@@ -826,7 +826,7 @@ void EditorWidget::documentOpen() const {
     const auto documentInfo = QFileInfo(documentPath);
     m_scintillaWidget->readonlySet(!documentInfo.isWritable());
     // history set
-    m_scintillaWidget->send(SCI_EMPTYUNDOBUFFER); // NOLINT
+    m_scintillaWidget->undoClear();
     m_scintillaWidget->send(SCI_SETCHANGEHISTORY,SC_CHANGE_HISTORY_ENABLED | SC_CHANGE_HISTORY_MARKERS); // NOLINT
 }
 

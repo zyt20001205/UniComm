@@ -17,7 +17,7 @@
 #include "core/globalManager.h"
 #include "core/undoModule.h"
 #include "document/assistant/codeAssistant.h"
-#include "document/module/scintillaWidget.h"
+#include "document/module/scintilla/scintillaWidget.h"
 #include "document/page/webPage.h"
 #include "document/page/imagePage.h"
 #include "document/page/mediaPage.h"

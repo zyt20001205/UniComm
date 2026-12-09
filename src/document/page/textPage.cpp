@@ -6,7 +6,7 @@
 
 #include "globals.h"
 #include "document/module/editorWidget.h"
-#include "document/module/scintillaWidget.h"
+#include "document/module/scintilla/scintillaWidget.h"
 
 // public
 TextPage::TextPage(const QJsonObject &documentConfig, const QUrl &documentUrl)

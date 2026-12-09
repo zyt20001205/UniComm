@@ -3,7 +3,7 @@
 #include <QVBoxLayout>
 
 #include "globals.h"
-#include "document/module/scintillaWidget.h"
+#include "document/module/scintilla/scintillaWidget.h"
 #include "document/module/symbolWidget.h"
 
 // public

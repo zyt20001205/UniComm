@@ -5,7 +5,7 @@
 #include <array>
 #include <iterator>
 
-#include "scintillaWidget.h"
+#include "document/module/scintilla/scintillaWidget.h"
 
 namespace DiffScroll {
     using Anchors = QList<std::array<int, 2>>;

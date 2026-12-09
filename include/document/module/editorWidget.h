@@ -1,7 +1,7 @@
 #ifndef UNICOMM_EDITORWIDGET_H
 #define UNICOMM_EDITORWIDGET_H
 
-#include "document/module/scintillaWidget.h"
+#include "document/module/scintilla/scintillaWidget.h"
 
 #include <QJsonObject>
 #include <QWidget>

@@ -1,4 +1,4 @@
-#include "document/module/scintillaWidget.h"
+#include "document/module/scintilla/scintillaWidget.h"
 
 #include <ILexer.h>
 #include <Lexilla.h>
@@ -7,8 +7,6 @@
 
 #include "types/scintillaEnums.h"
 
-using namespace Scintilla;
-
 // public
 ScintillaWidget::ScintillaWidget(QWidget *parent)
     : ScintillaEdit(parent) {
@@ -16,51 +14,13 @@ ScintillaWidget::ScintillaWidget(QWidget *parent)
     setFrameStyle(NoFrame);
 }
 
-// public: file
-ScintillaCodePage::Value ScintillaWidget::codePageGet() const {
-    return static_cast<ScintillaCodePage::Value>(send(SCI_GETCODEPAGE));
-}
-
-ScintillaEolMode::Value ScintillaWidget::eolModeGet() const {
-    return static_cast<ScintillaEolMode::Value>(send(SCI_GETEOLMODE));
-}
-
-void ScintillaWidget::eolModeSet(const ScintillaEolMode::Value eolMode) const {
-    send(SCI_SETEOLMODE, eolMode); // NOLINT
-    send(SCI_CONVERTEOLS, eolMode); // NOLINT
-}
-
+// public: view
 bool ScintillaWidget::eolViewGet() const {
     return send(SCI_GETVIEWEOL);
 }
 
 void ScintillaWidget::eolViewSet(const bool status) const {
     send(SCI_SETVIEWEOL, status); // NOLINT
-}
-
-bool ScintillaWidget::useTabsGet() const {
-    return send(SCI_GETUSETABS);
-}
-
-int ScintillaWidget::indentWidthGet() const {
-    const auto width = send(SCI_GETINDENT);
-    return static_cast<int>(width == 0 ? send(SCI_GETTABWIDTH) : width);
-}
-
-bool ScintillaWidget::modifyGet() const {
-    return send(SCI_GETMODIFY);
-}
-
-void ScintillaWidget::readonlySet(const bool status) const {
-    send(SCI_SETREADONLY, status); // NOLINT
-}
-
-bool ScintillaWidget::readonlyGet() const {
-    return send(SCI_GETREADONLY);
-}
-
-void ScintillaWidget::savepointSet() const {
-    send(SCI_SETSAVEPOINT); // NOLINT
 }
 
 // color
@@ -95,12 +55,12 @@ void ScintillaWidget::eolAnnotationSet(const int line, const QString &annotation
 
 // public: brace
 void ScintillaWidget::braceHighlight(const QSet<QChar> &braces) const {
-    const Position position = positionGet();
-    const Position previous = send(SCI_POSITIONBEFORE, position);
-    for (const Position brace : {previous, position}) {
+    const Scintilla::Position position = positionGet();
+    const Scintilla::Position previous = send(SCI_POSITIONBEFORE, position);
+    for (const Scintilla::Position brace : {previous, position}) {
         const auto ch = QChar::fromLatin1(static_cast<char>(send(SCI_GETCHARAT, brace)));
         if (!braces.contains(ch)) continue;
-        const Position match = send(SCI_BRACEMATCH, brace, 0);
+        const Scintilla::Position match = send(SCI_BRACEMATCH, brace, 0);
         if (match == -1) send(SCI_BRACEBADLIGHT, brace); // NOLINT
         else send(SCI_BRACEHIGHLIGHT, brace, match); // NOLINT
         return;
@@ -135,7 +95,7 @@ int ScintillaWidget::heightGet() const {
     return static_cast<int>(send(SCI_TEXTHEIGHT, 0));
 }
 
-ScintillaWidget::Utf16IndexRange ScintillaWidget::wordIndexGet(Position position, const bool onlyWordCharacters) const {
+ScintillaWidget::Utf16IndexRange ScintillaWidget::wordIndexGet(Scintilla::Position position, const bool onlyWordCharacters) const {
     if (position == -1) position = positionResolve(-1, -1);
     return cast<Utf16Index>(PositionRange{
         send(SCI_WORDSTARTPOSITION, position, onlyWordCharacters),
@@ -161,9 +121,9 @@ void ScintillaWidget::indicatorDefine(const ScintillaIndicator::Value type, cons
 }
 
 void ScintillaWidget::indicatorFill(const ScintillaIndicator::Value type, const int startLine, const int startCharacter, const int endLine, const int endCharacter, const int time) const {
-    const Position start = positionResolve(startLine, startCharacter);
-    const Position end = positionResolve(endLine, endCharacter);
-    const Position length = end - start;
+    const Scintilla::Position start = positionResolve(startLine, startCharacter);
+    const Scintilla::Position end = positionResolve(endLine, endCharacter);
+    const Scintilla::Position length = end - start;
     if (length <= 0) return;
     send(SCI_SETINDICATORCURRENT, type); // NOLINT
     send(SCI_INDICATORFILLRANGE, start, length); // NOLINT
@@ -172,8 +132,8 @@ void ScintillaWidget::indicatorFill(const ScintillaIndicator::Value type, const 
 }
 
 void ScintillaWidget::indicatorClear(const ScintillaIndicator::Value type, const int startLine, const int startCharacter, const int endLine, const int endCharacter) const {
-    Position start{};
-    Position lengthFill;
+    Scintilla::Position start{};
+    Scintilla::Position lengthFill;
     if (startLine != -1) {
         start = positionResolve(startLine, startCharacter);
         lengthFill = positionResolve(endLine, endCharacter) - start;
@@ -184,13 +144,8 @@ void ScintillaWidget::indicatorClear(const ScintillaIndicator::Value type, const
     send(SCI_INDICATORCLEARRANGE, start, lengthFill); // NOLINT
 }
 
-int ScintillaWidget::indicatorGet(const Position position) const {
+int ScintillaWidget::indicatorGet(const Scintilla::Position position) const {
     return static_cast<int>(send(SCI_INDICATORALLONFOR, position));
-}
-
-// public: length
-Position ScintillaWidget::lengthGet() const {
-    return send(SCI_GETLENGTH);
 }
 
 // lexer
@@ -201,15 +156,11 @@ void ScintillaWidget::lexerSet(const char *name) const {
 }
 
 // public: line
-int ScintillaWidget::lineCountGet() const {
-    return static_cast<int>(send(SCI_GETLINECOUNT));
-}
-
 void ScintillaWidget::lineDuplicate() const {
     send(SCI_LINEDUPLICATE); // NOLINT
 }
 
-int ScintillaWidget::lineGet(const Position position) const {
+int ScintillaWidget::lineGet(const Scintilla::Position position) const {
     return static_cast<int>(send(SCI_LINEFROMPOSITION, position));
 }
 
@@ -309,21 +260,21 @@ int ScintillaWidget::markerGet(const int line) const {
 }
 
 bool ScintillaWidget::atLineEnd() const {
-    const Position position = positionResolve(-1, -1);
-    const Position lineEndPosition = send(SCI_GETLINEENDPOSITION, lineGet(position));
+    const Scintilla::Position position = positionResolve(-1, -1);
+    const Scintilla::Position lineEndPosition = send(SCI_GETLINEENDPOSITION, lineGet(position));
     return position == lineEndPosition;
 }
 
 // public: position
-Position ScintillaWidget::positionGet(const int line, const int character) const {
+Scintilla::Position ScintillaWidget::positionGet(const int line, const int character) const {
     return positionResolve(line, character);
 }
 
-Position ScintillaWidget::closePositionGet(const QPoint &point) const {
+Scintilla::Position ScintillaWidget::closePositionGet(const QPoint &point) const {
     return send(SCI_POSITIONFROMPOINTCLOSE, point.x(), point.y());
 }
 
-void ScintillaWidget::positionSet(const Position position) const {
+void ScintillaWidget::positionSet(const Scintilla::Position position) const {
     send(SCI_GOTOPOS, position); // NOLINT
 }
 
@@ -337,19 +288,19 @@ void ScintillaWidget::searchFlagsSet(const bool matchCase, const bool wholeWord,
     send(SCI_SETSEARCHFLAGS, flags); // NOLINT
 }
 
-Position ScintillaWidget::targetGetStart() const {
+Scintilla::Position ScintillaWidget::targetGetStart() const {
     return send(SCI_GETTARGETSTART);
 }
 
-void ScintillaWidget::targetSetStart(const Position position) const {
+void ScintillaWidget::targetSetStart(const Scintilla::Position position) const {
     send(SCI_SETTARGETSTART, position); // NOLINT
 }
 
-Position ScintillaWidget::targetGetEnd() const {
+Scintilla::Position ScintillaWidget::targetGetEnd() const {
     return send(SCI_GETTARGETEND);
 }
 
-void ScintillaWidget::targetSetEnd(const Position position) const {
+void ScintillaWidget::targetSetEnd(const Scintilla::Position position) const {
     send(SCI_SETTARGETEND, position); // NOLINT
 }
 
@@ -357,7 +308,7 @@ void ScintillaWidget::targetSetWhole() const {
     send(SCI_TARGETWHOLEDOCUMENT); // NOLINT
 }
 
-Position ScintillaWidget::targetSearch(const QString &text) const {
+Scintilla::Position ScintillaWidget::targetSearch(const QString &text) const {
     const auto utf8 = text.toUtf8();
     return send(SCI_SEARCHINTARGET, utf8.size(), reinterpret_cast<uptr_t>(utf8.constData())); // NOLINT
 }
@@ -365,8 +316,8 @@ Position ScintillaWidget::targetSearch(const QString &text) const {
 // public: selection
 QHash<QString, int> ScintillaWidget::selectionGet() const {
     const auto index = cast<Utf16Index>(positionResolve(-1, -1));
-    const Position startPosition{send(SCI_GETSELECTIONSTART)};
-    const Position endPosition{send(SCI_GETSELECTIONEND)};
+    const Scintilla::Position startPosition{send(SCI_GETSELECTIONSTART)};
+    const Scintilla::Position endPosition{send(SCI_GETSELECTIONEND)};
     const int characters = static_cast<int>(send(SCI_COUNTCHARACTERS, startPosition, endPosition));
     const auto startIndex = cast<Utf16Index>(startPosition);
     const auto endIndex = cast<Utf16Index>(endPosition);
@@ -384,8 +335,8 @@ QHash<QString, int> ScintillaWidget::selectionGet() const {
 }
 
 void ScintillaWidget::selectionSet(const int startLine, const int startCharacter, const int endLine, const int endCharacter) const {
-    const Position anchor = positionResolve(startLine, startCharacter);
-    const Position caret = positionResolve(endLine, endCharacter);
+    const Scintilla::Position anchor = positionResolve(startLine, startCharacter);
+    const Scintilla::Position caret = positionResolve(endLine, endCharacter);
     send(SCI_SETSEL, anchor, caret); // NOLINT
 }
 
@@ -411,15 +362,15 @@ void ScintillaWidget::styleDefine(const int type, const QVariantHash &session) c
     // if (session.contains("locale")) send(SCI_SETFONTLOCALE, type, reinterpret_cast<sptr_t>(session["locale"].toString().toUtf8().constData())); // NOLINT
 }
 
-int ScintillaWidget::styleGet(const Position position) const {
+int ScintillaWidget::styleGet(const Scintilla::Position position) const {
     return send(SCI_GETSTYLEAT, position); // NOLINT
 }
 
 void ScintillaWidget::styleSet(const int type, const int startLine, const int startCharacter, int length) const {
-    Position start{};
+    Scintilla::Position start{};
     if (startLine != -1) {
         start = positionResolve(startLine, startCharacter);
-        const Position end = positionResolve(startLine, startCharacter + length);
+        const Scintilla::Position end = positionResolve(startLine, startCharacter + length);
         length = static_cast<int>(end - start);
     } else {
         length = static_cast<int>(lengthGet());
@@ -443,9 +394,9 @@ void ScintillaWidget::textClear() const {
 }
 
 QString ScintillaWidget::textGet(const int startLine, const int startCharacter, const int endLine, const int endCharacter) const {
-    Position startPosition{};
-    Position endPosition{};
-    Position length{};
+    Scintilla::Position startPosition{};
+    Scintilla::Position endPosition{};
+    Scintilla::Position length{};
     if (startLine == -1) {
         endPosition = lengthGet();
         length = lengthGet();
@@ -494,84 +445,68 @@ bool ScintillaWidget::pastable() const {
     return send(SCI_CANPASTE);
 }
 
-bool ScintillaWidget::undoable() const {
-    return send(SCI_CANUNDO);
-}
-
-bool ScintillaWidget::redoable() const {
-    return send(SCI_CANREDO);
-}
-
-void ScintillaWidget::undoBegin() const {
-    send(SCI_BEGINUNDOACTION); // NOLINT
-}
-
-void ScintillaWidget::undoEnd() const {
-    send(SCI_ENDUNDOACTION); // NOLINT
-}
-
 // private:
-Position ScintillaWidget::positionFrom(const Utf8Index &index) const {
+Scintilla::Position ScintillaWidget::positionFrom(const Utf8Index &index) const {
     const int line = qBound(0, index.line, lineCountGet() - 1);
-    const Position lineStart = send(SCI_POSITIONFROMLINE, line);
-    const Position lineEnd = send(SCI_GETLINEENDPOSITION, line);
-    const Position offset = qBound(Position{}, static_cast<Position>(index.character), lineEnd - lineStart);
+    const Scintilla::Position lineStart = send(SCI_POSITIONFROMLINE, line);
+    const Scintilla::Position lineEnd = send(SCI_GETLINEENDPOSITION, line);
+    const Scintilla::Position offset = qBound(Scintilla::Position{}, static_cast<Scintilla::Position>(index.character), lineEnd - lineStart);
     return lineStart + offset;
 }
 
-Position ScintillaWidget::positionFrom(const Utf16Index &index) const {
+Scintilla::Position ScintillaWidget::positionFrom(const Utf16Index &index) const {
     const int line = qBound(0, index.line, lineCountGet() - 1);
-    const Position lineStart = send(SCI_POSITIONFROMLINE, line);
-    const Position lineEnd = send(SCI_GETLINEENDPOSITION, line);
-    const Position lineLength = send(SCI_COUNTCODEUNITS, lineStart, lineEnd);
-    const Position offset = qBound(Position{}, static_cast<Position>(index.character), lineLength);
+    const Scintilla::Position lineStart = send(SCI_POSITIONFROMLINE, line);
+    const Scintilla::Position lineEnd = send(SCI_GETLINEENDPOSITION, line);
+    const Scintilla::Position lineLength = send(SCI_COUNTCODEUNITS, lineStart, lineEnd);
+    const Scintilla::Position offset = qBound(Scintilla::Position{}, static_cast<Scintilla::Position>(index.character), lineLength);
     return send(SCI_POSITIONRELATIVECODEUNITS, lineStart, offset);
 }
 
-Position ScintillaWidget::positionFrom(const Utf32Index &index) const {
+Scintilla::Position ScintillaWidget::positionFrom(const Utf32Index &index) const {
     const int line = qBound(0, index.line, lineCountGet() - 1);
-    const Position lineStart = send(SCI_POSITIONFROMLINE, line);
-    const Position lineEnd = send(SCI_GETLINEENDPOSITION, line);
-    const Position lineLength = send(SCI_COUNTCHARACTERS, lineStart, lineEnd);
-    const Position offset = qBound(Position{}, static_cast<Position>(index.character), lineLength);
+    const Scintilla::Position lineStart = send(SCI_POSITIONFROMLINE, line);
+    const Scintilla::Position lineEnd = send(SCI_GETLINEENDPOSITION, line);
+    const Scintilla::Position lineLength = send(SCI_COUNTCHARACTERS, lineStart, lineEnd);
+    const Scintilla::Position offset = qBound(Scintilla::Position{}, static_cast<Scintilla::Position>(index.character), lineLength);
     return send(SCI_POSITIONRELATIVE, lineStart, offset);
 }
 
-Position ScintillaWidget::positionFrom(const ViewportPoint &point) const {
+Scintilla::Position ScintillaWidget::positionFrom(const ViewportPoint &point) const {
     return send(SCI_POSITIONFROMPOINT, point.value.x(), point.value.y());
 }
 
-Position ScintillaWidget::positionResolve(const int line, const int character) const {
+Scintilla::Position ScintillaWidget::positionResolve(const int line, const int character) const {
     if (line == -1) return send(SCI_GETCURRENTPOS);
     if (character == -1) return send(SCI_GETLINEENDPOSITION, line);
-    return cast<Position>(Utf16Index{line, character});
+    return cast<Scintilla::Position>(Utf16Index{line, character});
 }
 
-ScintillaWidget::Utf8Index ScintillaWidget::utf8IndexFrom(const Position position) const {
-    const Position boundedPosition = qBound(Position{}, position, lengthGet());
+ScintillaWidget::Utf8Index ScintillaWidget::utf8IndexFrom(const Scintilla::Position position) const {
+    const Scintilla::Position boundedPosition = qBound(Scintilla::Position{}, position, lengthGet());
     const int line = static_cast<int>(send(SCI_LINEFROMPOSITION, boundedPosition));
-    const Position lineStart = send(SCI_POSITIONFROMLINE, line);
+    const Scintilla::Position lineStart = send(SCI_POSITIONFROMLINE, line);
     return Utf8Index{line, static_cast<int>(boundedPosition - lineStart)};
 }
 
-ScintillaWidget::Utf16Index ScintillaWidget::utf16IndexFrom(const Position position) const {
-    const Position boundedPosition = qBound(Position{}, position, lengthGet());
+ScintillaWidget::Utf16Index ScintillaWidget::utf16IndexFrom(const Scintilla::Position position) const {
+    const Scintilla::Position boundedPosition = qBound(Scintilla::Position{}, position, lengthGet());
     const int line = static_cast<int>(send(SCI_LINEFROMPOSITION, boundedPosition));
-    const Position lineStart = send(SCI_POSITIONFROMLINE, line);
+    const Scintilla::Position lineStart = send(SCI_POSITIONFROMLINE, line);
     const int character = static_cast<int>(send(SCI_COUNTCODEUNITS, lineStart, boundedPosition));
     return Utf16Index{line, character};
 }
 
-ScintillaWidget::Utf32Index ScintillaWidget::utf32IndexFrom(const Position position) const {
-    const Position boundedPosition = qBound(Position{}, position, lengthGet());
+ScintillaWidget::Utf32Index ScintillaWidget::utf32IndexFrom(const Scintilla::Position position) const {
+    const Scintilla::Position boundedPosition = qBound(Scintilla::Position{}, position, lengthGet());
     const int line = static_cast<int>(send(SCI_LINEFROMPOSITION, boundedPosition));
-    const Position lineStart = send(SCI_POSITIONFROMLINE, line);
+    const Scintilla::Position lineStart = send(SCI_POSITIONFROMLINE, line);
     const int character = static_cast<int>(send(SCI_COUNTCHARACTERS, lineStart, boundedPosition));
     return Utf32Index{line, character};
 }
 
-ScintillaWidget::ViewportPoint ScintillaWidget::viewportPointFrom(const Position position) const {
-    const Position boundedPosition = qBound(Position{}, position, lengthGet());
+ScintillaWidget::ViewportPoint ScintillaWidget::viewportPointFrom(const Scintilla::Position position) const {
+    const Scintilla::Position boundedPosition = qBound(Scintilla::Position{}, position, lengthGet());
     const int x = static_cast<int>(send(SCI_POINTXFROMPOSITION, 0, boundedPosition));
     const int y = static_cast<int>(send(SCI_POINTYFROMPOSITION, 0, boundedPosition));
     return ViewportPoint{QPoint{x, y}};

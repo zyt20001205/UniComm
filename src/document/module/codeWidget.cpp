@@ -9,7 +9,7 @@
 #include "analysis/nuspellModule.h"
 #include "core/globalManager.h"
 #include "debug/breakpointModule.h"
-#include "document/module/scintillaWidget.h"
+#include "document/module/scintilla/scintillaWidget.h"
 #include "mainWindow/mainWindow.h"
 #include "service/lsp/lspManager.h"
 #include "service/serviceModule.h"
