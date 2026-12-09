@@ -322,7 +322,7 @@ DocumentPage *DocumentModule::documentConstruct(const QUrl &documentUrl) {
             codePage->diagnosticsNotification(m_diagnosticsHash[documentUrl]);
         }
         // markup page
-        else if (suffix == "md" || suffix == "html") {
+        else if (suffix == "md" || suffix == "markdown" || suffix == "html" || suffix == "htm") {
             documentPage = new MarkupPage(m_config, documentUrl);
             auto *markupPage = qobject_cast<MarkupPage *>(documentPage);
             markupPage->propertySet();

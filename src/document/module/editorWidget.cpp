@@ -387,9 +387,8 @@ void EditorWidget::styleInit() const {
 void EditorWidget::lexerInit() const {
     const QFileInfo documentInfo(m_documentUrl.toLocalFile());
     const auto suffix = documentInfo.suffix().toLower();
-    const auto fileName = documentInfo.fileName().toLower();
     // html
-    if (suffix == "html") {
+    if (suffix == "html" || suffix == "htm") {
         const auto htmlTheme = g_globalManager->themeGet()["html"].toObject();
         m_scintillaWidget->lexerCreate("hypertext");
         m_scintillaWidget->lexerPropertySet("lexer.html.allow.php", "0");
@@ -537,7 +536,7 @@ void EditorWidget::lexerInit() const {
             });
     }
     // markdown
-    else if (suffix == "md") {
+    else if (suffix == "md" || suffix == "markdown") {
         const auto markdownTheme = g_globalManager->themeGet()["markdown"].toObject();
         m_scintillaWidget->lexerCreate("markdown");
         m_scintillaWidget->styleDefine(
@@ -637,7 +636,7 @@ void EditorWidget::lexerInit() const {
             });
     }
     // powershell
-    else if (suffix == "ps1") {
+    else if (suffix == "ps1" || suffix == "psm1" || suffix == "psd1") {
         const auto powershellTheme = g_globalManager->themeGet()["powershell"].toObject();
         m_scintillaWidget->lexerCreate("powershell");
         m_scintillaWidget->styleDefine(

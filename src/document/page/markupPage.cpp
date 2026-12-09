@@ -27,7 +27,8 @@ MarkupPage::MarkupPage(const QJsonObject &documentConfig, const QUrl &documentUr
     connect(m_editorWidget, &EditorWidget::changeSelection, this, &MarkupPage::changeSelection);
     connect(m_editorWidget, &EditorWidget::gotoDocument, this, &DocumentPage::gotoDocument);
     connect(m_editorWidget, &EditorWidget::showPermissionDialog, this, &DocumentPage::showPermissionDialog);
-    if (QFileInfo(documentUrl.toLocalFile()).suffix().compare("md", Qt::CaseInsensitive) == 0) {
+    const auto suffix = QFileInfo(documentUrl.toLocalFile()).suffix().toLower();
+    if (suffix == "md" || suffix == "markdown") {
         connect(m_webviewWidget, &WebviewWidget::controllerCreated, this, &MarkupPage::templateLoad);
         connect(m_webviewWidget, &WebviewWidget::navigationCompleted, this, [this](bool success) {
             if (success) m_webviewWidget->postWebMessageAsString(uni_cast<QHtmlFragment>(handler()->textGet()));
