@@ -305,7 +305,8 @@ void CodeWidget::semanticTokensResponse(const QJsonArray &data) {
                 type = ScintillaStyle::Decorator;
                 break;
             default:
-                if (tokenType >= 0) qDebug() << "no semantic style for" << static_cast<LspTokenType::Value>(tokenType);
+                if (tokenType >= 0)
+                    qDebug() << "no semantic style for" << static_cast<LspTokenType::Value>(tokenType);
                 continue;
         }
         m_scintillaWidget->styleSet(type, line, character, length);
@@ -693,10 +694,11 @@ void CodeWidget::charAdd(const int ch) {
     m_dwellTimer->stop();
     selectionChange();
     const QChar character(ch);
-    const auto triggers = g_globalManager->serviceModuleGet()->lspManagerGet()->triggersGet(m_documentUrl);
-    const bool completion = character.isLetter() || triggers.completion.contains(character);
-    const bool signatureHelp = triggers.signatureHelp.contains(character);
-    const bool formatting = triggers.formatting.contains(character);
+    const auto *session = g_globalManager->serviceModuleGet()->lspManagerGet()->sessionGet(m_documentUrl);
+    if (!session) return;
+    const bool completion = character.isLetter() || session->completionTrigger.contains(character);
+    const bool signatureHelp = session->signatureHelpTrigger.contains(character);
+    const bool formatting = session->formattingTrigger.contains(character);
     if (!completion && !signatureHelp && !formatting) return;
     didChangeNotification();
     if (completion) completionRequest();
@@ -714,7 +716,7 @@ void CodeWidget::breakpointLoad() const {
     m_scintillaWidget->markerDelete(ScintillaMarker::BreakpointEnabled);
     m_scintillaWidget->markerDelete(ScintillaMarker::BreakpointDisabled);
     const auto rows = g_globalManager->breakpointModuleGet()->breakpointsGet();
-    for (const auto &row : rows) {
+    for (const auto &row: rows) {
         const auto breakpoint = row.toHash();
         if (breakpoint.value("documentUrl").toUrl() != m_documentUrl) continue;
         const bool enabled = breakpoint.value("enabled").toBool();
@@ -885,7 +887,8 @@ void CodeWidget::hoverRequest() {
         const QString word = m_scintillaWidget->textGet(startLine, startCharacter, endLine, endCharacter);
         const QString customUrl = QString("request.spell.suggestion:/%1/%2/%3/%4").arg(
             QString::number(startLine), QString::number(startCharacter), QString::number(endLine), QString::number(endCharacter));
-        diagnosticText += QString("<tr><td><b>Typo</b>: In word <code>%1</code></td><td align='right'><a href=\"%2\">Show Suggestions</a></td></tr>").arg(word.toHtmlEscaped(), customUrl.toHtmlEscaped());
+        diagnosticText += QString("<tr><td><b>Typo</b>: In word <code>%1</code></td><td align='right'><a href=\"%2\">Show Suggestions</a></td></tr>").arg(
+            word.toHtmlEscaped(), customUrl.toHtmlEscaped());
     }
     // call diagnostic show
     const QVariantHash diagnosticSession = {
@@ -940,7 +943,7 @@ void CodeWidget::typeDefinitionRequest() {
 void CodeWidget::spellCheck() {
     m_typo = g_globalManager->nuspellModuleGet()->check(m_scintillaWidget->textGet());
     m_scintillaWidget->indicatorClear(ScintillaIndicator::Typo);
-    for (const auto &value : std::as_const(m_typo)) {
+    for (const auto &value: std::as_const(m_typo)) {
         const auto typo = value.toMap();
         const int line = typo["line"].toInt();
         m_scintillaWidget->indicatorFill(ScintillaIndicator::Typo, line, typo["startCharacter"].toInt(), line, typo["endCharacter"].toInt());
@@ -949,24 +952,24 @@ void CodeWidget::spellCheck() {
 
 // private: misc
 void CodeWidget::commentToggle() {
-    if (m_scintillaWidget->textGetSelected().isEmpty()) {
+    const auto *session = g_globalManager->serviceModuleGet()->lspManagerGet()->sessionGet(m_documentUrl);
+    if (!session) return;
+    auto text = m_scintillaWidget->textGetSelected();
+    if (text.isEmpty()) {
         const auto position = m_scintillaWidget->positionGet();
         const auto index = m_scintillaWidget->cast<ScintillaWidget::Utf16Index>(position);
-        auto text = m_scintillaWidget->textGet(index.line, 0, index.line, -1);
-        if (text.contains("--")) {
-            text.remove("--");
-        } else {
-            text = "--" + text;
-        }
+        text = m_scintillaWidget->textGet(index.line, 0, index.line, -1);
+        const auto &prefix = session->lineComment;
+        qsizetype offset = 0;
+        while (offset < text.size() && text.at(offset).isSpace()) ++offset;
+        if (QStringView{text}.sliced(offset).startsWith(prefix)) text.remove(offset, prefix.size());
+        else text.insert(offset, prefix);
         m_scintillaWidget->textSet(text, index.line, 0, index.line, -1);
     } else {
-        auto text = m_scintillaWidget->textGetSelected();
-        if (text.contains("--[[") || text.contains("]]")) {
-            text.remove("--[[");
-            text.remove("]]");
-        } else {
-            text = "--[[" + text + "]]";
-        }
+        const auto &start = session->blockCommentStart;
+        const auto &end = session->blockCommentEnd;
+        if (text.startsWith(start) && text.endsWith(end)) text = text.mid(start.size(), text.size() - start.size() - end.size());
+        else text = start + text + end;
         m_scintillaWidget->textSetSelected(text);
     }
     contentChange();

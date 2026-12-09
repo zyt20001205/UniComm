@@ -18,11 +18,13 @@ LspManager::LspManager(QObject *parent)
         "lua",
         tr("Lua Language Server"),
         rootDir.absoluteFilePath("lua-language-server/bin/lua-language-server.exe"),
+        Session{.lineComment = "--", .blockCommentStart = "--[[", .blockCommentEnd = "]]"},
         {"--configpath", rootDir.absoluteFilePath("lua-language-server/meta/3rd/UniComm/.luarc.json")});
     serverAdd(
         "qml",
         tr("QML Language Server"),
-        rootDir.absoluteFilePath("qmlls.exe"));
+        rootDir.absoluteFilePath("qmlls.exe"),
+        Session{.lineComment = "//", .blockCommentStart = "/*", .blockCommentEnd = "*/"});
 }
 
 LspManager::~LspManager() {
@@ -40,41 +42,37 @@ QList<LspService *> LspManager::serversGet() const {
     return findChildren<LspService *>(Qt::FindDirectChildrenOnly);
 }
 
-LspManager::TriggerCharacters LspManager::triggersGet(const QUrl &documentUrl) const {
-    const auto it = m_session.constFind(QFileInfo(documentUrl.toLocalFile()).suffix());
-    return it == m_session.cend() ? TriggerCharacters{} : it->triggers;
+const LspManager::Session *LspManager::sessionGet(const QUrl &documentUrl) const {
+    const auto it = m_session.constFind(QFileInfo(documentUrl.toLocalFile()).suffix().toLower());
+    return it == m_session.cend() ? nullptr : &it.value();
 }
 
 void LspManager::jsonRequest(const QString &method, const QJsonObject &params) const {
     const auto textDocument = params["textDocument"].toObject();
-    const auto url = QUrl(textDocument["uri"].toString());
-    const auto suffix = QFileInfo(url.toLocalFile()).suffix();
-
-    // ignores unsupported requests
-    const auto it = m_session.constFind(suffix);
-    if (it == m_session.cend() || !it->supportedRequests.contains(method)) return;
-    it->server->jsonRequest(method, params);
+    const auto *session = sessionGet(QUrl(textDocument["uri"].toString()));
+    if (!session || session->server->statusGet() != BaseService::Status::Running || !session->supportedRequests.contains(method)) return;
+    session->server->jsonRequest(method, params);
 }
 
 void LspManager::jsonNotification(const QString &method, const QJsonObject &params) const {
     // workspace notification
     if (method.startsWith("workspace/")) {
         for (const auto &session: m_session) {
-            session.server->jsonNotification(method, params);
+            if (session.server->statusGet() == BaseService::Status::Running) session.server->jsonNotification(method, params);
         }
         return;
     }
     // file notification
     const auto textDocument = params["textDocument"].toObject();
-    const auto url = QUrl(textDocument["uri"].toString());
-    const auto suffix = QFileInfo(url.toLocalFile()).suffix();
-    const auto it = m_session.find(suffix);
-    if (it != m_session.end()) it.value().server->jsonNotification(method, params);
+    const auto *session = sessionGet(QUrl(textDocument["uri"].toString()));
+    if (session && session->server->statusGet() == BaseService::Status::Running) session->server->jsonNotification(method, params);
 }
 
 // private
-void LspManager::serverAdd(const QString &suffix, const QString &name, const QString &process, const QStringList &arguments) {
+void LspManager::serverAdd(const QString &suffix, const QString &name, const QString &process, Session session, const QStringList &arguments) {
     auto *server = new LspService(name, process, arguments, this);
+    session.server = server;
+    m_session.insert(suffix, std::move(session));
     connect(server, &LspService::notificationDiagnostics, this, &LspManager::notificationDiagnostics);
     connect(server, &LspService::responseCodeAction, this, &LspManager::responseCodeAction);
     connect(server, &LspService::responseCompletion, this, &LspManager::responseCompletion);
@@ -95,15 +93,14 @@ void LspManager::serverAdd(const QString &suffix, const QString &name, const QSt
     });
     connect(server, &LspService::responseSignatureHelp, this, &LspManager::responseSignatureHelp);
     connect(server, &LspService::responseTypeDefinition, this, &LspManager::responseTypeDefinition);
-    connect(server, &LspService::initialized, this, [this, suffix, server](const QJsonObject &params) {
-        sessionAppend(suffix, server, params);
+    connect(server, &LspService::initialized, this, [this, suffix](const QJsonObject &params) {
+        sessionUpdate(suffix, params);
     });
     server->initialize();
 }
 
-void LspManager::sessionAppend(const QString &suffix, LspService *server, const QJsonObject &params) {
-    Session session{};
-    session.server = server;
+void LspManager::sessionUpdate(const QString &suffix, const QJsonObject &params) {
+    auto &session = m_session[suffix];
     const auto result = params["result"].toObject();
     const auto capabilities = result["capabilities"].toObject();
     // supported requests
@@ -145,6 +142,7 @@ void LspManager::sessionAppend(const QString &suffix, LspService *server, const 
         {"textDocument/typeDefinition", "typeDefinitionProvider"},
         {"textDocument/willSaveWaitUntil", "textDocumentSync.willSaveWaitUntil"}
     };
+    session.supportedRequests.clear();
     for (const auto &[method, provider]: documentRequests) {
         QJsonValue value = capabilities;
         const auto keys = QString::fromLatin1(provider).split('.');
@@ -164,13 +162,12 @@ void LspManager::sessionAppend(const QString &suffix, LspService *server, const 
         }
         return chars;
     };
-    session.triggers.completion = triggerSet(capabilities["completionProvider"].toObject()["triggerCharacters"].toArray());
-    session.triggers.signatureHelp = triggerSet(capabilities["signatureHelpProvider"].toObject()["triggerCharacters"].toArray());
+    session.completionTrigger = triggerSet(capabilities["completionProvider"].toObject()["triggerCharacters"].toArray());
+    session.signatureHelpTrigger = triggerSet(capabilities["signatureHelpProvider"].toObject()["triggerCharacters"].toArray());
     const auto formatting = capabilities["documentOnTypeFormattingProvider"].toObject();
     auto characters = formatting["moreTriggerCharacter"].toArray();
     characters.prepend(formatting["firstTriggerCharacter"]);
-    session.triggers.formatting = triggerSet(characters);
-    m_session.insert(suffix, std::move(session));
+    session.formattingTrigger = triggerSet(characters);
 }
 
 QList<int> LspManager::semanticTokensMap(const QJsonArray &names, const QMetaEnum &meta, const int fallback) {

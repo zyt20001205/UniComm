@@ -7,10 +7,18 @@ class LspManager final : public QObject {
     Q_OBJECT
 
 public:
-    struct TriggerCharacters {
-        QSet<QChar> completion{};
-        QSet<QChar> formatting{};
-        QSet<QChar> signatureHelp{};
+    struct Session {
+        QString lineComment{};
+        QString blockCommentStart{};
+        QString blockCommentEnd{};
+
+        LspService *server{};
+        QSet<QString> supportedRequests{};
+        QList<int> tokenTypes{};
+        QList<int> tokenModifiers{};
+        QSet<QChar> completionTrigger{};
+        QSet<QChar> signatureHelpTrigger{};
+        QSet<QChar> formattingTrigger{};
     };
 
     explicit LspManager(QObject *parent = nullptr);
@@ -21,7 +29,7 @@ public:
 
     [[nodiscard]] QList<LspService *> serversGet() const;
 
-    [[nodiscard]] TriggerCharacters triggersGet(const QUrl &documentUrl) const;
+    [[nodiscard]] const Session *sessionGet(const QUrl &documentUrl) const;
 
     void jsonRequest(const QString &method, const QJsonObject &params) const;
 
@@ -65,17 +73,9 @@ signals:
     void responseTypeDefinition(const QUrl &documentUrl, const QJsonArray &ranges);
 
 private:
-    struct Session {
-        LspService *server{};
-        QSet<QString> supportedRequests{};
-        QList<int> tokenTypes{};
-        QList<int> tokenModifiers{};
-        TriggerCharacters triggers{};
-    };
+    void serverAdd(const QString &suffix, const QString &name, const QString &process, Session session, const QStringList &arguments = {});
 
-    void serverAdd(const QString &suffix, const QString &name, const QString &process, const QStringList &arguments = {});
-
-    void sessionAppend(const QString &suffix, LspService *server, const QJsonObject &params);
+    void sessionUpdate(const QString &suffix, const QJsonObject &params);
 
     [[nodiscard]] static QList<int> semanticTokensMap(const QJsonArray &names, const QMetaEnum &meta, int fallback);
 
