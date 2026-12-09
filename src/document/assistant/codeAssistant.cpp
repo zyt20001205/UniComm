@@ -42,7 +42,7 @@ void CodeAssistant::propertySet() const {
     m_signatureWidget->propertySet();
 }
 
-void CodeAssistant::fontSet(const QString &family, const int pointSize) const {
+void CodeAssistant::fontSet(const QString &family, const qreal pointSize) const {
     m_completionWidget->fontSet(family, pointSize);
     m_navigationWidget->fontSet(family, pointSize);
     m_signatureWidget->fontSet(family, pointSize);

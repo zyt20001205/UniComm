@@ -341,9 +341,10 @@ void EditorWidget::styleInit() const {
         CustomStyle::Default,
         QVariantHash{
             {"font", m_config["fontFamily"].toString()},
-            {"size", m_config["fontSize"].toInt()},
+            {"size", m_config["fontSize"].toDouble()},
             {"fore", ScintillaWidget::colorGet(general["fore"].toString())},
-            {"back", ScintillaWidget::colorGet(general["back"].toString())}
+            {"back", ScintillaWidget::colorGet(general["back"].toString())},
+            {"checkMonospaced", true}
         });
     m_scintillaWidget->styleClearAll();
     m_scintillaWidget->styleDefine(

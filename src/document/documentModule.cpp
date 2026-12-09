@@ -78,7 +78,7 @@ void DocumentModule::propertySet() {
 
     m_welcomePage->propertySet();
     m_codeAssistant->propertySet();
-    m_codeAssistant->fontSet(m_config["fontFamily"].toString(), m_config["fontSize"].toInt());
+    m_codeAssistant->fontSet(m_config["fontFamily"].toString(), m_config["fontSize"].toDouble());
 }
 
 void DocumentModule::documentConfigSave() {
@@ -103,7 +103,7 @@ void DocumentModule::scriptFontReload(const QJsonObject &fontConfigScript) const
 
 void DocumentModule::scriptFontSave(const QJsonObject &fontConfigScript) {
     m_config["fontFamily"] = fontConfigScript["fontFamily"].toString();
-    m_config["fontSize"] = fontConfigScript["fontSize"].toInt();
+    m_config["fontSize"] = fontConfigScript["fontSize"].toDouble();
 }
 
 // public: directory

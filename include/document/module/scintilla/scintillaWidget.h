@@ -135,14 +135,23 @@ public:
 
     void undoClear() const;
 
+    // scintillaStyle
+    [[nodiscard]] static int colorGet(const QString &color);
+
+    [[nodiscard]] static int colorGet(const QString &color, int alpha);
+
+    void lexerSet(const char *name) const;
+
+    void styleDefine(int type, const QVariantHash &session) const;
+
+    [[nodiscard]] int styleGet(Scintilla::Position position) const;
+
+    void styleSet(int type, int startLine = -1, int startCharacter = -1, int length = -1) const;
+
     // view
     [[nodiscard]] bool eolViewGet() const;
 
     void eolViewSet(bool status) const;
-
-    [[nodiscard]] static int colorGet(const QString &color);
-
-    [[nodiscard]] static int colorGet(const QString &color, int alpha);
 
     void annotationClear() const;
 
@@ -173,8 +182,6 @@ public:
     void indicatorClear(ScintillaIndicator::Value type, int startLine = -1, int startCharacter = -1, int endLine = -1, int endCharacter = -1) const;
 
     [[nodiscard]] int indicatorGet(Scintilla::Position position) const;
-
-    void lexerSet(const char *name) const;
 
     void lineDuplicate() const;
 
@@ -217,12 +224,6 @@ public:
     [[nodiscard]] QHash<QString, int> selectionGet() const;
 
     void selectionSet(int startLine, int startCharacter, int endLine, int endCharacter) const;
-
-    void styleDefine(int type, const QVariantHash &session) const;
-
-    [[nodiscard]] int styleGet(Scintilla::Position position) const;
-
-    void styleSet(int type, int startLine = -1, int startCharacter = -1, int length = -1) const;
 
     void textAppend(const QString &text) const;
 

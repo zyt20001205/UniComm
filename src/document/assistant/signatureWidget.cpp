@@ -22,9 +22,9 @@ void SignatureWidget::propertySet() {
     else qWarning().noquote() << component.errorString();
 }
 
-void SignatureWidget::fontSet(const QString &family, const int pointSize) {
+void SignatureWidget::fontSet(const QString &family, const qreal pointSize) {
     m_font.setFamily(family);
-    m_font.setPointSize(pointSize);
+    m_font.setPointSizeF(pointSize);
     emit fontChanged();
 }
 

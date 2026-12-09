@@ -22,7 +22,7 @@ public:
         return m_text;
     }
 
-    void fontSet(const QString &family, int pointSize);
+    void fontSet(const QString &family, qreal pointSize);
 
     [[nodiscard]] bool isVisible() const {
         return m_visible;

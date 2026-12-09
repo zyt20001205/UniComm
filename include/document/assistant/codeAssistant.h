@@ -22,7 +22,7 @@ public:
 
     void propertySet() const;
 
-    void fontSet(const QString &family, int pointSize) const;
+    void fontSet(const QString &family, qreal pointSize) const;
 
     void completionShow(const QVariantHash &completionSession, const QJsonArray &items) const;
 
