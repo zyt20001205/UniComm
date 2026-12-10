@@ -12,6 +12,14 @@ public:
         QString blockCommentStart{};
         QString blockCommentEnd{};
         QSet<QChar> braces{};
+        QHash<QChar, QChar> closingPairs{
+            {'"', '"'},
+            {'\'', '\''},
+            {'(', ')'},
+            {'[', ']'},
+            {'{', '}'}
+        };
+        QHash<QChar, QChar> surroundingPairs{closingPairs};
 
         LspService *server{};
         QSet<QString> supportedRequests{};
@@ -30,7 +38,7 @@ public:
 
     [[nodiscard]] QList<LspService *> serversGet() const;
 
-    [[nodiscard]] const Session *sessionGet(const QUrl &documentUrl) const;
+    [[nodiscard]] const Session *sessionGet(const QUrl &documentUrl, bool fallback = false) const;
 
     void jsonRequest(const QString &method, const QJsonObject &params) const;
 
@@ -82,6 +90,7 @@ private:
 
     void semanticTokensForward(const QString &suffix, const QUrl &documentUrl, QJsonArray data);
 
+    const Session m_default{};
     QHash<QString, Session> m_session{};
 };
 

@@ -52,9 +52,10 @@ QList<LspService *> LspManager::serversGet() const {
     return findChildren<LspService *>(Qt::FindDirectChildrenOnly);
 }
 
-const LspManager::Session *LspManager::sessionGet(const QUrl &documentUrl) const {
+const LspManager::Session *LspManager::sessionGet(const QUrl &documentUrl, const bool fallback) const {
     const auto it = m_session.constFind(QFileInfo(documentUrl.toLocalFile()).suffix().toLower());
-    return it == m_session.cend() ? nullptr : &it.value();
+    if (it != m_session.cend()) return &it.value();
+    return fallback ? &m_default : nullptr;
 }
 
 void LspManager::jsonRequest(const QString &method, const QJsonObject &params) const {
