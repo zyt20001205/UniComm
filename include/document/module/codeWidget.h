@@ -89,7 +89,7 @@ protected:
 
     void contentChange() override;
 
-    bool symbolPair(QChar ch) override;
+    void charAdd(int ch) override;
 
     void indicatorInit() const override;
 
@@ -100,8 +100,6 @@ protected:
     void lexerInit() const override;
 
 private:
-    void charAdd(int ch);
-
     void dwellChange();
 
     // private: file

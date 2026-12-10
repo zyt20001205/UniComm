@@ -154,6 +154,15 @@ public:
 
     void undoClear() const;
 
+    // scintillaEditing
+    void pairClose(QChar open, QChar close) const;
+
+    [[nodiscard]] bool pairDelete(const QHash<QChar, QChar> &pairs) const;
+
+    [[nodiscard]] bool pairSkip(QChar ch) const;
+
+    void pairSurround(QChar open, QChar close) const;
+
     // scintillaMargin
     void marginDefine(int type, const QVariantHash &session) const;
 

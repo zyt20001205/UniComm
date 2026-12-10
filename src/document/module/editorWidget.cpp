@@ -13,6 +13,8 @@
 #include "document/module/scintilla/scintillaWidget.h"
 #include "document/module/searchWidget.h"
 #include "mainWindow/toastModule.h"
+#include "service/lsp/lspManager.h"
+#include "service/serviceModule.h"
 #include "types/scintillaEnums.h"
 
 // public
@@ -23,14 +25,7 @@ EditorWidget::EditorWidget(const QJsonObject &documentConfig, const QUrl &docume
       m_config(documentConfig),
       m_searchWidget(new SearchWidget(this)),
       m_selectionTimer(new QTimer(this)),
-      m_contentTimer(new QTimer(this)),
-      m_pair{
-          {'"', '"'},
-          {'\'', '\''},
-          {'(', ')'},
-          {'[', ']'},
-          {'{', '}'}
-      } {
+      m_contentTimer(new QTimer(this)) {
     auto *layout = new QVBoxLayout(this); // NOLINT
     layout->setContentsMargins(0, 0, 0, 0);
     layout->setSpacing(0);
@@ -130,15 +125,14 @@ bool EditorWidget::eventFilter(QObject *watched, QEvent *event) {
         const auto *keyEvent = static_cast<QKeyEvent *>(event);
         switch (keyEvent->key()) {
             case Qt::Key_QuoteDbl:
-                return symbolPair('"');
             case Qt::Key_Apostrophe:
-                return symbolPair('\'');
             case Qt::Key_ParenLeft:
-                return symbolPair('(');
+            case Qt::Key_ParenRight:
             case Qt::Key_BracketLeft:
-                return symbolPair('[');
+            case Qt::Key_BracketRight:
             case Qt::Key_BraceLeft:
-                return symbolPair('{');
+            case Qt::Key_BraceRight:
+                return keyEvent->text().size() == 1 && symbolPair(keyEvent->text().front());
             case Qt::Key_Escape:
                 if (m_searchWidget->isVisible()) m_searchWidget->hide();
                 return false;
@@ -179,30 +173,23 @@ void EditorWidget::contentChange() {
 }
 
 bool EditorWidget::symbolPair(const QChar ch) {
+    const auto *session = g_globalManager->serviceModuleGet()->lspManagerGet()->sessionGet(m_documentUrl, true);
     // handle backspace
-    if (ch == '\b') {
-        const auto line = m_selection["line"];
-        const auto character = m_selection["character"];
-        if (character > 0) {
-            const auto prevChar = m_scintillaWidget->textGet(line, character - 1, line, character)[0];
-            const auto nextChar = m_scintillaWidget->textGet(line, character, line, character + 1);
-            if (m_pair.contains(prevChar) && !nextChar.isEmpty() && m_pair[prevChar] == nextChar) {
-                m_scintillaWidget->textSet("", line, character - 1, line, character + 1);
-                return true;
-            }
-        }
-        return false;
-    }
-    // handle pair
-    if (m_scintillaWidget->selectionEmpty()) {
-        m_scintillaWidget->textSetSelected(QString(ch) + m_pair[ch]);
-        const auto position = m_scintillaWidget->positionGet();
-        m_scintillaWidget->positionSet(position - 1);
-    }
+    if (ch == '\b') return m_scintillaWidget->pairDelete(session->closingPairs);
+
+    const bool empty = m_scintillaWidget->selectionEmpty();
+    // handle skip
+    if (empty && !session->closingPairs.key(ch).isNull() && m_scintillaWidget->pairSkip(ch)) return true;
+
+    const auto &pairs = empty ? session->closingPairs : session->surroundingPairs;
+    const auto it = pairs.constFind(ch);
+    if (it == pairs.cend()) return false;
+
+    // handle close
+    if (empty) m_scintillaWidget->pairClose(ch, it.value());
     // handle surround
-    else {
-        m_scintillaWidget->textSetSelected(ch + m_scintillaWidget->textGetSelected() + m_pair[ch]);
-    }
+    else m_scintillaWidget->pairSurround(ch, it.value());
+    charAdd(ch.unicode());
     return true;
 }
 

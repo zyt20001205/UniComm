@@ -46,7 +46,9 @@ protected:
 
     virtual void contentChange();
 
-    virtual bool symbolPair(QChar ch);
+    virtual void charAdd(int) {}
+
+    bool symbolPair(QChar ch);
 
     void miscInit() const;
 
@@ -99,7 +101,6 @@ private:
     QJsonObject m_config{};
     SearchWidget *m_searchWidget{};
 
-    QHash<QChar, QChar> m_pair{};
     SearchState m_search{};
 };
 

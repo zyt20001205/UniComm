@@ -393,11 +393,6 @@ void CodeWidget::contentChange() {
     spellCheck();
 }
 
-bool CodeWidget::symbolPair(const QChar ch) {
-    charAdd(ch.toLatin1());
-    return EditorWidget::symbolPair(ch);
-}
-
 void CodeWidget::indicatorInit() const {
     const auto general = g_globalManager->themeGet()["general"].toObject();
     EditorWidget::indicatorInit();
