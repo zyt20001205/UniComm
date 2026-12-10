@@ -19,16 +19,14 @@ void ScintillaWidget::snippetInsert(const QString &text) {
             range.end += start;
         }
     }
-    const auto first = snippet.stops.first().ranges.first();
-    send(SCI_SETSEL, first.start, first.end); // NOLINT
+    selectionSet(snippet.stops.first().ranges);
     if (snippet.stops.size() > 1) m_snippet = std::move(snippet);
 }
 
 bool ScintillaWidget::snippetNext() {
     if (m_snippet.stops.isEmpty()) return false;
     ++m_snippet.index;
-    const auto range = m_snippet.stops.at(m_snippet.index).ranges.first();
-    send(SCI_SETSEL, range.start, range.end); // NOLINT
+    selectionSet(m_snippet.stops.at(m_snippet.index).ranges);
     if (m_snippet.index == m_snippet.stops.size() - 1) snippetCancel();
     return true;
 }
@@ -36,8 +34,7 @@ bool ScintillaWidget::snippetNext() {
 bool ScintillaWidget::snippetPrev() {
     if (m_snippet.stops.isEmpty()) return false;
     if (m_snippet.index > 0) --m_snippet.index;
-    const auto range = m_snippet.stops.at(m_snippet.index).ranges.first();
-    send(SCI_SETSEL, range.start, range.end); // NOLINT
+    selectionSet(m_snippet.stops.at(m_snippet.index).ranges);
     return true;
 }
 
