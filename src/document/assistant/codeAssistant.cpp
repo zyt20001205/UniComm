@@ -7,6 +7,7 @@
 #include "document/assistant/positionWidget.h"
 #include "document/assistant/searchWindow.h"
 #include "document/assistant/signatureWidget.h"
+#include "document/module/scintilla/scintillaWidget.h"
 
 // public
 CodeAssistant::CodeAssistant(QWidget *parent)
@@ -17,9 +18,8 @@ CodeAssistant::CodeAssistant(QWidget *parent)
       m_positionWidget(new PositionWidget(parent)),
       m_searchWindow(new SearchWindow(parent)),
       m_signatureWidget(new SignatureWidget(parent)) {
-    connect(m_completionWidget, &CompletionWidget::addChar, this, &CodeAssistant::addChar);
-    connect(m_completionWidget, &CompletionWidget::setIndex, this, &CodeAssistant::setIndex);
-    connect(m_completionWidget, &CompletionWidget::setText, this, &CodeAssistant::setText);
+    connect(m_completionWidget, &CompletionWidget::insertSnippet, this, &CodeAssistant::insertSnippet);
+    connect(m_completionWidget, &CompletionWidget::hideSignature, m_signatureWidget, &SignatureWidget::signatureHide);
     connect(m_completionWidget, &CompletionWidget::showPosition, m_positionWidget, &PositionWidget::positionShow);
     connect(m_dwellWidget, &DwellWidget::setText, this, &CodeAssistant::setText);
     connect(m_navigationWidget, &NavigationWidget::setIndex, this, &CodeAssistant::setIndex);
@@ -88,6 +88,7 @@ bool CodeAssistant::eventFilter(QObject *watched, QEvent *event) {
             m_searchWindow->open();
             return true;
         }
+        if (const auto *editor = qobject_cast<ScintillaWidget *>(watched); editor && editor->snippetActive()) return false;
         switch (keyEvent->key()) {
             // hide keys
             case Qt::Key_Escape:

@@ -53,6 +53,7 @@ DocumentModule::DocumentModule(QWidget *parent)
     connect(m_codeAssistant, &CodeAssistant::setIndex, this, &DocumentModule::indexSet);
     connect(m_codeAssistant, &CodeAssistant::getText, this, &DocumentModule::textGet);
     connect(m_codeAssistant, &CodeAssistant::setText, this, &DocumentModule::textSet);
+    connect(m_codeAssistant, &CodeAssistant::insertSnippet, this, &DocumentModule::snippetInsert);
     connect(m_codeAssistant, &CodeAssistant::setTextSelected, this, &DocumentModule::textSetSelected);
     connect(m_codeAssistant, &CodeAssistant::addMarker, this, &DocumentModule::markerAdd);
     connect(m_codeAssistant, &CodeAssistant::insertIndicator, this, &DocumentModule::indicatorFill);
@@ -767,6 +768,7 @@ void DocumentModule::completionRequest(const QUrl &documentUrl, int line, int ch
 
 void DocumentModule::completionResponse(const QUrl &documentUrl, const QJsonArray &items) const {
     if (const auto *scintilla = handlerGet(documentUrl)) {
+        if (scintilla->snippetActive()) return;
         const auto wordRange = scintilla->wordIndexGet();
         const auto startLine = wordRange.start.line;
         const auto startCharacter = wordRange.start.character;
@@ -1204,6 +1206,7 @@ void DocumentModule::signatureHelpRequest(const QUrl &documentUrl, int line, int
 
 void DocumentModule::signatureHelpResponse(const QUrl &documentUrl, const QJsonArray &signatures) const {
     if (const auto *scintilla = handlerGet(documentUrl)) {
+        if (scintilla->snippetActive()) return;
         const auto wordRange = scintilla->wordIndexGet();
         const auto startLine = wordRange.start.line;
         const auto startCharacter = wordRange.start.character;
@@ -1607,6 +1610,10 @@ void DocumentModule::documentClose(const QUrl &documentUrl) {
 
 void DocumentModule::charAdd(const QUrl &documentUrl, const QChar character) const {
     if (auto *handler = handlerGet(documentUrl)) emit handler->charAdded(character.toLatin1());
+}
+
+void DocumentModule::snippetInsert(const QUrl &documentUrl, const QString &text, const int startLine, const int startCharacter, const int endLine, const int endCharacter) const {
+    if (auto *handler = handlerGet(documentUrl)) handler->snippetInsert(text, startLine, startCharacter, endLine, endCharacter);
 }
 
 void DocumentModule::textSetSelected(const QUrl &documentUrl, const QString &text) {

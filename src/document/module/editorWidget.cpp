@@ -123,6 +123,11 @@ bool EditorWidget::eventFilter(QObject *watched, QEvent *event) {
     if (watched == m_scintillaWidget && event->type() == QEvent::KeyPress) {
         const auto *keyEvent = static_cast<QKeyEvent *>(event);
         switch (keyEvent->key()) {
+            case Qt::Key_Tab:
+            case Qt::Key_Backtab:
+                if (keyEvent->modifiers() & ~Qt::ShiftModifier) return false;
+                if (keyEvent->key() == Qt::Key_Backtab || keyEvent->modifiers() == Qt::ShiftModifier) return m_scintillaWidget->snippetPrev();
+                return m_scintillaWidget->snippetNext();
             case Qt::Key_QuoteDbl:
             case Qt::Key_Apostrophe:
             case Qt::Key_ParenLeft:
@@ -133,6 +138,10 @@ bool EditorWidget::eventFilter(QObject *watched, QEvent *event) {
             case Qt::Key_BraceRight:
                 return keyEvent->text().size() == 1 && symbolPair(keyEvent->text().front());
             case Qt::Key_Escape:
+                if (m_scintillaWidget->snippetActive()) {
+                    m_scintillaWidget->snippetCancel();
+                    return true;
+                }
                 if (m_searchWidget->isVisible()) m_searchWidget->hide();
                 return false;
             case Qt::Key_Backspace:
@@ -172,6 +181,7 @@ void EditorWidget::contentChange() {
 }
 
 bool EditorWidget::symbolPair(const QChar ch) {
+    if (m_scintillaWidget->snippetActive() && m_scintillaWidget->selections() > 1) return false;
     const auto *session = g_globalManager->serviceModuleGet()->lspManagerGet()->sessionGet(m_documentUrl, true);
     // handle backspace
     if (ch == '\b') return m_scintillaWidget->pairDelete(session->closingPairs);

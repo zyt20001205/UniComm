@@ -5,13 +5,17 @@
 #include <QMap>
 
 // public: snippet
-void ScintillaWidget::snippetInsert(const QString &text) {
+bool ScintillaWidget::snippetActive() const {
+    return !m_snippet.stops.isEmpty();
+}
+
+void ScintillaWidget::snippetInsert(const QString &text, const int startLine, const int startCharacter, const int endLine, const int endCharacter) {
     if (readonlyGet()) return;
     snippetCancel();
     Snippet snippet{};
     const auto replacement = snippetParse(text, snippet);
-    const Scintilla::Position start = send(SCI_GETSELECTIONSTART);
-    textSetSelected(replacement);
+    textSet(replacement, startLine, startCharacter, endLine, endCharacter);
+    const auto start = targetGet().start;
 
     for (auto &stop : snippet.stops) {
         for (auto &range : stop.ranges) {
@@ -24,7 +28,7 @@ void ScintillaWidget::snippetInsert(const QString &text) {
 }
 
 bool ScintillaWidget::snippetNext() {
-    if (m_snippet.stops.isEmpty()) return false;
+    if (!snippetActive()) return false;
     ++m_snippet.index;
     selectionSet(m_snippet.stops.at(m_snippet.index).ranges);
     if (m_snippet.index == m_snippet.stops.size() - 1) snippetCancel();
@@ -32,14 +36,16 @@ bool ScintillaWidget::snippetNext() {
 }
 
 bool ScintillaWidget::snippetPrev() {
-    if (m_snippet.stops.isEmpty()) return false;
+    if (!snippetActive()) return false;
     if (m_snippet.index > 0) --m_snippet.index;
     selectionSet(m_snippet.stops.at(m_snippet.index).ranges);
     return true;
 }
 
 void ScintillaWidget::snippetCancel() {
+    if (!snippetActive()) return;
     m_snippet = {};
+    if (send(SCI_GETSELECTIONS) > 1) send(SCI_SETSELECTION, positionGet(), send(SCI_GETANCHOR)); // NOLINT
 }
 
 // private:
@@ -172,16 +178,26 @@ QString ScintillaWidget::snippetParse(const QString &text, Snippet &snippet) {
     return QString::fromUtf8(utf8);
 }
 
+void ScintillaWidget::snippetUpdate(const Scintilla::Update updated) {
+    if (!snippetActive() || !Scintilla::FlagSet(updated, Scintilla::Update::Selection)) return;
+    const auto &ranges = m_snippet.stops.at(m_snippet.index).ranges;
+    if (send(SCI_GETSELECTIONS) != ranges.size()) return snippetCancel();
+    for (qsizetype i = 0; i < ranges.size(); ++i) {
+        const auto &range = ranges.at(i);
+        if (send(SCI_GETSELECTIONNSTART, i) < range.start || send(SCI_GETSELECTIONNEND, i) > range.end) return snippetCancel();
+    }
+}
+
 // TODO: Review AI-generated code.
-void ScintillaWidget::snippetUpdate(const Scintilla::ModificationFlags type, const Scintilla::Position position, const Scintilla::Position length) {
-    auto &stops = m_snippet.stops;
-    if (stops.isEmpty()) return;
+void ScintillaWidget::snippetModified(const Scintilla::ModificationFlags type, const Scintilla::Position position, const Scintilla::Position length) {
+    if (!snippetActive()) return;
     if (!Scintilla::FlagSet(type, Scintilla::ModificationFlags::InsertText | Scintilla::ModificationFlags::DeleteText)) return;
     if (Scintilla::FlagSet(type, Scintilla::ModificationFlags::Undo | Scintilla::ModificationFlags::Redo)) return snippetCancel();
 
     // Scintilla reports each mirror edit separately, in document byte positions.
     const bool inserted = Scintilla::FlagSet(type, Scintilla::ModificationFlags::InsertText);
     const auto end = inserted ? position : position + length;
+    auto &stops = m_snippet.stops;
     PositionRange *active = nullptr;
     for (auto &range : stops[m_snippet.index].ranges) {
         if (position < range.start || end > range.end) continue;

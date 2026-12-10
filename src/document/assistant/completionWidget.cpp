@@ -44,30 +44,26 @@ void CompletionWidget::completionShow(const QVariantHash &completionSession, con
         auto item = value.toObject();
         const auto label = item["label"].toString();
         const auto insertText = item["insertText"].toString(label);
-        if (insertText == "_ENV" && item["insertTextFormat"].toInt() != 2) {
+        if (insertText == "_ENV" && item["insertTextFormat"].toInt() != LspInsertTextFormat::Snippet) {
             completionMode = Simple;
             break;
         }
     }
     for (const auto &value: items) {
         auto item = value.toObject();
-        // TODO: enable snippet completions once placeholder editing and Tab navigation work.
-        if (item["insertTextFormat"].toInt() == 2) continue;
-        const int kind = item["kind"].toInt();
-        if (completionMode == Simple && kind != LspCompletionKind::EnumMember) continue;
-        const auto label = item["label"].toString();
-        const auto insertText = item["insertText"].toString(label);
+        if (completionMode == Simple && item["kind"].toInt() != LspCompletionKind::EnumMember) continue;
         // placeholder check
+        const auto insertText = item["insertText"].toString(item["label"].toString());
         if (insertText == "\"__PLACEHOLDER__PASSWORD__\"") continue;
         if (insertText == "\"__PLACEHOLDER__PORTNAME__\"") {
             const auto &ports = g_globalManager->portModuleGet()->portsGet();
             for (const auto &port: ports) {
                 const auto name = port.toHash().value("name").toString();
-                candidateAppend(model, QJsonObject{{"label", name}, {"insertText", "\"" + name + "\""}, {"kind", static_cast<int>(LspCompletionKind::EnumMember)}}, name, prefix);
+                candidateAppend(model, QJsonObject{{"label", name}, {"insertText", "\"" + name + "\""}, {"kind", static_cast<int>(LspCompletionKind::EnumMember)}}, prefix);
             }
             continue;
         }
-        candidateAppend(model, item, insertText, prefix);
+        candidateAppend(model, item, prefix);
     }
     if (model.isEmpty()) {
         completionHide();
@@ -91,70 +87,55 @@ void CompletionWidget::completionHide() {
 void CompletionWidget::textReplace(const int index) {
     if (index < 0 || index >= m_model.size()) return;
     const auto item = m_model[index].toHash();
-    const int kind = item["kind"].toInt();
-    QString insertText = item["text"].toString();
-    if (kind == LspCompletionKind::Method || kind == LspCompletionKind::Function) {
-        insertText += "()";
-    } else if (kind == LspCompletionKind::Field) {
-        insertText += ".";
-    } else if (kind == LspCompletionKind::EnumMember) {
-        if (insertText == "\"__PLACEHOLDER__GETPOSITION__\"") {
-            const QVariantMap gotoSession = {
-                {"documentUrl", m_completionSession["documentUrl"].toUrl()},
-                {"line", m_completionSession["startLine"].toInt()},
-                {"character", m_completionSession["startCharacter"].toInt()}
-            };
-            emit showPosition(gotoSession);
-            completionHide();
-            return;
-        }
-        insertText.replace("\\", "\\\\");
-    }
-    emit setText(
-        m_completionSession["documentUrl"].toUrl(),
-        insertText,
-        m_completionSession["startLine"].toInt(),
-        m_completionSession["startCharacter"].toInt(),
-        m_completionSession["endLine"].toInt(),
-        m_completionSession["endCharacter"].toInt());
-    int cursorPosition = 0;
-    if (kind == LspCompletionKind::Method || kind == LspCompletionKind::Function) {
-        cursorPosition = m_completionSession["startCharacter"].toInt() + insertText.size() - 1;
+    const auto documentUrl = m_completionSession["documentUrl"].toUrl();
+    auto text = item["text"].toString();
+    const auto range = item["range"].toJsonObject();
+    if (item["snippet"].toBool()) {
+        emit hideSignature();
     } else {
-        cursorPosition = m_completionSession["startCharacter"].toInt() + insertText.size();
+        if (item["kind"].toInt() == LspCompletionKind::EnumMember) {
+            if (text == "\"__PLACEHOLDER__GETPOSITION__\"") {
+                emit showPosition(QVariantMap{
+                    {"documentUrl", documentUrl},
+                    {"line", m_completionSession["startLine"].toInt()},
+                    {"character", m_completionSession["startCharacter"].toInt()}
+                });
+                completionHide();
+                return;
+            }
+            // Escape Lua string literals only when the server supplied no edit.
+            if (range.isEmpty()) text.replace("\\", "\\\\");
+        }
+        // Escape special characters for the snippet parser.
+        text.replace("\\", "\\\\").replace("$", "\\$");
     }
-    emit setIndex(
-        m_completionSession["documentUrl"].toUrl(),
-        m_completionSession["startLine"].toInt(),
-        cursorPosition);
-    if (kind == LspCompletionKind::Method || kind == LspCompletionKind::Function) {
-        emit addChar(m_completionSession["documentUrl"].toUrl(), '(');
-    } else if (kind == LspCompletionKind::Field) {
-        emit addChar(m_completionSession["documentUrl"].toUrl(), '.');
-    }
+    const auto start = range["start"].toObject();
+    const auto end = range["end"].toObject();
+    emit insertSnippet(documentUrl, text,
+                       start["line"].toInt(m_completionSession["startLine"].toInt()),
+                       start["character"].toInt(m_completionSession["startCharacter"].toInt()),
+                       end["line"].toInt(m_completionSession["endLine"].toInt()),
+                       end["character"].toInt(m_completionSession["endCharacter"].toInt()));
     completionHide();
 }
 
 // private
-void CompletionWidget::candidateAppend(QVariantList &model, const QJsonObject &item, const QString &displayText, const QString &prefix) {
+void CompletionWidget::candidateAppend(QVariantList &model, const QJsonObject &item, const QString &prefix) {
     const auto label = item["label"].toString();
     if (!item["filterText"].toString(label).startsWith(prefix, Qt::CaseInsensitive)) return;
-    const auto insertText = item["insertText"].toString(label);
-    // duplicate check
-    if (!model.isEmpty()) {
-        auto &last = get<QVariantHash>(model.last());
-        if (last.value("text").toString() == insertText) {
-            get<QStringList>(last["labels"]).append(label);
-            return;
-        }
-    }
+    const bool snippet = item["insertTextFormat"].toInt() == LspInsertTextFormat::Snippet;
+    const auto edit = item["textEdit"].toObject();
+    const auto range = edit["range"].toObject(edit["replace"].toObject());
+    const auto insertText = edit["newText"].toString(item["insertText"].toString(label));
     const auto color = g_globalManager->themeGet()["general"].toObject()["foreDisabled"].toString();
-    const auto matched = displayText.startsWith(prefix, Qt::CaseInsensitive) ? prefix.size() : 0;
+    const auto matched = label.startsWith(prefix, Qt::CaseInsensitive) ? prefix.size() : 0;
     model.append(QVariantHash{
         {"text", insertText},
-        {"displayText", QString("<span style='color: %1;'>%2</span>%3").arg(color, displayText.left(matched).toHtmlEscaped(), displayText.mid(matched).toHtmlEscaped())},
+        {"snippet", snippet},
+        {"range", range},
+        {"displayText", QString("<span style='color: %1;'>%2</span>%3").arg(color, label.left(matched).toHtmlEscaped(), label.mid(matched).toHtmlEscaped())},
         {"kind", item["kind"].toInt()},
-        {"labels", QStringList{label}}
+        {"label", label}
     });
 }
 
@@ -162,13 +143,9 @@ void CompletionWidget::sizesRefresh() {
     const QFontMetricsF metrics(m_font);
     const qreal rowHeight = qMax<qreal>(28, qCeil(metrics.height()) + 4);
     qreal width = 0;
-    for (auto &value: m_model) {
-        auto &item = get<QVariantHash>(value);
-        width = qMax(width, metrics.horizontalAdvance(item.value("text").toString()));
-        qreal detailWidth = 0;
-        const auto labels = item.value("labels").toStringList();
-        for (const auto &label: labels) detailWidth = qMax(detailWidth, metrics.horizontalAdvance(label));
-        item.insert("detailWidth", qCeil(detailWidth));
+    for (const auto &value: m_model) {
+        const auto &item = get<QVariantHash>(value);
+        width = qMax(width, metrics.horizontalAdvance(item.value("label").toString()));
     }
     const QSizeF contentSize(qCeil(width), m_model.size() * rowHeight);
     if (m_rowHeight == rowHeight && m_contentSize == contentSize) return;

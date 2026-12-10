@@ -201,6 +201,7 @@ void CodeWidget::formattingResponse(const QString &newText) const {
 }
 
 void CodeWidget::onTypeFormattingResponse(const QJsonObject &newText) const {
+    if (m_scintillaWidget->snippetActive()) return;
     const QString text = newText["newText"].toString();
     const QJsonObject range = newText["range"].toObject();
     const QJsonObject start = range["start"].toObject();
@@ -694,6 +695,7 @@ void CodeWidget::charAdd(const int ch) {
     m_contentTimer->start();
     m_dwellTimer->stop();
     selectionChange();
+    if (m_scintillaWidget->snippetActive()) return;
     const QChar character(ch);
     const auto *session = g_globalManager->serviceModuleGet()->lspManagerGet()->sessionGet(m_documentUrl);
     if (!session) return;

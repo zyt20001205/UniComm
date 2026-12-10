@@ -24,5 +24,9 @@ ScintillaWidget::ScintillaWidget(QWidget *parent)
     send(SCI_SETADDITIONALSELECTIONTYPING, true); // NOLINT
     send(SCI_SETMULTIPASTE, SC_MULTIPASTE_EACH); // NOLINT
     // snippet
-    connect(this, &ScintillaEdit::modified, this, &ScintillaWidget::snippetUpdate);
+    connect(this, &ScintillaEdit::focusChanged, this, [this](bool focused) {
+        if (!focused) snippetCancel();
+    });
+    connect(this, &ScintillaEdit::updateUi, this, &ScintillaWidget::snippetUpdate);
+    connect(this, &ScintillaEdit::modified, this, &ScintillaWidget::snippetModified);
 }

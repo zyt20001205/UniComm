@@ -310,6 +310,8 @@ private:
 
     void charAdd(const QUrl &documentUrl, QChar character) const;
 
+    void snippetInsert(const QUrl &documentUrl, const QString &text, int startLine, int startCharacter, int endLine, int endCharacter) const;
+
     void textSetSelected(const QUrl &documentUrl, const QString &text);
 
     void navigationRecord(const QUrl &documentUrl, int line, int character);

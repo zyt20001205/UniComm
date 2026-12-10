@@ -207,7 +207,9 @@ public:
     [[nodiscard]] bool pastable() const;
 
     // scintillaSnippet
-    void snippetInsert(const QString &text);
+    [[nodiscard]] bool snippetActive() const;
+
+    void snippetInsert(const QString &text, int startLine, int startCharacter, int endLine, int endCharacter);
 
     [[nodiscard]] bool snippetNext();
 
@@ -325,7 +327,9 @@ private:
 
     [[nodiscard]] static QString snippetParse(const QString &text, Snippet &snippet);
 
-    void snippetUpdate(Scintilla::ModificationFlags type, Scintilla::Position position, Scintilla::Position length);
+    void snippetUpdate(Scintilla::Update updated);
+
+    void snippetModified(Scintilla::ModificationFlags type, Scintilla::Position position, Scintilla::Position length);
 
     // scintillaStyle
     [[nodiscard]] static int colorGet(const QString &color);

@@ -44,12 +44,7 @@ ToolTip {
         global.mainWindow.overlayFlagSet(false, false)
         mainOverlay.widgetCount += 1
     }
-    onClosed: {
-        mainOverlay.widgetCount -= 1
-        detailTimer.stop()
-        detailTooltip.close()
-    }
-    onAboutToShow: detailTimer.restart()
+    onClosed: mainOverlay.widgetCount -= 1
 
     contentItem: ListView {
         id: listView
@@ -61,8 +56,6 @@ ToolTip {
         keyNavigationEnabled: false
         keyNavigationWraps: false
         flickableDirection: Flickable.VerticalFlick
-        property int hoveredIndex: -1
-        readonly property int previewIndex: hoveredIndex !== -1 ? hoveredIndex : currentIndex
 
         ScrollBar.vertical: ScrollBar {
             id: verticalScrollBar
@@ -112,13 +105,6 @@ ToolTip {
                 }
             }
 
-            onHoveredChanged: {
-                if (hovered) {
-                    listView.hoveredIndex = index
-                } else if (listView.hoveredIndex === index) {
-                    listView.hoveredIndex = -1
-                }
-            }
             onClicked: listView.currentIndex = index
             onDoubleClicked: {
                 listView.currentIndex = index
@@ -126,95 +112,6 @@ ToolTip {
             }
         }
 
-        onModelChanged: {
-            hoveredIndex = -1
-            positionViewAtBeginning()
-            if (root.visible) detailTimer.restart()
-        }
-        onHoveredIndexChanged: {
-            if (root.visible) detailTimer.restart()
-        }
-        onCurrentIndexChanged: {
-            if (root.visible) detailTimer.restart()
-        }
-        onContentYChanged: {
-            if (root.visible) detailTimer.restart()
-        }
-
-        Timer {
-            id: detailTimer
-            interval: 150
-
-            onTriggered: {
-                if (!root.visible) return
-                if (listView.previewIndex < 0 || listView.previewIndex >= listView.count) return
-                const candidate = listView.model[listView.previewIndex]
-                detailView.model = candidate.labels
-                detailView.labelWidth = candidate.detailWidth
-                detailTooltip.open()
-            }
-        }
-    }
-
-    ToolTip {
-        id: detailTooltip
-        x: root.width - root.leftPadding
-        y: {
-            const rowHeight = root.completionWidget.rowHeight
-            const rowY = listView.previewIndex * rowHeight - listView.contentY
-            return Math.max(0, Math.min(listView.height - rowHeight, rowY)) - 6
-        }
-        padding: 6
-        width: implicitWidth
-        height: implicitHeight
-
-        Behavior on width {
-            enabled: detailTooltip.opened
-            NumberAnimation { duration: AnimationDuration.Follow; easing.type: Easing.OutCubic }
-        }
-        Behavior on height {
-            enabled: detailTooltip.opened
-            NumberAnimation { duration: AnimationDuration.Follow; easing.type: Easing.OutCubic }
-        }
-
-        Behavior on y {
-            enabled: detailTooltip.visible
-            NumberAnimation { duration: AnimationDuration.Follow; easing.type: Easing.OutCubic }
-        }
-
-        contentItem: ListView {
-            id: detailView
-            property real labelWidth: 0
-            implicitWidth: labelWidth + detailScrollBar.width
-            implicitHeight: Math.min(count * root.completionWidget.rowHeight, 150)
-            clip: true
-            focus: false
-            keyNavigationEnabled: false
-            currentIndex: -1
-            flickableDirection: Flickable.VerticalFlick
-
-            ScrollBar.vertical: ScrollBar {
-                id: detailScrollBar
-                minimumSize: Math.min(1, 20 / Math.max(1, height))
-                palette {
-                    mid: global.theme.general.stroke
-                    dark: global.theme.general.strokePressed
-                }
-            }
-
-            delegate: Label {
-                required property string modelData
-                width: detailView.width
-                height: root.completionWidget.rowHeight
-                rightPadding: detailScrollBar.width
-                font: root.font
-                horizontalAlignment: Text.AlignLeft; verticalAlignment: Text.AlignVCenter
-                text: modelData
-                textFormat: Text.PlainText
-                elide: Text.ElideRight
-            }
-
-            onModelChanged: positionViewAtBeginning()
-        }
+        onModelChanged: positionViewAtBeginning()
     }
 }

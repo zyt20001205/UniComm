@@ -66,16 +66,14 @@ signals:
 
     void sizesChanged();
 
-    void setIndex(const QUrl &documentUrl, int line, int character);
+    void insertSnippet(const QUrl &documentUrl, const QString &text, int startLine, int startCharacter, int endLine, int endCharacter);
 
-    void setText(const QUrl &documentUrl, const QString &text, int startLine, int startCharacter, int endLine, int endCharacter);
-
-    void addChar(const QUrl &documentUrl, QChar character);
+    void hideSignature();
 
     void showPosition(const QVariantMap &positionSession);
 
 private:
-    static void candidateAppend(QVariantList &model, const QJsonObject &item, const QString &displayText, const QString &prefix);
+    static void candidateAppend(QVariantList &model, const QJsonObject &item, const QString &prefix);
 
     void sizesRefresh();
 

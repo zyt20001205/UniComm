@@ -40,6 +40,19 @@ namespace LspCompletionKind {
     Q_ENUM_NS(Kind)
 }
 
+namespace LspInsertTextFormat {
+    Q_NAMESPACE
+
+    QML_ELEMENT
+
+    enum Value {
+        PlainText = 1,
+        Snippet = 2
+    };
+
+    Q_ENUM_NS(Value)
+}
+
 namespace LspSymbolKind {
     Q_NAMESPACE
 

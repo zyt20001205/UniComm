@@ -49,6 +49,8 @@ signals:
 
     void setText(const QUrl &documentUrl, const QString &text, int startLine, int startCharacter, int endLine, int endCharacter);
 
+    void insertSnippet(const QUrl &documentUrl, const QString &text, int startLine, int startCharacter, int endLine, int endCharacter);
+
     void setTextSelected(const QUrl &documentUrl, const QString &text);
 
     void getText(const QUrl &documentUrl, int startLine, int startCharacter, int endLine, int endCharacter);
