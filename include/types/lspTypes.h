@@ -53,6 +53,19 @@ namespace LspInsertTextFormat {
     Q_ENUM_NS(Value)
 }
 
+namespace LspInsertTextMode {
+    Q_NAMESPACE
+
+    QML_ELEMENT
+
+    enum Value {
+        AsIs = 1,
+        AdjustIndentation = 2
+    };
+
+    Q_ENUM_NS(Value)
+}
+
 namespace LspSymbolKind {
     Q_NAMESPACE
 

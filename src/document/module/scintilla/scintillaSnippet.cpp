@@ -12,8 +12,31 @@ bool ScintillaWidget::snippetActive() const {
 void ScintillaWidget::snippetInsert(const QString &text, const int startLine, const int startCharacter, const int endLine, const int endCharacter) {
     if (readonlyGet()) return;
     snippetCancel();
+    auto source = text;
+    if (text.contains('\n') || text.contains('\r')) {
+        const auto prefix = textGet(startLine, 0, startLine, startCharacter);
+        qsizetype length = 0;
+        while (length < prefix.size() && (prefix.at(length) == ' ' || prefix.at(length) == '\t')) ++length;
+        const auto indent = prefix.left(length);
+        const QString tab = useTabsGet() ? QStringLiteral("\t") : QString(indentWidthGet(), ' ');
+        source.clear();
+        bool leading = true;
+        for (qsizetype i = 0; i < text.size(); ++i) {
+            const auto ch = text.at(i);
+            if (leading && ch == '\t') {
+                source += tab;
+                continue;
+            }
+            source += ch;
+            if (ch == '\n' || ch == '\r') {
+                if (ch == '\r' && i + 1 < text.size() && text.at(i + 1) == '\n') source += text.at(++i);
+                source += indent;
+                leading = true;
+            } else if (ch != ' ') leading = false;
+        }
+    }
     Snippet snippet{};
-    const auto replacement = snippetParse(text, snippet);
+    const auto replacement = snippetParse(source, snippet);
     textSet(replacement, startLine, startCharacter, endLine, endCharacter);
     const auto start = targetGet().start;
 
