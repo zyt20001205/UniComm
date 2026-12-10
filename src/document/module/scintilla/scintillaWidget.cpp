@@ -23,4 +23,6 @@ ScintillaWidget::ScintillaWidget(QWidget *parent)
     // selection
     send(SCI_SETADDITIONALSELECTIONTYPING, true); // NOLINT
     send(SCI_SETMULTIPASTE, SC_MULTIPASTE_EACH); // NOLINT
+    // snippet
+    connect(this, &ScintillaEdit::modified, this, &ScintillaWidget::snippetUpdate);
 }

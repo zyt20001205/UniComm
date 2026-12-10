@@ -325,6 +325,8 @@ private:
 
     [[nodiscard]] static QString snippetParse(const QString &text, Snippet &snippet);
 
+    void snippetUpdate(Scintilla::ModificationFlags type, Scintilla::Position position, Scintilla::Position length);
+
     // scintillaStyle
     [[nodiscard]] static int colorGet(const QString &color);
 

@@ -171,3 +171,38 @@ QString ScintillaWidget::snippetParse(const QString &text, Snippet &snippet) {
     snippet.stops.append(finalStop);
     return QString::fromUtf8(utf8);
 }
+
+// TODO: Review AI-generated code.
+void ScintillaWidget::snippetUpdate(const Scintilla::ModificationFlags type, const Scintilla::Position position, const Scintilla::Position length) {
+    auto &stops = m_snippet.stops;
+    if (stops.isEmpty()) return;
+    if (!Scintilla::FlagSet(type, Scintilla::ModificationFlags::InsertText | Scintilla::ModificationFlags::DeleteText)) return;
+    if (Scintilla::FlagSet(type, Scintilla::ModificationFlags::Undo | Scintilla::ModificationFlags::Redo)) return snippetCancel();
+
+    // Scintilla reports each mirror edit separately, in document byte positions.
+    const bool inserted = Scintilla::FlagSet(type, Scintilla::ModificationFlags::InsertText);
+    const auto end = inserted ? position : position + length;
+    PositionRange *active = nullptr;
+    for (auto &range : stops[m_snippet.index].ranges) {
+        if (position < range.start || end > range.end) continue;
+        if (active) return snippetCancel();
+        active = &range;
+    }
+    if (!active) return snippetCancel();
+
+    const auto delta = inserted ? length : -length;
+    for (qsizetype i = 0; i < stops.size(); ++i) {
+        for (auto &range : stops[i].ranges) {
+            if (&range == active) continue;
+            if (range.start < active->end) {
+                if (range.end <= active->start) continue;
+                return snippetCancel(); // Overlapping placeholders.
+            }
+            // Coincident empty stops ($1$2$0) follow Tab order.
+            if (range.end == active->start && i < m_snippet.index) continue;
+            range.start += delta;
+            range.end += delta;
+        }
+    }
+    active->end += delta;
+}
