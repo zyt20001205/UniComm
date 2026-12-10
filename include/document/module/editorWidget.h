@@ -50,8 +50,6 @@ protected:
 
     bool symbolPair(QChar ch);
 
-    void miscInit() const;
-
     virtual void indicatorInit() const;
 
     virtual void marginInit() const;

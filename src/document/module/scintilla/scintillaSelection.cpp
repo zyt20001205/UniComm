@@ -31,6 +31,17 @@ void ScintillaWidget::selectionSet(const int startLine, const int startCharacter
     send(SCI_SETSEL, anchor, caret); // NOLINT
 }
 
+void ScintillaWidget::selectionSet(const QList<PositionRange> &ranges) const {
+    if (ranges.isEmpty()) return;
+    const auto &first = ranges.first();
+    send(SCI_SETSEL, first.start, first.end); // NOLINT
+    for (qsizetype index = 1; index < ranges.size(); ++index) {
+        const auto &range = ranges.at(index);
+        send(SCI_ADDSELECTION, range.end, range.start); // NOLINT
+    }
+    send(SCI_SETMAINSELECTION, 0); // NOLINT
+}
+
 QString ScintillaWidget::textGetSelected() const {
     const auto length = send(SCI_GETSELTEXT);
     QByteArray buffer(length + 1, '\0');

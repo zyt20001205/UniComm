@@ -64,7 +64,6 @@ EditorWidget::EditorWidget(const QJsonObject &documentConfig, const QUrl &docume
 void EditorWidget::propertySet() {
     m_searchWidget->propertySet();
     shortcutInit();
-    miscInit();
     indicatorInit();
     marginInit();
     markerInit();
@@ -193,47 +192,6 @@ bool EditorWidget::symbolPair(const QChar ch) {
     return true;
 }
 
-void EditorWidget::miscInit() const {
-    const auto general = g_globalManager->themeGet()["general"].toObject();
-    // annotation
-    m_scintillaWidget->send(SCI_ANNOTATIONSETVISIBLE, ANNOTATION_STANDARD); // NOLINT
-    m_scintillaWidget->send(SCI_EOLANNOTATIONSETVISIBLE, EOLANNOTATION_STANDARD); // NOLINT
-    // folding
-    m_scintillaWidget->foldDefine(
-        QVariantHash{
-            {"automatic", SC_AUTOMATICFOLD_SHOW | SC_AUTOMATICFOLD_CLICK | SC_AUTOMATICFOLD_CHANGE},
-            {"displayTextStyle", SC_FOLDDISPLAYTEXT_STANDARD},
-            {"defaultDisplayText", "..."},
-            {"marginColour", general["back"].toString()},
-            {"marginHiColour", general["back"].toString()}
-        });
-    // scrollbar
-    m_scintillaWidget->send(SCI_SETSCROLLWIDTH, 1); // NOLINT
-    m_scintillaWidget->send(SCI_SETSCROLLWIDTHTRACKING, true); // NOLINT
-    // element
-    const auto selectionBack = general["brandBack"].toString().insert(1, "80");
-    const auto selectionInactiveBack = general["brandBack"].toString().insert(1, "40");
-    m_scintillaWidget->elementDefine(
-        QVariantHash{
-            {"selectionBack", selectionBack},
-            {"selectionAdditionalBack", selectionBack},
-            {"selectionInactiveBack", selectionInactiveBack},
-            {"selectionInactiveAdditionalBack", selectionInactiveBack},
-            {"caret", general["fore"].toString()},
-            {"caretAdditional", general["fore"].toString()},
-            {"caretLineBack", general["backSelected"].toString().insert(1, "80")},
-            {"whiteSpace", general["stroke"].toString()}
-        });
-    m_scintillaWidget->send(SCI_SETSELECTIONLAYER, SC_LAYER_UNDER_TEXT); // NOLINT
-    m_scintillaWidget->send(SCI_SETCARETLINELAYER, SC_LAYER_UNDER_TEXT); // NOLINT
-    // tab
-    m_scintillaWidget->useTabsSet(false);
-    m_scintillaWidget->indentWidthSet(4);
-    m_scintillaWidget->tabIndentsSet(true);
-    m_scintillaWidget->backspaceUnindentsSet(true);
-    m_scintillaWidget->send(SCI_SETINDENTATIONGUIDES, SC_IV_LOOKBOTH); // NOLINT
-}
-
 void EditorWidget::indicatorInit() const {
     const auto general = g_globalManager->themeGet()["general"].toObject();
     m_scintillaWidget->indicatorDefine(
@@ -345,6 +303,30 @@ void EditorWidget::markerInit() const {
 
 void EditorWidget::styleInit() const {
     const auto general = g_globalManager->themeGet()["general"].toObject();
+    // folding
+    m_scintillaWidget->foldDefine(
+        QVariantHash{
+            {"automatic", SC_AUTOMATICFOLD_SHOW | SC_AUTOMATICFOLD_CLICK | SC_AUTOMATICFOLD_CHANGE},
+            {"displayTextStyle", SC_FOLDDISPLAYTEXT_STANDARD},
+            {"defaultDisplayText", "..."},
+            {"marginColour", general["back"].toString()},
+            {"marginHiColour", general["back"].toString()}
+        });
+    // element
+    const auto selectionBack = general["brandBack"].toString().insert(1, "80");
+    const auto selectionInactiveBack = general["brandBack"].toString().insert(1, "40");
+    m_scintillaWidget->elementDefine(
+        QVariantHash{
+            {"selectionBack", selectionBack},
+            {"selectionAdditionalBack", selectionBack},
+            {"selectionInactiveBack", selectionInactiveBack},
+            {"selectionInactiveAdditionalBack", selectionInactiveBack},
+            {"caret", general["fore"].toString()},
+            {"caretAdditional", general["fore"].toString()},
+            {"caretLineBack", general["backSelected"].toString().insert(1, "80")},
+            {"whiteSpace", general["stroke"].toString()}
+        });
+    // style
     m_scintillaWidget->styleDefine(
         CustomStyle::Default,
         QVariantHash{

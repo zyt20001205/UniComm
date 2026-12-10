@@ -196,6 +196,8 @@ public:
 
     void selectionSet(int startLine, int startCharacter, int endLine, int endCharacter) const;
 
+    void selectionSet(const QList<PositionRange> &ranges) const;
+
     [[nodiscard]] QString textGetSelected() const;
 
     void textSetSelected(const QString &text) const;
@@ -206,6 +208,12 @@ public:
 
     // scintillaSnippet
     void snippetInsert(const QString &text);
+
+    [[nodiscard]] bool snippetNext();
+
+    [[nodiscard]] bool snippetPrev();
+
+    void snippetCancel();
 
     // scintillaStyle
     void elementDefine(const QVariantHash &session) const;
