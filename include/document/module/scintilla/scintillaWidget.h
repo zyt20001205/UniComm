@@ -204,6 +204,9 @@ public:
 
     [[nodiscard]] bool pastable() const;
 
+    // scintillaSnippet
+    void snippetInsert(const QString &text);
+
     // scintillaStyle
     void elementDefine(const QVariantHash &session) const;
 
@@ -301,10 +304,25 @@ private:
 
     [[nodiscard]] ViewportPoint viewportPointFrom(Scintilla::Position position) const;
 
+    // scintillaSnippet
+    struct Snippet {
+        struct Stop {
+            QList<PositionRange> ranges{};
+            QStringList choices{};
+        };
+
+        QList<Stop> stops{};
+        int index{};
+    };
+
+    [[nodiscard]] static QString snippetParse(const QString &text, Snippet &snippet);
+
     // scintillaStyle
     [[nodiscard]] static int colorGet(const QString &color);
 
     [[nodiscard]] static int colorAlphaGet(const QString &color);
+
+    Snippet m_snippet{};
 };
 
 #endif //UNICOMM_SCINTILLAWIDGET_H
