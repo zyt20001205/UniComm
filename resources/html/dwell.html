@@ -16,6 +16,7 @@
         .hover > :first-child { margin-top: 0; }
         .hover > :last-child { margin-bottom: 0; }
         a { color: @link; }
+        hr { border: 0; border-top: 1px solid @stroke; }
         pre, code { font-family: Consolas, monospace; }
         code {
             padding: 2px 4px;
@@ -23,8 +24,12 @@
             border-radius: 4px;
             background: @hover;
         }
-        pre { overflow: auto; }
+        pre {
+            white-space: pre-wrap;
+            overflow-wrap: anywhere;
+        }
         pre > code, pre > code.hljs {
+            overflow: visible;
             padding: 0;
             border: 0;
             background: transparent;
