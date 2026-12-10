@@ -48,9 +48,17 @@ void ScintillaWidget::useTabsSet(const bool status) const {
     send(SCI_SETUSETABS, status); // NOLINT
 }
 
+int ScintillaWidget::tabWidthGet() const {
+    return static_cast<int>(send(SCI_GETTABWIDTH));
+}
+
+void ScintillaWidget::tabWidthSet(const int width) const {
+    send(SCI_SETTABWIDTH, width); // NOLINT
+}
+
 int ScintillaWidget::indentWidthGet() const {
-    const auto width = send(SCI_GETINDENT);
-    return static_cast<int>(width == 0 ? send(SCI_GETTABWIDTH) : width);
+    const auto width = static_cast<int>(send(SCI_GETINDENT));
+    return width == 0 ? tabWidthGet() : width;
 }
 
 void ScintillaWidget::indentWidthSet(const int width) const {

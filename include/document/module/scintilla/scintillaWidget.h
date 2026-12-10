@@ -136,6 +136,10 @@ public:
 
     void useTabsSet(bool status) const;
 
+    [[nodiscard]] int tabWidthGet() const;
+
+    void tabWidthSet(int width) const;
+
     [[nodiscard]] int indentWidthGet() const;
 
     void indentWidthSet(int width) const;
