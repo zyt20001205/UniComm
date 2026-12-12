@@ -33,7 +33,7 @@
 LuaInterpreter::LuaInterpreter(const QVariantMap &luaSession, QObject *parent)
     : QObject(parent),
       m_luaSession(luaSession),
-      m_io(new IO(luaSession.value("threadId").toString(), this)),
+      m_io(new IO(this)),
       m_key(new Key(this)),
       m_mouse(new Mouse(this)),
       m_string(new String(this)),
@@ -408,7 +408,7 @@ QJsonObject LuaInterpreter::start(const std::variant<QString, Closure> &entry) {
         result = m_lua.safe_script(script->toStdString(), sol::script_pass_on_error, chunkName);
     } else {
         m_promise.start();
-        const auto chunkName = ("=" + m_luaSession.value("threadId").toString()).toStdString();
+        const auto chunkName = ("=" + thread()->objectName()).toStdString();
         result = std::get<Closure>(entry).call(m_lua, chunkName);
     }
     const bool valid = result.valid();
@@ -489,7 +489,7 @@ void LuaInterpreter::callStackSet(lua_State *L, lua_Debug *ar) {
         });
         level++;
     }
-    emit This->setCallStack(session["threadId"].toString(), frames);
+    emit This->setCallStack(This->thread()->objectName(), frames);
 }
 
 QVariantHash LuaInterpreter::watchValueGet(const sol::object &object, const QString &expression, const QSet<QString> &open, const WatchSource::Value source) {
@@ -755,7 +755,7 @@ void LuaInterpreter::luaDebugHook(lua_State *L, lua_Debug *ar) {
             connect(This, &LuaInterpreter::quitLoop, &loop, &QEventLoop::quit);
             connect(This, &LuaInterpreter::refreshWatchValues, &loop, [&] {
                 This->m_watchValuesRefresh = false;
-                emit This->setWatchValues(session["threadId"].toString(), currentUrl, This->watchValuesGet(L, &frame, currentUrl));
+                emit This->setWatchValues(thread->objectName(), currentUrl, This->watchValuesGet(L, &frame, currentUrl));
             });
             connect(This, &LuaInterpreter::setWatchValue, &loop, [&](const QString &expression, const QString &value, const LuaType::Value type) {
                 This->watchValueSet(L, &frame, expression, value, type);
@@ -763,10 +763,10 @@ void LuaInterpreter::luaDebugHook(lua_State *L, lua_Debug *ar) {
             });
             callStackSet(L, ar);
             if (!thread->isInterruptionRequested()) loop.exec();
-            emit This->setCallStack(session["threadId"].toString(), {});
+            emit This->setCallStack(thread->objectName(), {});
         } else if (This->m_watchValuesRefresh) {
             This->m_watchValuesRefresh = false;
-            emit This->setWatchValues(session["threadId"].toString(), currentUrl, This->watchValuesGet(L, ar, currentUrl));
+            emit This->setWatchValues(thread->objectName(), currentUrl, This->watchValuesGet(L, ar, currentUrl));
         }
     }
     if (thread->isInterruptionRequested()) luaL_error(L, "terminated");

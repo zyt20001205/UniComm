@@ -81,8 +81,7 @@ TerminalPage *TerminalModule::terminalConstruct(const QUrl &terminalUrl, const T
             break;
         }
         case TerminalBackend::Lua: {
-            const auto &id = parts.at(1);
-            terminalTitle = id;
+            terminalTitle = parts.at(1).left(8);
             break;
         }
     }

@@ -4,6 +4,7 @@
 #include <QEventLoop>
 #include <QQuickWidget>
 #include <QSharedPointer>
+#include <QUuid>
 
 #include "globals.h"
 #include "core/globalManager.h"
@@ -54,14 +55,14 @@ QString ThreadpoolModule::threadStart(const QUrl &documentUrl, const RunMode::Va
     if (closure) entry = std::move(*static_cast<Closure *>(closure));
     else entry = g_globalManager->documentModuleGet()->textGet(documentUrl);
     auto *worker = new QThread(); // NOLINT
-    const auto threadId = QString("0x%1").arg(reinterpret_cast<quintptr>(worker), 0, 16);
+    const auto threadId = QUuid::createUuid().toString(QUuid::WithoutBraces);
+    worker->setObjectName(threadId);
     auto output = QSharedPointer<QJsonObject>::create();
     // preload thread with lua session
     QVariantMap luaSession{};
     luaSession.insert("mode", QVariant::fromValue(mode));
     luaSession.insert("workspaceUrl", g_workspaceUrl);
     luaSession.insert("documentUrl", documentUrl);
-    luaSession.insert("threadId", threadId);
     if (mode == RunMode::Debug) {
         luaSession.insert("state", QVariant::fromValue(InterpreterState::Resume));
         luaSession.insert("baseDepth", 0);
@@ -94,7 +95,7 @@ QString ThreadpoolModule::threadStart(const QUrl &documentUrl, const RunMode::Va
             {"interpreter", QVariant::fromValue(QPointer(interpreter))}
         });
     emit threadsChanged();
-    if (!closure) emit recycleTerminal();
+    emit recycleTerminal();
     if (auto *page = emit openTerminal(threadId, TerminalBackend::Lua)) {
         connect(worker, &QThread::finished, page, [page] { page->recyclableSet(true); });
     }

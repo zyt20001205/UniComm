@@ -93,7 +93,7 @@ Rectangle {
                 readonly property int status: entry[1].status
 
                 Label {
-                    text: threadRow.entry[0]
+                    text: threadRow.entry[0].slice(0, 8)
                     elide: Text.ElideRight
                     Layout.fillWidth: true
                 }
@@ -121,7 +121,7 @@ Rectangle {
                 width: ListView.view.width
                 height: 28
                 leftPadding: 11; rightPadding: 6; topPadding: 0; bottomPadding: 0
-                text: modelData[0]
+                text: modelData[0].slice(0, 8)
                 highlighted: threadComboBox.highlightedIndex === index
 
                 contentItem: ThreadRow {

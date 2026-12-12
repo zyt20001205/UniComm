@@ -1254,15 +1254,15 @@ QString ToolsModule::toolTextGet(const QString &name, const QString &arguments) 
     } else if (name == "debug_threads_get") {
         chatText = "List debug threads";
     } else if (name == "debug_call_stack_get") {
-        chatText = QString("Get call stack for %1").arg(object.value("thread_id").toString());
+        chatText = QString("Get call stack for %1").arg(object.value("thread_id").toString().left(8));
     } else if (name == "debug_resume") {
-        chatText = QString("Resume thread %1").arg(object.value("thread_id").toString());
+        chatText = QString("Resume thread %1").arg(object.value("thread_id").toString().left(8));
     } else if (name == "debug_step_over") {
-        chatText = QString("Step over in thread %1").arg(object.value("thread_id").toString());
+        chatText = QString("Step over in thread %1").arg(object.value("thread_id").toString().left(8));
     } else if (name == "debug_step_into") {
-        chatText = QString("Step into in thread %1").arg(object.value("thread_id").toString());
+        chatText = QString("Step into in thread %1").arg(object.value("thread_id").toString().left(8));
     } else if (name == "debug_step_out") {
-        chatText = QString("Step out of the current frame in thread %1").arg(object.value("thread_id").toString());
+        chatText = QString("Step out of the current frame in thread %1").arg(object.value("thread_id").toString().left(8));
     }
     return chatText.isEmpty() ? name : chatText;
 }

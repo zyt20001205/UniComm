@@ -11,9 +11,8 @@
 #include "globals.h"
 #include "util/uniCast.h"
 
-IO::IO(const QString &threadId, QObject *parent)
-    : QObject(parent),
-      m_threadId(threadId) {
+IO::IO(QObject *parent)
+    : QObject(parent) {
 }
 
 IO::~IO() {
@@ -95,22 +94,23 @@ void IO::redirect(lua_State *L) {
     m_stdin = stdinFile;
     m_stdout = stdoutFile;
     m_stderr = stderrFile;
-    m_stdoutThread = QThread::create([this] {
+    const auto threadId = thread()->objectName();
+    m_stdoutThread = QThread::create([this, threadId] {
         char buffer[4096]{};
         DWORD read{};
         while (ReadFile(m_stdoutRead, buffer, sizeof(buffer), &read, nullptr) && read > 0) {
             const QByteArray data(buffer, static_cast<qsizetype>(read));
             append(Stream::Output, data);
-            emit writeTerminal(m_threadId, data);
+            emit writeTerminal(threadId, data);
         }
     });
-    m_stderrThread = QThread::create([this] {
+    m_stderrThread = QThread::create([this, threadId] {
         char buffer[4096]{};
         DWORD read{};
         while (ReadFile(m_stderrRead, buffer, sizeof(buffer), &read, nullptr) && read > 0) {
             const QByteArray data(buffer, static_cast<qsizetype>(read));
             append(Stream::Error, data);
-            emit writeTerminal(m_threadId, data);
+            emit writeTerminal(threadId, data);
         }
     });
     m_stdoutThread->start();

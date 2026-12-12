@@ -3,15 +3,12 @@
 
 #include <QCborValue>
 #include <QFuture>
-#include <QPointer>
 #include <sol/forward.hpp>
 #include <string>
 
-class LuaInterpreter;
-
 class Task final {
 public:
-    Task(QString threadId, QPointer<LuaInterpreter> interpreter, QFuture<QCborValue> future);
+    Task(QString threadId, QFuture<QCborValue> future);
 
     [[nodiscard]] std::string id() const;
 
@@ -25,7 +22,6 @@ public:
 
 private:
     QString m_threadId{};
-    QPointer<LuaInterpreter> m_interpreter{};
     QFuture<QCborValue> m_future{};
 };
 

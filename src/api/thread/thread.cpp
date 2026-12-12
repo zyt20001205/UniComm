@@ -12,18 +12,17 @@
 Task Thread::start(const sol::object &fn, const QUrl &documentUrl, const RunMode::Value mode) {
     Closure closure(fn);
     QString threadId{};
-    QPointer<LuaInterpreter> interpreter{};
     QFuture<QCborValue> future{};
     auto *threadpool = g_globalManager->threadpoolModuleGet();
-    QMetaObject::invokeMethod(threadpool, [&threadId, &interpreter, &future, threadpool, &documentUrl, mode, &closure] {
+    QMetaObject::invokeMethod(threadpool, [&threadId, &future, threadpool, &documentUrl, mode, &closure] {
         const auto id = threadpool->threadStart(documentUrl, mode, &closure);
-        interpreter = threadpool->interpreterGet(id);
+        auto *interpreter = threadpool->interpreterGet(id);
         if (!interpreter) return;
         threadId = id;
         future = interpreter->future();
     }, Qt::BlockingQueuedConnection);
     if (threadId.isEmpty()) throw sol::error("could not start thread");
-    return Task(std::move(threadId), std::move(interpreter), std::move(future));
+    return Task(std::move(threadId), std::move(future));
 }
 
 void Thread::sleep(const int ms) {

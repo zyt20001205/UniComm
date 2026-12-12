@@ -1,8 +1,6 @@
 #ifndef UNICOMM_IO_H
 #define UNICOMM_IO_H
 
-#include <cstdio>
-
 #include <QJsonObject>
 #include <QMutex>
 #include <QObject>
@@ -19,7 +17,7 @@ class IO final : public QObject {
     Q_OBJECT
 
 public:
-    explicit IO(const QString &threadId, QObject *parent = nullptr);
+    explicit IO(QObject *parent = nullptr);
 
     ~IO() override;
 
@@ -62,7 +60,6 @@ private:
 
     static constexpr qsizetype MaxStreamSize = 64 * 1024;
 
-    QString m_threadId{};
     void *m_inputWrite{};
     void *m_stdoutRead{};
     void *m_stderrRead{};

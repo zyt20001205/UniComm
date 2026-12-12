@@ -93,7 +93,7 @@ Rectangle {
                          : row.thread.status === ThreadStatus.Terminating ? global.theme.general.dangerBack3 : global.theme.general.successBack3
                 }
                 Label {
-                    text: row.threadId
+                    text: row.threadId.slice(0, 8)
                     Layout.preferredWidth: 110
                     elide: Text.ElideRight
                 }

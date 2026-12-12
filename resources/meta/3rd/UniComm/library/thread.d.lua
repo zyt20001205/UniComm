@@ -11,7 +11,7 @@ thread = {}
 local task = {}
 
 ---
----Get the thread identifier shown in the Threadpool panel.
+---Get the full thread UUID. The Threadpool panel shows its first eight characters.
 ---
 ---@return string threadId
 function task:id() end
