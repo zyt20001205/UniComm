@@ -36,6 +36,8 @@ public:
 
     Q_INVOKABLE void threadStatusSet(const QString &threadId, ThreadStatus::Value status);
 
+    [[nodiscard]] LuaInterpreter *interpreterGet(const QString &threadId) const;
+
     void inputWrite(const QString &threadId, const QByteArray &data) const;
 
     Q_INVOKABLE void interpreterStateSet(const QString &threadId, InterpreterState::Value state, const QUrl &cursorUrl = {}, int cursorLine = -1) const;
@@ -64,8 +66,6 @@ signals:
     void appendLog(LogType::Value type, const QString &prefix, const QString &message);
 
 private:
-    [[nodiscard]] LuaInterpreter *interpreterGet(const QString &threadId) const;
-
     QQuickWidget *m_widget{};
     QVariantHash m_threads{};
 };

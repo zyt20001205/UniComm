@@ -27,5 +27,5 @@ end
 
 local shallow = startWorker("shallow", 0)
 local deep = startWorker("deep", 4)
-print("shallow", shallow, "deep", deep)
+print("shallow", shallow:id(), "deep", deep:id())
 print("Main finished")  -- Breakpoint 2: switch between all three threads before resuming.

@@ -118,6 +118,10 @@ void ThreadpoolModule::threadStatusSet(const QString &threadId, const ThreadStat
     }
 }
 
+LuaInterpreter *ThreadpoolModule::interpreterGet(const QString &threadId) const {
+    return m_threads.value(threadId).toHash().value("interpreter").value<QPointer<LuaInterpreter> >().data();
+}
+
 void ThreadpoolModule::inputWrite(const QString &threadId, const QByteArray &data) const {
     if (const auto *interpreter = interpreterGet(threadId)) interpreter->inputWrite(data);
 }
@@ -140,9 +144,4 @@ void ThreadpoolModule::watchValuesGet(const QString &threadId) const {
 
 void ThreadpoolModule::watchValueSet(const QString &threadId, const QString &expression, const QString &value, const LuaType::Value type) const {
     if (auto *interpreter = interpreterGet(threadId)) emit interpreter->setWatchValue(expression, value, type);
-}
-
-// private
-LuaInterpreter *ThreadpoolModule::interpreterGet(const QString &threadId) const {
-    return m_threads.value(threadId).toHash().value("interpreter").value<QPointer<LuaInterpreter> >().data();
 }

@@ -358,13 +358,18 @@ LuaInterpreter::LuaInterpreter(const QVariantMap &luaSession, QObject *parent)
         });
         m_lua["string"] = string;
     }
-    // Thread lib (static)
+    // Thread lib
     {
         sol::table thread = m_lua.create_table();
+        thread.new_usertype<Task>(
+            "Task",
+            sol::no_constructor,
+            "id", &Task::id,
+            "stop", &Task::stop
+        );
         thread.set_function("start", [this](const sol::object &fn) {
             return Thread::start(fn, m_luaSession.value("documentUrl").toUrl(), m_luaSession.value("mode").value<RunMode::Value>());
         });
-        thread.set_function("stop", [](const std::string &threadId) { Thread::stop(threadId); });
         thread.set_function("sleep", [](const int ms) { Thread::sleep(ms); });
         m_lua["thread"] = thread;
     }

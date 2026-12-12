@@ -12,8 +12,8 @@ local function sample()
     end
 end
 
-local id = thread.start(sample)
-print("Started", id)
+local task = thread.start(sample)
+print("Started", task:id())
 
 ---
 
@@ -25,4 +25,4 @@ local repeating = thread.start(function()
     end
 end)
 thread.sleep(500)
-thread.stop(repeating)
+repeating:stop()
