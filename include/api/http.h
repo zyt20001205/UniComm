@@ -18,7 +18,7 @@ public:
 
     ~Http() override = default;
 
-    void init(const std::string &portName, int timeout);
+    void init(const std::string &portName, sol::optional<int> timeout);
 
     [[nodiscard]] sol::object request(sol::this_state ts, const std::string &method, const std::string &target, const sol::optional<sol::table> &header,
                                       const sol::optional<std::string> &body) const;

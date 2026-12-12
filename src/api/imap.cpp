@@ -16,13 +16,13 @@ Imap::Imap(QObject *parent)
     : QObject(parent) {
 }
 
-void Imap::init(const std::string &portName, const int timeout) {
+void Imap::init(const std::string &portName, const sol::optional<int> timeout) {
     m_count = 1;
     const auto _portName = QString::fromStdString(portName);
     const auto port = g_globalManager->portModuleGet()->m_portHash.constFind(_portName);
     if (port == g_globalManager->portModuleGet()->m_portHash.constEnd()) throw sol::error(portName + " does not exist");
     m_portName = portName;
-    m_timeout = timeout;
+    m_timeout = timeout.value_or(1000);
     m_port = port.value();
 
     QString exception{};
@@ -426,9 +426,8 @@ QByteArray Imap::rfc2047Parser(const QByteArray &text) {
     if (!m.hasMatch()) return text;
 
     const QByteArray encoding = m.captured(2).toLatin1().toUpper();
-    const QByteArray payload = m.captured(3).toLatin1();
+    QByteArray payload = m.captured(3).toLatin1();
 
     if (encoding == 'B') return QByteArray::fromBase64(payload);
-    emit appendLog(LogType::Warning, "contact author:", QString("unsupported rfc2047 encoding (Q)"));
-    return {};
+    return QByteArray::fromPercentEncoding(payload.replace('_', ' '), '=');
 }

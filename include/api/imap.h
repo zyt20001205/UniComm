@@ -6,8 +6,6 @@
 #include <sol/object.hpp>
 #include <variant>
 
-#include "types/logTypes.h"
-
 class BasePort;
 
 class Imap final : public QObject {
@@ -18,7 +16,7 @@ public:
 
     ~Imap() override = default;
 
-    void init(const std::string &portName, int timeout);
+    void init(const std::string &portName, sol::optional<int> timeout);
 
     void login(const std::string &username, const std::string &password);
 
@@ -26,9 +24,6 @@ public:
                                       sol::optional<int> timeout);
 
     void logout();
-
-signals:
-    void appendLog(LogType::Value type, const QString &prefix, const QString &message);
 
 private:
     struct Untagged {
@@ -71,9 +66,9 @@ private:
 
     [[nodiscard]] QByteArray nextTag();
 
-    [[nodiscard]] Mail mailParser(const QByteArray &rxData);
+    [[nodiscard]] static Mail mailParser(const QByteArray &rxData);
 
-    [[nodiscard]] QByteArray rfc2047Parser(const QByteArray &text);
+    [[nodiscard]] static QByteArray rfc2047Parser(const QByteArray &text);
 
     std::string m_portName{};
     int m_timeout{};

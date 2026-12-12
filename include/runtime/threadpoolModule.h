@@ -7,7 +7,6 @@
 #include <QVariantHash>
 #include <QtQmlIntegration/qqmlintegration.h>
 
-#include "types/logTypes.h"
 #include "types/runtimeTypes.h"
 #include "types/terminalTypes.h"
 
@@ -62,8 +61,6 @@ signals:
     void trackQuit(float secondaryProgress, const QString &secondaryLog) const;
 
     void setCallStack(const QString &threadId, const QVariantList &frames);
-
-    void appendLog(LogType::Value type, const QString &prefix, const QString &message);
 
 private:
     QQuickWidget *m_widget{};

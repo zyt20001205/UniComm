@@ -41,7 +41,7 @@ LuaInterpreter::LuaInterpreter(const QVariantMap &luaSession, QObject *parent)
     {
         m_lua.open_libraries();
         connect(m_io, &IO::writeTerminal, this, &LuaInterpreter::writeTerminal, Qt::DirectConnection);
-        m_lua.set_function("print", [this](const sol::variadic_args &args) { m_io->print(args); });
+        m_lua.set_function("print", &IO::print, m_io);
         // add workspace to search path
         sol::table package = m_lua["package"];
         const std::string currentPath = package["path"];
@@ -73,7 +73,7 @@ LuaInterpreter::LuaInterpreter(const QVariantMap &luaSession, QObject *parent)
         auto ftp = m_lua.create_table();
         ftp.set_function("new", [this](const std::string &portName, const sol::optional<int> timeout) {
             auto *obj = new Ftp(this);
-            obj->init(portName, timeout.value_or(30000));
+            obj->init(portName, timeout);
             return obj;
         });
         m_lua["Ftp"] = ftp;
@@ -91,7 +91,7 @@ LuaInterpreter::LuaInterpreter(const QVariantMap &luaSession, QObject *parent)
         auto http = m_lua.create_table();
         http.set_function("new", [this](const std::string &portName, const sol::optional<int> timeout) {
             auto *obj = new Http(this);
-            obj->init(portName, timeout.value_or(30000));
+            obj->init(portName, timeout);
             return obj;
         });
         m_lua["Http"] = http;
@@ -110,8 +110,7 @@ LuaInterpreter::LuaInterpreter(const QVariantMap &luaSession, QObject *parent)
         auto imap = m_lua.create_table();
         imap.set_function("new", [this](const std::string &portName, const sol::optional<int> timeout) {
             auto *obj = new Imap(this);
-            obj->init(portName, timeout.value_or(1000));
-            connect(obj, &Imap::appendLog, this, &LuaInterpreter::appendLog);
+            obj->init(portName, timeout);
             return obj;
         });
         m_lua["Imap"] = imap;
@@ -119,16 +118,16 @@ LuaInterpreter::LuaInterpreter(const QVariantMap &luaSession, QObject *parent)
     // IO lib
     {
         auto io = m_lua["io"].get_or_create<sol::table>();
-        io.set_function("speak", [](const std::string &text) { IO::speak(text); });
+        io.set_function("speak", &IO::speak);
         m_lua["io"] = io;
     }
     // Key lib
     {
         auto key = m_lua.create_table();
-        key.set_function("down", [this](const std::string &name) { m_key->down(name); });
-        key.set_function("up", [this](const std::string &name) { m_key->up(name); });
-        key.set_function("tap", [this](const std::string &name) { m_key->tap(name); });
-        key.set_function("type", [](const std::string &text) { Key::type(text); });
+        key.set_function("down", &Key::down, m_key);
+        key.set_function("up", &Key::up, m_key);
+        key.set_function("tap", &Key::tap, m_key);
+        key.set_function("type", &Key::type);
         m_lua["key"] = key;
     }
     // ModbusAscii lib (instance)
@@ -150,7 +149,7 @@ LuaInterpreter::LuaInterpreter(const QVariantMap &luaSession, QObject *parent)
         auto modbusAscii = m_lua.create_table();
         modbusAscii.set_function("new", [this](const std::string &portName, const int slaveAddr, const sol::optional<int> timeout) {
             auto *obj = new ModbusAscii(this);
-            obj->init(portName, slaveAddr, timeout.value_or(1000));
+            obj->init(portName, slaveAddr, timeout);
             return obj;
         });
         m_lua["ModbusAscii"] = modbusAscii;
@@ -174,7 +173,7 @@ LuaInterpreter::LuaInterpreter(const QVariantMap &luaSession, QObject *parent)
         auto modbusRtu = m_lua.create_table();
         modbusRtu.set_function("new", [this](const std::string &portName, const int slaveAddr, const sol::optional<int> timeout) {
             auto *obj = new ModbusRtu(this);
-            obj->init(portName, slaveAddr, timeout.value_or(1000));
+            obj->init(portName, slaveAddr, timeout);
             return obj;
         });
         m_lua["ModbusRtu"] = modbusRtu;
@@ -198,7 +197,7 @@ LuaInterpreter::LuaInterpreter(const QVariantMap &luaSession, QObject *parent)
         auto modbusTcp = m_lua.create_table();
         modbusTcp.set_function("new", [this](const std::string &portName, const int transactionId, const int unitId, const sol::optional<int> timeout) {
             auto *obj = new ModbusTcp(this);
-            obj->init(portName, transactionId, unitId, timeout.value_or(1000));
+            obj->init(portName, transactionId, unitId, timeout);
             return obj;
         });
         m_lua["ModbusTcp"] = modbusTcp;
@@ -210,12 +209,12 @@ LuaInterpreter::LuaInterpreter(const QVariantMap &luaSession, QObject *parent)
             const auto position = Mouse::position();
             return std::make_tuple(position.x(), position.y());
         });
-        mouse.set_function("move", [](const int x, const int y) { Mouse::move(x, y); });
-        mouse.set_function("down", [this](const sol::optional<std::string> &button) { m_mouse->down(button.value_or("left")); });
-        mouse.set_function("up", [this](const sol::optional<std::string> &button) { m_mouse->up(button.value_or("left")); });
-        mouse.set_function("click", [this](const int x, const int y, const sol::optional<std::string> &button) { m_mouse->click(x, y, button.value_or("left")); });
-        mouse.set_function("doubleClick", [this](const int x, const int y, const sol::optional<std::string> &button) { m_mouse->doubleClick(x, y, button.value_or("left")); });
-        mouse.set_function("scroll", [](const int x, const int y, const int steps) { Mouse::scroll(x, y, steps); });
+        mouse.set_function("move", &Mouse::move);
+        mouse.set_function("down", &Mouse::down, m_mouse);
+        mouse.set_function("up", &Mouse::up, m_mouse);
+        mouse.set_function("click", &Mouse::click, m_mouse);
+        mouse.set_function("doubleClick", &Mouse::doubleClick, m_mouse);
+        mouse.set_function("scroll", &Mouse::scroll);
         m_lua["mouse"] = mouse;
     }
     // Mqtt lib (instance)
@@ -234,7 +233,7 @@ LuaInterpreter::LuaInterpreter(const QVariantMap &luaSession, QObject *parent)
         auto mqtt = m_lua.create_table();
         mqtt.set_function("new", [this](const std::string &portName, const sol::optional<int> timeout) {
             auto *obj = new Mqtt(this);
-            obj->init(portName, timeout.value_or(30000));
+            obj->init(portName, timeout);
             return obj;
         });
         m_lua["Mqtt"] = mqtt;
@@ -266,7 +265,7 @@ LuaInterpreter::LuaInterpreter(const QVariantMap &luaSession, QObject *parent)
             "read", sol::overload(
                 [](const Port &port, const sol::this_state ts, const std::string &serviceUuid, const std::string &characteristicUuid,
                    const sol::optional<std::string> descriptorUuid) {
-                    return port.read(ts, serviceUuid, characteristicUuid, descriptorUuid ? std::make_optional(*descriptorUuid) : std::nullopt);
+                    return port.read(ts, serviceUuid, characteristicUuid, descriptorUuid.has_value() ? std::make_optional(descriptorUuid.value()) : std::nullopt);
                 },
                 [](const Port &port, const sol::this_state ts, const int length, const int timeout, const std::string &serviceUuid, const std::string &characteristicUuid) {
                     return port.read(ts, length, timeout, serviceUuid, characteristicUuid);
@@ -314,10 +313,10 @@ LuaInterpreter::LuaInterpreter(const QVariantMap &luaSession, QObject *parent)
         portType["UdpSocket"] = PortType::UdpSocket;
         portType["BluetoothLe"] = PortType::BluetoothLe;
         port["Type"] = portType;
-        port.set_function("list", [](const sol::this_state ts) { return Port::list(ts); });
+        port.set_function("list", &Port::list);
         port.set_function("create", [this](const sol::table &config) { return Port::create(config, this); });
         port.set_function("get", [this](const std::string &portName) { return Port::get(portName, this); });
-        port.set_function("remove", [](const std::string &portName) { Port::remove(portName); });
+        port.set_function("remove", &Port::remove);
         m_lua["Port"] = port;
     }
     // Smtp lib (instance)
@@ -335,7 +334,7 @@ LuaInterpreter::LuaInterpreter(const QVariantMap &luaSession, QObject *parent)
         auto smtp = m_lua.create_table();
         smtp.set_function("new", [this](const std::string &portName, const sol::optional<int> timeout) {
             auto *obj = new Smtp(this);
-            obj->init(portName, timeout.value_or(1000));
+            obj->init(portName, timeout);
             return obj;
         });
         m_lua["Smtp"] = smtp;
@@ -343,19 +342,15 @@ LuaInterpreter::LuaInterpreter(const QVariantMap &luaSession, QObject *parent)
     // String lib (static)
     {
         auto string = m_lua["string"].get_or_create<sol::table>();
-        string.set_function("toBase64", [](const std::string &str) { return String::toBase64(str); });
-        string.set_function("fromBase64", [](const std::string &str) { return String::fromBase64(str); });
-        string.set_function("toHex", [](const std::string &ba, const sol::optional<char> separator) { return String::toHex(ba, separator.value_or('\0')); });
-        string.set_function("fromHex", [](const std::string &str) { return String::fromHex(str); });
-        string.set_function("toJson", [](const sol::table &value) { return String::toJson(value); });
-        string.set_function("fromJson", [](const sol::this_state ts, const std::string &str) { return String::fromJson(ts, str); });
-        string.set_function("hash", [](const std::string &data, const std::string &algorithm) { return String::hash(data, algorithm); });
-        string.set_function("encrypt", [](const std::string &data, const std::string &key, const std::string &iv, const std::string &algorithm) {
-            return String::encrypt(data, key, iv, algorithm);
-        });
-        string.set_function("decrypt", [](const std::string &data, const std::string &key, const std::string &iv, const std::string &algorithm) {
-            return String::decrypt(data, key, iv, algorithm);
-        });
+        string.set_function("toBase64", &String::toBase64);
+        string.set_function("fromBase64", &String::fromBase64);
+        string.set_function("toHex", &String::toHex);
+        string.set_function("fromHex", &String::fromHex);
+        string.set_function("toJson", &String::toJson);
+        string.set_function("fromJson", &String::fromJson);
+        string.set_function("hash", &String::hash);
+        string.set_function("encrypt", &String::encrypt);
+        string.set_function("decrypt", &String::decrypt);
         m_lua["string"] = string;
     }
     // Thread lib
@@ -370,7 +365,7 @@ LuaInterpreter::LuaInterpreter(const QVariantMap &luaSession, QObject *parent)
         thread.set_function("start", [this](const sol::object &fn) {
             return Thread::start(fn, m_luaSession.value("documentUrl").toUrl(), m_luaSession.value("mode").value<RunMode::Value>());
         });
-        thread.set_function("sleep", [](const int ms) { Thread::sleep(ms); });
+        thread.set_function("sleep", &Thread::sleep);
         m_lua["thread"] = thread;
     }
     // UI lib
@@ -383,9 +378,7 @@ LuaInterpreter::LuaInterpreter(const QVariantMap &luaSession, QObject *parent)
             "set", &UiQml::set,
             "close", &UiQml::close
         );
-        ui.set_function("qml", [this](const sol::optional<std::string> &title, const std::string &path, const sol::table &handlers) {
-            return m_ui->qml(title, path, handlers);
-        });
+        ui.set_function("qml", &Ui::qml, m_ui);
         connect(m_ui, &Ui::callbackError, m_io, &IO::stdErr);
         m_lua["ui"] = ui;
     }

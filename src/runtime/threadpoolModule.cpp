@@ -74,7 +74,6 @@ QString ThreadpoolModule::threadStart(const QUrl &documentUrl, const RunMode::Va
     connect(interpreter, &LuaInterpreter::setCallStack, this, &ThreadpoolModule::setCallStack);
     connect(interpreter, &LuaInterpreter::setWatchValues, g_globalManager->watchModuleGet(), &WatchModule::watchValuesSet);
     connect(interpreter, &LuaInterpreter::writeTerminal, this, &ThreadpoolModule::writeTerminal);
-    connect(interpreter, &LuaInterpreter::appendLog, this, &ThreadpoolModule::appendLog);
     connect(worker, &QThread::started, [this, threadId, worker, output, interpreter, entry = std::move(entry)] {
         *output = interpreter->start(entry);
         QMetaObject::invokeMethod(this, [this, threadId, worker] {

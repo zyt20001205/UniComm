@@ -15,7 +15,7 @@ public:
 
     ~Smtp() override = default;
 
-    void init(const std::string &portName, int timeout);
+    void init(const std::string &portName, sol::optional<int> timeout);
 
     void authLogin(const std::string &username, const std::string &password) const;
 

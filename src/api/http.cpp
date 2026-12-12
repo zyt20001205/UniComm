@@ -16,13 +16,13 @@ Http::Http(QObject *parent)
     : QObject(parent) {
 }
 
-void Http::init(const std::string &portName, const int timeout) {
+void Http::init(const std::string &portName, const sol::optional<int> timeout) {
     const QString name = QString::fromStdString(portName);
     const auto port = g_globalManager->portModuleGet()->m_portHash.constFind(name);
     if (port == g_globalManager->portModuleGet()->m_portHash.constEnd()) throw sol::error(portName + " does not exist");
 
     m_portName = portName;
-    m_timeout = timeout;
+    m_timeout = timeout.value_or(30000);
     m_port = port.value();
 
     QByteArray remoteHost{};

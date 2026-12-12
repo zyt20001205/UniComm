@@ -13,14 +13,14 @@ ModbusTcp::ModbusTcp(QObject *parent)
     : QObject(parent) {
 }
 
-void ModbusTcp::init(const std::string &portName, const int transactionId, const int unitId, const int timeout) {
+void ModbusTcp::init(const std::string &portName, const int transactionId, const int unitId, const sol::optional<int> timeout) {
     const auto port = g_globalManager->portModuleGet()->m_portHash.constFind(QString::fromStdString(portName));
     if (port == g_globalManager->portModuleGet()->m_portHash.constEnd()) throw sol::error(portName + " does not exist");
 
     m_portName = portName;
     m_transactionId = transactionId;
     m_unitId = unitId;
-    m_timeout = timeout;
+    m_timeout = timeout.value_or(1000);
     m_port = port.value();
 
     QString exception{};

@@ -28,7 +28,7 @@ public:
 
     ~Mqtt() override = default;
 
-    void init(const std::string &portName, int timeout);
+    void init(const std::string &portName, sol::optional<int> timeout);
 
     void connect(const std::string &clientId, const sol::optional<std::string> &username, const sol::optional<std::string> &password,
                  sol::optional<int> keepAlive, sol::optional<bool> cleanSession);

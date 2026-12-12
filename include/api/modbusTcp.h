@@ -15,7 +15,7 @@ public:
 
     ~ModbusTcp() override = default;
 
-    void init(const std::string &portName, int transactionId, int unitId, int timeout);
+    void init(const std::string &portName, int transactionId, int unitId, sol::optional<int> timeout);
 
     [[nodiscard]] sol::table readCoils(sol::this_state ts, int startAddr, int quantity) const;
 

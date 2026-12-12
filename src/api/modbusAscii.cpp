@@ -14,13 +14,13 @@ ModbusAscii::ModbusAscii(QObject *parent)
     : QObject(parent) {
 }
 
-void ModbusAscii::init(const std::string &portName, const int slaveAddr, const int timeout) {
+void ModbusAscii::init(const std::string &portName, const int slaveAddr, const sol::optional<int> timeout) {
     const auto port = g_globalManager->portModuleGet()->m_portHash.constFind(QString::fromStdString(portName));
     if (port == g_globalManager->portModuleGet()->m_portHash.constEnd()) throw sol::error(portName + " does not exist");
 
     m_portName = portName;
     m_slaveAddr = slaveAddr;
-    m_timeout = timeout;
+    m_timeout = timeout.value_or(1000);
     m_port = port.value();
 
     QString exception{};

@@ -20,7 +20,7 @@ public:
 
     ~Ftp() override = default;
 
-    void init(const std::string &portName, int timeout);
+    void init(const std::string &portName, sol::optional<int> timeout);
 
     void login(const std::string &username, const std::string &password) const;
 
