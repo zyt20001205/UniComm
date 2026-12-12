@@ -1,6 +1,8 @@
 #ifndef UNICOMM_VISION_H
 #define UNICOMM_VISION_H
 
+#include <QFuture>
+
 #include "port/basePort.h"
 #include "port/module/imageProcess.h"
 
@@ -12,6 +14,11 @@ class Vision final : public BasePort {
     Q_OBJECT
 
 public:
+    struct Result {
+        QVariantList recognition;
+        QByteArray frame;
+    };
+
     explicit Vision(const QJsonObject &portConfig, QObject *parent = nullptr);
 
     ~Vision() override;
@@ -28,15 +35,18 @@ public:
 
     [[nodiscard]] QVariantHash info() override;
 
-    [[nodiscard]] bool write(const QByteArray &txData, const QString &logFormat, const QString &txSuffix) override;
-
-    [[nodiscard]] QVariantList read(int timeout);
+    [[nodiscard]] Result read(int timeout);
 
 private:
-    [[nodiscard]] QImage snapshot(int timeout) const;
+    void process();
+
+    [[nodiscard]] bool waitForReadyRead(int timeout) const;
 
     QVideoSink *m_videoSink{};
     VisionSource *m_source{};
+    Result m_result{};
+    QFuture<QVariantList> m_future{};
+    quint64 m_generation{};
     // port config
     QJsonObject m_portConfig{};
     ImageProcess m_imageProcess{};

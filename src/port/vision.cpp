@@ -1,15 +1,10 @@
 #include "port/vision.h"
 
-#include <QDir>
-#include <QFile>
-#include <QFileInfo>
-#include <QJsonArray>
-#include <QJsonDocument>
-#include <QProcess>
+#include <QBuffer>
 #include <QTimer>
 #include <QVideoFrame>
+#include <QtConcurrentRun>
 
-#include "globals.h"
 #include "port/module/visionSource.h"
 
 // public
@@ -21,6 +16,7 @@ Vision::Vision(const QJsonObject &portConfig, QObject *parent)
 
 Vision::~Vision() {
     close();
+    m_future.waitForFinished();
 }
 
 PortType::Value Vision::type() {
@@ -35,7 +31,9 @@ bool Vision::open() {
     if (!m_source) {
         m_videoSink = new QVideoSink(this);
         m_source = new VisionSource(m_portConfig["source"].toString(), m_videoSink, this);
+        connect(m_videoSink, &QVideoSink::videoFrameChanged, this, &Vision::process);
         connect(m_source, &VisionSource::errorOccurred, this, [this](int, const QString &reason) {
+            clear();
             emit refreshPort(m_portConfig["portName"].toString(), false);
             emit appendLog(LogType::Error, QString("[%1]").arg(m_portConfig["portName"].toString()), reason);
         });
@@ -74,99 +72,60 @@ void Vision::close() {
 }
 
 void Vision::clear() {
+    ++m_generation;
+    m_result = {};
 }
 
 QVariantHash Vision::info() {
     return {};
 }
 
-bool Vision::write(const QByteArray &txData, const QString &, const QString &) {
+Vision::Result Vision::read(const int timeout) {
     if (!m_source || !m_source->isActive()) {
         emit appendLog(LogType::Error, QString("[%1]").arg(m_portConfig["portName"].toString()), "not opened");
         return {};
     }
-    const auto arguments = QProcess::splitCommand(QString::fromUtf8(txData));
-    if (arguments.isEmpty()) return false;
-    const auto command = arguments.constFirst().toLower();
-    if (command != "bundle" && command != "processed" && command != "raw" && command != "roi") return false;
-    const auto rawImage = snapshot(30000);
-    if (rawImage.isNull()) return {};
-
-    const auto absolutePath = [](const QString &path) {
-        return QDir::isAbsolutePath(path) ? QDir::cleanPath(path) : QDir(g_workspaceUrl.toLocalFile()).absoluteFilePath(path);
-    };
-    const auto imageSave = [&absolutePath](const QImage &image, const QString &path) {
-        const auto filePath = absolutePath(path);
-        if (!QDir().mkpath(QFileInfo(filePath).absolutePath())) return false;
-        return image.save(filePath);
-    };
-
-    if (command == "raw") {
-        if (arguments.size() > 2) return false;
-        return imageSave(rawImage, arguments.value(1, "raw.png"));
+    const bool ready = waitForReadyRead(timeout);
+    // preview follows capture, not recognition
+    if (m_result.frame.isEmpty() && m_source->isActive()) {
+        QBuffer buffer(&m_result.frame);
+        buffer.open(QIODevice::WriteOnly);
+        if (!m_videoSink->videoFrame().toImage().save(&buffer, "JPEG")) m_result.frame.clear();
     }
-
-    if (command == "bundle") {
-        if (arguments.size() > 2) return false;
-        const auto results = m_imageProcess.process(rawImage);
-        const auto directoryPath = absolutePath(arguments.value(1, "bundle"));
-        if (!QDir().mkpath(directoryPath)) return false;
-        const QDir directory(directoryPath);
-        if (!rawImage.save(directory.filePath("raw.png"))) return false;
-
-        QVariantList recognitionResults{};
-        for (int i = 0; i < results.size(); ++i) {
-            const auto &result = results.at(i);
-            if (!result.roiFrame.save(directory.filePath(QString("roi-%1.png").arg(i + 1)))) return false;
-            if (!result.pipelineFrame.save(directory.filePath(QString("processed-%1.png").arg(i + 1)))) return false;
-            recognitionResults.append(result.result);
-        }
-
-        const QJsonObject metadata{
-            {"width", rawImage.width()},
-            {"height", rawImage.height()},
-            {"results", QJsonArray::fromVariantList(recognitionResults)}
-        };
-        QFile resultFile(directory.filePath("result.json"));
-        if (!resultFile.open(QIODevice::WriteOnly | QIODevice::Truncate)) return false;
-        const auto data = QJsonDocument(metadata).toJson(QJsonDocument::Indented);
-        return resultFile.write(data) == data.size();
-    }
-
-    if (arguments.size() < 2 || arguments.size() > 3) return false;
-    bool indexValid = false;
-    const int index = arguments.at(1).toInt(&indexValid) - 1;
-    if (!indexValid || index < 0) return false;
-    const auto results = m_imageProcess.process(rawImage);
-    if (index >= results.size()) return false;
-    const auto defaultPath = QString("%1-%2.png").arg(command).arg(index + 1);
-    const auto &image = command == "roi" ? results.at(index).roiFrame : results.at(index).pipelineFrame;
-    return imageSave(image, arguments.value(2, defaultPath));
-}
-
-QVariantList Vision::read(const int timeout) {
-    if (!m_source || !m_source->isActive()) {
-        emit appendLog(LogType::Error, QString("[%1]").arg(m_portConfig["portName"].toString()), "not opened");
-        return {};
-    }
-    const auto rawImage = timeout == 0 ? m_videoSink->videoFrame().toImage() : snapshot(timeout);
-    if (rawImage.isNull()) return {};
-
-    QVariantList results{};
-    for (const auto &result: m_imageProcess.process(rawImage)) results.append(result.result);
-    return results;
+    if (!ready) return {.recognition = {}, .frame = m_result.frame};
+    return m_result;
 }
 
 // private
-QImage Vision::snapshot(const int timeout) const {
-    QEventLoop loop;
-    QImage image{};
-    connect(m_source, &VisionSource::errorOccurred, &loop, &QEventLoop::quit);
-    connect(m_videoSink, &QVideoSink::videoFrameChanged, &loop, [&loop, &image](const QVideoFrame &frame) {
-        image = frame.toImage();
-        loop.quit();
+void Vision::process() {
+    m_result.frame.clear();
+    if (m_future.isRunning()) return;
+    const auto image = m_videoSink->videoFrame().toImage();
+    if (image.isNull()) return;
+
+    m_future = QtConcurrent::run([this, image] {
+        QVariantList recognition{};
+        try {
+            for (const auto &region: m_imageProcess.process(image)) recognition.append(region.result);
+        } catch (const std::exception &error) {
+            recognition.append(QVariantHash{{"text", QString::fromUtf8(error.what())}, {"items", QVariantList{}}});
+        }
+        return recognition;
     });
-    if (timeout > 0) QTimer::singleShot(timeout, &loop, &QEventLoop::quit);
-    loop.exec();
-    return image;
+    m_future.then(this, [this, generation = m_generation](const QVariantList &recognition) {
+        if (generation != m_generation || !m_source->isActive()) return;
+        m_result.recognition = recognition;
+        emit readyRead();
+    });
+}
+
+bool Vision::waitForReadyRead(const int timeout) const {
+    if (timeout == 0) return true;
+    QEventLoop loop;
+    connect(this, &BasePort::readyRead, &loop, &QEventLoop::quit);
+    connect(this, &BasePort::refreshPort, &loop, [&loop](const QString &, const bool active) {
+        if (!active) loop.exit(1);
+    });
+    if (timeout > 0) QTimer::singleShot(timeout, &loop, [&loop] { loop.exit(1); });
+    return loop.exec() == 0;
 }

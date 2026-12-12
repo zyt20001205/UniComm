@@ -7,6 +7,7 @@
 #include <optional>
 #include <sol/object.hpp>
 #include <sol/table.hpp>
+#include <sol/variadic_results.hpp>
 
 #include "types/portTypes.h"
 
@@ -42,7 +43,8 @@ public:
 
     void write(const std::string &data, const std::string &serviceUuid, const std::string &characteristicUuid, const std::string &descriptorUuid) const;
 
-    [[nodiscard]] sol::object read(sol::this_state ts, std::optional<int> length, std::optional<int> timeout, const std::optional<std::string> &peerIp, bool peek = false) const;
+    [[nodiscard]] sol::variadic_results read(sol::this_state ts, std::optional<int> length, std::optional<int> timeout, const std::optional<std::string> &peerIp,
+                                             bool peek = false) const;
 
     [[nodiscard]] sol::object read(sol::this_state ts, const std::string &serviceUuid, const std::string &characteristicUuid,
                                    std::optional<std::string> descriptorUuid = std::nullopt) const;

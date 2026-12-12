@@ -4,9 +4,11 @@
 local vision = Port.get("Vision")
 vision:open()
 
--- Always returns an array, with one structured recognition result per ROI.
-local results = vision:read(0, 20000)
+-- Wait for the next recognition. With no ROIs, one result covers the full image.
+local results, frame = vision:read(0, 20000)
 ---@cast results VisionResult[]
+---@cast frame string
+print("Latest JPEG:", #frame, "bytes")
 for index, result in ipairs(results) do
     print("ROI:", index, result.width, result.height)
     print("Text:", result.text)
@@ -15,13 +17,13 @@ for index, result in ipairs(results) do
     end
 end
 
--- Export the complete source frame to a workspace-relative path.
-vision:write([[raw "raw.png"]])
+-- Poll without waiting. The preview can advance while recognition is still busy.
+-- local latestResults, latestFrame = vision:read()
 
--- ROI indexes start at 1. Configure an ROI before using these commands.
--- vision:write([[roi 1 "roi-1.png"]])
--- vision:write([[processed 1 "processed-1.png"]])
+-- Save the JPEG returned by read, without capturing another frame.
+if #frame > 0 then
+    local file <close> = assert(io.open("preview.jpg", "wb"))
+    file:write(frame)
+end
 
--- Export raw, ROIs, processed frames and result.json together.
--- vision:write([[bundle "capture"]])
 vision:close()

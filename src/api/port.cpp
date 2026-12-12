@@ -195,25 +195,26 @@ void Port::write(const std::string &data, const std::string &serviceUuid, const 
     if (!exception.isEmpty()) throw sol::error(m_portName.toStdString() + ": " + exception.toStdString());
 }
 
-sol::object Port::read(const sol::this_state ts, const std::optional<int> length, const std::optional<int> timeout, const std::optional<std::string> &peerIp,
-                       const bool peek) const {
+sol::variadic_results Port::read(const sol::this_state ts, const std::optional<int> length, const std::optional<int> timeout, const std::optional<std::string> &peerIp,
+                                 const bool peek) const {
     if (m_port.isNull()) throw sol::error(m_portName.toStdString() + ": port is no longer available");
     if (m_port->type() == PortType::BluetoothLe)
         throw sol::error(m_portName.toStdString() + ": Bluetooth LE buffer reads require service UUID and characteristic UUID");
     const sol::state_view lua(ts);
-    QByteArray rxData{};
+    sol::variadic_results values{};
     auto *port = m_port.data();
     const auto _timeout = timeout.value_or(0);
 
     if (port->type() == PortType::Vision) {
         if (peek) throw sol::error(m_portName.toStdString() + ": vision ports do not support peek");
-        QVariantList results{};
+        Vision::Result result{};
         auto *vision = static_cast<Vision *>(port);
-        QMetaObject::invokeMethod(vision, [&results, vision, _timeout] {
-            results = vision->read(_timeout);
-        }, Qt::BlockingQueuedConnection);
-        return uni_cast<sol::object>(ts, results);
+        QMetaObject::invokeMethod(vision, [vision, _timeout] { return vision->read(_timeout); }, Qt::BlockingQueuedConnection, &result);
+        values.push_back(uni_cast<sol::object>(ts, result.recognition));
+        values.push_back(sol::make_object(lua, result.frame.toStdString()));
+        return values;
     }
+    QByteArray rxData{};
     const auto _length = length.value_or(0);
     const auto peer = QString::fromStdString(peerIp.value_or(""));
     QMetaObject::invokeMethod(port, [&rxData, port, _length, _timeout, &peer, peek] {
@@ -234,7 +235,8 @@ sol::object Port::read(const sol::this_state ts, const std::optional<int> length
         }
         rxData = port->read(_length, _timeout, "", peek);
     }, Qt::BlockingQueuedConnection);
-    return sol::make_object(lua, std::string(rxData.constData(), static_cast<std::string::size_type>(rxData.size())));
+    values.push_back(sol::make_object(lua, rxData.toStdString()));
+    return values;
 }
 
 sol::object Port::read(const sol::this_state ts, const std::string &serviceUuid, const std::string &characteristicUuid, const std::optional<std::string> descriptorUuid) const {

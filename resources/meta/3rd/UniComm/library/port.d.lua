@@ -239,6 +239,7 @@ function port:info() end
 ---
 ---A Vision port waits up to 30 seconds for its first valid frame. Its `source`
 ---is a screen name, local camera name, or HTTP(S) media stream URL (such as an MJPEG camera).
+---Recognition runs in the background and may finish after open returns.
 ---A Bluetooth LE port first matches existing scan results, paired devices, or connected devices.
 ---Otherwise, it scans for up to 5 seconds and stops as soon as the configured device is found.
 ---It then connects synchronously and caches the Service/Characteristic capabilities and Descriptor UUIDs for `info()`.
@@ -255,6 +256,7 @@ function port:open() end
 ---held in the receive buffer after closing or disconnecting. These bytes remain
 ---readable and peekable until consumed, explicitly cleared, or a fresh open.
 ---Server ports keep their existing behavior and discard disconnected peer buffers.
+---Closing a Vision port stops capture and discards its cached frame and recognition results.
 ---Bluetooth LE releases its GATT connection without removing the system pairing.
 ---All Bluetooth LE subscriptions and their buffered data are discarded. Subscribe again after reconnecting.
 ---
@@ -265,6 +267,7 @@ function port:close() end
 ---Discards data currently held in this port's receive buffer.
 ---
 ---For a server port, the receive buffers of all connected peers are cleared.
+---For Vision, discard cached recognition results without stopping capture.
 ---For Bluetooth LE, every subscribed characteristic's buffer is cleared without ending its subscription.
 ---
 ---@return nil
@@ -280,20 +283,11 @@ function port:clear() end
 ---Bluetooth LE requires the characteristic or descriptor write overload instead.
 ---A successful write does not confirm that the receiving application processed it.
 ---
----A Vision port accepts the following commands. ROI indexes are 1-based,
----relative paths are resolved from the workspace, and paths containing spaces
----must be enclosed in double quotes. Each command waits up to 30 seconds for the
----next captured frame:
----* `raw [path]` saves the complete source frame. The default is `raw.png`.
----* `roi <index> [path]` saves the selected ROI. The default is `roi-<index>.png`.
----* `processed <index> [path]` saves the selected ROI after its pipeline. The
----  default is `processed-<index>.png`.
----* `bundle [directory]` saves the raw frame, every ROI, every processed frame,
----  and `result.json`. The default directory is `bundle`.
+---Vision ports are read-only. Use `read()` to obtain JPEG bytes.
 ---
----[Common I/O demo](../demo/port/common.lua) | [Vision demo](../demo/port/vision.lua)
+---[Common I/O demo](../demo/port/common.lua)
 ---
----@param data string Data to write, or a Vision export command.
+---@param data string Data to write.
 ---@param peerIp? string Server peer identifier in `address:port` form.
 ---@return nil
 function port:write(data, peerIp) end
@@ -400,11 +394,13 @@ function port:unsubscribe(serviceUuid, characteristicUuid) end
 ---to retrieve a tail shorter than the requested length.
 ---
 ---For TCP, SSL, and WebSocket server ports, omitting `peerIp` selects one
----unspecified connected peer. A Vision port waits for the next captured frame
----according to `timeout`, then returns one structured result per configured ROI
----and always preserves the outer array. When no ROI is configured, the complete
----source frame is processed as one ROI. With `timeout` zero it uses the current
----frame immediately.
+---unspecified connected peer.
+---
+---Vision ignores `length` and returns `results, frame`. Results contain one entry
+---per ROI, or one for the full image if no ROIs are configured. With zero timeout,
+---read the latest results without consuming them. Otherwise wait for the next
+---recognition to finish. Before the first result or on timeout the array is empty.
+---The JPEG always comes from the latest capture and may be newer than the results.
 ---
 ---Bluetooth LE requires either the explicit UUID read or subscription-buffer overload.
 ---
@@ -414,6 +410,7 @@ function port:unsubscribe(serviceUuid, characteristicUuid) end
 ---@param timeout? integer (default: 0) Wait timeout in milliseconds: `0` returns immediately, a positive value waits up to that duration, and `-1` waits indefinitely.
 ---@param peerIp? string Server peer identifier in `address:port` form.
 ---@return string|VisionResult[] data
+---@return string? frame Vision only: full-frame JPEG bytes, or an empty string if unavailable.
 function port:read(length, timeout, peerIp) end
 
 ---

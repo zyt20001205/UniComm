@@ -39,6 +39,8 @@ public:
     }
 
 signals:
+    void readyRead();
+
     void appendLog(LogType::Value type, const QString &prefix, const QString &message);
 
     void refreshPort(const QString &portName, bool active);
