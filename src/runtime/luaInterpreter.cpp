@@ -21,7 +21,8 @@
 #include "api/mqtt.h"
 #include "api/smtp.h"
 #include "api/string.h"
-#include "api/thread.h"
+#include "api/thread/task.h"
+#include "api/thread/thread.h"
 #include "api/ui/qml.h"
 #include "api/ui/ui.h"
 #include "core/globalManager.h"
@@ -360,7 +361,9 @@ LuaInterpreter::LuaInterpreter(const QVariantMap &luaSession, QObject *parent)
             "Task",
             sol::no_constructor,
             "id", &Task::id,
-            "stop", &Task::stop
+            "stop", &Task::stop,
+            "done", &Task::done,
+            "result", &Task::result
         );
         thread.set_function("start", [this](const sol::object &fn) {
             return Thread::start(fn, m_luaSession.value("documentUrl").toUrl(), m_luaSession.value("mode").value<RunMode::Value>());
@@ -384,7 +387,7 @@ LuaInterpreter::LuaInterpreter(const QVariantMap &luaSession, QObject *parent)
     }
 }
 
-QJsonObject LuaInterpreter::start(const std::variant<QString, LuaClosure> &entry) {
+QJsonObject LuaInterpreter::start(const std::variant<QString, Closure> &entry) {
     lua_State *L = m_lua.lua_state();
     m_io->redirect(L);
     // load session
@@ -404,8 +407,9 @@ QJsonObject LuaInterpreter::start(const std::variant<QString, LuaClosure> &entry
         const auto chunkName = ("@" + m_luaSession.value("documentUrl").toUrl().toLocalFile()).toStdString();
         result = m_lua.safe_script(script->toStdString(), sol::script_pass_on_error, chunkName);
     } else {
+        m_promise.start();
         const auto chunkName = ("=" + m_luaSession.value("threadId").toString()).toStdString();
-        result = std::get<LuaClosure>(entry).call(m_lua, chunkName);
+        result = std::get<Closure>(entry).call(m_lua, chunkName);
     }
     const bool valid = result.valid();
     if (valid) m_ui->wait();
@@ -416,12 +420,17 @@ QJsonObject LuaInterpreter::start(const std::variant<QString, LuaClosure> &entry
     }
     // remove terminate hook
     lua_sethook(L, nullptr, 0, 0);
+    if (std::holds_alternative<Closure>(entry)) resultSet(result);
     return m_io->finish();
 }
 
 void LuaInterpreter::stop() {
     emit quitLoop();
     emit m_ui->exit();
+}
+
+QFuture<QCborValue> LuaInterpreter::future() const {
+    return m_promise.future();
 }
 
 void LuaInterpreter::inputWrite(const QByteArray &data) const {
@@ -449,6 +458,19 @@ void LuaInterpreter::watchValuesRefresh() {
 }
 
 // private
+void LuaInterpreter::resultSet(const sol::protected_function_result &result) {
+    try {
+        if (QThread::currentThread()->isInterruptionRequested()) throw sol::error("terminated");
+        if (!result.valid()) throw result.get<sol::error>();
+        if (result.return_count() > 1) throw sol::error("expected at most one return value");
+        if (result.return_count() == 0) m_promise.addResult(QCborValue::Null);
+        else m_promise.addResult(Closure::snapshot(result.get<sol::object>(), "thread result"));
+    } catch (...) {
+        m_promise.setException(std::current_exception());
+    }
+    m_promise.finish();
+}
+
 void LuaInterpreter::callStackSet(lua_State *L, lua_Debug *ar) {
     sol::state_view lua(L);
     QVariantMap &session = *lua["session"].get<QVariantMap *>();

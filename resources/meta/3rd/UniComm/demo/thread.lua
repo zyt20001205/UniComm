@@ -1,19 +1,23 @@
-local config = {
-    name = "Sensor",
-    count = 3,
-    interval = 100
-}
+local readings = { 22.4, 23.0, 22.7 }
 
--- The background function receives a copy of the captured configuration.
-local function sample()
-    for index = 1, config.count do
-        print(config.name, index)
-        thread.sleep(config.interval)
+-- Summarize the previous batch while the main script starts a new one.
+local function summarize()
+    local total = 0
+    for _, value in ipairs(readings) do
+        total = total + value
     end
+    return { count = #readings, average = total / #readings }
 end
 
-local task = thread.start(sample)
+local task = thread.start(summarize)
 print("Started", task:id())
+readings = { 23.1 }
+
+-- done() never waits. result() waits only if the task is still running.
+if not task:done() then print("Waiting for the summary...") end
+local summary = task:result()
+print("Previous batch", summary.count, summary.average)
+print("New batch", #readings)
 
 ---
 

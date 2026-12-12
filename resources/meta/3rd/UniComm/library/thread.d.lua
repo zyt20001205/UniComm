@@ -23,12 +23,27 @@ function task:id() end
 function task:stop() end
 
 ---
+---Check without waiting whether the task has finished, failed or stopped.
+---A stop request alone does not mean the task is done.
+---
+---@return boolean
+function task:done() end
+
+---
+---Wait for the task to finish, including any open UI windows.
+---Returns nil if the function returned nothing. Each call copies the result.
+---Raises an error if the task failed, was stopped or returned an unsupported value.
+---
+---@return any
+function task:result() end
+
+---
 ---Starts a Lua function in a new thread with the caller's execution mode.
----Captured local variables are copied at launch. Captures can contain nil,
----booleans, numbers, strings, and acyclic tables without metatables.
+---Captured locals are copied at launch. The function can return at most one value.
+---Captures and results support nil, booleans, numbers, strings and acyclic
+---tables without metatables.
 ---Table keys must be strings or integers.
----The new thread has its own globals. The function's results are not returned.
----Discarding the task does not stop the thread.
+---The new thread has its own globals. Discarding the task does not stop it.
 ---
 ---@param fn function The Lua function to run without arguments.
 ---@return Task task

@@ -50,8 +50,8 @@ void ThreadpoolModule::quit() {
 
 QString ThreadpoolModule::threadStart(const QUrl &documentUrl, const RunMode::Value mode, void *closure) {
     if (g_terminating) return {};
-    std::variant<QString, LuaClosure> entry{};
-    if (closure) entry = std::move(*static_cast<LuaClosure *>(closure));
+    std::variant<QString, Closure> entry{};
+    if (closure) entry = std::move(*static_cast<Closure *>(closure));
     else entry = g_globalManager->documentModuleGet()->textGet(documentUrl);
     auto *worker = new QThread(); // NOLINT
     const auto threadId = QString("0x%1").arg(reinterpret_cast<quintptr>(worker), 0, 16);

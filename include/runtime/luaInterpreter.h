@@ -1,11 +1,12 @@
 #ifndef UNICOMM_LUAINTERPRETER_H
 #define UNICOMM_LUAINTERPRETER_H
 
+#include <QFuture>
+#include <QPromise>
 #include <sol/state.hpp>
-#include <QUrl>
 #include <variant>
 
-#include "api/thread.h"
+#include "api/thread/closure.h"
 #include "types/runtimeTypes.h"
 
 class QJsonObject;
@@ -21,9 +22,11 @@ class LuaInterpreter final : public QObject {
 public:
     explicit LuaInterpreter(const QVariantMap &luaSession , QObject *parent = nullptr);
 
-    [[nodiscard]] QJsonObject start(const std::variant<QString, LuaClosure> &entry);
+    [[nodiscard]] QJsonObject start(const std::variant<QString, Closure> &entry);
 
     void stop();
+
+    [[nodiscard]] QFuture<QCborValue> future() const;
 
     void inputWrite(const QByteArray &data) const;
 
@@ -47,6 +50,8 @@ signals:
     void quitLoop();
 
 private:
+    void resultSet(const sol::protected_function_result &result);
+
     static void callStackSet(lua_State *L, lua_Debug *ar);
 
     [[nodiscard]] static QVariantHash watchValueGet(const sol::object &object, const QString &expression, const QSet<QString> &open, WatchSource::Value source = WatchSource::Expression);
@@ -61,6 +66,7 @@ private:
 
     sol::state m_lua{};
     QVariantMap m_luaSession{};
+    QPromise<QCborValue> m_promise{};
     bool m_watchValuesRefresh{};
     IO *m_io{};
     Key *m_key{};

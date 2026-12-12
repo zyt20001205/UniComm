@@ -1,66 +1,16 @@
-#include "api/thread.h"
+#include "api/thread/closure.h"
 
 #include <QCborMap>
-#include <QThread>
 #include <sol/sol.hpp>
 #include <sol/utility/is_integer.hpp>
 
-#include "globals.h"
-#include "core/globalManager.h"
-#include "runtime/luaInterpreter.h"
-#include "runtime/threadpoolModule.h"
-
-Task::Task(QString threadId, QPointer<LuaInterpreter> interpreter)
-    : m_threadId(std::move(threadId)),
-      m_interpreter(std::move(interpreter)) {
-}
-
-std::string Task::id() const {
-    return m_threadId.toStdString();
-}
-
-void Task::stop() const {
-    auto *threadpool = g_globalManager->threadpoolModuleGet();
-    QMetaObject::invokeMethod(threadpool, [threadpool, id = m_threadId, interpreter = m_interpreter] {
-        // the thread address may have been reused by the time this request runs
-        if (!interpreter || threadpool->interpreterGet(id) != interpreter.data()) return;
-        threadpool->threadStatusSet(id, ThreadStatus::Terminating);
-    }, Qt::QueuedConnection);
-}
-
-Task Thread::start(const sol::object &fn, const QUrl &documentUrl, const RunMode::Value mode) {
-    LuaClosure closure(fn);
-    QString threadId{};
-    QPointer<LuaInterpreter> interpreter{};
-    auto *threadpool = g_globalManager->threadpoolModuleGet();
-    QMetaObject::invokeMethod(threadpool, [&threadId, &interpreter, threadpool, &documentUrl, mode, &closure] {
-        threadId = threadpool->threadStart(documentUrl, mode, &closure);
-        interpreter = threadpool->interpreterGet(threadId);
-    }, Qt::BlockingQueuedConnection);
-    if (threadId.isEmpty()) throw sol::error("could not start thread");
-    return Task(std::move(threadId), std::move(interpreter));
-}
-
-void Thread::sleep(const int ms) {
-    int elapsed = 0;
-    while (elapsed < ms) {
-        constexpr int INTERVAL = 100;
-        if (QThread::currentThread()->isInterruptionRequested()) return;
-        const int sleepTime = qMin(INTERVAL, ms - elapsed);
-        QThread::msleep(sleepTime);
-        elapsed += sleepTime;
-    }
-}
-
-LuaClosure::LuaClosure(const sol::object &fn) {
+Closure::Closure(const sol::object &fn) {
     if (fn.get_type() != sol::type::function) throw sol::error("thread.start expects a Lua function");
     const auto function = fn.as<sol::protected_function>();
     auto *L = function.lua_state();
     const auto frame = sol::stack::push_pop(function);
     const int functionIndex = frame.index_of(function);
     if (lua_iscfunction(L, functionIndex)) throw sol::error("thread.start expects a Lua function");
-    // Each active table iterator keeps its table and key on the Lua stack.
-    if (!lua_checkstack(L, MAX_DEPTH * 2 + LUA_MINSTACK)) throw sol::error("not enough stack space to copy thread captures");
 
     m_bytecode = function.dump();
     for (int slot = 1; const char *name = lua_getupvalue(L, functionIndex, slot); ++slot) {
@@ -80,7 +30,7 @@ LuaClosure::LuaClosure(const sol::object &fn) {
     }
 }
 
-sol::protected_function_result LuaClosure::call(sol::state_view &lua, const std::string &chunkName) const {
+sol::protected_function_result Closure::call(sol::state_view &lua, const std::string &chunkName) const {
     auto *L = lua.lua_state();
     const auto bytecode = m_bytecode.as_string_view();
     const auto status = static_cast<sol::call_status>(luaL_loadbufferx(L, bytecode.data(), bytecode.size(), chunkName.c_str(), "b"));
@@ -99,7 +49,7 @@ sol::protected_function_result LuaClosure::call(sol::state_view &lua, const std:
     return fn();
 }
 
-QCborValue LuaClosure::snapshot(const sol::object &value, const std::string &label, const int depth) {
+QCborValue Closure::snapshot(const sol::object &value, const std::string &label, const int depth) {
     const auto type = value.get_type();
     switch (type) {
         case sol::type::nil:
@@ -114,6 +64,8 @@ QCborValue LuaClosure::snapshot(const sol::object &value, const std::string &lab
             return QByteArray::fromStdString(bytes);
         }
         case sol::type::table: {
+            // each active iterator keeps its table and key on the Lua stack
+            if (depth == 0 && !lua_checkstack(value.lua_state(), MAX_DEPTH * 2 + LUA_MINSTACK)) throw sol::error("not enough stack space to copy " + label);
             if (depth == MAX_DEPTH) throw sol::error(label + " contains a cyclic or too deeply nested table");
             const auto table = value.as<sol::table>();
             if (table.get<sol::object>(sol::metatable_key).valid()) throw sol::error(label + " contains a table with a metatable");
@@ -129,7 +81,7 @@ QCborValue LuaClosure::snapshot(const sol::object &value, const std::string &lab
     }
 }
 
-sol::object LuaClosure::restore(sol::state_view lua, const QCborValue &value) {
+sol::object Closure::restore(sol::state_view lua, const QCborValue &value) {
     switch (value.type()) {
         case QCborValue::Null:
             return sol::make_object(lua, sol::nil);
