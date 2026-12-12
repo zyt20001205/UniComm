@@ -1770,7 +1770,7 @@ Item {
                                         anchors.centerIn: parent
 
                                         Label {
-                                            text: qsTr("Create ROI first.")
+                                            text: qsTr("No ROI: using the full frame.")
                                             font.pixelSize: 16
                                             Layout.alignment: Qt.AlignVCenter
                                         }
@@ -2464,9 +2464,12 @@ Item {
                             ImageViewer {
                                 id: previewImage
                                 property var recognition: ({})
-                                readonly property int selectedIndex: root.pageIndex === 2 && root.portType === PortType.Vision
-                                    && root.portManageWindow.visible && previewLayout.expanded && roiSelection.step === 0
-                                    && roiListView.currentIndex < root.rois.length ? roiListView.currentIndex : -1
+                                readonly property int selectedIndex: {
+                                    if (root.pageIndex !== 2 || root.portType !== PortType.Vision || !root.portManageWindow.visible
+                                        || !previewLayout.expanded || roiSelection.step !== 0) return -1
+                                    if (root.rois.length === 0) return 0
+                                    return roiListView.currentIndex < root.rois.length ? roiListView.currentIndex : -1
+                                }
                                 property int framerate: 0
                                 property int frames: 0
                                 property double timestamp: 0

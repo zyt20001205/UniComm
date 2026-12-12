@@ -258,11 +258,11 @@ void PortManageWindow::visionCapture(QVideoSink *videoSink) {
 void PortManageWindow::previewLoad() {
     if (!m_source || !m_source->sink() || m_previewIndex < 0 || m_previewFuture.isRunning()) return;
     const auto rois = m_config.value("rois").toList();
-    if (m_previewIndex >= rois.size()) return;
+    if (!rois.isEmpty() && m_previewIndex >= rois.size()) return;
     const QImage image = m_source->sink()->videoFrame().toImage();
     if (image.isNull()) return;
     const QJsonObject config{
-        {"rois", QJsonArray{QJsonValue::fromVariant(rois.at(m_previewIndex))}},
+        {"rois", rois.isEmpty() ? QJsonArray{} : QJsonArray{QJsonValue::fromVariant(rois.at(m_previewIndex))}},
         {"pipeline", QJsonArray::fromVariantList(m_config.value("pipeline").toList())},
         {"recognition", QJsonObject::fromVariantHash(m_config.value("recognition").toHash())}
     };
