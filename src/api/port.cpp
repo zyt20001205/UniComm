@@ -2,7 +2,6 @@
 
 #include <sol/state_view.hpp>
 #include <sol/table_core.hpp>
-
 #include <exception>
 #include <utility>
 
@@ -97,16 +96,17 @@ void Port::clear() const {
     }, Qt::BlockingQueuedConnection);
 }
 
-void Port::write(const std::string &data, const WebSocketMessageType::Value messageType, const std::string &peerIp) const {
+void Port::write(const std::string &data, const std::optional<WebSocketMessageType::Value> messageType, const std::optional<std::string> &peerIp) const {
     if (m_port.isNull()) throw sol::error(m_portName.toStdString() + ": port is no longer available");
     if (m_port->type() == PortType::BluetoothLe)
         throw sol::error(m_portName.toStdString() + ": Bluetooth LE writes require mode, service UUID and characteristic UUID");
     bool status = false;
     auto *port = m_port.data();
     const QByteArray txData(data.data(), static_cast<qsizetype>(data.size()));
-    const auto peer = QString::fromStdString(peerIp);
+    const auto _messageType = messageType.value_or(WebSocketMessageType::Binary);
+    const auto peer = QString::fromStdString(peerIp.value_or(""));
 
-    QMetaObject::invokeMethod(port, [&status, port, &txData, &peer, messageType] {
+    QMetaObject::invokeMethod(port, [&status, port, &txData, &peer, _messageType] {
         switch (port->type()) {
             case PortType::TcpServer:
                 status = static_cast<TcpServer *>(port)->write(txData, peer, "", "");
@@ -115,10 +115,10 @@ void Port::write(const std::string &data, const WebSocketMessageType::Value mess
                 status = static_cast<SslServer *>(port)->write(txData, peer, "", "");
                 break;
             case PortType::WebSocketClient:
-                status = static_cast<WebSocketClient *>(port)->write(txData, messageType, "", "");
+                status = static_cast<WebSocketClient *>(port)->write(txData, _messageType, "", "");
                 break;
             case PortType::WebSocketServer:
-                status = static_cast<WebSocketServer *>(port)->write(txData, messageType, peer, "", "");
+                status = static_cast<WebSocketServer *>(port)->write(txData, _messageType, peer, "", "");
                 break;
             default:
                 status = port->write(txData, "", "");
@@ -195,41 +195,44 @@ void Port::write(const std::string &data, const std::string &serviceUuid, const 
     if (!exception.isEmpty()) throw sol::error(m_portName.toStdString() + ": " + exception.toStdString());
 }
 
-sol::object Port::read(const sol::this_state ts, const int length, const int timeout, const std::string &peerIp, const bool peek) const {
+sol::object Port::read(const sol::this_state ts, const std::optional<int> length, const std::optional<int> timeout, const std::optional<std::string> &peerIp,
+                       const bool peek) const {
     if (m_port.isNull()) throw sol::error(m_portName.toStdString() + ": port is no longer available");
     if (m_port->type() == PortType::BluetoothLe)
         throw sol::error(m_portName.toStdString() + ": Bluetooth LE buffer reads require service UUID and characteristic UUID");
-    sol::state_view lua(ts);
+    const sol::state_view lua(ts);
     QByteArray rxData{};
     auto *port = m_port.data();
+    const auto _timeout = timeout.value_or(0);
 
     if (port->type() == PortType::Vision) {
         if (peek) throw sol::error(m_portName.toStdString() + ": vision ports do not support peek");
         QVariantList results{};
         auto *vision = static_cast<Vision *>(port);
-        QMetaObject::invokeMethod(vision, [&results, vision, timeout] {
-            results = vision->read(timeout);
+        QMetaObject::invokeMethod(vision, [&results, vision, _timeout] {
+            results = vision->read(_timeout);
         }, Qt::BlockingQueuedConnection);
         return uni_cast<sol::object>(ts, results);
     }
-    const auto peer = QString::fromStdString(peerIp);
-    QMetaObject::invokeMethod(port, [&rxData, port, length, timeout, &peer, peek] {
+    const auto _length = length.value_or(0);
+    const auto peer = QString::fromStdString(peerIp.value_or(""));
+    QMetaObject::invokeMethod(port, [&rxData, port, _length, _timeout, &peer, peek] {
         if (!peer.isEmpty()) {
             switch (port->type()) {
                 case PortType::TcpServer:
-                    rxData = static_cast<TcpServer *>(port)->read(length, timeout, peer, "", peek);
+                    rxData = static_cast<TcpServer *>(port)->read(_length, _timeout, peer, "", peek);
                     return;
                 case PortType::SslServer:
-                    rxData = static_cast<SslServer *>(port)->read(length, timeout, peer, "", peek);
+                    rxData = static_cast<SslServer *>(port)->read(_length, _timeout, peer, "", peek);
                     return;
                 case PortType::WebSocketServer:
-                    rxData = static_cast<WebSocketServer *>(port)->read(length, timeout, peer, "", peek);
+                    rxData = static_cast<WebSocketServer *>(port)->read(_length, _timeout, peer, "", peek);
                     return;
                 default:
                     break;
             }
         }
-        rxData = port->read(length, timeout, "", peek);
+        rxData = port->read(_length, _timeout, "", peek);
     }, Qt::BlockingQueuedConnection);
     return sol::make_object(lua, std::string(rxData.constData(), static_cast<std::string::size_type>(rxData.size())));
 }
@@ -270,11 +273,12 @@ sol::object Port::read(const sol::this_state ts, const std::string &serviceUuid,
         }
     }, Qt::BlockingQueuedConnection);
     if (!exception.isEmpty()) throw sol::error(m_portName.toStdString() + ": " + exception.toStdString());
-    sol::state_view lua(ts);
+    const sol::state_view lua(ts);
     return sol::make_object(lua, std::string(rxData.constData(), static_cast<std::string::size_type>(rxData.size())));
 }
 
-sol::object Port::read(const sol::this_state ts, const int length, const int timeout, const std::string &serviceUuid, const std::string &characteristicUuid, const bool peek) const {
+sol::object Port::read(const sol::this_state ts, const int length, const int timeout, const std::string &serviceUuid, const std::string &characteristicUuid,
+                       const bool peek) const {
     if (m_port.isNull()) throw sol::error(m_portName.toStdString() + ": port is no longer available");
     const auto service = uni_cast<QBluetoothUuidNormalized>(QString::fromStdString(serviceUuid)).value;
     const auto characteristic = uni_cast<QBluetoothUuidNormalized>(QString::fromStdString(characteristicUuid)).value;
@@ -297,43 +301,46 @@ sol::object Port::read(const sol::this_state ts, const int length, const int tim
         rxData = ble->read(length, timeout, service, characteristic, peek);
     }, Qt::BlockingQueuedConnection);
     if (!exception.isEmpty()) throw sol::error(m_portName.toStdString() + ": " + exception.toStdString());
-    sol::state_view lua(ts);
+    const sol::state_view lua(ts);
     return sol::make_object(lua, std::string(rxData.constData(), static_cast<std::string::size_type>(rxData.size())));
 }
 
-sol::object Port::readUntil(const sol::this_state ts, const std::string &text, const int timeout, const std::string &peerIp, const bool peek) const {
+sol::object Port::readUntil(const sol::this_state ts, const std::optional<std::string> &text, const std::optional<int> timeout, const std::optional<std::string> &peerIp,
+                            const bool peek) const {
     if (m_port.isNull()) throw sol::error(m_portName.toStdString() + ": port is no longer available");
     if (m_port->type() == PortType::BluetoothLe)
         throw sol::error(m_portName.toStdString() + ": Bluetooth LE buffer reads require service UUID and characteristic UUID");
-    sol::state_view lua(ts);
+    const sol::state_view lua(ts);
     QByteArray rxData{};
     auto *port = m_port.data();
     if (peek && port->type() == PortType::Vision) throw sol::error(m_portName.toStdString() + ": vision ports do not support peekUntil");
-    const QByteArray textData(text.data(), static_cast<qsizetype>(text.size()));
-    const auto peer = QString::fromStdString(peerIp);
+    const auto textData = QByteArray::fromStdString(text.value_or("\r\n"));
+    const auto _timeout = timeout.value_or(0);
+    const auto peer = QString::fromStdString(peerIp.value_or(""));
 
-    QMetaObject::invokeMethod(port, [&rxData, port, &textData, timeout, &peer, peek] {
+    QMetaObject::invokeMethod(port, [&rxData, port, &textData, _timeout, &peer, peek] {
         if (!peer.isEmpty()) {
             switch (port->type()) {
                 case PortType::TcpServer:
-                    rxData = static_cast<TcpServer *>(port)->readUntil(textData, timeout, peer, "", peek);
+                    rxData = static_cast<TcpServer *>(port)->readUntil(textData, _timeout, peer, "", peek);
                     return;
                 case PortType::SslServer:
-                    rxData = static_cast<SslServer *>(port)->readUntil(textData, timeout, peer, "", peek);
+                    rxData = static_cast<SslServer *>(port)->readUntil(textData, _timeout, peer, "", peek);
                     return;
                 case PortType::WebSocketServer:
-                    rxData = static_cast<WebSocketServer *>(port)->readUntil(textData, timeout, peer, "", peek);
+                    rxData = static_cast<WebSocketServer *>(port)->readUntil(textData, _timeout, peer, "", peek);
                     return;
                 default:
                     break;
             }
         }
-        rxData = port->readUntil(textData, timeout, "", peek);
+        rxData = port->readUntil(textData, _timeout, "", peek);
     }, Qt::BlockingQueuedConnection);
     return sol::make_object(lua, std::string(rxData.constData(), static_cast<std::string::size_type>(rxData.size())));
 }
 
-sol::object Port::readUntil(const sol::this_state ts, const std::string &text, const int timeout, const std::string &serviceUuid, const std::string &characteristicUuid, const bool peek) const {
+sol::object Port::readUntil(const sol::this_state ts, const std::string &text, const int timeout, const std::string &serviceUuid, const std::string &characteristicUuid,
+                            const bool peek) const {
     if (m_port.isNull()) throw sol::error(m_portName.toStdString() + ": port is no longer available");
     const auto service = uni_cast<QBluetoothUuidNormalized>(QString::fromStdString(serviceUuid)).value;
     const auto characteristic = uni_cast<QBluetoothUuidNormalized>(QString::fromStdString(characteristicUuid)).value;
@@ -357,7 +364,7 @@ sol::object Port::readUntil(const sol::this_state ts, const std::string &text, c
         rxData = ble->readUntil(textData, timeout, service, characteristic, peek);
     }, Qt::BlockingQueuedConnection);
     if (!exception.isEmpty()) throw sol::error(m_portName.toStdString() + ": " + exception.toStdString());
-    sol::state_view lua(ts);
+    const sol::state_view lua(ts);
     return sol::make_object(lua, std::string(rxData.constData(), static_cast<std::string::size_type>(rxData.size())));
 }
 

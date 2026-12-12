@@ -258,9 +258,9 @@ LuaInterpreter::LuaInterpreter(const QVariantMap &luaSession, QObject *parent)
                 },
                 // References prevent this sol2 version from detecting optional arity.
                 [](const Port &port, const std::string &data, const int messageType, const std::optional<std::string> peerIp) {
-                    port.write(data, static_cast<WebSocketMessageType::Value>(messageType), peerIp.value_or(""));
+                    port.write(data, static_cast<WebSocketMessageType::Value>(messageType), peerIp);
                 },
-                [](const Port &port, const std::string &data, const std::optional<std::string> peerIp) { port.write(data, WebSocketMessageType::Binary, peerIp.value_or("")); }
+                [](const Port &port, const std::string &data, const std::optional<std::string> peerIp) { port.write(data, std::nullopt, peerIp); }
             ),
             "read", sol::overload(
                 [](const Port &port, const sol::this_state ts, const std::string &serviceUuid, const std::string &characteristicUuid,
@@ -271,7 +271,7 @@ LuaInterpreter::LuaInterpreter(const QVariantMap &luaSession, QObject *parent)
                     return port.read(ts, length, timeout, serviceUuid, characteristicUuid);
                 },
                 [](const Port &port, const sol::this_state ts, const std::optional<int> length, const std::optional<int> timeout, const std::optional<std::string> peerIp) {
-                    return port.read(ts, length.value_or(0), timeout.value_or(0), peerIp.value_or(""), false);
+                    return port.read(ts, length, timeout, peerIp);
                 }
             ),
             "peek", sol::overload(
@@ -279,7 +279,7 @@ LuaInterpreter::LuaInterpreter(const QVariantMap &luaSession, QObject *parent)
                     return port.read(ts, length, timeout, serviceUuid, characteristicUuid, true);
                 },
                 [](const Port &port, const sol::this_state ts, const std::optional<int> length, const std::optional<int> timeout, const std::optional<std::string> peerIp) {
-                    return port.read(ts, length.value_or(0), timeout.value_or(0), peerIp.value_or(""), true);
+                    return port.read(ts, length, timeout, peerIp, true);
                 }
             ),
             "readUntil", sol::overload(
@@ -287,7 +287,7 @@ LuaInterpreter::LuaInterpreter(const QVariantMap &luaSession, QObject *parent)
                     return port.readUntil(ts, text, timeout, serviceUuid, characteristicUuid);
                 },
                 [](const Port &port, const sol::this_state ts, const std::optional<std::string> text, const std::optional<int> timeout, const std::optional<std::string> peerIp) {
-                    return port.readUntil(ts, text.value_or("\r\n"), timeout.value_or(0), peerIp.value_or(""), false);
+                    return port.readUntil(ts, text, timeout, peerIp);
                 }
             ),
             "peekUntil", sol::overload(
@@ -295,7 +295,7 @@ LuaInterpreter::LuaInterpreter(const QVariantMap &luaSession, QObject *parent)
                     return port.readUntil(ts, text, timeout, serviceUuid, characteristicUuid, true);
                 },
                 [](const Port &port, const sol::this_state ts, const std::optional<std::string> text, const std::optional<int> timeout, const std::optional<std::string> peerIp) {
-                    return port.readUntil(ts, text.value_or("\r\n"), timeout.value_or(0), peerIp.value_or(""), true);
+                    return port.readUntil(ts, text, timeout, peerIp, true);
                 }
             ),
             "subscribe", &Port::subscribe,

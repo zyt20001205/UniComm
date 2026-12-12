@@ -36,20 +36,21 @@ public:
 
     void clear() const;
 
-    void write(const std::string &data, WebSocketMessageType::Value messageType, const std::string &peerIp) const;
+    void write(const std::string &data, std::optional<WebSocketMessageType::Value> messageType, const std::optional<std::string> &peerIp) const;
 
     void write(const std::string &data, int mode, const std::string &serviceUuid, const std::string &characteristicUuid) const;
 
     void write(const std::string &data, const std::string &serviceUuid, const std::string &characteristicUuid, const std::string &descriptorUuid) const;
 
-    [[nodiscard]] sol::object read(sol::this_state ts, int length, int timeout, const std::string &peerIp, bool peek = false) const;
+    [[nodiscard]] sol::object read(sol::this_state ts, std::optional<int> length, std::optional<int> timeout, const std::optional<std::string> &peerIp, bool peek = false) const;
 
     [[nodiscard]] sol::object read(sol::this_state ts, const std::string &serviceUuid, const std::string &characteristicUuid,
                                    std::optional<std::string> descriptorUuid = std::nullopt) const;
 
     [[nodiscard]] sol::object read(sol::this_state ts, int length, int timeout, const std::string &serviceUuid, const std::string &characteristicUuid, bool peek = false) const;
 
-    [[nodiscard]] sol::object readUntil(sol::this_state ts, const std::string &text, int timeout, const std::string &peerIp, bool peek = false) const;
+    [[nodiscard]] sol::object readUntil(sol::this_state ts, const std::optional<std::string> &text, std::optional<int> timeout, const std::optional<std::string> &peerIp,
+                                        bool peek = false) const;
 
     [[nodiscard]] sol::object readUntil(sol::this_state ts, const std::string &text, int timeout, const std::string &serviceUuid, const std::string &characteristicUuid,
                                         bool peek = false) const;
