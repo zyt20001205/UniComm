@@ -21,6 +21,26 @@ print("New batch", #readings)
 
 ---
 
+-- Stream new readings to a worker instead of copying a whole batch at launch.
+local samples = thread.channel(4)
+local monitor = thread.start(function()
+    local peak = -math.huge
+    while true do
+        local sample = samples:read(-1) -- Wait for a sample or the end of the stream.
+        if sample == nil then break end
+        peak = math.max(peak, sample)
+    end
+    return peak
+end)
+
+for _, sample in ipairs({ 23.1, 23.6, 23.2 }) do
+    samples:write(sample, -1) -- Wait for space rather than dropping a reading.
+end
+samples:close() -- The worker drains the queue before returning.
+print("Peak temperature", monitor:result())
+
+---
+
 -- An inline function works too. Stop requests do not wait for completion.
 local repeating = thread.start(function()
     for index = 1, 10 do

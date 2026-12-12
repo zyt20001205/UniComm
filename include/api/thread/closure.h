@@ -1,10 +1,15 @@
 #ifndef UNICOMM_THREAD_CLOSURE_H
 #define UNICOMM_THREAD_CLOSURE_H
 
-#include <QCborArray>
+#include <QCborValue>
+#include <QList>
+#include <memory>
 #include <sol/bytecode.hpp>
 #include <sol/forward.hpp>
 #include <string>
+#include <variant>
+
+class Channel;
 
 class Closure final {
 public:
@@ -19,7 +24,7 @@ public:
 private:
     static constexpr int MAX_DEPTH = 100;
     sol::bytecode m_bytecode{};
-    QCborArray m_captures{};
+    QList<std::variant<QCborValue, std::shared_ptr<Channel>>> m_captures{};
     int m_envSlot = 0;
 };
 

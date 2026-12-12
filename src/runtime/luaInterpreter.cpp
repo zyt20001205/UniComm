@@ -21,6 +21,7 @@
 #include "api/mqtt.h"
 #include "api/smtp.h"
 #include "api/string.h"
+#include "api/thread/channel.h"
 #include "api/thread/task.h"
 #include "api/thread/thread.h"
 #include "api/ui/qml.h"
@@ -357,6 +358,16 @@ LuaInterpreter::LuaInterpreter(const QVariantMap &luaSession, QObject *parent)
     // Thread lib
     {
         sol::table thread = m_lua.create_table();
+        thread.new_usertype<Channel>(
+            "Channel",
+            sol::no_constructor,
+            "write", &Channel::write,
+            "read", [](Channel &channel, const sol::this_state ts, const std::optional<int> timeout) { return channel.read(ts, timeout); },
+            "peek", [](Channel &channel, const sol::this_state ts, const std::optional<int> timeout) { return channel.read(ts, timeout, true); },
+            "used", &Channel::used,
+            "clear", &Channel::clear,
+            "close", &Channel::close
+        );
         thread.new_usertype<Task>(
             "Task",
             sol::no_constructor,
@@ -365,6 +376,9 @@ LuaInterpreter::LuaInterpreter(const QVariantMap &luaSession, QObject *parent)
             "done", &Task::done,
             "result", &Task::result
         );
+        thread.set_function("channel", [](const std::optional<int> capacity, const std::optional<bool> overwrite) {
+            return std::make_shared<Channel>(capacity, overwrite);
+        });
         thread.set_function("start", [this](const sol::object &fn) {
             return Thread::start(fn, m_luaSession.value("documentUrl").toUrl(), m_luaSession.value("mode").value<RunMode::Value>());
         });

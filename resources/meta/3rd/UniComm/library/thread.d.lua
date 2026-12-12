@@ -7,6 +7,41 @@
 ---
 thread = {}
 
+---@class Channel
+local channel = {}
+
+---
+---Queue a copy of one message. A full queue waits for space unless overwrite
+---is enabled, in which case the oldest message is replaced immediately.
+---
+---@param data boolean|number|string|table Binary strings and plain acyclic tables are supported. A message cannot be nil.
+---@param timeout? integer Milliseconds: 0 (default) returns immediately, -1 waits indefinitely.
+---@return boolean written False on timeout or if the channel is closed.
+function channel:write(data, timeout) end
+
+---
+---Remove and return the oldest message. Only nil means no message; false is valid data.
+---
+---@param timeout? integer Milliseconds: 0 (default) returns immediately, -1 waits indefinitely.
+---@return any data Nil on timeout or once a closed channel is drained.
+function channel:read(timeout) end
+
+---
+---Return a copy of the oldest message without removing it.
+---
+---@param timeout? integer Milliseconds: 0 (default) returns immediately, -1 waits indefinitely.
+---@return any data Nil on timeout or once a closed channel is drained.
+function channel:peek(timeout) end
+
+---@return integer count Number of messages currently queued.
+function channel:used() end
+
+---Discard all queued messages and wake waiting writers.
+function channel:clear() end
+
+---Stop accepting writes and wake all waiters. Queued messages can still be read.
+function channel:close() end
+
 ---@class Task
 local task = {}
 
@@ -38,8 +73,18 @@ function task:done() end
 function task:result() end
 
 ---
+---Create a FIFO queue shared by threads that capture this channel directly.
+---Use thread.channel(1, true) with peek() to keep the latest sample.
+---
+---@param capacity? integer Maximum number of messages (default: 64, minimum: 1).
+---@param overwrite? boolean Replace the oldest message when full (default: false).
+---@return Channel
+function thread.channel(capacity, overwrite) end
+
+---
 ---Starts a Lua function in a new thread with the caller's execution mode.
----Captured locals are copied at launch. The function can return at most one value.
+---Directly captured channels share their queue. Other locals are copied at launch.
+---The function can return at most one value. Channels cannot be returned or nested in tables.
 ---Captures and results support nil, booleans, numbers, strings and acyclic
 ---tables without metatables.
 ---Table keys must be strings or integers.

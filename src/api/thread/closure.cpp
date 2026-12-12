@@ -4,6 +4,8 @@
 #include <sol/sol.hpp>
 #include <sol/utility/is_integer.hpp>
 
+#include "api/thread/channel.h"
+
 Closure::Closure(const sol::object &fn) {
     if (fn.get_type() != sol::type::function) throw sol::error("thread.start expects a Lua function");
     const auto function = fn.as<sol::protected_function>();
@@ -23,7 +25,11 @@ Closure::Closure(const sol::object &fn) {
             const auto captureFrame = sol::stack::push_pop(value);
             if (!lua_rawequal(L, -1, -2)) throw sol::error("thread.start cannot copy a custom environment");
             m_envSlot = slot;
-            m_captures.append(QCborValue::Null);
+            m_captures.append(QCborValue{});
+            continue;
+        }
+        if (value.get_type() == sol::type::userdata && value.is<std::shared_ptr<Channel>>()) {
+            m_captures.append(value.as<std::shared_ptr<Channel>>());
             continue;
         }
         m_captures.append(snapshot(value, name));
@@ -41,7 +47,8 @@ sol::protected_function_result Closure::call(sol::state_view &lua, const std::st
     int slot = 0;
     for (const auto &value: m_captures) {
         if (++slot == m_envSlot) lua.globals().push(); // NOLINT
-        else restore(lua, value).push(); // NOLINT
+        else if (const auto *channel = std::get_if<std::shared_ptr<Channel>>(&value)) sol::stack::push(L, *channel);
+        else restore(lua, std::get<QCborValue>(value)).push(); // NOLINT
         lua_setupvalue(L, index, slot);
     }
 
