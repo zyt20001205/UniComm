@@ -7,23 +7,38 @@
 
 #include "globals.h"
 #include "core/globalManager.h"
+#include "runtime/luaInterpreter.h"
 #include "runtime/threadpoolModule.h"
 
-std::string Thread::start(const sol::object &fn, const QUrl &documentUrl, const RunMode::Value mode) {
-    LuaClosure closure(fn);
-    QString threadId{};
-    QMetaObject::invokeMethod(g_globalManager->threadpoolModuleGet(), [&threadId, &documentUrl, mode, &closure] {
-        threadId = g_globalManager->threadpoolModuleGet()->threadStart(documentUrl, mode, &closure);
-    }, Qt::BlockingQueuedConnection);
-    if (threadId.isEmpty()) throw sol::error("could not start thread");
-    return threadId.toStdString();
+Task::Task(QString threadId, QPointer<LuaInterpreter> interpreter)
+    : m_threadId(std::move(threadId)),
+      m_interpreter(std::move(interpreter)) {
 }
 
-void Thread::stop(const std::string &threadId) {
+std::string Task::id() const {
+    return m_threadId.toStdString();
+}
+
+void Task::stop() const {
     auto *threadpool = g_globalManager->threadpoolModuleGet();
-    QMetaObject::invokeMethod(threadpool, [threadpool, id = QString::fromStdString(threadId)] {
+    QMetaObject::invokeMethod(threadpool, [threadpool, id = m_threadId, interpreter = m_interpreter] {
+        // the thread address may have been reused by the time this request runs
+        if (!interpreter || threadpool->interpreterGet(id) != interpreter.data()) return;
         threadpool->threadStatusSet(id, ThreadStatus::Terminating);
-    });
+    }, Qt::QueuedConnection);
+}
+
+Task Thread::start(const sol::object &fn, const QUrl &documentUrl, const RunMode::Value mode) {
+    LuaClosure closure(fn);
+    QString threadId{};
+    QPointer<LuaInterpreter> interpreter{};
+    auto *threadpool = g_globalManager->threadpoolModuleGet();
+    QMetaObject::invokeMethod(threadpool, [&threadId, &interpreter, threadpool, &documentUrl, mode, &closure] {
+        threadId = threadpool->threadStart(documentUrl, mode, &closure);
+        interpreter = threadpool->interpreterGet(threadId);
+    }, Qt::BlockingQueuedConnection);
+    if (threadId.isEmpty()) throw sol::error("could not start thread");
+    return Task(std::move(threadId), std::move(interpreter));
 }
 
 void Thread::sleep(const int ms) {
@@ -75,12 +90,12 @@ sol::protected_function_result LuaClosure::call(sol::state_view &lua, const std:
     // Loading sets the first upvalue to globals even when it is not _ENV.
     int slot = 0;
     for (const auto &value: m_captures) {
-        if (++slot == m_envSlot) lua.globals().push();
-        else restore(lua, value).push();
+        if (++slot == m_envSlot) lua.globals().push(); // NOLINT
+        else restore(lua, value).push(); // NOLINT
         lua_setupvalue(L, index, slot);
     }
 
-    sol::stack_aligned_protected_function fn(L, index);
+    const sol::stack_aligned_protected_function fn(L, index);
     return fn();
 }
 

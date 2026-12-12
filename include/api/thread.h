@@ -2,20 +2,32 @@
 #define UNICOMM_THREAD_H
 
 #include <QCborArray>
+#include <QPointer>
 #include <sol/bytecode.hpp>
 #include <sol/forward.hpp>
-
 #include <string>
 
 #include "types/runtimeTypes.h"
 
 class QUrl;
+class LuaInterpreter;
+
+class Task final {
+public:
+    Task(QString threadId, QPointer<LuaInterpreter> interpreter);
+
+    [[nodiscard]] std::string id() const;
+
+    void stop() const;
+
+private:
+    QString m_threadId{};
+    QPointer<LuaInterpreter> m_interpreter{};
+};
 
 class Thread final {
 public:
-    [[nodiscard]] static std::string start(const sol::object &fn, const QUrl &documentUrl, RunMode::Value mode);
-
-    static void stop(const std::string &threadId);
+    [[nodiscard]] static Task start(const sol::object &fn, const QUrl &documentUrl, RunMode::Value mode);
 
     static void sleep(int ms);
 };
