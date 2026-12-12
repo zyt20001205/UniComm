@@ -1,8 +1,5 @@
 #include "api/ui/ui.h"
 
-#include <QEventLoop>
-#include <QThread>
-
 #include "api/ui/qml.h"
 
 // public
@@ -22,11 +19,4 @@ void Ui::opened() {
 
 void Ui::closed() {
     if (--m_windowCount == 0) emit close();
-}
-
-void Ui::wait() const {
-    if (m_windowCount == 0 || QThread::currentThread()->isInterruptionRequested()) return;
-    QEventLoop loop{};
-    connect(this, &Ui::close, &loop, &QEventLoop::quit);
-    loop.exec();
 }

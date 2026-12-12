@@ -1,6 +1,7 @@
 #include "runtime/luaInterpreter.h"
 
 #include <QDebug>
+#include <QEventLoop>
 #include <QThread>
 #include <QTimer>
 #include <sol/sol.hpp>
@@ -426,7 +427,7 @@ QJsonObject LuaInterpreter::start(const std::variant<QString, Closure> &entry) {
         result = std::get<Closure>(entry).call(m_lua, chunkName);
     }
     const bool valid = result.valid();
-    if (valid) m_ui->wait();
+    if (valid) wait();
     emit m_ui->exit();
     if (!valid) {
         const sol::error err = result;
@@ -472,6 +473,13 @@ void LuaInterpreter::watchValuesRefresh() {
 }
 
 // private
+void LuaInterpreter::wait() const {
+    if (m_ui->empty() || QThread::currentThread()->isInterruptionRequested()) return;
+    QEventLoop loop{};
+    connect(m_ui, &Ui::close, &loop, &QEventLoop::quit);
+    loop.exec();
+}
+
 void LuaInterpreter::resultSet(const sol::protected_function_result &result) {
     try {
         if (QThread::currentThread()->isInterruptionRequested()) throw sol::error("terminated");

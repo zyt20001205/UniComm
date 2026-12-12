@@ -50,6 +50,8 @@ signals:
     void quitLoop();
 
 private:
+    void wait() const;
+
     void resultSet(const sol::protected_function_result &result);
 
     static void callStackSet(lua_State *L, lua_Debug *ar);

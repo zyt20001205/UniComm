@@ -20,7 +20,7 @@ public:
 
     void closed();
 
-    void wait() const;
+    [[nodiscard]] bool empty() const { return m_windowCount == 0; }
 
 signals:
     void callbackError(const QByteArray &error) const;
