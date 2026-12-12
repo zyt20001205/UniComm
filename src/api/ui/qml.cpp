@@ -13,7 +13,7 @@
 #include "util/uniCast.h"
 
 // public
-UiQml::UiQml(const sol::optional<std::string> &title, const std::string &path, const sol::table &handlers, Ui *owner)
+UiQml::UiQml(const std::optional<std::string> &title, const std::string &path, const sol::table &handlers, Ui *owner)
     : QObject(owner),
       m_title(title.has_value() ? QString::fromStdString(title.value()) : QString("0x%1").arg(reinterpret_cast<quintptr>(owner->thread()), 0, 16)),
       m_source(uni_cast<QUrl>(LPath(QString::fromStdString(path)))) {

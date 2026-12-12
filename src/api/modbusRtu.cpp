@@ -14,7 +14,7 @@ ModbusRtu::ModbusRtu(QObject *parent)
     : QObject(parent) {
 }
 
-void ModbusRtu::init(const std::string &portName, const int slaveAddr, const sol::optional<int> timeout) {
+void ModbusRtu::init(const std::string &portName, const int slaveAddr, const std::optional<int> timeout) {
     const auto port = g_globalManager->portModuleGet()->m_portHash.constFind(QString::fromStdString(portName));
     if (port == g_globalManager->portModuleGet()->m_portHash.constEnd()) throw sol::error(portName + " does not exist");
 

@@ -15,7 +15,7 @@ public:
 
     ~ModbusAscii() override = default;
 
-    void init(const std::string &portName, int slaveAddr, sol::optional<int> timeout);
+    void init(const std::string &portName, int slaveAddr, std::optional<int> timeout);
 
     [[nodiscard]] sol::table readCoils(sol::this_state ts, int startAddr, int quantity) const;
 

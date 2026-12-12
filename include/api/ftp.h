@@ -20,7 +20,7 @@ public:
 
     ~Ftp() override = default;
 
-    void init(const std::string &portName, sol::optional<int> timeout);
+    void init(const std::string &portName, std::optional<int> timeout);
 
     void login(const std::string &username, const std::string &password) const;
 
@@ -28,7 +28,7 @@ public:
 
     void cd(const std::string &path) const;
 
-    [[nodiscard]] sol::table list(sol::this_state ts, const sol::optional<std::string> &path) const;
+    [[nodiscard]] sol::table list(sol::this_state ts, const std::optional<std::string> &path) const;
 
     [[nodiscard]] sol::object stat(sol::this_state ts, const std::string &path) const;
 

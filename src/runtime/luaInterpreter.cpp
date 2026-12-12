@@ -71,7 +71,7 @@ LuaInterpreter::LuaInterpreter(const QVariantMap &luaSession, QObject *parent)
             "quit", &Ftp::quit
         );
         auto ftp = m_lua.create_table();
-        ftp.set_function("new", [this](const std::string &portName, const sol::optional<int> timeout) {
+        ftp.set_function("new", [this](const std::string &portName, const std::optional<int> timeout) {
             auto *obj = new Ftp(this);
             obj->init(portName, timeout);
             return obj;
@@ -89,7 +89,7 @@ LuaInterpreter::LuaInterpreter(const QVariantMap &luaSession, QObject *parent)
             "stream", &Http::stream
         );
         auto http = m_lua.create_table();
-        http.set_function("new", [this](const std::string &portName, const sol::optional<int> timeout) {
+        http.set_function("new", [this](const std::string &portName, const std::optional<int> timeout) {
             auto *obj = new Http(this);
             obj->init(portName, timeout);
             return obj;
@@ -108,7 +108,7 @@ LuaInterpreter::LuaInterpreter(const QVariantMap &luaSession, QObject *parent)
             "logout", &Imap::logout
         );
         auto imap = m_lua.create_table();
-        imap.set_function("new", [this](const std::string &portName, const sol::optional<int> timeout) {
+        imap.set_function("new", [this](const std::string &portName, const std::optional<int> timeout) {
             auto *obj = new Imap(this);
             obj->init(portName, timeout);
             return obj;
@@ -147,7 +147,7 @@ LuaInterpreter::LuaInterpreter(const QVariantMap &luaSession, QObject *parent)
             "writeMultipleRegisters", &ModbusAscii::writeMultipleRegisters
         );
         auto modbusAscii = m_lua.create_table();
-        modbusAscii.set_function("new", [this](const std::string &portName, const int slaveAddr, const sol::optional<int> timeout) {
+        modbusAscii.set_function("new", [this](const std::string &portName, const int slaveAddr, const std::optional<int> timeout) {
             auto *obj = new ModbusAscii(this);
             obj->init(portName, slaveAddr, timeout);
             return obj;
@@ -171,7 +171,7 @@ LuaInterpreter::LuaInterpreter(const QVariantMap &luaSession, QObject *parent)
             "writeMultipleRegisters", &ModbusRtu::writeMultipleRegisters
         );
         auto modbusRtu = m_lua.create_table();
-        modbusRtu.set_function("new", [this](const std::string &portName, const int slaveAddr, const sol::optional<int> timeout) {
+        modbusRtu.set_function("new", [this](const std::string &portName, const int slaveAddr, const std::optional<int> timeout) {
             auto *obj = new ModbusRtu(this);
             obj->init(portName, slaveAddr, timeout);
             return obj;
@@ -195,7 +195,7 @@ LuaInterpreter::LuaInterpreter(const QVariantMap &luaSession, QObject *parent)
             "writeMultipleRegisters", &ModbusTcp::writeMultipleRegisters
         );
         auto modbusTcp = m_lua.create_table();
-        modbusTcp.set_function("new", [this](const std::string &portName, const int transactionId, const int unitId, const sol::optional<int> timeout) {
+        modbusTcp.set_function("new", [this](const std::string &portName, const int transactionId, const int unitId, const std::optional<int> timeout) {
             auto *obj = new ModbusTcp(this);
             obj->init(portName, transactionId, unitId, timeout);
             return obj;
@@ -231,7 +231,7 @@ LuaInterpreter::LuaInterpreter(const QVariantMap &luaSession, QObject *parent)
             "consume", &Mqtt::consume
         );
         auto mqtt = m_lua.create_table();
-        mqtt.set_function("new", [this](const std::string &portName, const sol::optional<int> timeout) {
+        mqtt.set_function("new", [this](const std::string &portName, const std::optional<int> timeout) {
             auto *obj = new Mqtt(this);
             obj->init(portName, timeout);
             return obj;
@@ -257,20 +257,20 @@ LuaInterpreter::LuaInterpreter(const QVariantMap &luaSession, QObject *parent)
                     port.write(data, mode, serviceUuid, characteristicUuid);
                 },
                 // References prevent this sol2 version from detecting optional arity.
-                [](const Port &port, const std::string &data, const int messageType, const sol::optional<std::string> peerIp) {
+                [](const Port &port, const std::string &data, const int messageType, const std::optional<std::string> peerIp) {
                     port.write(data, static_cast<WebSocketMessageType::Value>(messageType), peerIp.value_or(""));
                 },
-                [](const Port &port, const std::string &data, const sol::optional<std::string> peerIp) { port.write(data, WebSocketMessageType::Binary, peerIp.value_or("")); }
+                [](const Port &port, const std::string &data, const std::optional<std::string> peerIp) { port.write(data, WebSocketMessageType::Binary, peerIp.value_or("")); }
             ),
             "read", sol::overload(
                 [](const Port &port, const sol::this_state ts, const std::string &serviceUuid, const std::string &characteristicUuid,
-                   const sol::optional<std::string> descriptorUuid) {
-                    return port.read(ts, serviceUuid, characteristicUuid, descriptorUuid.has_value() ? std::make_optional(descriptorUuid.value()) : std::nullopt);
+                   const std::optional<std::string> descriptorUuid) {
+                    return port.read(ts, serviceUuid, characteristicUuid, descriptorUuid);
                 },
                 [](const Port &port, const sol::this_state ts, const int length, const int timeout, const std::string &serviceUuid, const std::string &characteristicUuid) {
                     return port.read(ts, length, timeout, serviceUuid, characteristicUuid);
                 },
-                [](const Port &port, const sol::this_state ts, const sol::optional<int> length, const sol::optional<int> timeout, const sol::optional<std::string> peerIp) {
+                [](const Port &port, const sol::this_state ts, const std::optional<int> length, const std::optional<int> timeout, const std::optional<std::string> peerIp) {
                     return port.read(ts, length.value_or(0), timeout.value_or(0), peerIp.value_or(""), false);
                 }
             ),
@@ -278,7 +278,7 @@ LuaInterpreter::LuaInterpreter(const QVariantMap &luaSession, QObject *parent)
                 [](const Port &port, const sol::this_state ts, const int length, const int timeout, const std::string &serviceUuid, const std::string &characteristicUuid) {
                     return port.read(ts, length, timeout, serviceUuid, characteristicUuid, true);
                 },
-                [](const Port &port, const sol::this_state ts, const sol::optional<int> length, const sol::optional<int> timeout, const sol::optional<std::string> peerIp) {
+                [](const Port &port, const sol::this_state ts, const std::optional<int> length, const std::optional<int> timeout, const std::optional<std::string> peerIp) {
                     return port.read(ts, length.value_or(0), timeout.value_or(0), peerIp.value_or(""), true);
                 }
             ),
@@ -286,7 +286,7 @@ LuaInterpreter::LuaInterpreter(const QVariantMap &luaSession, QObject *parent)
                 [](const Port &port, const sol::this_state ts, const std::string &text, const int timeout, const std::string &serviceUuid, const std::string &characteristicUuid) {
                     return port.readUntil(ts, text, timeout, serviceUuid, characteristicUuid);
                 },
-                [](const Port &port, const sol::this_state ts, const sol::optional<std::string> text, const sol::optional<int> timeout, const sol::optional<std::string> peerIp) {
+                [](const Port &port, const sol::this_state ts, const std::optional<std::string> text, const std::optional<int> timeout, const std::optional<std::string> peerIp) {
                     return port.readUntil(ts, text.value_or("\r\n"), timeout.value_or(0), peerIp.value_or(""), false);
                 }
             ),
@@ -294,7 +294,7 @@ LuaInterpreter::LuaInterpreter(const QVariantMap &luaSession, QObject *parent)
                 [](const Port &port, const sol::this_state ts, const std::string &text, const int timeout, const std::string &serviceUuid, const std::string &characteristicUuid) {
                     return port.readUntil(ts, text, timeout, serviceUuid, characteristicUuid, true);
                 },
-                [](const Port &port, const sol::this_state ts, const sol::optional<std::string> text, const sol::optional<int> timeout, const sol::optional<std::string> peerIp) {
+                [](const Port &port, const sol::this_state ts, const std::optional<std::string> text, const std::optional<int> timeout, const std::optional<std::string> peerIp) {
                     return port.readUntil(ts, text.value_or("\r\n"), timeout.value_or(0), peerIp.value_or(""), true);
                 }
             ),
@@ -332,7 +332,7 @@ LuaInterpreter::LuaInterpreter(const QVariantMap &luaSession, QObject *parent)
             "quit", &Smtp::quit
         );
         auto smtp = m_lua.create_table();
-        smtp.set_function("new", [this](const std::string &portName, const sol::optional<int> timeout) {
+        smtp.set_function("new", [this](const std::string &portName, const std::optional<int> timeout) {
             auto *obj = new Smtp(this);
             obj->init(portName, timeout);
             return obj;

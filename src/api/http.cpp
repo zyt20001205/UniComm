@@ -16,7 +16,7 @@ Http::Http(QObject *parent)
     : QObject(parent) {
 }
 
-void Http::init(const std::string &portName, const sol::optional<int> timeout) {
+void Http::init(const std::string &portName, const std::optional<int> timeout) {
     const QString name = QString::fromStdString(portName);
     const auto port = g_globalManager->portModuleGet()->m_portHash.constFind(name);
     if (port == g_globalManager->portModuleGet()->m_portHash.constEnd()) throw sol::error(portName + " does not exist");
@@ -39,22 +39,24 @@ void Http::init(const std::string &portName, const sol::optional<int> timeout) {
     m_remoteHost = remoteHost;
 }
 
-sol::object Http::request(const sol::this_state ts, const std::string &method, const std::string &target, const sol::optional<sol::table> &header,
-                          const sol::optional<std::string> &body) const {
+sol::object Http::request(const sol::this_state ts, const std::string &method, const std::string &target, const std::optional<sol::table> &header,
+                          const std::optional<std::string> &body) const {
     return exchange(ts, method, target, header, body, nullptr);
 }
 
-sol::object Http::stream(const sol::this_state ts, const std::string &method, const std::string &target, const sol::protected_function &fn,
-                         const sol::optional<sol::table> &header, const sol::optional<std::string> &body) const {
+sol::object Http::stream(const sol::this_state ts, const std::string &method, const std::string &target, const sol::protected_function &fn, const std::optional<sol::table> &header,
+                         const std::optional<std::string> &body) const {
     return exchange(ts, method, target, header, body, &fn);
 }
 
 // private
-sol::object Http::exchange(const sol::this_state ts, const std::string &method, const std::string &target, const sol::optional<sol::table> &header,
-                           const sol::optional<std::string> &body, const sol::protected_function *fn) const {
+sol::object Http::exchange(const sol::this_state ts, const std::string &method, const std::string &target, const std::optional<sol::table> &header,
+                           const std::optional<std::string> &body, const sol::protected_function *fn) const {
     if (m_port.isNull()) throw sol::error(m_portName + ": port is no longer available");
     // method check
-    if (method.empty() || method.find_first_not_of("!#$%&'*+-.^_`|~0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz") != std::string::npos) throw sol::error("invalid HTTP method");
+    if (method.empty() || method.find_first_not_of("!#$%&'*+-.^_`|~0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz") != std::string::npos)
+        throw
+                sol::error("invalid HTTP method");
     if (method == "CONNECT") throw sol::error("HTTP CONNECT tunneling is not supported");
     Result result{};
     QByteArray txData = QByteArray::fromStdString(method) + " " + QByteArray::fromStdString(target) + " HTTP/1.1\r\n";
@@ -99,13 +101,15 @@ sol::object Http::exchange(const sol::this_state ts, const std::string &method, 
     }, Qt::BlockingQueuedConnection, &exception);
     if (!exception.isEmpty()) throw sol::error(m_portName + ": " + exception.toStdString());
 
-    auto response = uni_cast<sol::object>(ts, QVariantHash{
-        {"version", result.version},
-        {"statusCode", result.statusCode},
-        {"reason", result.reason},
-        {"header", result.header},
-        {"body", QByteArray{}}
-    }).as<sol::table>();
+    auto response = uni_cast<sol::object>(
+        ts,
+        QVariantHash{
+            {"version", result.version},
+            {"statusCode", result.statusCode},
+            {"reason", result.reason},
+            {"header", result.header},
+            {"body", QByteArray{}}
+        }).as<sol::table>();
     if (fn) response["stopped"] = false;
 
     // no response body

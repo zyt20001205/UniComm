@@ -1,9 +1,7 @@
 #include "api/imap.h"
 
-#include <QDeadlineTimer>
-#include <QRegularExpression>
-#include <limits>
 #include <sol/error.hpp>
+#include <utility>
 
 #include "globals.h"
 #include "core/globalManager.h"
@@ -16,7 +14,7 @@ Imap::Imap(QObject *parent)
     : QObject(parent) {
 }
 
-void Imap::init(const std::string &portName, const sol::optional<int> timeout) {
+void Imap::init(const std::string &portName, const std::optional<int> timeout) {
     m_count = 1;
     const auto _portName = QString::fromStdString(portName);
     const auto port = g_globalManager->portModuleGet()->m_portHash.constFind(_portName);
@@ -85,7 +83,7 @@ void Imap::login(const std::string &username, const std::string &password) {
     if (!exception.isEmpty()) throw sol::error(m_portName + ": " + exception.toStdString());
 }
 
-sol::object Imap::receive(const sol::this_state ts, const sol::optional<std::string> &from, const sol::optional<int> timeout) {
+sol::object Imap::receive(const sol::this_state ts, const std::optional<std::string> &from, const std::optional<int> timeout) {
     if (m_port.isNull()) throw sol::error(m_portName + ": port is no longer available");
     QString exception{};
     Mail mail{};
@@ -208,7 +206,7 @@ sol::object Imap::receive(const sol::this_state ts, const sol::optional<std::str
                 }
 
                 const auto length = header.size() + qMax(0, size);
-                if (length > std::numeric_limits<int>::max()) return "imap fetch response too large";
+                if (!std::in_range<int>(length)) return "imap fetch response too large";
                 rxData = m_port->read(static_cast<int>(length), static_cast<int>(fetchDeadline.remainingTime()), "utf-8", false);
                 if (rxData.isEmpty()) return "read timeout";
                 if (size >= 0) {

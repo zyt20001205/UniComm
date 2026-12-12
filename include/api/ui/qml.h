@@ -28,7 +28,7 @@ class UiQml final : public QObject {
     Q_OBJECT
 
 public:
-    UiQml(const sol::optional<std::string> &title, const std::string &path, const sol::table &handlers, Ui *owner);
+    UiQml(const std::optional<std::string> &title, const std::string &path, const sol::table &handlers, Ui *owner);
 
     void open();
 

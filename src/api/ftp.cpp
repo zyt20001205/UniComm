@@ -1,6 +1,5 @@
 #include "api/ftp.h"
 
-#include <QDeadlineTimer>
 #include <QList>
 #include <QSslSocket>
 #include <QTcpSocket>
@@ -19,7 +18,7 @@ Ftp::Ftp(QObject *parent)
     : QObject(parent) {
 }
 
-void Ftp::init(const std::string &portName, const sol::optional<int> timeout) {
+void Ftp::init(const std::string &portName, const std::optional<int> timeout) {
     const auto name = QString::fromStdString(portName);
     const auto port = g_globalManager->portModuleGet()->m_portHash.constFind(name);
     if (port == g_globalManager->portModuleGet()->m_portHash.constEnd()) throw sol::error(portName + " does not exist");
@@ -141,7 +140,7 @@ void Ftp::cd(const std::string &path) const {
     if (!exception.isEmpty()) throw sol::error(m_portName + ": " + exception.toStdString());
 }
 
-sol::table Ftp::list(const sol::this_state ts, const sol::optional<std::string> &path) const {
+sol::table Ftp::list(const sol::this_state ts, const std::optional<std::string> &path) const {
     if (m_port.isNull()) throw sol::error(m_portName + ": port is no longer available");
     DataResult result{};
     bool raw{};

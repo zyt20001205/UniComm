@@ -18,13 +18,13 @@ public:
 
     ~Http() override = default;
 
-    void init(const std::string &portName, sol::optional<int> timeout);
+    void init(const std::string &portName, std::optional<int> timeout);
 
-    [[nodiscard]] sol::object request(sol::this_state ts, const std::string &method, const std::string &target, const sol::optional<sol::table> &header,
-                                      const sol::optional<std::string> &body) const;
+    [[nodiscard]] sol::object request(sol::this_state ts, const std::string &method, const std::string &target, const std::optional<sol::table> &header,
+                                      const std::optional<std::string> &body) const;
 
     [[nodiscard]] sol::object stream(sol::this_state ts, const std::string &method, const std::string &target, const sol::protected_function &fn,
-                                     const sol::optional<sol::table> &header, const sol::optional<std::string> &body) const;
+                                     const std::optional<sol::table> &header, const std::optional<std::string> &body) const;
 
 private:
     struct StatusCode {
@@ -111,8 +111,8 @@ private:
         QString exception{};
     };
 
-    [[nodiscard]] sol::object exchange(sol::this_state ts, const std::string &method, const std::string &target, const sol::optional<sol::table> &header,
-                                       const sol::optional<std::string> &body, const sol::protected_function *fn) const;
+    [[nodiscard]] sol::object exchange(sol::this_state ts, const std::string &method, const std::string &target, const std::optional<sol::table> &header,
+                                       const std::optional<std::string> &body, const sol::protected_function *fn) const;
 
     [[nodiscard]] static Result parser(const QByteArray &rxData);
 

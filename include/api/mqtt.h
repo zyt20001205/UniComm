@@ -5,7 +5,6 @@
 #include <QPointer>
 #include <QQueue>
 #include <sol/object.hpp>
-#include <sol/optional.hpp>
 
 #include <optional>
 #include <string>
@@ -28,14 +27,14 @@ public:
 
     ~Mqtt() override = default;
 
-    void init(const std::string &portName, sol::optional<int> timeout);
+    void init(const std::string &portName, std::optional<int> timeout);
 
-    void connect(const std::string &clientId, const sol::optional<std::string> &username, const sol::optional<std::string> &password,
-                 sol::optional<int> keepAlive, sol::optional<bool> cleanSession);
+    void connect(const std::string &clientId, const std::optional<std::string> &username, const std::optional<std::string> &password,
+                 std::optional<int> keepAlive, std::optional<bool> cleanSession);
 
-    [[nodiscard]] int subscribe(const std::string &topicFilter, sol::optional<int> qos);
+    [[nodiscard]] int subscribe(const std::string &topicFilter, std::optional<int> qos);
 
-    void publish(const std::string &topic, const std::string &payload, sol::optional<int> qos, sol::optional<bool> retain) const;
+    void publish(const std::string &topic, const std::string &payload, std::optional<int> qos, std::optional<bool> retain) const;
 
     void disconnect() const;
 

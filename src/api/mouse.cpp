@@ -1,9 +1,9 @@
 #include "api/mouse.h"
 
-#include <limits>
 #include <QCursor>
 #include <QThread>
 #include <sol/error.hpp>
+#include <utility>
 #include <windows.h>
 
 Mouse::Mouse(QObject *parent)
@@ -31,7 +31,7 @@ void Mouse::move(const int x, const int y) {
     QCursor::setPos(x, y);
 }
 
-void Mouse::down(const sol::optional<std::string> &button) {
+void Mouse::down(const std::optional<std::string> &button) {
     const auto value = buttonGet(button);
     auto &pressed = buttonState(value);
     if (pressed) return;
@@ -39,19 +39,19 @@ void Mouse::down(const sol::optional<std::string> &button) {
     pressed = true;
 }
 
-void Mouse::up(const sol::optional<std::string> &button) {
+void Mouse::up(const std::optional<std::string> &button) {
     const auto value = buttonGet(button);
     inputSend(buttonFlag(value, false));
     buttonState(value) = false;
 }
 
-void Mouse::click(const int x, const int y, const sol::optional<std::string> &button) {
+void Mouse::click(const int x, const int y, const std::optional<std::string> &button) {
     move(x, y);
     down(button);
     up(button);
 }
 
-void Mouse::doubleClick(const int x, const int y, const sol::optional<std::string> &button) {
+void Mouse::doubleClick(const int x, const int y, const std::optional<std::string> &button) {
     click(x, y, button);
     QThread::msleep(GetDoubleClickTime() / 2);
     click(x, y, button);
@@ -61,12 +61,12 @@ void Mouse::scroll(const int x, const int y, const int steps) {
     move(x, y);
     if (steps == 0) return;
     const auto delta = static_cast<long long>(steps) * WHEEL_DELTA;
-    if (delta < std::numeric_limits<long>::min() || delta > std::numeric_limits<long>::max()) throw sol::error("mouse wheel delta is out of range");
+    if (!std::in_range<long>(delta)) throw sol::error("mouse wheel delta is out of range");
     inputSend(MOUSEEVENTF_WHEEL, delta);
 }
 
 // private
-Mouse::Button Mouse::buttonGet(const sol::optional<std::string> &button) {
+Mouse::Button Mouse::buttonGet(const std::optional<std::string> &button) {
     if (!button.has_value()) return Button::Left;
     const auto value = QString::fromStdString(button.value()).toLower();
     if (value == "left") return Button::Left;

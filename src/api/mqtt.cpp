@@ -13,7 +13,7 @@ Mqtt::Mqtt(QObject *parent)
     : QObject(parent) {
 }
 
-void Mqtt::init(const std::string &portName, const sol::optional<int> timeout) {
+void Mqtt::init(const std::string &portName, const std::optional<int> timeout) {
     const auto port = g_globalManager->portModuleGet()->m_portHash.constFind(QString::fromStdString(portName));
     if (port == g_globalManager->portModuleGet()->m_portHash.constEnd()) throw sol::error(portName + " does not exist");
     m_portName = portName;
@@ -30,8 +30,8 @@ void Mqtt::init(const std::string &portName, const sol::optional<int> timeout) {
     if (!exception.isEmpty()) throw sol::error(m_portName + ": " + exception.toStdString());
 }
 
-void Mqtt::connect(const std::string &clientId, const sol::optional<std::string> &username, const sol::optional<std::string> &password, const sol::optional<int> keepAlive,
-                   const sol::optional<bool> cleanSession) {
+void Mqtt::connect(const std::string &clientId, const std::optional<std::string> &username, const std::optional<std::string> &password, const std::optional<int> keepAlive,
+                   const std::optional<bool> cleanSession) {
     if (m_port.isNull()) throw sol::error(m_portName + ": port is no longer available");
     const auto _keepAlive = keepAlive.value_or(60);
     const auto _cleanSession = cleanSession.value_or(true);
@@ -102,7 +102,7 @@ void Mqtt::connect(const std::string &clientId, const sol::optional<std::string>
     if (!exception.isEmpty()) throw sol::error(m_portName + ": " + exception.toStdString());
 }
 
-int Mqtt::subscribe(const std::string &topicFilter, const sol::optional<int> qos) {
+int Mqtt::subscribe(const std::string &topicFilter, const std::optional<int> qos) {
     if (m_port.isNull()) throw sol::error(m_portName + ": port is no longer available");
     const auto _qos = qos.value_or(QoS::AtMostOnce);
     if (_qos < QoS::AtMostOnce || _qos > QoS::ExactlyOnce) throw sol::error(m_portName + ": qos must be between 0 and 2");
@@ -151,7 +151,7 @@ int Mqtt::subscribe(const std::string &topicFilter, const sol::optional<int> qos
     return grantedQos;
 }
 
-void Mqtt::publish(const std::string &topic, const std::string &payload, const sol::optional<int> qos, const sol::optional<bool> retain) const {
+void Mqtt::publish(const std::string &topic, const std::string &payload, const std::optional<int> qos, const std::optional<bool> retain) const {
     if (m_port.isNull()) throw sol::error(m_portName + ": port is no longer available");
     const auto _qos = qos.value_or(QoS::AtMostOnce);
     const auto _retain = retain.value_or(false);

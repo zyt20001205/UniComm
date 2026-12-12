@@ -17,7 +17,7 @@ Smtp::Smtp(QObject *parent)
     : QObject(parent) {
 }
 
-void Smtp::init(const std::string &portName, const sol::optional<int> timeout) {
+void Smtp::init(const std::string &portName, const std::optional<int> timeout) {
     const auto _portName = QString::fromStdString(portName);
     const auto port = g_globalManager->portModuleGet()->m_portHash.constFind(_portName);
     if (port == g_globalManager->portModuleGet()->m_portHash.constEnd()) throw sol::error(portName + " does not exist");

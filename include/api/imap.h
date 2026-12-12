@@ -16,12 +16,11 @@ public:
 
     ~Imap() override = default;
 
-    void init(const std::string &portName, sol::optional<int> timeout);
+    void init(const std::string &portName, std::optional<int> timeout);
 
     void login(const std::string &username, const std::string &password);
 
-    [[nodiscard]] sol::object receive(sol::this_state ts, const sol::optional<std::string> &from,
-                                      sol::optional<int> timeout);
+    [[nodiscard]] sol::object receive(sol::this_state ts, const std::optional<std::string> &from, std::optional<int> timeout);
 
     void logout();
 

@@ -16,7 +16,7 @@ public:
 
     [[nodiscard]] static std::string fromBase64(const std::string &str);
 
-    [[nodiscard]] static std::string toHex(const std::string &str, sol::optional<char> separator);
+    [[nodiscard]] static std::string toHex(const std::string &str, std::optional<char> separator);
 
     [[nodiscard]] static std::string fromHex(const std::string &str);
 

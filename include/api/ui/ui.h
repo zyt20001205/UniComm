@@ -14,7 +14,7 @@ class Ui final : public QObject {
 public:
     explicit Ui(QObject *parent = nullptr);
 
-    [[nodiscard]] UiQml *qml(const sol::optional<std::string> &title, const std::string &path, const sol::table &handlers);
+    [[nodiscard]] UiQml *qml(const std::optional<std::string> &title, const std::string &path, const sol::table &handlers);
 
     void opened();
 
