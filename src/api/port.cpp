@@ -244,9 +244,9 @@ sol::object Port::read(const sol::this_state ts, const std::string &serviceUuid,
         throw sol::error(m_portName.toStdString() + ": invalid characteristic UUID");
 
     std::optional<QString> descriptor{};
-    if (descriptorUuid) {
-        descriptor = uni_cast<QBluetoothUuidNormalized>(QString::fromStdString(*descriptorUuid)).value;
-        if (descriptor->isEmpty()) throw sol::error(m_portName.toStdString() + ": invalid descriptor UUID");
+    if (descriptorUuid.has_value()) {
+        descriptor = uni_cast<QBluetoothUuidNormalized>(QString::fromStdString(descriptorUuid.value())).value;
+        if (descriptor.value().isEmpty()) throw sol::error(m_portName.toStdString() + ": invalid descriptor UUID");
     }
     QByteArray rxData{};
     QString exception{};
@@ -257,7 +257,7 @@ sol::object Port::read(const sol::this_state ts, const std::string &serviceUuid,
             return;
         }
         auto *ble = static_cast<BluetoothLe *>(port);
-        exception = descriptor
+        exception = descriptor.has_value()
                         ? ble->check(service, characteristic, descriptor)
                         : ble->check(service, characteristic, std::nullopt, BluetoothLe::Capability::Read);
         if (!exception.isEmpty()) return;
@@ -266,7 +266,7 @@ sol::object Port::read(const sol::this_state ts, const std::string &serviceUuid,
         } catch (const std::exception &error) {
             exception = QString::fromUtf8(error.what());
         } catch (...) {
-            exception = descriptor ? "failed to read descriptor" : "failed to read characteristic";
+            exception = descriptor.has_value() ? "failed to read descriptor" : "failed to read characteristic";
         }
     }, Qt::BlockingQueuedConnection);
     if (!exception.isEmpty()) throw sol::error(m_portName.toStdString() + ": " + exception.toStdString());

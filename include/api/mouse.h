@@ -3,6 +3,7 @@
 
 #include <QObject>
 #include <QPoint>
+#include <sol/optional.hpp>
 
 class Mouse final : public QObject {
     Q_OBJECT
@@ -16,13 +17,13 @@ public:
 
     static void move(int x, int y);
 
-    void down(const std::string &button);
+    void down(const sol::optional<std::string> &button);
 
-    void up(const std::string &button);
+    void up(const sol::optional<std::string> &button);
 
-    void click(int x, int y, const std::string &button);
+    void click(int x, int y, const sol::optional<std::string> &button);
 
-    void doubleClick(int x, int y, const std::string &button);
+    void doubleClick(int x, int y, const sol::optional<std::string> &button);
 
     static void scroll(int x, int y, int steps);
 
@@ -33,7 +34,7 @@ private:
         Middle
     };
 
-    [[nodiscard]] static Button buttonGet(const std::string &button);
+    [[nodiscard]] static Button buttonGet(const sol::optional<std::string> &button);
 
     [[nodiscard]] static unsigned long buttonFlag(Button button, bool down);
 

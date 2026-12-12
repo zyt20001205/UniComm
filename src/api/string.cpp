@@ -23,8 +23,8 @@ std::string String::fromBase64(const std::string &str) {
     return {qba.data(), static_cast<std::string::size_type>(qba.size())};
 }
 
-std::string String::toHex(const std::string &str, const char separator) {
-    const auto qba = QByteArray::fromStdString(str).toHex(separator).toUpper();
+std::string String::toHex(const std::string &str, const sol::optional<char> separator) {
+    const auto qba = QByteArray::fromStdString(str).toHex(separator.value_or('\0')).toUpper();
     return {qba.data(), static_cast<std::string::size_type>(qba.size())};
 }
 
