@@ -4,6 +4,7 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QImageReader>
+#include <QJSEngine>
 #include <QMediaFormat>
 #include <QMimeType>
 #include <QQmlComponent>
@@ -18,6 +19,7 @@
 #include "core/undoModule.h"
 #include "document/assistant/codeAssistant.h"
 #include "document/module/scintilla/scintillaWidget.h"
+#include "document/page/blankPage.h"
 #include "document/page/webPage.h"
 #include "document/page/imagePage.h"
 #include "document/page/mediaPage.h"
@@ -247,8 +249,12 @@ QString DocumentModule::documentDelete(const QUrl &documentUrl, const QString &u
 DocumentPage *DocumentModule::documentConstruct(const QUrl &documentUrl) {
     DocumentPage *documentPage{};
     const auto scheme = documentUrl.scheme().toLower();
+    // blank page
+    if (scheme == "blank") {
+        documentPage = new BlankPage(documentUrl);
+    }
     // web page
-    if (scheme == "http" || scheme == "https") {
+    else if (scheme == "http" || scheme == "https") {
         documentPage = new WebPage(m_config, documentUrl);
         auto *webPage = qobject_cast<WebPage *>(documentPage);
         webPage->propertySet();
@@ -349,7 +355,7 @@ DocumentPage *DocumentModule::documentConstruct(const QUrl &documentUrl) {
     if (scheme == "file") {
         bool conflict = false;
         for (const auto &url: m_pageHash.keys()) {
-            if (url.fileName() == documentUrl.fileName()) {
+            if (url.isLocalFile() && url.fileName() == documentUrl.fileName()) {
                 conflict = true;
                 auto *page = m_pageHash[url];
                 page->pathDisambiguation();
@@ -363,11 +369,12 @@ DocumentPage *DocumentModule::documentConstruct(const QUrl &documentUrl) {
 }
 
 // documentConstruct() [calls documentRegister()] -> documentDock()
-void DocumentModule::documentOpen(const QUrl &documentUrl) {
-    if (!m_pageHash.contains(documentUrl)) {
-        if (documentUrl.scheme() == "diff") return;
-        const auto documentPage = documentConstruct(documentUrl);
-        documentDock(documentPage);
+DocumentPage *DocumentModule::documentOpen(const QUrl &documentUrl) {
+    auto *page = m_pageHash.value(documentUrl);
+    if (!page) {
+        if (documentUrl.scheme() == "diff") return nullptr;
+        page = documentConstruct(documentUrl);
+        documentDock(page);
         emit appendLog(LogType::Info, "document opened", QString("<a href='%1'>%2</a>").arg(documentUrl.toString(), documentUrl.toString()));
 
         if (auto *handler = handlerGet(documentUrl)) {
@@ -379,8 +386,9 @@ void DocumentModule::documentOpen(const QUrl &documentUrl) {
             }
         }
     }
-    m_pageHash[documentUrl]->raise();
-    m_pageHash[documentUrl]->setFocus(Qt::FocusReason::MouseFocusReason);
+    page->raise();
+    page->setFocus(Qt::FocusReason::MouseFocusReason);
+    return page;
 }
 
 // new DiffPage -> documentRegister() -> documentDock()
@@ -1545,6 +1553,7 @@ ScintillaWidget *DocumentModule::handlerGet(const QUrl &documentUrl) const {
 }
 
 void DocumentModule::documentRegister(DocumentPage *documentPage) {
+    QJSEngine::setObjectOwnership(documentPage, QJSEngine::CppOwnership);
     const auto documentUrl = documentPage->documentUrl();
     m_pageHash[documentUrl] = documentPage;
     connect(documentPage, &DocumentPage::gotoDocument, this, &DocumentModule::documentGoto);

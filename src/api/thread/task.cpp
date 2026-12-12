@@ -40,3 +40,7 @@ sol::object Task::result(const sol::this_state ts) const {
     }
     return Closure::restore(ts, m_future.result());
 }
+
+QFuture<QCborValue> Task::future() const {
+    return m_future;
+}

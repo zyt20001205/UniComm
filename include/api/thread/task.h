@@ -21,6 +21,8 @@ public:
 
     [[nodiscard]] sol::object result(sol::this_state ts) const;
 
+    [[nodiscard]] QFuture<QCborValue> future() const;
+
 private:
     QString m_threadId{};
     QPointer<LuaInterpreter> m_interpreter{};

@@ -377,7 +377,7 @@ LuaInterpreter::LuaInterpreter(const QVariantMap &luaSession, QObject *parent)
         ui.new_usertype<UiQml>(
             "Qml",
             sol::no_constructor,
-            "__close", [](UiQml &qml, const sol::object &) { qml.close(); },
+            "__close", [](const UiQml &qml, const sol::object &) { qml.close(); },
             "set", &UiQml::set,
             "close", &UiQml::close
         );

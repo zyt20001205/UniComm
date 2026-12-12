@@ -2,12 +2,15 @@
 #define UNICOMM_DOCUMENTPAGE_H
 
 #include <QJsonObject>
+#include <QtQmlIntegration/qqmlintegration.h>
 #include <kddockwidgets/qtwidgets/views/DockWidget.h>
 
 #include "types/logTypes.h"
 
 class DocumentPage : public KDDockWidgets::QtWidgets::DockWidget {
     Q_OBJECT
+    QML_ELEMENT
+    QML_UNCREATABLE("DocumentPage is created by C++.")
 
 public:
     explicit DocumentPage(const QUrl &documentUrl = QUrl());

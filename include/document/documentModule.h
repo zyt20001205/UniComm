@@ -27,6 +27,7 @@ class DocumentModule : public QObject {
     Q_OBJECT
     QML_ELEMENT
     QML_UNCREATABLE("DocumentModule is created by C++.")
+    Q_MOC_INCLUDE("document/page/documentPage.h")
     Q_PROPERTY(QUrl focusedUrl READ focusedUrlGet NOTIFY focusedUrlChanged)
     Q_PROPERTY(QVariantHash selection READ selectionGet NOTIFY selectionChanged)
     Q_PROPERTY(ScintillaCodePage::Value codePage READ codePageGet NOTIFY focusedUrlChanged)
@@ -61,7 +62,7 @@ public:
 
     [[nodiscard]] DocumentPage *documentConstruct(const QUrl &documentUrl);
 
-    Q_INVOKABLE void documentOpen(const QUrl &documentUrl);
+    Q_INVOKABLE DocumentPage *documentOpen(const QUrl &documentUrl);
 
     void diffOpen(const QString &leftTitle, const QByteArray &leftContent, const QString &rightTitle, const QByteArray &rightContent);
 

@@ -218,6 +218,7 @@ target_include_directories(UniComm PRIVATE
         ${UNICOMM_INCLUDE}/debug
         ${UNICOMM_INCLUDE}/document
         ${UNICOMM_INCLUDE}/document/module
+        ${UNICOMM_INCLUDE}/document/page
         ${UNICOMM_INCLUDE}/mainWindow
         ${UNICOMM_INCLUDE}/port
         ${UNICOMM_INCLUDE}/qml

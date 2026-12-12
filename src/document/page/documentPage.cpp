@@ -28,6 +28,7 @@ void DocumentPage::closeApprove() {
 }
 
 void DocumentPage::permissionGet() {
+    if (!m_documentUrl.isLocalFile()) return;
     const QString documentPath = m_documentUrl.toLocalFile();
     const QFileInfo documentInfo(documentPath);
     documentInfo.isWritable() ? setIcon(uni_cast<QIcon>(m_documentUrl)) :
