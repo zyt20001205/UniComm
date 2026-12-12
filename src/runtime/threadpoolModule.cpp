@@ -4,13 +4,13 @@
 #include <QEventLoop>
 #include <QQuickWidget>
 #include <QSharedPointer>
-#include <QThread>
 
 #include "globals.h"
 #include "core/globalManager.h"
 #include "runtime/luaInterpreter.h"
 #include "document/documentModule.h"
 #include "debug/watchModule.h"
+#include "terminal/terminalPage.h"
 
 // public
 ThreadpoolModule::ThreadpoolModule()
@@ -83,22 +83,27 @@ QString ThreadpoolModule::threadStart(const QUrl &documentUrl, const RunMode::Va
         }, Qt::QueuedConnection);
     });
     connect(worker, &QThread::finished, interpreter, &LuaInterpreter::deleteLater);
+
+    m_threads.insert(
+        threadId,
+        QVariantHash{
+            {"mode", QVariant::fromValue(mode)},
+            {"status", QVariant::fromValue(ThreadStatus::Running)},
+            {"name", documentUrl.fileName()},
+            {"createdAt", QDateTime::currentDateTime().toString("yyyy-MM-dd HH:mm:ss.zzz")},
+            {"interpreter", QVariant::fromValue(QPointer(interpreter))}
+        });
+    emit threadsChanged();
+    if (!closure) emit recycleTerminal();
+    if (auto *page = emit openTerminal(threadId, TerminalBackend::Lua)) {
+        connect(worker, &QThread::finished, page, [page] { page->recyclableSet(true); });
+    }
     connect(worker, &QThread::finished, this, [this, threadId, worker, output] {
         m_threads.remove(threadId);
         emit threadsChanged();
         emit finishThread(threadId, *output);
         worker->deleteLater();
     });
-
-    m_threads.insert(threadId, QVariantHash{
-                         {"mode", QVariant::fromValue(mode)},
-                         {"status", QVariant::fromValue(ThreadStatus::Running)},
-                         {"name", documentUrl.fileName()},
-                         {"createdAt", QDateTime::currentDateTime().toString("yyyy-MM-dd HH:mm:ss.zzz")},
-                         {"interpreter", QVariant::fromValue(QPointer(interpreter))}
-                     });
-    emit threadsChanged();
-    emit openTerminal(threadId, TerminalBackend::Lua);
     worker->start();
     return threadId;
 }

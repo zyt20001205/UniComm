@@ -20,6 +20,7 @@ class TerminalModule : public QObject {
     Q_OBJECT
     QML_ELEMENT
     QML_UNCREATABLE("TerminalModule is created by C++.")
+    Q_MOC_INCLUDE("terminal/terminalPage.h")
     Q_PROPERTY(QVariantList terminals READ terminalsGet NOTIFY terminalsChanged)
 
 public:
@@ -39,7 +40,9 @@ public:
 
     [[nodiscard]] TerminalPage *terminalConstruct(const QUrl &terminalUrl, TerminalBackend::Value backend = TerminalBackend::Process);
 
-    Q_INVOKABLE void terminalOpen(const QString &id, TerminalBackend::Value backend = TerminalBackend::Process);
+    Q_INVOKABLE TerminalPage *terminalOpen(const QString &id, TerminalBackend::Value backend = TerminalBackend::Process);
+
+    void terminalRecycle() const;
 
     void terminalClose(const QString &id) const;
 

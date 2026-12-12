@@ -100,7 +100,7 @@ TerminalPage *TerminalModule::terminalConstruct(const QUrl &terminalUrl, const T
     return terminalPage;
 }
 
-void TerminalModule::terminalOpen(const QString &id, const TerminalBackend::Value backend) {
+TerminalPage *TerminalModule::terminalOpen(const QString &id, const TerminalBackend::Value backend) {
     QUrl terminalUrl{};
     terminalUrl.setScheme("terminal");
     switch (backend) {
@@ -112,8 +112,16 @@ void TerminalModule::terminalOpen(const QString &id, const TerminalBackend::Valu
             break;
     }
     auto *terminalPage = terminalConstruct(terminalUrl, backend);
-    if (!terminalPage) return;
+    if (!terminalPage) return nullptr;
+    QJSEngine::setObjectOwnership(terminalPage, QJSEngine::CppOwnership);
     g_globalManager->logModuleGet()->addDockWidgetAsTab(terminalPage);
+    return terminalPage;
+}
+
+void TerminalModule::terminalRecycle() const {
+    for (auto *page : m_terminalPageHash) {
+        if (page->recyclableGet()) page->close();
+    }
 }
 
 void TerminalModule::terminalClose(const QString &id) const {

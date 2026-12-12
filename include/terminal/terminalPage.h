@@ -32,6 +32,10 @@ public:
 
     void write(const QByteArray &data) const;
 
+    [[nodiscard]] bool recyclableGet() const { return m_recyclable; }
+
+    void recyclableSet(const bool recyclable) { m_recyclable = recyclable; }
+
     bool eventFilter(QObject *watched, QEvent *event) override;
 
 signals:
@@ -55,6 +59,7 @@ private:
     ConptyWidget *m_conptyWidget{};
     TerminalWidget *m_terminalWidget{};
     VtermWidget *m_vtermWidget{};
+    bool m_recyclable{};
     int m_rows{24};
     int m_cols{80};
 };

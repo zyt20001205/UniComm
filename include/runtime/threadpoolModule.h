@@ -13,11 +13,13 @@
 class QQuickWidget;
 
 class LuaInterpreter;
+class TerminalPage;
 
 class ThreadpoolModule : public KDDockWidgets::QtWidgets::DockWidget {
     Q_OBJECT
     QML_ELEMENT
     QML_UNCREATABLE("ThreadpoolModule is created by C++.")
+    Q_MOC_INCLUDE("terminal/terminalPage.h")
     Q_PROPERTY(QVariantHash threads READ threadsGet NOTIFY threadsChanged)
 
 public:
@@ -50,7 +52,9 @@ public:
 signals:
     void threadsChanged();
 
-    void openTerminal(const QString &id, TerminalBackend::Value backend);
+    TerminalPage *openTerminal(const QString &id, TerminalBackend::Value backend);
+
+    void recycleTerminal();
 
     void closeTerminal(const QString &id);
 
