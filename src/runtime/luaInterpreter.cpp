@@ -365,6 +365,7 @@ LuaInterpreter::LuaInterpreter(const QVariantMap &luaSession, QObject *parent)
             "write", &Channel::write,
             "read", [](Channel &channel, const sol::this_state ts, const std::optional<int> timeout) { return channel.read(ts, timeout); },
             "peek", [](Channel &channel, const sol::this_state ts, const std::optional<int> timeout) { return channel.read(ts, timeout, true); },
+            "listen", [this](const std::shared_ptr<Channel> &channel, const sol::object &fn) { listen(channel, fn); },
             "used", &Channel::used,
             "clear", &Channel::clear,
             "close", &Channel::close
@@ -428,6 +429,8 @@ QJsonObject LuaInterpreter::start(const std::variant<QString, Closure> &entry) {
     }
     const bool valid = result.valid();
     if (valid) wait();
+    for (const auto &channel: m_listeners.keys()) channel->listen({});
+    m_listeners.clear();
     emit m_ui->exit();
     if (!valid) {
         const sol::error err = result;
@@ -473,11 +476,52 @@ void LuaInterpreter::watchValuesRefresh() {
 }
 
 // private
-void LuaInterpreter::wait() const {
-    if (m_ui->empty() || QThread::currentThread()->isInterruptionRequested()) return;
+void LuaInterpreter::listen(const std::shared_ptr<Channel> &channel, const sol::object &fn) {
+    if (fn.get_type() == sol::type::nil) {
+        if (!m_listeners.remove(channel)) return;
+        channel->listen({});
+    } else {
+        if (fn.get_type() != sol::type::function) throw sol::error("channel:listen expects a function or nil");
+        const auto callback = fn.as<sol::protected_function>();
+        channel->listen([this] { emit channelReady(); });
+        m_listeners.insert(channel, callback);
+    }
+    emit channelReady();
+}
+
+void LuaInterpreter::wait() {
+    auto *worker = QThread::currentThread();
     QEventLoop loop{};
     connect(m_ui, &Ui::close, &loop, &QEventLoop::quit);
-    loop.exec();
+    connect(m_ui, &Ui::exit, &loop, &QEventLoop::quit);
+    connect(this, &LuaInterpreter::channelReady, &loop, &QEventLoop::quit, Qt::QueuedConnection);
+
+    // only dispatch here, never from a nested debugger event loop
+    bool pending = !m_listeners.isEmpty();
+    while (!worker->isInterruptionRequested() && (!m_ui->empty() || !m_listeners.isEmpty())) {
+        if (pending) loop.processEvents();
+        else loop.exec();
+        pending = false;
+        for (const auto &channel: m_listeners.keys()) {
+            if (worker->isInterruptionRequested()) return;
+            if (!m_listeners.contains(channel)) continue;
+            const auto message = channel->read();
+            if (message.isUndefined()) continue;
+            if (message.isNull()) {
+                channel->listen({});
+                m_listeners.remove(channel);
+                continue;
+            }
+            pending = true;
+            const auto fn = m_listeners.value(channel);
+            const auto result = fn(Closure::restore(fn.lua_state(), message));
+            if (!result.valid()) {
+                const sol::error err = result;
+                m_io->stdErr(QByteArray("channel:listen: ") + err.what() + '\n');
+                if (m_listeners.remove(channel)) channel->listen({});
+            }
+        }
+    }
 }
 
 void LuaInterpreter::resultSet(const sol::protected_function_result &result) {

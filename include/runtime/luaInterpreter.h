@@ -2,7 +2,10 @@
 #define UNICOMM_LUAINTERPRETER_H
 
 #include <QFuture>
+#include <QHash>
 #include <QPromise>
+#include <memory>
+#include <sol/protected_function.hpp>
 #include <sol/state.hpp>
 #include <variant>
 
@@ -49,8 +52,12 @@ signals:
 
     void quitLoop();
 
+    void channelReady();
+
 private:
-    void wait() const;
+    void listen(const std::shared_ptr<Channel> &channel, const sol::object &fn);
+
+    void wait();
 
     void resultSet(const sol::protected_function_result &result);
 
@@ -67,6 +74,7 @@ private:
     static void luaDebugHook(lua_State *L, lua_Debug *ar);
 
     sol::state m_lua{};
+    QHash<std::shared_ptr<Channel>, sol::protected_function> m_listeners{};
     QVariantMap m_luaSession{};
     QPromise<QCborValue> m_promise{};
     bool m_watchValuesRefresh{};

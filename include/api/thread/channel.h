@@ -5,6 +5,7 @@
 #include <QMutex>
 #include <QQueue>
 #include <QWaitCondition>
+#include <functional>
 #include <optional>
 #include <sol/forward.hpp>
 
@@ -15,6 +16,10 @@ public:
     [[nodiscard]] bool write(const sol::object &data, std::optional<int> timeout);
 
     [[nodiscard]] sol::object read(sol::this_state ts, std::optional<int> timeout, bool peek = false);
+
+    [[nodiscard]] QCborValue read();
+
+    void listen(std::function<void()> notify);
 
     [[nodiscard]] qsizetype used() const;
 
@@ -30,6 +35,9 @@ private:
     mutable QMutex m_mutex{};
     QWaitCondition m_readable{};
     QWaitCondition m_writable{};
+    std::function<void()> m_notify{};
+
+    [[nodiscard]] QCborValue readLocked(bool peek = false);
 
     bool wait(QWaitCondition &condition, const QDeadlineTimer &deadline) const;
 };

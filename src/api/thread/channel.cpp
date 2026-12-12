@@ -23,9 +23,11 @@ bool Channel::write(const sol::object &data, const std::optional<int> timeout) {
         if (!wait(m_writable, deadline)) return false;
     }
     if (m_closed) return false;
+    const bool empty = m_queue.isEmpty();
     if (m_queue.size() == m_capacity) m_queue.dequeue();
     m_queue.enqueue(std::move(message));
     m_readable.wakeAll();
+    if (empty && m_notify) m_notify();
     return true;
 }
 
@@ -35,15 +37,26 @@ sol::object Channel::read(const sol::this_state ts, const std::optional<int> tim
     QCborValue message = QCborValue::Null;
     {
         const QMutexLocker locker(&m_mutex);
-        while (!m_closed && m_queue.isEmpty()) {
+        while (!m_closed && m_queue.isEmpty() && (peek || !m_notify)) {
             if (!wait(m_readable, deadline)) break;
         }
-        if (!m_queue.isEmpty()) {
-            message = peek ? m_queue.head() : m_queue.dequeue();
-            if (!peek) m_writable.wakeOne();
-        }
+        if (!peek && m_notify) throw sol::error("cannot read while channel has a listener");
+        if (!m_queue.isEmpty()) message = readLocked(peek);
     }
     return Closure::restore(ts, message);
+}
+
+QCborValue Channel::read() {
+    const QMutexLocker locker(&m_mutex);
+    if (!m_queue.isEmpty()) return readLocked();
+    return m_closed ? QCborValue::Null : QCborValue::Undefined;
+}
+
+void Channel::listen(std::function<void()> notify) {
+    const QMutexLocker locker(&m_mutex);
+    if (notify && m_notify) throw sol::error("channel already has a listener");
+    m_notify = std::move(notify);
+    m_readable.wakeAll();
 }
 
 qsizetype Channel::used() const {
@@ -59,12 +72,20 @@ void Channel::clear() {
 
 void Channel::close() {
     const QMutexLocker locker(&m_mutex);
+    if (m_closed) return;
     m_closed = true;
     m_readable.wakeAll();
     m_writable.wakeAll();
+    if (m_notify) m_notify();
 }
 
 // private
+QCborValue Channel::readLocked(const bool peek) {
+    if (peek) return m_queue.head();
+    m_writable.wakeOne();
+    return m_queue.dequeue();
+}
+
 bool Channel::wait(QWaitCondition &condition, const QDeadlineTimer &deadline) const {
     if (deadline.hasExpired()) return false;
     // requestInterruption does not wake a wait condition

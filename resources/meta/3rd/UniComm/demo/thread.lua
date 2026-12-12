@@ -50,3 +50,19 @@ local repeating = thread.start(function()
 end)
 thread.sleep(500)
 repeating:stop()
+
+---
+
+-- Let the main script handle incoming temperatures without a blocking read loop.
+local temperatures = thread.channel()
+temperatures:listen(function(value)
+    print("Temperature", value)
+end)
+
+thread.start(function()
+    for _, value in ipairs({ 22.4, 23.0, 22.7 }) do
+        thread.sleep(500)
+        temperatures:write(value)
+    end
+    temperatures:close() -- The listener ends after the last reading.
+end)
