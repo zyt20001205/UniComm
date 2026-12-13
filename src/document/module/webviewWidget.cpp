@@ -100,7 +100,7 @@ public:
 
         ICoreWebView2_3 *webView3{};
         if (SUCCEEDED(m_widget->m_webView->QueryInterface(IID_ICoreWebView2_3, reinterpret_cast<void **>(&webView3)))) {
-            const auto path = (QCoreApplication::applicationDirPath() + "/javascript").toStdWString();
+            const auto path = (QCoreApplication::applicationDirPath() + "/web").toStdWString();
             webView3->SetVirtualHostNameToFolderMapping(L"unicomm", path.c_str(), COREWEBVIEW2_HOST_RESOURCE_ACCESS_KIND_ALLOW);
             webView3->Release();
         }

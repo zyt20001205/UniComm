@@ -148,7 +148,7 @@ set(ICU_DLLS
         "${ICU_PREFIX}/bin/libicuuc${ICU_MAJOR}.dll"
 )
 
-set(JAVASCRIPT_DIR "${CMAKE_SOURCE_DIR}/3rd/javascript")
+set(NODE_MODULES_DIR "${CMAKE_SOURCE_DIR}/3rd/npm/node_modules")
 
 set(KDDW_DLL "$<TARGET_FILE:KDAB::kddockwidgets>")
 
@@ -333,7 +333,14 @@ install(CODE "
 
 # Resources
 install(DIRECTORY "${THEME_DIR}/" DESTINATION "theme" COMPONENT Resources)
-install(DIRECTORY "${JAVASCRIPT_DIR}/" DESTINATION "javascript" COMPONENT Resources)
+install(FILES
+        "${NODE_MODULES_DIR}/mermaid/dist/mermaid.min.js"
+        "${NODE_MODULES_DIR}/@highlightjs/cdn-assets/highlight.min.js"
+        DESTINATION "web" COMPONENT Resources)
+install(FILES "${NODE_MODULES_DIR}/@highlightjs/cdn-assets/styles/github.min.css"
+        DESTINATION "web" RENAME "highlight-light.min.css" COMPONENT Resources)
+install(FILES "${NODE_MODULES_DIR}/@highlightjs/cdn-assets/styles/github-dark.min.css"
+        DESTINATION "web" RENAME "highlight-dark.min.css" COMPONENT Resources)
 install(DIRECTORY "${LUALS_DIR}/" DESTINATION "lua-language-server" COMPONENT Resources)
 install(CODE [[
     file(REMOVE_RECURSE
