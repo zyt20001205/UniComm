@@ -22,8 +22,6 @@ public:
 
     void navigateToString(const QString &htmlContent) const;
 
-    void navigationIntercept() const;
-
     void postWebMessageAsString(const QString &webMessageAsString) const;
 
     bool eventFilter(QObject *watched, QEvent *event) override;
@@ -32,8 +30,6 @@ signals:
     void controllerCreated();
 
     void navigationCompleted(bool success);
-
-    void navigationIntercepted(const QUrl &url);
 
     void webMessageReceived(const QJsonObject &message);
 

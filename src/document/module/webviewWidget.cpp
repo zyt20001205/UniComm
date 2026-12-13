@@ -18,7 +18,6 @@
 #include "service/webviewService.h"
 
 class WebviewWidget::ControllerHandler final : public ICoreWebView2CreateCoreWebView2ControllerCompletedHandler,
-                                               public ICoreWebView2NavigationStartingEventHandler,
                                                public ICoreWebView2NavigationCompletedEventHandler,
                                                public ICoreWebView2WebMessageReceivedEventHandler {
 public:
@@ -43,8 +42,6 @@ public:
         if (!object) return E_POINTER;
         if (iid == IID_IUnknown || iid == IID_ICoreWebView2CreateCoreWebView2ControllerCompletedHandler) {
             *object = static_cast<ICoreWebView2CreateCoreWebView2ControllerCompletedHandler *>(this);
-        } else if (iid == IID_ICoreWebView2NavigationStartingEventHandler) {
-            *object = static_cast<ICoreWebView2NavigationStartingEventHandler *>(this);
         } else if (iid == IID_ICoreWebView2NavigationCompletedEventHandler) {
             *object = static_cast<ICoreWebView2NavigationCompletedEventHandler *>(this);
         } else if (iid == IID_ICoreWebView2WebMessageReceivedEventHandler) {
@@ -119,18 +116,6 @@ public:
         return S_OK;
     }
 
-    HRESULT STDMETHODCALLTYPE Invoke(ICoreWebView2 *, ICoreWebView2NavigationStartingEventArgs *args) override {
-        BOOL userInitiated{};
-        if (!m_widget || FAILED(args->get_IsUserInitiated(&userInitiated)) || !userInitiated) return S_OK;
-        LPWSTR uri{};
-        if (FAILED(args->get_Uri(&uri))) return S_OK;
-        const QUrl url(QString::fromWCharArray(uri));
-        CoTaskMemFree(uri);
-        const auto hr = args->put_Cancel(TRUE);
-        if (SUCCEEDED(hr)) emit m_widget->navigationIntercepted(url);
-        return hr;
-    }
-
     HRESULT STDMETHODCALLTYPE Invoke(ICoreWebView2 *, ICoreWebView2NavigationCompletedEventArgs *args) override {
         BOOL success{};
         if (m_widget && SUCCEEDED(args->get_IsSuccess(&success))) emit m_widget->navigationCompleted(success);
@@ -191,14 +176,6 @@ void WebviewWidget::navigateToString(const QString &htmlContent) const {
     const auto hr = m_webView->NavigateToString(htmlContent.toStdWString().c_str());
     if (FAILED(hr))
         qWarning("WebView2 NavigateToString failed (HRESULT 0x%08lx)", static_cast<unsigned long>(hr));
-}
-
-void WebviewWidget::navigationIntercept() const {
-    if (!m_webView) return;
-    EventRegistrationToken token{};
-    const auto hr = m_webView->add_NavigationStarting(m_handler, &token);
-    if (FAILED(hr))
-        qWarning("WebView2 add_NavigationStarting failed (HRESULT 0x%08lx)", static_cast<unsigned long>(hr));
 }
 
 void WebviewWidget::postWebMessageAsString(const QString &webMessageAsString) const {

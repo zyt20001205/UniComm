@@ -41,6 +41,12 @@
     <main id="content"></main>
     <script>
         const content = document.getElementById("content");
+        content.addEventListener("click", event => {
+            const link = event.target.closest("a[href]");
+            if (!link) return;
+            event.preventDefault();
+            if (event.isTrusted) window.chrome.webview.postMessage({ url: link.href });
+        });
         window.chrome.webview.addEventListener("message", ({ data }) => {
             content.innerHTML = data;
             if (window.hljs) content.querySelectorAll("pre > code").forEach(code => hljs.highlightElement(code));
