@@ -1,7 +1,6 @@
 {
   "completion": {
-    "keywordSnippet": "Both",
-    "requireSeparator": "/"
+    "keywordSnippet": "Both"
   },
   "runtime": {
     "version" : "Lua 5.5"
