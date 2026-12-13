@@ -9,11 +9,14 @@
 #include <string>
 
 class BasePort;
+class LuaInterpreter;
 
 class Http final : public QObject {
     Q_OBJECT
 
 public:
+    static void bind(LuaInterpreter *interpreter);
+
     explicit Http(QObject *parent = nullptr);
 
     ~Http() override = default;

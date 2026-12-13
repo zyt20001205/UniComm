@@ -7,11 +7,14 @@
 #include <variant>
 
 class BasePort;
+class LuaInterpreter;
 
 class Imap final : public QObject {
     Q_OBJECT
 
 public:
+    static void bind(LuaInterpreter *interpreter);
+
     explicit Imap(QObject *parent = nullptr);
 
     ~Imap() override = default;

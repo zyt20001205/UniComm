@@ -4,10 +4,14 @@
 #include <QObject>
 #include <sol/object.hpp>
 
+class LuaInterpreter;
+
 class String final : public QObject {
     Q_OBJECT
 
 public:
+    static void bind(LuaInterpreter *interpreter);
+
     explicit String(QObject *parent = nullptr);
 
     ~String() override = default;

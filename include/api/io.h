@@ -5,6 +5,7 @@
 #include <QMutex>
 #include <QObject>
 
+class LuaInterpreter;
 class QThread;
 
 struct lua_State;
@@ -17,6 +18,8 @@ class IO final : public QObject {
     Q_OBJECT
 
 public:
+    [[nodiscard]] static IO *bind(LuaInterpreter *interpreter);
+
     explicit IO(QObject *parent = nullptr);
 
     ~IO() override;

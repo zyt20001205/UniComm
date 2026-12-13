@@ -37,7 +37,7 @@ for _ = 1, 300 do
             end
         end
     end
-    thread.sleep(100)
+    Thread.sleep(100)
 end
 
 -- Text broadcast: supply message type 1 and omit peerIp.

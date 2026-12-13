@@ -11,11 +11,14 @@
 #include <string>
 
 class BasePort;
+class LuaInterpreter;
 
 class Ftp final : public QObject {
     Q_OBJECT
 
 public:
+    static void bind(LuaInterpreter *interpreter);
+
     explicit Ftp(QObject *parent = nullptr);
 
     ~Ftp() override = default;

@@ -5,10 +5,14 @@
 #include <QPoint>
 #include <optional>
 
+class LuaInterpreter;
+
 class Mouse final : public QObject {
     Q_OBJECT
 
 public:
+    static void bind(LuaInterpreter *interpreter);
+
     explicit Mouse(QObject *parent = nullptr);
 
     ~Mouse() override;

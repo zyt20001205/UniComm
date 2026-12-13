@@ -10,11 +10,14 @@
 #include <string>
 
 class BasePort;
+class LuaInterpreter;
 
 class Mqtt final : public QObject {
     Q_OBJECT
 
 public:
+    static void bind(LuaInterpreter *interpreter);
+
     struct QoS {
         enum {
             AtMostOnce = 0,

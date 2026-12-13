@@ -11,9 +11,40 @@
 #include "core/globalManager.h"
 #include "port/basePort.h"
 #include "port/portModule.h"
+#include "runtime/luaInterpreter.h"
 #include "util/uniCast.h"
 
 // public
+void Ftp::bind(LuaInterpreter *interpreter) {
+    auto &lua = interpreter->luaGet();
+    lua.new_usertype<Ftp>(
+        "Ftp",
+        sol::no_constructor,
+        sol::meta_function::garbage_collect, [](Ftp *) {
+        },
+        "login", &Ftp::login,
+        "pwd", &Ftp::pwd,
+        "cd", &Ftp::cd,
+        "list", &Ftp::list,
+        "stat", &Ftp::stat,
+        "exists", &Ftp::exists,
+        "mkdir", &Ftp::mkdir,
+        "rmdir", &Ftp::rmdir,
+        "delete", &Ftp::remove,
+        "rename", &Ftp::rename,
+        "download", &Ftp::download,
+        "upload", &Ftp::upload,
+        "quit", &Ftp::quit
+    );
+    auto ftp = lua.create_table();
+    ftp.set_function("new", [interpreter](const std::string &portName, const std::optional<int> timeout) {
+        auto *obj = new Ftp(interpreter);
+        obj->init(portName, timeout);
+        return obj;
+    });
+    lua["Ftp"] = ftp;
+}
+
 Ftp::Ftp(QObject *parent)
     : QObject(parent) {
 }

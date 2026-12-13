@@ -3,13 +3,24 @@
 #include <fcntl.h>
 #include <io.h>
 #include <QTextToSpeech>
-#include <QThread>
 #include <QVariant>
 #include <sol/object.hpp>
+#include <sol/variadic_args.hpp>
 #include <windows.h>
 
 #include "globals.h"
+#include "runtime/luaInterpreter.h"
 #include "util/uniCast.h"
+
+IO *IO::bind(LuaInterpreter *interpreter) {
+    auto &lua = interpreter->luaGet();
+    auto *obj = new IO(interpreter);
+    lua.set_function("print", &IO::print, obj);
+    auto io = lua["io"].get_or_create<sol::table>();
+    io.set_function("speak", &IO::speak);
+    lua["io"] = io;
+    return obj;
+}
 
 IO::IO(QObject *parent)
     : QObject(parent) {

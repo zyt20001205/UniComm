@@ -1,9 +1,9 @@
 -- Set breakpoints on the two lines marked below, then run this file in Debug mode.
 -- Both workers stop at the same source line with different call stacks.
--- The main thread prints their IDs before it stops at its own breakpoint.
+-- Inspect name and depth in the worker frames to tell the two threads apart.
 
 local function startWorker(name, depth)
-    return thread.start(function()
+    Task.run(function()
         local function readSample()
             local reading = 20
             return reading * 2  -- Breakpoint 1: inspect reading and count the collect frames.
@@ -25,7 +25,6 @@ local function startWorker(name, depth)
     end)
 end
 
-local shallow = startWorker("shallow", 0)
-local deep = startWorker("deep", 4)
-print("shallow", shallow:id(), "deep", deep:id())
+startWorker("shallow", 0)
+startWorker("deep", 4)
 print("Main finished")  -- Breakpoint 2: switch between all three threads before resuming.

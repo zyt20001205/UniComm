@@ -6,11 +6,14 @@
 #include <sol/table.hpp>
 
 class BasePort;
+class LuaInterpreter;
 
 class ModbusAscii final : public QObject {
     Q_OBJECT
 
 public:
+    static void bind(LuaInterpreter *interpreter);
+
     explicit ModbusAscii(QObject *parent = nullptr);
 
     ~ModbusAscii() override = default;

@@ -6,12 +6,15 @@
 
 #include <string>
 
+class LuaInterpreter;
 class UiQml;
 
 class Ui final : public QObject {
     Q_OBJECT
 
 public:
+    [[nodiscard]] static Ui *bind(LuaInterpreter *interpreter);
+
     explicit Ui(QObject *parent = nullptr);
 
     [[nodiscard]] UiQml *qml(const std::optional<std::string> &title, const std::string &path, const sol::table &handlers);

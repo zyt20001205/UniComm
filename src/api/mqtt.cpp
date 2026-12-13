@@ -7,8 +7,31 @@
 #include "core/globalManager.h"
 #include "port/basePort.h"
 #include "port/portModule.h"
+#include "runtime/luaInterpreter.h"
 
 // public
+void Mqtt::bind(LuaInterpreter *interpreter) {
+    auto &lua = interpreter->luaGet();
+    lua.new_usertype<Mqtt>(
+        "Mqtt",
+        sol::no_constructor,
+        sol::meta_function::garbage_collect, [](Mqtt *) {
+        },
+        "connect", &Mqtt::connect,
+        "subscribe", &Mqtt::subscribe,
+        "publish", &Mqtt::publish,
+        "disconnect", &Mqtt::disconnect,
+        "consume", &Mqtt::consume
+    );
+    auto mqtt = lua.create_table();
+    mqtt.set_function("new", [interpreter](const std::string &portName, const std::optional<int> timeout) {
+        auto *obj = new Mqtt(interpreter);
+        obj->init(portName, timeout);
+        return obj;
+    });
+    lua["Mqtt"] = mqtt;
+}
+
 Mqtt::Mqtt(QObject *parent)
     : QObject(parent) {
 }

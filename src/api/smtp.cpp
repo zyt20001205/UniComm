@@ -10,9 +10,31 @@
 #include "core/globalManager.h"
 #include "port/basePort.h"
 #include "port/portModule.h"
+#include "runtime/luaInterpreter.h"
 #include "util/uniCast.h"
 
 // public
+void Smtp::bind(LuaInterpreter *interpreter) {
+    auto &lua = interpreter->luaGet();
+    lua.new_usertype<Smtp>(
+        "Smtp",
+        sol::no_constructor,
+        sol::meta_function::garbage_collect, [](Smtp *) {
+        },
+        "authLogin", &Smtp::authLogin,
+        "ehlo", &Smtp::ehlo,
+        "send", &Smtp::send,
+        "quit", &Smtp::quit
+    );
+    auto smtp = lua.create_table();
+    smtp.set_function("new", [interpreter](const std::string &portName, const std::optional<int> timeout) {
+        auto *obj = new Smtp(interpreter);
+        obj->init(portName, timeout);
+        return obj;
+    });
+    lua["Smtp"] = smtp;
+}
+
 Smtp::Smtp(QObject *parent)
     : QObject(parent) {
 }

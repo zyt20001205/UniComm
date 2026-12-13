@@ -4,6 +4,19 @@
 #include <sol/error.hpp>
 #include <windows.h>
 
+#include "runtime/luaInterpreter.h"
+
+void Key::bind(LuaInterpreter *interpreter) {
+    auto &lua = interpreter->luaGet();
+    auto *obj = new Key(interpreter);
+    auto key = lua.create_table();
+    key.set_function("down", &Key::down, obj);
+    key.set_function("up", &Key::up, obj);
+    key.set_function("tap", &Key::tap, obj);
+    key.set_function("type", &Key::type);
+    lua["key"] = key;
+}
+
 Key::Key(QObject *parent)
     : QObject(parent),
       m_keyHash{

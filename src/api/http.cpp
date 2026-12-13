@@ -1,7 +1,6 @@
 #include "api/http.h"
 
 #include <QScopeGuard>
-#include <QThread>
 #include <sol/error.hpp>
 #include <sol/protected_function.hpp>
 
@@ -9,9 +8,29 @@
 #include "core/globalManager.h"
 #include "port/basePort.h"
 #include "port/portModule.h"
+#include "runtime/luaInterpreter.h"
 #include "util/uniCast.h"
 
 // public
+void Http::bind(LuaInterpreter *interpreter) {
+    auto &lua = interpreter->luaGet();
+    lua.new_usertype<Http>(
+        "Http",
+        sol::no_constructor,
+        sol::meta_function::garbage_collect, [](Http *) {
+        },
+        "request", &Http::request,
+        "stream", &Http::stream
+    );
+    auto http = lua.create_table();
+    http.set_function("new", [interpreter](const std::string &portName, const std::optional<int> timeout) {
+        auto *obj = new Http(interpreter);
+        obj->init(portName, timeout);
+        return obj;
+    });
+    lua["Http"] = http;
+}
+
 Http::Http(QObject *parent)
     : QObject(parent) {
 }

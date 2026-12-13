@@ -12,11 +12,14 @@
 #include "types/portTypes.h"
 
 class BasePort;
+class LuaInterpreter;
 
 class Port final : public QObject {
     Q_OBJECT
 
 public:
+    static void bind(LuaInterpreter *interpreter);
+
     explicit Port(QString portName, QObject *parent = nullptr);
 
     ~Port() override = default;

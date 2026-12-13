@@ -15,7 +15,90 @@
 #include "port/vision.h"
 #include "port/webSocketClient.h"
 #include "port/webSocketServer.h"
+#include "runtime/luaInterpreter.h"
 #include "util/uniCast.h"
+
+void Port::bind(LuaInterpreter *interpreter) {
+    auto &lua = interpreter->luaGet();
+    lua.new_usertype<Port>(
+        "Port",
+        sol::no_constructor,
+        sol::meta_function::garbage_collect, [](Port *) {
+        },
+        "info", &Port::info,
+        "open", &Port::open,
+        "close", &Port::close,
+        "clear", &Port::clear,
+        "write", sol::overload(
+            [](const Port &port, const std::string &data, const std::string &serviceUuid, const std::string &characteristicUuid, const std::string &descriptorUuid) {
+                port.write(data, serviceUuid, characteristicUuid, descriptorUuid);
+            },
+            [](const Port &port, const std::string &data, const int mode, const std::string &serviceUuid, const std::string &characteristicUuid) {
+                port.write(data, mode, serviceUuid, characteristicUuid);
+            },
+            // References prevent this sol2 version from detecting optional arity.
+            [](const Port &port, const std::string &data, const int messageType, const std::optional<std::string> peerIp) {
+                port.write(data, static_cast<WebSocketMessageType::Value>(messageType), peerIp);
+            },
+            [](const Port &port, const std::string &data, const std::optional<std::string> peerIp) { port.write(data, std::nullopt, peerIp); }
+        ),
+        "read", sol::overload(
+            [](const Port &port, const sol::this_state ts, const std::string &serviceUuid, const std::string &characteristicUuid,
+               const std::optional<std::string> descriptorUuid) {
+                return port.read(ts, serviceUuid, characteristicUuid, descriptorUuid);
+            },
+            [](const Port &port, const sol::this_state ts, const int length, const int timeout, const std::string &serviceUuid, const std::string &characteristicUuid) {
+                return port.read(ts, length, timeout, serviceUuid, characteristicUuid);
+            },
+            [](const Port &port, const sol::this_state ts, const std::optional<int> length, const std::optional<int> timeout, const std::optional<std::string> peerIp) {
+                return port.read(ts, length, timeout, peerIp);
+            }
+        ),
+        "peek", sol::overload(
+            [](const Port &port, const sol::this_state ts, const int length, const int timeout, const std::string &serviceUuid, const std::string &characteristicUuid) {
+                return port.read(ts, length, timeout, serviceUuid, characteristicUuid, true);
+            },
+            [](const Port &port, const sol::this_state ts, const std::optional<int> length, const std::optional<int> timeout, const std::optional<std::string> peerIp) {
+                return port.read(ts, length, timeout, peerIp, true);
+            }
+        ),
+        "readUntil", sol::overload(
+            [](const Port &port, const sol::this_state ts, const std::string &text, const int timeout, const std::string &serviceUuid, const std::string &characteristicUuid) {
+                return port.readUntil(ts, text, timeout, serviceUuid, characteristicUuid);
+            },
+            [](const Port &port, const sol::this_state ts, const std::optional<std::string> text, const std::optional<int> timeout, const std::optional<std::string> peerIp) {
+                return port.readUntil(ts, text, timeout, peerIp);
+            }
+        ),
+        "peekUntil", sol::overload(
+            [](const Port &port, const sol::this_state ts, const std::string &text, const int timeout, const std::string &serviceUuid, const std::string &characteristicUuid) {
+                return port.readUntil(ts, text, timeout, serviceUuid, characteristicUuid, true);
+            },
+            [](const Port &port, const sol::this_state ts, const std::optional<std::string> text, const std::optional<int> timeout, const std::optional<std::string> peerIp) {
+                return port.readUntil(ts, text, timeout, peerIp, true);
+            }
+        ),
+        "subscribe", &Port::subscribe,
+        "unsubscribe", &Port::unsubscribe
+    );
+    auto port = lua.create_table();
+    auto portType = lua.create_table();
+    portType["SerialPort"] = PortType::SerialPort;
+    portType["TcpClient"] = PortType::TcpClient;
+    portType["TcpServer"] = PortType::TcpServer;
+    portType["SslClient"] = PortType::SslClient;
+    portType["SslServer"] = PortType::SslServer;
+    portType["WebSocketClient"] = PortType::WebSocketClient;
+    portType["WebSocketServer"] = PortType::WebSocketServer;
+    portType["UdpSocket"] = PortType::UdpSocket;
+    portType["BluetoothLe"] = PortType::BluetoothLe;
+    port["Type"] = portType;
+    port.set_function("list", &Port::list);
+    port.set_function("create", [interpreter](const sol::table &config) { return Port::create(config, interpreter); });
+    port.set_function("get", [interpreter](const std::string &portName) { return Port::get(portName, interpreter); });
+    port.set_function("remove", &Port::remove);
+    lua["Port"] = port;
+}
 
 Port::Port(QString portName, QObject *parent)
     : QObject(parent),

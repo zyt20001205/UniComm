@@ -7,9 +7,30 @@
 #include "core/globalManager.h"
 #include "port/basePort.h"
 #include "port/portModule.h"
+#include "runtime/luaInterpreter.h"
 #include "util/uniCast.h"
 
 // public
+void Imap::bind(LuaInterpreter *interpreter) {
+    auto &lua = interpreter->luaGet();
+    lua.new_usertype<Imap>(
+        "Imap",
+        sol::no_constructor,
+        sol::meta_function::garbage_collect, [](Imap *) {
+        },
+        "login", &Imap::login,
+        "receive", &Imap::receive,
+        "logout", &Imap::logout
+    );
+    auto imap = lua.create_table();
+    imap.set_function("new", [interpreter](const std::string &portName, const std::optional<int> timeout) {
+        auto *obj = new Imap(interpreter);
+        obj->init(portName, timeout);
+        return obj;
+    });
+    lua["Imap"] = imap;
+}
+
 Imap::Imap(QObject *parent)
     : QObject(parent) {
 }

@@ -33,7 +33,7 @@ for _ = 1, 300 do
             end
         end
     end
-    thread.sleep(100)
+    Thread.sleep(100)
 end
 
 server:close()

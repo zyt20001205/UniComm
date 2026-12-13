@@ -7,8 +7,34 @@
 #include "core/globalManager.h"
 #include "port/basePort.h"
 #include "port/portModule.h"
+#include "runtime/luaInterpreter.h"
 
 // public
+void ModbusTcp::bind(LuaInterpreter *interpreter) {
+    auto &lua = interpreter->luaGet();
+    lua.new_usertype<ModbusTcp>(
+        "ModbusTcp",
+        sol::no_constructor,
+        sol::meta_function::garbage_collect, [](ModbusTcp *) {
+        },
+        "readCoils", &ModbusTcp::readCoils,
+        "readDiscreteInputs", &ModbusTcp::readDiscreteInputs,
+        "readHoldingRegisters", &ModbusTcp::readHoldingRegisters,
+        "readInputRegisters", &ModbusTcp::readInputRegisters,
+        "writeSingleCoil", &ModbusTcp::writeSingleCoil,
+        "writeSingleRegister", &ModbusTcp::writeSingleRegister,
+        "writeMultipleCoils", &ModbusTcp::writeMultipleCoils,
+        "writeMultipleRegisters", &ModbusTcp::writeMultipleRegisters
+    );
+    auto modbusTcp = lua.create_table();
+    modbusTcp.set_function("new", [interpreter](const std::string &portName, const int transactionId, const int unitId, const std::optional<int> timeout) {
+        auto *obj = new ModbusTcp(interpreter);
+        obj->init(portName, transactionId, unitId, timeout);
+        return obj;
+    });
+    lua["ModbusTcp"] = modbusTcp;
+}
+
 ModbusTcp::ModbusTcp(QObject *parent)
     : QObject(parent) {
 }

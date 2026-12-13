@@ -1,10 +1,29 @@
 #include "api/mouse.h"
 
 #include <QCursor>
-#include <QThread>
 #include <sol/error.hpp>
+#include <tuple>
 #include <utility>
 #include <windows.h>
+
+#include "runtime/luaInterpreter.h"
+
+void Mouse::bind(LuaInterpreter *interpreter) {
+    auto &lua = interpreter->luaGet();
+    auto *obj = new Mouse(interpreter);
+    auto mouse = lua.create_table();
+    mouse.set_function("position", [] {
+        const auto position = Mouse::position();
+        return std::make_tuple(position.x(), position.y());
+    });
+    mouse.set_function("move", &Mouse::move);
+    mouse.set_function("down", &Mouse::down, obj);
+    mouse.set_function("up", &Mouse::up, obj);
+    mouse.set_function("click", &Mouse::click, obj);
+    mouse.set_function("doubleClick", &Mouse::doubleClick, obj);
+    mouse.set_function("scroll", &Mouse::scroll);
+    lua["mouse"] = mouse;
+}
 
 Mouse::Mouse(QObject *parent)
     : QObject(parent) {

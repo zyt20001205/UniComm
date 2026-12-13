@@ -4,8 +4,8 @@
 #include <QThread>
 #include <sol/sol.hpp>
 
-#include "api/thread/closure.h"
-#include "api/thread/task.h"
+#include "api/concurrent/closure.h"
+#include "api/concurrent/task.h"
 #include "api/ui/ui.h"
 #include "util/uniCast.h"
 

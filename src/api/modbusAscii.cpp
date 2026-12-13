@@ -7,9 +7,35 @@
 #include "core/globalManager.h"
 #include "port/basePort.h"
 #include "port/portModule.h"
+#include "runtime/luaInterpreter.h"
 #include "util/uniCast.h"
 
 // public
+void ModbusAscii::bind(LuaInterpreter *interpreter) {
+    auto &lua = interpreter->luaGet();
+    lua.new_usertype<ModbusAscii>(
+        "ModbusAscii",
+        sol::no_constructor,
+        sol::meta_function::garbage_collect, [](ModbusAscii *) {
+        },
+        "readCoils", &ModbusAscii::readCoils,
+        "readDiscreteInputs", &ModbusAscii::readDiscreteInputs,
+        "readHoldingRegisters", &ModbusAscii::readHoldingRegisters,
+        "readInputRegisters", &ModbusAscii::readInputRegisters,
+        "writeSingleCoil", &ModbusAscii::writeSingleCoil,
+        "writeSingleRegister", &ModbusAscii::writeSingleRegister,
+        "writeMultipleCoils", &ModbusAscii::writeMultipleCoils,
+        "writeMultipleRegisters", &ModbusAscii::writeMultipleRegisters
+    );
+    auto modbusAscii = lua.create_table();
+    modbusAscii.set_function("new", [interpreter](const std::string &portName, const int slaveAddr, const std::optional<int> timeout) {
+        auto *obj = new ModbusAscii(interpreter);
+        obj->init(portName, slaveAddr, timeout);
+        return obj;
+    });
+    lua["ModbusAscii"] = modbusAscii;
+}
+
 ModbusAscii::ModbusAscii(QObject *parent)
     : QObject(parent) {
 }

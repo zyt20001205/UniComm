@@ -6,11 +6,14 @@
 #include <sol/table.hpp>
 
 class BasePort;
+class LuaInterpreter;
 
 class Smtp final : public QObject {
     Q_OBJECT
 
 public:
+    static void bind(LuaInterpreter *interpreter);
+
     explicit Smtp(QObject *parent = nullptr);
 
     ~Smtp() override = default;

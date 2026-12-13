@@ -5,10 +5,14 @@
 #include <QList>
 #include <QObject>
 
+class LuaInterpreter;
+
 class Key final : public QObject {
     Q_OBJECT
 
 public:
+    static void bind(LuaInterpreter *interpreter);
+
     explicit Key(QObject *parent = nullptr);
 
     ~Key() override;

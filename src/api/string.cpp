@@ -7,7 +7,23 @@
 #include <limits>
 #include <memory>
 
+#include "runtime/luaInterpreter.h"
 #include "util/uniCast.h"
+
+void String::bind(LuaInterpreter *interpreter) {
+    auto &lua = interpreter->luaGet();
+    auto string = lua["string"].get_or_create<sol::table>();
+    string.set_function("toBase64", &String::toBase64);
+    string.set_function("fromBase64", &String::fromBase64);
+    string.set_function("toHex", &String::toHex);
+    string.set_function("fromHex", &String::fromHex);
+    string.set_function("toJson", &String::toJson);
+    string.set_function("fromJson", &String::fromJson);
+    string.set_function("hash", &String::hash);
+    string.set_function("encrypt", &String::encrypt);
+    string.set_function("decrypt", &String::decrypt);
+    lua["string"] = string;
+}
 
 String::String(QObject *parent)
     : QObject(parent) {
