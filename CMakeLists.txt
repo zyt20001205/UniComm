@@ -38,6 +38,7 @@ find_package(OpenCV 5 CONFIG REQUIRED COMPONENTS core dnn features geometry imgp
 find_package(OpenSSL 3 REQUIRED COMPONENTS Crypto)
 find_package(PkgConfig REQUIRED)
 find_package(Qt6Keychain CONFIG REQUIRED)
+pkg_check_modules(AVUTIL REQUIRED IMPORTED_TARGET libavutil)
 pkg_check_modules(LUA REQUIRED IMPORTED_TARGET lua5.5)
 find_package(yaml-cpp CONFIG REQUIRED)
 
@@ -264,6 +265,7 @@ target_link_libraries(UniComm PRIVATE
         ICU::uc
         KDAB::kddockwidgets
         lexilla
+        PkgConfig::AVUTIL
         PkgConfig::LUA
         Nuspell::nuspell
         opencv_core

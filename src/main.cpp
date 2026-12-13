@@ -11,8 +11,13 @@
 #include "core/globalManager.h"
 #include "mainWindow/kddw/dockViewFactory.h"
 
+extern "C" {
+#include <libavutil/log.h>
+}
+
 int main(int argc, char *argv[]) {
     QLoggingCategory::setFilterRules("qt.qpa.mime.warning=false");
+    av_log_set_level(AV_LOG_ERROR);
     // application style init
     QApplication app(argc, argv);
     QApplication::setApplicationName(QStringLiteral("UniComm"));

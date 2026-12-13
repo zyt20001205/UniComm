@@ -299,7 +299,9 @@ QStringList PortManageWindow::visionSourcesGet() const {
 }
 
 QStringList PortManageWindow::yoloClassesGet() const {
-    return ImageProcess::yoloClasses();
+    auto classes = ImageProcess::yoloClasses();
+    classes.sort();
+    return classes;
 }
 
 QVariantList PortManageWindow::bluetoothPeripheralsGet() const {
