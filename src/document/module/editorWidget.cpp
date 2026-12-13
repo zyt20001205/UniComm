@@ -182,15 +182,15 @@ void EditorWidget::contentChange() {
 
 bool EditorWidget::symbolPair(const QChar ch) {
     if (m_scintillaWidget->snippetActive() && m_scintillaWidget->selections() > 1) return false;
-    const auto *session = g_globalManager->serviceModuleGet()->lspManagerGet()->sessionGet(m_documentUrl, true);
+    const auto &config = g_globalManager->serviceModuleGet()->lspManagerGet()->sessionGet(m_documentUrl, true)->config;
     // handle backspace
-    if (ch == '\b') return m_scintillaWidget->pairDelete(session->closingPairs);
+    if (ch == '\b') return m_scintillaWidget->pairDelete(config.closingPairs);
 
     const bool empty = m_scintillaWidget->selectionEmpty();
     // handle skip
-    if (empty && !session->closingPairs.key(ch).isNull() && m_scintillaWidget->pairSkip(ch)) return true;
+    if (empty && !config.closingPairs.key(ch).isNull() && m_scintillaWidget->pairSkip(ch)) return true;
 
-    const auto &pairs = empty ? session->closingPairs : session->surroundingPairs;
+    const auto &pairs = empty ? config.closingPairs : config.surroundingPairs;
     const auto it = pairs.constFind(ch);
     if (it == pairs.cend()) return false;
 

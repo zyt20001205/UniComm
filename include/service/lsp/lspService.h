@@ -15,7 +15,7 @@ class LspService final : public BaseService {
 public:
     explicit LspService(const QString &name, const QString &program, const QStringList &arguments, QObject *parent = nullptr);
 
-    void initialize();
+    void initialize(const QJsonObject &clientCapabilities = {});
 
     void shutdown();
 

@@ -7,7 +7,13 @@ class LspManager final : public QObject {
     Q_OBJECT
 
 public:
-    struct Session {
+    struct ServerConfig {
+        QString suffix;
+        QString name;
+        QString program;
+        QStringList arguments{};
+        QJsonObject clientCapabilities{};
+
         QString lineComment{};
         QString blockCommentStart{};
         QString blockCommentEnd{};
@@ -20,7 +26,10 @@ public:
             {'{', '}'}
         };
         QHash<QChar, QChar> surroundingPairs{closingPairs};
+    };
 
+    struct Session {
+        ServerConfig config{};
         LspService *server{};
         QSet<QString> supportedRequests{};
         QList<int> tokenTypes{};
@@ -82,7 +91,7 @@ signals:
     void responseTypeDefinition(const QUrl &documentUrl, const QJsonArray &ranges);
 
 private:
-    void serverAdd(const QString &suffix, const QString &name, const QString &process, Session session, const QStringList &arguments = {});
+    void serverAdd(const ServerConfig &config);
 
     void sessionUpdate(const QString &suffix, const QJsonObject &params);
 

@@ -2,6 +2,7 @@
 
 #include <QJsonArray>
 #include <QProcess>
+#include <QTimer>
 
 #include "globals.h"
 #include "util/uniCast.h"
@@ -13,13 +14,15 @@ LspService::LspService(const QString &name, const QString &program, const QStrin
     m_process->setProgram(program);
     m_process->setArguments(arguments);
     connect(m_process, &QProcess::readyRead, this, &LspService::parser);
-    connect(m_process, &QProcess::errorOccurred, this, [this](QProcess::ProcessError) {
+    connect(m_process, &QProcess::errorOccurred, this, [this](const QProcess::ProcessError error) {
+        if (statusGet() == Status::Error || error == QProcess::Crashed) return;
         detailSet(m_process->errorString().toHtmlEscaped());
         statusSet(Status::Error);
     });
     connect(m_process, &QProcess::finished, this, [this](const int exitCode, const QProcess::ExitStatus exitStatus) {
-        if (exitStatus == QProcess::NormalExit && exitCode == 0) {
-            if (statusGet() != Status::Error) statusSet(Status::Stopped);
+        if (statusGet() == Status::Error) return;
+        if (exitStatus == QProcess::NormalExit && exitCode == 0 && statusGet() == Status::Running) {
+            statusSet(Status::Stopped);
             return;
         }
         detailSet(errorHandler(*m_process).toHtmlEscaped().replace('\n', "<br>"));
@@ -27,40 +30,43 @@ LspService::LspService(const QString &name, const QString &program, const QStrin
     });
 }
 
-void LspService::initialize() {
+void LspService::initialize(const QJsonObject &clientCapabilities) {
     statusSet(Status::Stopped);
-    m_process->start();
-    if (!m_process->waitForStarted()) {
-        detailSet(m_process->errorString().toHtmlEscaped());
+    QEventLoop loop;
+    connect(m_process, &QProcess::started, &loop, [this, clientCapabilities] {
+        const QJsonObject initializeParams{
+            {"processId", QCoreApplication::applicationPid()},
+            {"rootUri", g_workspaceUrl.toString()},
+            {"capabilities", clientCapabilities}
+        };
+        jsonRequest("initialize", initializeParams);
+    });
+    connect(this, &BaseService::changeStatus, &loop, &QEventLoop::quit);
+    QTimer::singleShot(3000, &loop, [this] {
+        detailSet(tr("Initialization timed out"));
         statusSet(Status::Error);
-        return;
-    }
-    const QString rootUriStr = g_workspaceUrl.toString();
-    const QJsonObject initializeParams{
-        {"processId", QCoreApplication::applicationPid()},
-        {"rootUri", rootUriStr},
-        {"capabilities", QJsonObject{}}
-    };
-    jsonRequest("initialize", initializeParams);
-    // wait for lsp initialized notification
-    QEventLoop loop{};
-    connect(this, &LspService::initialized, &loop, &QEventLoop::quit);
-    loop.exec();
-    jsonNotification("initialized", QJsonObject{});
-    if (statusGet() != Status::Error) statusSet(Status::Running);
+    });
+    m_process->start();
+    if (statusGet() == Status::Stopped) loop.exec();
+    if (statusGet() == Status::Error && m_process->state() != QProcess::NotRunning) m_process->kill();
 }
 
 void LspService::shutdown() {
-    QEventLoop loop{};
     if (m_process->state() == QProcess::NotRunning) return;
-    // wait for lsp exit notification
-    connect(this, &LspService::shutdowned, &loop, &QEventLoop::quit);
+    QEventLoop loop;
+    connect(this, &LspService::shutdowned, &loop, [this] {
+        jsonNotification("exit", QJsonObject{});
+    });
+    connect(m_process, &QProcess::finished, &loop, &QEventLoop::quit);
+    connect(m_process, &QProcess::errorOccurred, &loop, &QEventLoop::quit);
+    QTimer::singleShot(3000, &loop, [this, &loop] {
+        detailSet(tr("Shutdown timed out"));
+        statusSet(Status::Error);
+        loop.quit();
+    });
     jsonRequest("shutdown", QJsonObject{});
     loop.exec();
-    // wait for process exit
-    connect(m_process, &QProcess::finished, &loop, &QEventLoop::quit);
-    jsonNotification("exit", QJsonObject{});
-    loop.exec();
+    if (m_process->state() != QProcess::NotRunning) m_process->kill();
 }
 
 void LspService::jsonRequest(const QString &method, const QJsonObject &params) {
@@ -199,11 +205,13 @@ void LspService::parser() {
             m_urls.remove(id);
             const bool success = !json.contains("error");
             eventAppend(method, success, json);
-            if ((method == "initialize" || method == "shutdown") && !success)
-                statusSet(Status::Error);
             if (method == "initialize") {
-                // initialize response
-                // qDebug() << json;
+                if (statusGet() != Status::Stopped) continue;
+                if (!success) {
+                    detailSet(json["error"].toObject()["message"].toString().toHtmlEscaped());
+                    statusSet(Status::Error);
+                    continue;
+                }
                 const auto result = json["result"].toObject();
                 const auto serverInfo = result["serverInfo"].toObject();
                 QString detail{};
@@ -236,9 +244,10 @@ void LspService::parser() {
                 }
                 detailSet(detail);
                 emit initialized(json);
+                jsonNotification("initialized", QJsonObject{});
+                statusSet(Status::Running);
             } else if (method == "shutdown") {
-                // shutdown response
-                // qDebug() << json;
+                if (!success) statusSet(Status::Error);
                 emit shutdowned();
             } else if (method == "textDocument/codeAction") {
                 // code action response

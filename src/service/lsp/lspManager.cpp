@@ -14,27 +14,25 @@
 LspManager::LspManager(QObject *parent)
     : QObject(parent) {
     const QDir rootDir(QCoreApplication::applicationDirPath());
-    serverAdd(
-        "lua",
-        tr("Lua Language Server"),
-        rootDir.absoluteFilePath("lua-language-server/bin/lua-language-server.exe"),
-        Session{
-            .lineComment = "--",
-            .blockCommentStart = "--[[",
-            .blockCommentEnd = "]]",
-            .braces = {'(', ')', '[', ']', '{', '}'}
-        },
-        {"--configpath", rootDir.absoluteFilePath("lua-language-server/meta/3rd/UniComm/.luarc.json")});
-    serverAdd(
-        "qml",
-        tr("QML Language Server"),
-        rootDir.absoluteFilePath("qmlls.exe"),
-        Session{
-            .lineComment = "//",
-            .blockCommentStart = "/*",
-            .blockCommentEnd = "*/",
-            .braces = {'(', ')', '[', ']', '{', '}'}
-        });
+    serverAdd(ServerConfig{
+        .suffix = "lua",
+        .name = tr("Lua Language Server"),
+        .program = rootDir.absoluteFilePath("lua-language-server/bin/lua-language-server.exe"),
+        .arguments = {"--configpath", rootDir.absoluteFilePath("lua-language-server/meta/3rd/UniComm/.luarc.json")},
+        .lineComment = "--",
+        .blockCommentStart = "--[[",
+        .blockCommentEnd = "]]",
+        .braces = {'(', ')', '[', ']', '{', '}'}
+    });
+    serverAdd(ServerConfig{
+        .suffix = "qml",
+        .name = tr("QML Language Server"),
+        .program = rootDir.absoluteFilePath("qmlls.exe"),
+        .lineComment = "//",
+        .blockCommentStart = "/*",
+        .blockCommentEnd = "*/",
+        .braces = {'(', ')', '[', ']', '{', '}'}
+    });
 }
 
 LspManager::~LspManager() {
@@ -80,10 +78,10 @@ void LspManager::jsonNotification(const QString &method, const QJsonObject &para
 }
 
 // private
-void LspManager::serverAdd(const QString &suffix, const QString &name, const QString &process, Session session, const QStringList &arguments) {
-    auto *server = new LspService(name, process, arguments, this);
-    session.server = server;
-    m_session.insert(suffix, std::move(session));
+void LspManager::serverAdd(const ServerConfig &config) {
+    const auto &suffix = config.suffix;
+    auto *server = new LspService(config.name, config.program, config.arguments, this);
+    m_session.insert(suffix, Session{.config = config, .server = server});
     connect(server, &LspService::notificationDiagnostics, this, &LspManager::notificationDiagnostics);
     connect(server, &LspService::responseCodeAction, this, &LspManager::responseCodeAction);
     connect(server, &LspService::responseCompletion, this, &LspManager::responseCompletion);
@@ -107,7 +105,7 @@ void LspManager::serverAdd(const QString &suffix, const QString &name, const QSt
     connect(server, &LspService::initialized, this, [this, suffix](const QJsonObject &params) {
         sessionUpdate(suffix, params);
     });
-    server->initialize();
+    server->initialize(config.clientCapabilities);
 }
 
 void LspManager::sessionUpdate(const QString &suffix, const QJsonObject &params) {
