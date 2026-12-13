@@ -15,7 +15,7 @@ LspManager::LspManager(QObject *parent)
     : QObject(parent) {
     const QDir rootDir(QCoreApplication::applicationDirPath());
     serverAdd(ServerConfig{
-        .suffix = "lua",
+        .languageId = "lua",
         .name = tr("Lua Language Server"),
         .program = rootDir.absoluteFilePath("lua-language-server/bin/lua-language-server.exe"),
         .arguments = {"--configpath", rootDir.absoluteFilePath("lua-language-server/meta/3rd/UniComm/.luarc.json")},
@@ -25,7 +25,7 @@ LspManager::LspManager(QObject *parent)
         .braces = {'(', ')', '[', ']', '{', '}'}
     });
     serverAdd(ServerConfig{
-        .suffix = "qml",
+        .languageId = "qml",
         .name = tr("QML Language Server"),
         .program = rootDir.absoluteFilePath("qmlls.exe"),
         .lineComment = "//",
@@ -34,7 +34,7 @@ LspManager::LspManager(QObject *parent)
         .braces = {'(', ')', '[', ']', '{', '}'}
     });
     serverAdd(ServerConfig{
-        .suffix = "html",
+        .languageId = "html",
         .name = tr("HTML Language Server"),
         .program = rootDir.absoluteFilePath("nodejs/node.exe"),
         .arguments = {rootDir.absoluteFilePath("langservers/vscode-langservers-extracted/bin/vscode-html-language-server"), "--stdio"},
@@ -44,7 +44,10 @@ LspManager::LspManager(QObject *parent)
                     {"completionItem", QJsonObject{{"snippetSupport", true}}}
                 }}
             }}
-        }
+        },
+        .blockCommentStart = "<!--",
+        .blockCommentEnd = "-->",
+        .braces = {'(', ')', '[', ']', '{', '}', '<', '>'}
     });
 }
 
@@ -63,10 +66,24 @@ QList<LspService *> LspManager::serversGet() const {
     return findChildren<LspService *>(Qt::FindDirectChildrenOnly);
 }
 
-const LspManager::Session *LspManager::sessionGet(const QUrl &documentUrl, const bool fallback) const {
-    const auto it = m_session.constFind(QFileInfo(documentUrl.toLocalFile()).suffix().toLower());
+QString LspManager::languageIdGet(const QUrl &documentUrl) {
+    const auto suffix = QFileInfo(documentUrl.toLocalFile()).suffix().toLower();
+    if (suffix == "htm") return "html";
+    if (suffix == "md") return "markdown";
+    if (suffix == "js" || suffix == "mjs" || suffix == "cjs") return "javascript";
+    if (suffix == "ts" || suffix == "mts" || suffix == "cts") return "typescript";
+    if (suffix == "ps1" || suffix == "psm1" || suffix == "psd1") return "powershell";
+    return suffix;
+}
+
+const LspManager::Session *LspManager::sessionGet(const QString &languageId, const bool fallback) const {
+    const auto it = m_session.constFind(languageId);
     if (it != m_session.cend()) return &it.value();
     return fallback ? &m_default : nullptr;
+}
+
+const LspManager::Session *LspManager::sessionGet(const QUrl &documentUrl, const bool fallback) const {
+    return sessionGet(languageIdGet(documentUrl), fallback);
 }
 
 void LspManager::jsonRequest(const QString &method, const QJsonObject &params) const {
@@ -92,9 +109,9 @@ void LspManager::jsonNotification(const QString &method, const QJsonObject &para
 
 // private
 void LspManager::serverAdd(const ServerConfig &config) {
-    const auto &suffix = config.suffix;
+    const auto &languageId = config.languageId;
     auto *server = new LspService(config.name, config.program, config.arguments, this);
-    m_session.insert(suffix, Session{.config = config, .server = server});
+    m_session.insert(languageId, Session{.config = config, .server = server});
     connect(server, &LspService::notificationDiagnostics, this, &LspManager::notificationDiagnostics);
     connect(server, &LspService::responseCodeAction, this, &LspManager::responseCodeAction);
     connect(server, &LspService::responseCompletion, this, &LspManager::responseCompletion);
@@ -110,19 +127,19 @@ void LspManager::serverAdd(const ServerConfig &config) {
     connect(server, &LspService::responseRangeFormatting, this, &LspManager::responseRangeFormatting);
     connect(server, &LspService::responseReferences, this, &LspManager::responseReferences);
     connect(server, &LspService::responseRename, this, &LspManager::responseRename);
-    connect(server, &LspService::responseSemanticTokens, this, [this, suffix](const QUrl &documentUrl, const QJsonArray &data) {
-        semanticTokensForward(suffix, documentUrl, data);
+    connect(server, &LspService::responseSemanticTokens, this, [this, languageId](const QUrl &documentUrl, const QJsonArray &data) {
+        semanticTokensForward(languageId, documentUrl, data);
     });
     connect(server, &LspService::responseSignatureHelp, this, &LspManager::responseSignatureHelp);
     connect(server, &LspService::responseTypeDefinition, this, &LspManager::responseTypeDefinition);
-    connect(server, &LspService::initialized, this, [this, suffix](const QJsonObject &params) {
-        sessionUpdate(suffix, params);
+    connect(server, &LspService::initialized, this, [this, languageId](const QJsonObject &params) {
+        sessionUpdate(languageId, params);
     });
     server->initialize(config.clientCapabilities);
 }
 
-void LspManager::sessionUpdate(const QString &suffix, const QJsonObject &params) {
-    auto &session = m_session[suffix];
+void LspManager::sessionUpdate(const QString &languageId, const QJsonObject &params) {
+    auto &session = m_session[languageId];
     const auto result = params["result"].toObject();
     const auto capabilities = result["capabilities"].toObject();
     // supported requests
@@ -209,8 +226,8 @@ QList<int> LspManager::semanticTokensMap(const QJsonArray &names, const QMetaEnu
     return values;
 }
 
-void LspManager::semanticTokensForward(const QString &suffix, const QUrl &documentUrl, QJsonArray data) {
-    const auto it = m_session.constFind(suffix);
+void LspManager::semanticTokensForward(const QString &languageId, const QUrl &documentUrl, QJsonArray data) {
+    const auto it = m_session.constFind(languageId);
     if (it == m_session.cend()) return;
     if (data.size() % 5 != 0) data = {};
     for (qsizetype i = 0; i < data.size(); i += 5) {

@@ -332,9 +332,11 @@ DocumentPage *DocumentModule::documentConstruct(const QUrl &documentUrl) {
         else if (suffix == "md" || suffix == "markdown" || suffix == "html" || suffix == "htm") {
             documentPage = new MarkupPage(m_config, documentUrl);
             auto *markupPage = qobject_cast<MarkupPage *>(documentPage);
-            markupPage->propertySet();
             connect(markupPage, &MarkupPage::appendLog, this, &DocumentModule::appendLog);
             connect(markupPage, &MarkupPage::changeSelection, this, &DocumentModule::selectionSet);
+            connect(markupPage, &MarkupPage::notificationJson, this, &DocumentModule::notificationJson);
+            connect(markupPage, &MarkupPage::requestCompletion, this, &DocumentModule::completionRequest);
+            markupPage->propertySet();
         }
         // pdf page
         else if (suffix == "pdf") {

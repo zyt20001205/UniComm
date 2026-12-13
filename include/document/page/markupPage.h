@@ -25,6 +25,10 @@ public:
 signals:
     void changeSelection(const QHash<QString, int> &selection);
 
+    void notificationJson(const QString &method, const QJsonObject &params);
+
+    void requestCompletion(const QUrl &documentUrl, int line, int character);
+
 private:
     void savepointChange(bool status);
 

@@ -18,7 +18,7 @@ public:
 
     ~EditorWidget() override = default;
 
-    void propertySet();
+    virtual void propertySet();
 
     [[nodiscard]] ScintillaWidget *handler() const { return m_scintillaWidget; }
 
@@ -65,6 +65,7 @@ protected:
     void replaceShow() const;
 
     QUrl m_documentUrl{};
+    const QString m_languageId;
     ScintillaWidget *m_scintillaWidget{};
     QHash<QString, int> m_selection{};
 

@@ -8,7 +8,7 @@ class LspManager final : public QObject {
 
 public:
     struct ServerConfig {
-        QString suffix;
+        QString languageId;
         QString name;
         QString program;
         QStringList arguments{};
@@ -46,6 +46,10 @@ public:
     void shutdown();
 
     [[nodiscard]] QList<LspService *> serversGet() const;
+
+    [[nodiscard]] static QString languageIdGet(const QUrl &documentUrl);
+
+    [[nodiscard]] const Session *sessionGet(const QString &languageId, bool fallback = false) const;
 
     [[nodiscard]] const Session *sessionGet(const QUrl &documentUrl, bool fallback = false) const;
 
@@ -93,11 +97,11 @@ signals:
 private:
     void serverAdd(const ServerConfig &config);
 
-    void sessionUpdate(const QString &suffix, const QJsonObject &params);
+    void sessionUpdate(const QString &languageId, const QJsonObject &params);
 
     [[nodiscard]] static QList<int> semanticTokensMap(const QJsonArray &names, const QMetaEnum &meta, int fallback);
 
-    void semanticTokensForward(const QString &suffix, const QUrl &documentUrl, QJsonArray data);
+    void semanticTokensForward(const QString &languageId, const QUrl &documentUrl, QJsonArray data);
 
     const Session m_default{};
     QHash<QString, Session> m_session{};

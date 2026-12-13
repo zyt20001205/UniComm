@@ -21,6 +21,7 @@
 EditorWidget::EditorWidget(const QJsonObject &documentConfig, const QUrl &documentUrl, QWidget *parent)
     : QWidget(parent),
       m_documentUrl(documentUrl),
+      m_languageId(LspManager::languageIdGet(documentUrl)),
       m_scintillaWidget(new ScintillaWidget(this)),
       m_config(documentConfig),
       m_searchWidget(new SearchWidget(this)),
@@ -182,7 +183,7 @@ void EditorWidget::contentChange() {
 
 bool EditorWidget::symbolPair(const QChar ch) {
     if (m_scintillaWidget->snippetActive() && m_scintillaWidget->selections() > 1) return false;
-    const auto &config = g_globalManager->serviceModuleGet()->lspManagerGet()->sessionGet(m_documentUrl, true)->config;
+    const auto &config = g_globalManager->serviceModuleGet()->lspManagerGet()->sessionGet(m_languageId, true)->config;
     // handle backspace
     if (ch == '\b') return m_scintillaWidget->pairDelete(config.closingPairs);
 
@@ -391,10 +392,8 @@ void EditorWidget::styleInit() const {
 }
 
 void EditorWidget::lexerInit() const {
-    const QFileInfo documentInfo(m_documentUrl.toLocalFile());
-    const auto suffix = documentInfo.suffix().toLower();
     // html
-    if (suffix == "html" || suffix == "htm") {
+    if (m_languageId == "html") {
         const auto htmlTheme = g_globalManager->themeGet()["html"].toObject();
         m_scintillaWidget->lexerCreate("hypertext");
         m_scintillaWidget->lexerPropertySet("lexer.html.allow.php", "0");
@@ -462,7 +461,7 @@ void EditorWidget::lexerInit() const {
             });
     }
     // json
-    else if (suffix == "json" || suffix == "jsonc" || suffix == "jsonld") {
+    else if (m_languageId == "json" || m_languageId == "jsonc" || m_languageId == "jsonld") {
         const auto jsonTheme = g_globalManager->themeGet()["json"].toObject();
         m_scintillaWidget->lexerCreate("json");
         m_scintillaWidget->lexerPropertySet("lexer.json.escape.sequence", "1");
@@ -542,7 +541,7 @@ void EditorWidget::lexerInit() const {
             });
     }
     // markdown
-    else if (suffix == "md" || suffix == "markdown") {
+    else if (m_languageId == "markdown") {
         const auto markdownTheme = g_globalManager->themeGet()["markdown"].toObject();
         m_scintillaWidget->lexerCreate("markdown");
         m_scintillaWidget->styleDefine(
@@ -642,7 +641,7 @@ void EditorWidget::lexerInit() const {
             });
     }
     // powershell
-    else if (suffix == "ps1" || suffix == "psm1" || suffix == "psd1") {
+    else if (m_languageId == "powershell") {
         const auto powershellTheme = g_globalManager->themeGet()["powershell"].toObject();
         m_scintillaWidget->lexerCreate("powershell");
         m_scintillaWidget->styleDefine(
@@ -727,7 +726,7 @@ void EditorWidget::lexerInit() const {
             });
     }
     // toml
-    else if (suffix == "toml") {
+    else if (m_languageId == "toml") {
         const auto tomlTheme = g_globalManager->themeGet()["toml"].toObject();
         m_scintillaWidget->lexerCreate("toml");
         m_scintillaWidget->styleDefine(

@@ -1,6 +1,5 @@
 #include "document/module/codeWidget.h"
 
-#include <QFileInfo>
 #include <QShortcut>
 #include <QTimer>
 #include <QVector>
@@ -373,7 +372,7 @@ void CodeWidget::shortcutInit() {
 
 void CodeWidget::selectionChange() {
     EditorWidget::selectionChange();
-    const auto *session = g_globalManager->serviceModuleGet()->lspManagerGet()->sessionGet(m_documentUrl);
+    const auto *session = g_globalManager->serviceModuleGet()->lspManagerGet()->sessionGet(m_languageId);
     if (session) m_scintillaWidget->braceHighlight(session->config.braces);
     if (m_scintillaWidget->selectionEmpty()) {
         documentHighlightRequest();
@@ -382,6 +381,7 @@ void CodeWidget::selectionChange() {
 }
 
 void CodeWidget::contentChange() {
+    EditorWidget::contentChange();
     // status refresh
     breakpointLoad();
     // lsp request
@@ -587,6 +587,7 @@ void CodeWidget::markerInit() const {
 }
 
 void CodeWidget::lexerInit() const {
+    if (m_languageId == "html") return EditorWidget::lexerInit();
     const auto luaTheme = g_globalManager->themeGet()["lua"].toObject()["semantics"].toObject();
     m_scintillaWidget->styleDefine(
         ScintillaStyle::Namespace,
@@ -697,7 +698,7 @@ void CodeWidget::charAdd(const int ch) {
     selectionChange();
     if (m_scintillaWidget->snippetActive()) return;
     const QChar character(ch);
-    const auto *session = g_globalManager->serviceModuleGet()->lspManagerGet()->sessionGet(m_documentUrl);
+    const auto *session = g_globalManager->serviceModuleGet()->lspManagerGet()->sessionGet(m_languageId);
     if (!session) return;
     const bool completion = character.isLetter() || session->completionTrigger.contains(character);
     const bool signatureHelp = session->signatureHelpTrigger.contains(character);
@@ -729,16 +730,12 @@ void CodeWidget::breakpointLoad() const {
 
 // private: lsp
 void CodeWidget::didOpenNotification() {
-    const QString suffix = QFileInfo(m_documentUrl.toLocalFile()).suffix().toLower();
-    QString languageId{};
-    if (suffix == "md") languageId = "markdown";
-    else languageId = suffix;
     // did open notification to lsp service
     const QJsonObject didOpenParams{
         {
             "textDocument", QJsonObject{
                 {"uri", m_documentUrl.toString()},
-                {"languageId", languageId},
+                {"languageId", m_languageId},
                 {"version", m_version++},
                 {"text", m_scintillaWidget->textGet()}
             }
@@ -954,7 +951,7 @@ void CodeWidget::spellCheck() {
 
 // private: misc
 void CodeWidget::commentToggle() {
-    const auto *session = g_globalManager->serviceModuleGet()->lspManagerGet()->sessionGet(m_documentUrl);
+    const auto *session = g_globalManager->serviceModuleGet()->lspManagerGet()->sessionGet(m_languageId);
     if (!session) return;
     auto text = m_scintillaWidget->textGetSelected();
     if (text.isEmpty()) {

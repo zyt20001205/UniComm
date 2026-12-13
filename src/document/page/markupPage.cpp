@@ -1,20 +1,31 @@
 #include "document/page/markupPage.h"
 
-#include <QFileInfo>
+#include <QFile>
 #include <QSplitter>
 
 #include "globals.h"
 #include "core/globalManager.h"
-#include "document/module/editorWidget.h"
+#include "document/module/codeWidget.h"
 #include "document/module/scintilla/scintillaWidget.h"
 #include "document/module/webviewWidget.h"
+#include "service/lsp/lspManager.h"
 #include "util/uniCast.h"
 
 // public
 MarkupPage::MarkupPage(const QJsonObject &documentConfig, const QUrl &documentUrl)
     : DocumentPage(documentUrl),
-      m_editorWidget(new EditorWidget(documentConfig, documentUrl)),
       m_webviewWidget(new WebviewWidget()) {
+    const auto languageId = LspManager::languageIdGet(documentUrl);
+    if (languageId == "html") {
+        auto *codeWidget = new CodeWidget(documentConfig, documentUrl);
+        m_editorWidget = codeWidget;
+        connect(codeWidget, &CodeWidget::notificationJson, this, &MarkupPage::notificationJson);
+        connect(codeWidget, &CodeWidget::requestCompletion, this, &MarkupPage::requestCompletion);
+        connect(this, &DocumentPage::closeDocument, codeWidget, &CodeWidget::didCloseNotification);
+    } else {
+        m_editorWidget = new EditorWidget(documentConfig, documentUrl);
+    }
+
     auto *splitter = new QSplitter(Qt::Horizontal); // NOLINT
     splitter->addWidget(m_editorWidget);
     splitter->addWidget(m_webviewWidget);
@@ -27,8 +38,7 @@ MarkupPage::MarkupPage(const QJsonObject &documentConfig, const QUrl &documentUr
     connect(m_editorWidget, &EditorWidget::changeSelection, this, &MarkupPage::changeSelection);
     connect(m_editorWidget, &EditorWidget::gotoDocument, this, &DocumentPage::gotoDocument);
     connect(m_editorWidget, &EditorWidget::showPermissionDialog, this, &DocumentPage::showPermissionDialog);
-    const auto suffix = QFileInfo(documentUrl.toLocalFile()).suffix().toLower();
-    if (suffix == "md" || suffix == "markdown") {
+    if (languageId == "markdown") {
         connect(m_webviewWidget, &WebviewWidget::controllerCreated, this, &MarkupPage::templateLoad);
         connect(m_webviewWidget, &WebviewWidget::navigationCompleted, this, [this](bool success) {
             if (success) m_webviewWidget->postWebMessageAsString(uni_cast<QHtmlFragment>(handler()->textGet()));
