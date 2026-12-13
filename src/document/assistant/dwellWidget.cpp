@@ -44,13 +44,25 @@ void DwellWidget::propertySet() {
     layout->addWidget(sizeGrip);
     layout->setAlignment(sizeGrip, Qt::AlignRight);
     m_preview->resize(500, 200);
-    connect(m_preview, &WebviewWidget::controllerCreated, m_preview, &WebviewWidget::navigationIntercept);
     connect(m_preview, &WebviewWidget::controllerCreated, this, &DwellWidget::templateLoad);
+    connect(m_preview, &WebviewWidget::navigationCompleted, this, [this](const bool success) {
+        if (success && m_preview->isVisible()) previewUpdate();
+    });
     auto *linkMenu = g_globalManager->engineGet()->rootContext()->contextProperty("mainLinkMenu").value<QObject *>();
     auto *actionMenu = root ? root->property("actionMenu").value<QObject *>() : nullptr;
     auto *spellingMenu = root ? root->property("spellingMenu").value<QObject *>() : nullptr;
-    connect(m_preview, &WebviewWidget::navigationIntercepted, this, [this, linkMenu, actionMenu, spellingMenu](const QUrl &url) {
-        if (m_hold) return;
+    connect(m_preview, &WebviewWidget::webMessageReceived, this, [this, sizeGrip, linkMenu, actionMenu, spellingMenu](const QJsonObject &message) {
+        if (!m_preview->isVisible()) return;
+        if (message.contains("height")) {
+            const int height = message["height"].toInt();
+            if (height <= 0) return;
+            const auto margins = m_preview->layout()->contentsMargins();
+            m_preview->resize(m_preview->width(), height + margins.top() + margins.bottom() + sizeGrip->height());
+            return;
+        }
+        const auto href = message["url"].toString();
+        if (href.isEmpty() || m_hold) return;
+        const auto url = href.startsWith("file:") ? uni_cast<QUrl>(LUrl(href)) : QUrl(href);
         const auto scheme = url.scheme();
         QObject *menu;
         if (scheme == "request.spell.suggestion" || scheme == "request.code.action") {
@@ -87,15 +99,6 @@ void DwellWidget::propertySet() {
         const auto topRight = m_preview->mapToGlobal(QPoint(m_preview->width(), 0));
         const auto *parentItem = menu->property("parent").value<QQuickItem *>();
         QMetaObject::invokeMethod(menu, "popup", parentItem->mapFromGlobal(topRight));
-    });
-    connect(m_preview, &WebviewWidget::navigationCompleted, this, [this](const bool success) {
-        if (success && m_preview->isVisible()) previewUpdate();
-    });
-    connect(m_preview, &WebviewWidget::webMessageReceived, this, [this, sizeGrip](const QJsonObject &message) {
-        const int height = message["height"].toInt();
-        if (height <= 0 || !m_preview->isVisible()) return;
-        const auto margins = m_preview->layout()->contentsMargins();
-        m_preview->resize(m_preview->width(), height + margins.top() + margins.bottom() + sizeGrip->height());
     });
     qApp->installEventFilter(this);
 }

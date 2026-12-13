@@ -6,11 +6,12 @@ worker:invoke(function(offset)
     TemperatureOffset = offset -- A global in the worker, not the main script.
 end, -0.4):result()
 
-local function calibrate(value)
+-- Both calls run on the same worker and use the offset set above.
+local calibrate = worker:async(function(value)
     return value + TemperatureOffset
-end
+end)
 
-local first = worker:invoke(calibrate, 23.5)
-local second = worker:invoke(calibrate, 24.0)
+local first = calibrate(23.5)
+local second = calibrate(24.0)
 print("Calibrated", first:result(), second:result())
 -- The <close> variable requests a stop when this script returns.

@@ -9,7 +9,7 @@ Task = {}
 ---Supported values: nil, booleans, numbers, strings, channels, Lua functions and plain tables
 ---with string or integer keys. C functions and cyclic references cannot be copied.
 ---The new thread has its own globals. Discarding the task does not stop it.
----Open UI windows and active listeners keep the thread alive after the function returns.
+---Open UI windows keep the thread alive after the function returns.
 ---
 ---[Task demo](../demo/task.lua)
 ---
@@ -17,6 +17,15 @@ Task = {}
 ---@param ... any Arguments passed to fn in order, including nil values.
 ---@return task
 function Task.run(fn, ...) end
+
+---
+---Wrap a Lua function without starting a thread.
+---Each call to the returned function runs Task.run(fn, ...) in a new thread.
+---Arguments and captured locals are copied at each call.
+---
+---@param fn function
+---@return fun(...: any): task
+function Task.async(fn) end
 
 ---@class task
 local task = {}

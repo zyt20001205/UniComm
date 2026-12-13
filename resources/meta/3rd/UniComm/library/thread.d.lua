@@ -40,6 +40,15 @@ function worker:id() end
 function worker:invoke(fn, ...) end
 
 ---
+---Wrap a Lua function without queuing a task.
+---Each call to the returned function queues worker:invoke(fn, ...) on this worker.
+---Calls run in order and share the worker's globals and loaded modules.
+---
+---@param fn function
+---@return fun(...: any): task
+function worker:async(fn) end
+
+---
 ---Request a stop without waiting for the thread to finish.
 ---Unfinished tasks fail when the thread stops.
 ---Calling this after the thread has finished has no effect.

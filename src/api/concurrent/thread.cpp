@@ -19,13 +19,18 @@ void Thread::bind(LuaInterpreter *interpreter) {
         "__close", [](const Thread &worker, const sol::object &) { worker.stop(); },
         "id", &Thread::id,
         "invoke", &Thread::invoke,
+        "async", [](const Thread &worker, const sol::protected_function &fn) {
+            return sol::as_function([worker, fn](const sol::variadic_args &args) {
+                return worker.invoke(fn, args);
+            });
+        },
         "stop", &Thread::stop
     );
     auto thread = lua.create_table();
     thread.set_function("sleep", &Thread::sleep);
     thread.set_function("start", [interpreter](const sol::variadic_args &args) {
         if (args.size() != 0) throw sol::error("Thread.start() takes no arguments; use Task.run(fn, ...) for a single task");
-        return Thread::start(interpreter->sessionGet().value("mode").value<RunMode::Value>());
+        return start(interpreter->sessionGet().value("mode").value<RunMode::Value>());
     });
     lua["Thread"] = thread;
 }

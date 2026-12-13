@@ -1,5 +1,3 @@
-local readings = { 22.4, 23.0, 22.7 }
-
 -- Pass the batch as an argument. The function also captures the sensor name.
 local sensor = "Room"
 local function summarize(batch)
@@ -10,11 +8,17 @@ local function summarize(batch)
     return { name = sensor, count = #batch, average = total / #batch }
 end
 
-local task = Task.run(summarize, readings)
-readings = { 23.1 }
+-- Run one batch immediately.
+local first = Task.run(summarize, { 22.4, 23.0, 22.7 })
+
+-- Prepare a reusable function. Each call starts a new thread.
+local summarizeAsync = Task.async(summarize)
+local second = summarizeAsync({ 23.1, 23.5 })
+local third = summarizeAsync({ 23.8, 24.0 })
 
 -- done() never waits. result() waits only if the task is still running.
-if not task:done() then print("Waiting for the summary...") end
-local summary = task:result()
-print(summary.name, "previous batch", summary.count, summary.average)
-print("New batch", #readings)
+for index, task in ipairs({ first, second, third }) do
+    if not task:done() then print("Waiting for batch", index) end
+    local summary = task:result()
+    print(summary.name, index, summary.count, summary.average)
+end

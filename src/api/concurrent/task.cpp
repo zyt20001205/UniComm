@@ -18,9 +18,15 @@ void Task::bind(LuaInterpreter *interpreter) {
         "done", &Task::done,
         "result", &Task::result
     );
+    const auto mode = interpreter->sessionGet().value("mode").value<RunMode::Value>();
     auto task = lua.create_table();
-    task.set_function("run", [interpreter](const sol::object &fn, const sol::variadic_args &args) {
-        return run(fn, args, interpreter->sessionGet().value("mode").value<RunMode::Value>());
+    task.set_function("run", [mode](const sol::object &fn, const sol::variadic_args &args) {
+        return run(fn, args, mode);
+    });
+    task.set_function("async", [mode](const sol::protected_function &fn) {
+        return sol::as_function([fn, mode](const sol::variadic_args &args) {
+            return run(fn, args, mode);
+        });
     });
     lua["Task"] = task;
 }
