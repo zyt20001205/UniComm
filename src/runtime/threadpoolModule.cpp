@@ -5,12 +5,15 @@
 #include <QQuickWidget>
 #include <QSharedPointer>
 #include <QUuid>
+#include <utility>
 
 #include "globals.h"
+#include "api/concurrent/task.h"
 #include "core/globalManager.h"
-#include "runtime/luaInterpreter.h"
 #include "document/documentModule.h"
 #include "debug/watchModule.h"
+#include "runtime/luaDebugger.h"
+#include "runtime/luaInterpreter.h"
 #include "terminal/terminalPage.h"
 
 // public
@@ -49,34 +52,99 @@ void ThreadpoolModule::quit() {
     if (!m_threads.isEmpty()) loop.exec();
 }
 
-QString ThreadpoolModule::threadStart(const QUrl &documentUrl, const RunMode::Value mode, void *closure) {
+ThreadHandle ThreadpoolModule::threadStart(const RunMode::Value mode) {
+    return threadLaunch(mode, std::nullopt);
+}
+
+ThreadHandle ThreadpoolModule::threadStart(const RunMode::Value mode, const QUrl &documentUrl) {
     if (g_terminating) return {};
-    std::variant<QString, Closure> entry{};
-    if (closure) entry = std::move(*static_cast<Closure *>(closure));
-    else entry = g_globalManager->documentModuleGet()->textGet(documentUrl);
+    const auto script = g_globalManager->documentModuleGet()->textGet(documentUrl);
+    return threadLaunch(mode, Job{.entry = script}, documentUrl);
+}
+
+ThreadHandle ThreadpoolModule::threadStart(const RunMode::Value mode, const QString &script) {
+    return threadLaunch(mode, Job{.entry = script});
+}
+
+ThreadHandle ThreadpoolModule::threadStart(const RunMode::Value mode, Closure &&closure) {
+    return threadLaunch(mode, Job{.entry = std::move(closure)});
+}
+
+void ThreadpoolModule::threadStatusSet(const QString &threadId, const ThreadStatus::Value status) {
+    const auto entry = m_threads.find(threadId);
+    if (entry == m_threads.end()) return;
+    auto &thread = get<QVariantHash>(entry.value());
+    if (thread.value("status").value<ThreadStatus::Value>() == ThreadStatus::Terminating) return;
+    thread.insert("status", QVariant::fromValue(status));
+    emit threadsChanged();
+    if (status != ThreadStatus::Terminating) return;
+    if (auto *interpreter = interpreterGet(threadId)) interpreter->stop();
+}
+
+LuaInterpreter *ThreadpoolModule::interpreterGet(const QString &threadId) const {
+    return m_threads.value(threadId).toHash().value("interpreter").value<QPointer<LuaInterpreter> >().data();
+}
+
+void ThreadpoolModule::inputWrite(const QString &threadId, const QByteArray &data) const {
+    if (const auto *interpreter = interpreterGet(threadId)) interpreter->inputWrite(data);
+}
+
+void ThreadpoolModule::interpreterStateSet(const QString &threadId, const InterpreterState::Value state, const QUrl &cursorUrl, const int cursorLine) const {
+    if (auto *debugger = debuggerGet(threadId)) debugger->stateSet(state, cursorUrl, cursorLine);
+}
+
+void ThreadpoolModule::watchExpressionsSet(const QHash<QUrl, QVariantHash> &expressions) const {
+    for (const auto &threadId: m_threads.keys()) {
+        if (auto *debugger = debuggerGet(threadId)) debugger->watchExpressionsSet(expressions);
+    }
+}
+
+void ThreadpoolModule::watchValuesGet(const QString &threadId) const {
+    if (auto *debugger = debuggerGet(threadId)) debugger->watchValuesRefresh();
+}
+
+void ThreadpoolModule::watchValueSet(const QString &threadId, const QString &expression, const QString &value, const LuaType::Value type) const {
+    if (auto *debugger = debuggerGet(threadId)) debugger->watchValueSet(expression, value, type);
+}
+
+// private
+LuaDebugger *ThreadpoolModule::debuggerGet(const QString &threadId) const {
+    const auto *interpreter = interpreterGet(threadId);
+    return interpreter ? interpreter->debuggerGet() : nullptr;
+}
+
+ThreadHandle ThreadpoolModule::threadLaunch(const RunMode::Value mode, std::optional<Job> job, const QUrl &documentUrl) {
+    if (g_terminating) return {};
+    auto name = documentUrl.fileName();
+    if (!job.has_value()) name = "Thread.start";
+    else if (std::holds_alternative<Closure>(job.value().entry)) name = "Task.run";
+    else if (name.isEmpty()) name = "Script";
     auto *worker = new QThread(); // NOLINT
     const auto threadId = QUuid::createUuid().toString(QUuid::WithoutBraces);
+    ThreadHandle handle{.id = threadId};
+    if (job.has_value()) {
+        job.value().promise.start();
+        handle.future = job.value().promise.future();
+    }
     worker->setObjectName(threadId);
     auto output = QSharedPointer<QJsonObject>::create();
     // preload thread with lua session
     QVariantMap luaSession{};
     luaSession.insert("mode", QVariant::fromValue(mode));
     luaSession.insert("workspaceUrl", g_workspaceUrl);
-    luaSession.insert("documentUrl", documentUrl);
-    if (mode == RunMode::Debug) {
-        luaSession.insert("state", QVariant::fromValue(InterpreterState::Resume));
-        luaSession.insert("baseDepth", 0);
-        luaSession.insert("currentDepth", 0);
-        luaSession.insert("expressions", QVariant::fromValue(g_globalManager->watchModuleGet()->watchExpressionsGet()));
-    }
+    if (!documentUrl.isEmpty()) luaSession.insert("documentUrl", documentUrl);
     auto *interpreter = new LuaInterpreter(luaSession); // NOLINT
     interpreter->moveToThread(worker);
 
-    connect(interpreter, &LuaInterpreter::setCallStack, this, &ThreadpoolModule::setCallStack);
-    connect(interpreter, &LuaInterpreter::setWatchValues, g_globalManager->watchModuleGet(), &WatchModule::watchValuesSet);
+    if (auto *debugger = interpreter->debuggerGet()) {
+        auto *watch = g_globalManager->watchModuleGet();
+        debugger->watchExpressionsSet(watch->watchExpressionsGet());
+        connect(debugger, &LuaDebugger::setCallStack, this, &ThreadpoolModule::setCallStack);
+        connect(debugger, &LuaDebugger::setWatchValues, watch, &WatchModule::watchValuesSet);
+    }
     connect(interpreter, &LuaInterpreter::writeTerminal, this, &ThreadpoolModule::writeTerminal);
-    connect(worker, &QThread::started, [this, threadId, worker, output, interpreter, entry = std::move(entry)] {
-        *output = interpreter->start(entry);
+    connect(worker, &QThread::started, [this, threadId, worker, output, interpreter, job = std::move(job)]() mutable {
+        *output = interpreter->start(job);
         QMetaObject::invokeMethod(this, [this, threadId, worker] {
             get<QVariantHash>(m_threads[threadId]).remove("interpreter");
             emit threadsChanged();
@@ -90,7 +158,7 @@ QString ThreadpoolModule::threadStart(const QUrl &documentUrl, const RunMode::Va
         QVariantHash{
             {"mode", QVariant::fromValue(mode)},
             {"status", QVariant::fromValue(ThreadStatus::Running)},
-            {"name", documentUrl.fileName()},
+            {"name", name},
             {"createdAt", QDateTime::currentDateTime().toString("yyyy-MM-dd HH:mm:ss.zzz")},
             {"interpreter", QVariant::fromValue(QPointer(interpreter))}
         });
@@ -106,47 +174,5 @@ QString ThreadpoolModule::threadStart(const QUrl &documentUrl, const RunMode::Va
         worker->deleteLater();
     });
     worker->start();
-    return threadId;
-}
-
-void ThreadpoolModule::threadStatusSet(const QString &threadId, const ThreadStatus::Value status) {
-    const auto entry = m_threads.find(threadId);
-    if (entry == m_threads.end()) return;
-    auto &thread = get<QVariantHash>(entry.value());
-    if (thread.value("status").value<ThreadStatus::Value>() == ThreadStatus::Terminating) return;
-    thread.insert("status", QVariant::fromValue(status));
-    emit threadsChanged();
-    if (status != ThreadStatus::Terminating) return;
-    if (auto *interpreter = interpreterGet(threadId)) {
-        interpreter->thread()->requestInterruption();
-        QMetaObject::invokeMethod(interpreter, &LuaInterpreter::stop, Qt::QueuedConnection);
-    }
-}
-
-LuaInterpreter *ThreadpoolModule::interpreterGet(const QString &threadId) const {
-    return m_threads.value(threadId).toHash().value("interpreter").value<QPointer<LuaInterpreter> >().data();
-}
-
-void ThreadpoolModule::inputWrite(const QString &threadId, const QByteArray &data) const {
-    if (const auto *interpreter = interpreterGet(threadId)) interpreter->inputWrite(data);
-}
-
-void ThreadpoolModule::interpreterStateSet(const QString &threadId, const InterpreterState::Value state, const QUrl &cursorUrl, const int cursorLine) const {
-    if (auto *interpreter = interpreterGet(threadId))
-        QMetaObject::invokeMethod(interpreter, &LuaInterpreter::interpreterStateSet, Qt::QueuedConnection, state, cursorUrl, cursorLine);
-}
-
-void ThreadpoolModule::watchExpressionsSet(const QHash<QUrl, QVariantHash> &expressions) const {
-    for (const auto &[threadId, entry]: m_threads.asKeyValueRange()) {
-        if (entry.toHash().value("mode").value<RunMode::Value>() != RunMode::Debug) continue;
-        if (auto *interpreter = interpreterGet(threadId)) QMetaObject::invokeMethod(interpreter, &LuaInterpreter::watchExpressionsSet, Qt::QueuedConnection, expressions);
-    }
-}
-
-void ThreadpoolModule::watchValuesGet(const QString &threadId) const {
-    if (auto *interpreter = interpreterGet(threadId)) QMetaObject::invokeMethod(interpreter, &LuaInterpreter::watchValuesRefresh, Qt::QueuedConnection);
-}
-
-void ThreadpoolModule::watchValueSet(const QString &threadId, const QString &expression, const QString &value, const LuaType::Value type) const {
-    if (auto *interpreter = interpreterGet(threadId)) emit interpreter->setWatchValue(expression, value, type);
+    return handle;
 }

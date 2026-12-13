@@ -1066,7 +1066,7 @@ Item {
                 }
             }
 
-            onTriggered: global.threadpoolModule.threadStart(execMenu.menuSession.documentUrl, RunMode.Run)
+            onTriggered: global.threadpoolModule.threadStart(RunMode.Run, execMenu.menuSession.documentUrl)
         }
 
         MenuItem {
@@ -1096,7 +1096,7 @@ Item {
                 }
             }
 
-            onTriggered: global.threadpoolModule.threadStart(execMenu.menuSession.documentUrl, RunMode.Debug)
+            onTriggered: global.threadpoolModule.threadStart(RunMode.Debug, execMenu.menuSession.documentUrl)
         }
     }
 

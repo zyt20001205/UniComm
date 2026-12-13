@@ -36,8 +36,6 @@ public:
 
     void stdErr(const QByteArray &data) const;
 
-    static void speak(const std::string &text);
-
 signals:
     void writeTerminal(const QString &id, const QByteArray &data);
 

@@ -890,24 +890,30 @@ void ToolsModule::initialize() {
                     {"name", "run_script"},
                     {
                         "description",
-                        "Execute the specified script and return a JSON object containing output (stdout), err (stderr), and truncated (whether either captured stream exceeded 64 KiB). Before execution, you must first call diagnostics_get to verify that there are no syntax errors or warnings. Use print or io.write to expose results; port communication logs remain in the Log panel."
+                        "Run Lua from exactly one of document_url or script. For a file, first call diagnostics_get and verify there are no errors or warnings. "
+                        "Inline Lua runs directly without creating a file. Use print or io.write to expose results; port communication logs remain in the Log panel. "
+                        "Returns output (stdout), err (stderr), and truncated (whether either captured stream exceeded 64 KiB)."
                     },
                     {
                         "parameters", QJsonObject{
                             {"type", "object"},
+                            {"minProperties", 1},
+                            {"maxProperties", 1},
+                            {"additionalProperties", false},
                             {
                                 "properties", QJsonObject{
                                     {
                                         "document_url", QJsonObject{
                                             {"type", "string"},
-                                            {"description", "The URL / file path of the document to execute."}
+                                            {"description", "The URL of the Lua document to execute."}
+                                        }
+                                    },
+                                    {
+                                        "script", QJsonObject{
+                                            {"type", "string"},
+                                            {"description", "Inline Lua source code, without Markdown fences."}
                                         }
                                     }
-                                }
-                            },
-                            {
-                                "required", QJsonArray{
-                                    "document_url"
                                 }
                             }
                         }
@@ -1236,6 +1242,7 @@ QString ToolsModule::toolTextGet(const QString &name, const QString &arguments) 
     } else if (name == "memory_search") {
         chatText = QString("Search memory for \"%1\"").arg(object.value("query").toString());
     } else if (name == "run_script") {
+        if (object.contains("script")) return QString("Run inline Lua:\n\n```lua\n%1\n```\n").arg(object.value("script").toString());
         const auto documentName = QUrl(object.value("document_url").toString()).fileName();
         chatText = QString("Run %1").arg(documentName);
     } else if (name == "debug_breakpoint_list") {
@@ -1325,24 +1332,21 @@ QFuture<ToolResult> ToolsModule::toolExecute(const QString &name, const QString 
         return future;
     }
     if (name == "run_script") {
-        const auto documentUrl = QUrl(object.value("document_url").toString());
-        auto threadId = QSharedPointer<QString>::create();
-        auto promise = QSharedPointer<QPromise<ToolResult> >::create();
-        auto connection = QSharedPointer<QMetaObject::Connection>::create();
-        promise->start();
-        const auto future = promise->future();
-        *connection = connect(g_globalManager->threadpoolModuleGet(), &ThreadpoolModule::finishThread, this,
-                              [threadId, promise, connection](const QString &id, const QJsonObject &output) {
-                                  if (id != *threadId) return;
-                                  disconnect(*connection);
-                                  promise->addResult(ToolResult{
-                                      .content = QString::fromUtf8(QJsonDocument(output).toJson(QJsonDocument::Compact)),
-                                      .success = output.value("err").toString().isEmpty()
-                                  });
-                                  promise->finish();
-                              });
-        *threadId = g_globalManager->threadpoolModuleGet()->threadStart(documentUrl, RunMode::Run);
-        return future;
+        const auto documentUrl = object.value("document_url").toString();
+        const auto script = object.value("script").toString();
+        if (object.size() != 1 || (documentUrl.trimmed().isEmpty() && script.trimmed().isEmpty()))
+            return QtFuture::makeReadyValueFuture(ToolResult{.content = "Provide exactly one non-empty string: document_url or script.", .success = false});
+
+        auto *threadpool = g_globalManager->threadpoolModuleGet();
+        auto handle = script.isEmpty() ? threadpool->threadStart(RunMode::Run, QUrl(documentUrl)) : threadpool->threadStart(RunMode::Run, script);
+        if (handle.id.isEmpty()) return QtFuture::makeReadyValueFuture(ToolResult{.content = "Could not start script thread.", .success = false});
+        return handle.future.then(this, [](const QVariant &result) {
+            const auto output = result.toJsonObject();
+            return ToolResult{
+                .content = QString::fromUtf8(QJsonDocument(output).toJson(QJsonDocument::Compact)),
+                .success = output.value("err").toString().isEmpty()
+            };
+        });
     }
     // debug toolset
     const auto debugResult = [](const QJsonObject &result) {
@@ -1357,7 +1361,7 @@ QFuture<ToolResult> ToolsModule::toolExecute(const QString &name, const QString 
             return QtFuture::makeReadyValueFuture(ToolResult{.content = "Expected a local document_url.", .success = false});
         if (g_globalManager->documentModuleGet()->lineCountGet(documentUrl) < 0)
             return QtFuture::makeReadyValueFuture(ToolResult{.content = "Script does not exist or is not readable.", .success = false});
-        const auto threadId = g_globalManager->threadpoolModuleGet()->threadStart(documentUrl, RunMode::Debug);
+        const auto threadId = g_globalManager->threadpoolModuleGet()->threadStart(RunMode::Debug, documentUrl).id;
         if (threadId.isEmpty()) return QtFuture::makeReadyValueFuture(ToolResult{.content = "Could not start debug thread.", .success = false});
         return g_globalManager->debugModuleGet()->debugWait(threadId).then(this, debugResult);
     }

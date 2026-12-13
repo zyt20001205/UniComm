@@ -1,15 +1,13 @@
 ---@meta
 
 ---
----Extends the standard Lua I/O library with UniComm application operations.
----Relative paths used by `io.open`, `io.input`, `io.output`, `io.lines`,
----`os.remove`, and `os.rename` start from the current workspace.
+---`print(...)` displays tables as indented key-value pairs, including nested
+---tables. It separates arguments with tabs and ends each call with a newline.
+---
+---Each Lua thread reads `io.stdin` from its own terminal and writes both
+---`io.stdout` and `io.stderr` to that terminal.
+---
+---`io.open`, `io.input`, `io.output`, `io.lines`, `os.remove`, and `os.rename`
+---resolve relative paths from the workspace root, not the script's directory.
 ---
 ---[IO demo](../demo/io.lua)
----
-io = {}
-
----Converts text to speech and outputs it through the audio system.
----@param text string The text content to be spoken.
----@return nil
-function io.speak(text) end

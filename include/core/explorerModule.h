@@ -7,7 +7,6 @@
 
 #include "service/git/gitService.h"
 #include "types/logTypes.h"
-#include "types/runtimeTypes.h"
 
 class QQuickWidget;
 class ExplorerModel;
@@ -27,18 +26,8 @@ public:
 
     void indexUpdate();
 
-    Q_INVOKABLE void scriptRun(const QUrl &documentUrl);
-
-    Q_INVOKABLE void scriptDebug(const QUrl &documentUrl);
-
-    Q_INVOKABLE void documentOpen(const QUrl &documentUrl);
-
 signals:
     void appendLog(LogType::Value type, const QString &prefix, const QString &message);
-
-    void openDocument(const QUrl &documentUrl);
-
-    void startThread(const QUrl &documentUrl, RunMode::Value mode, void *closure = nullptr);
 
 private:
     QQuickWidget *m_widget{};

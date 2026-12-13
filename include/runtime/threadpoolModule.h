@@ -2,18 +2,32 @@
 #define UNICOMM_THREADPOOL_H
 
 #include <kddockwidgets/qtwidgets/views/DockWidget.h>
+#include <QFuture>
 #include <QJsonObject>
 #include <QUrl>
 #include <QVariantHash>
 #include <QtQmlIntegration/qqmlintegration.h>
+#include <optional>
 
 #include "types/runtimeTypes.h"
 #include "types/terminalTypes.h"
 
 class QQuickWidget;
 
+class Closure;
+struct Job;
+class LuaDebugger;
 class LuaInterpreter;
 class TerminalPage;
+
+struct ThreadHandle {
+    Q_GADGET
+    QML_ANONYMOUS
+
+public:
+    QString id{};
+    QFuture<QVariant> future{};
+};
 
 class ThreadpoolModule : public KDDockWidgets::QtWidgets::DockWidget {
     Q_OBJECT
@@ -33,7 +47,13 @@ public:
 
     void quit();
 
-    Q_INVOKABLE QString threadStart(const QUrl &documentUrl, RunMode::Value mode, void *closure = nullptr);
+    [[nodiscard]] ThreadHandle threadStart(RunMode::Value mode);
+
+    Q_INVOKABLE ThreadHandle threadStart(RunMode::Value mode, const QUrl &documentUrl);
+
+    [[nodiscard]] ThreadHandle threadStart(RunMode::Value mode, const QString &script);
+
+    [[nodiscard]] ThreadHandle threadStart(RunMode::Value mode, Closure &&closure);
 
     Q_INVOKABLE void threadStatusSet(const QString &threadId, ThreadStatus::Value status);
 
@@ -67,6 +87,10 @@ signals:
     void setCallStack(const QString &threadId, const QVariantList &frames);
 
 private:
+    [[nodiscard]] LuaDebugger *debuggerGet(const QString &threadId) const;
+
+    [[nodiscard]] ThreadHandle threadLaunch(RunMode::Value mode, std::optional<Job> job, const QUrl &documentUrl = {});
+
     QQuickWidget *m_widget{};
     QVariantHash m_threads{};
 };

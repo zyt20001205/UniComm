@@ -193,7 +193,7 @@ Item {
                 }
             }
 
-            onTriggered: global.threadpoolModule.threadStart(contextMenu.menuSession.documentUrl, RunMode.Run)
+            onTriggered: global.threadpoolModule.threadStart(RunMode.Run, contextMenu.menuSession.documentUrl)
         }
 
         MenuItem {
@@ -221,7 +221,7 @@ Item {
                 }
             }
 
-            onTriggered: global.threadpoolModule.threadStart(contextMenu.menuSession.documentUrl, RunMode.Debug)
+            onTriggered: global.threadpoolModule.threadStart(RunMode.Debug, contextMenu.menuSession.documentUrl)
         }
 
         MenuSeparator {

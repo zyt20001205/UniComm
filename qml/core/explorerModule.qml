@@ -224,7 +224,7 @@ Item {
                     }
                     onDoubleClicked: {
                         if (!node.model.isDir) {
-                            root.explorerModule.documentOpen(node.model.documentUrl)
+                            global.documentModule.documentOpen(node.model.documentUrl)
                         }
                     }
                 }
@@ -458,7 +458,7 @@ Item {
             icon.source: "qrc:/icon/play.svg"
             icon.width: 16; icon.height: 16
 
-            onTriggered: root.explorerModule.scriptRun(fileMenu.documentUrl)
+            onTriggered: global.threadpoolModule.threadStart(RunMode.Run, fileMenu.documentUrl)
         }
 
         MenuItem {
@@ -466,7 +466,7 @@ Item {
             icon.source: "qrc:/icon/bug.svg"
             icon.width: 16; icon.height: 16
 
-            onTriggered: root.explorerModule.scriptDebug(fileMenu.documentUrl)
+            onTriggered: global.threadpoolModule.threadStart(RunMode.Debug, fileMenu.documentUrl)
         }
 
         MenuSeparator {

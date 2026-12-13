@@ -52,18 +52,6 @@ void ExplorerModule::indexUpdate() {
     });
 }
 
-void ExplorerModule::scriptRun(const QUrl &documentUrl) {
-    emit startThread(documentUrl, RunMode::Run);
-}
-
-void ExplorerModule::scriptDebug(const QUrl &documentUrl) {
-    emit startThread(documentUrl, RunMode::Debug);
-}
-
-void ExplorerModule::documentOpen(const QUrl &documentUrl) {
-    emit openDocument(documentUrl);
-}
-
 QHash<int, QByteArray> ExplorerModel::roleNames() const {
     auto roles = QFileSystemModel::roleNames();
     roles[SourceRole] = "source";

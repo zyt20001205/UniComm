@@ -84,7 +84,7 @@ void HookModule::hookRun(const int event) const {
             g_globalManager->toastModuleGet()->show(ToastLevel::Warning, tr("Hook"), tr("Hook script does not exist: %1").arg(documentUrl.toLocalFile()));
             continue;
         }
-        g_globalManager->threadpoolModuleGet()->threadStart(documentUrl, RunMode::Run);
+        g_globalManager->threadpoolModuleGet()->threadStart(RunMode::Run, documentUrl);
     }
 }
 

@@ -2,7 +2,6 @@
 
 #include <fcntl.h>
 #include <io.h>
-#include <QTextToSpeech>
 #include <QVariant>
 #include <sol/object.hpp>
 #include <sol/variadic_args.hpp>
@@ -16,9 +15,6 @@ IO *IO::bind(LuaInterpreter *interpreter) {
     auto &lua = interpreter->luaGet();
     auto *obj = new IO(interpreter);
     lua.set_function("print", &IO::print, obj);
-    auto io = lua["io"].get_or_create<sol::table>();
-    io.set_function("speak", &IO::speak);
-    lua["io"] = io;
     return obj;
 }
 
@@ -211,24 +207,6 @@ void IO::print(const sol::variadic_args &args) const {
     }
     data.append('\n');
     stdOut(data);
-}
-
-void IO::speak(const std::string &text) {
-    QTextToSpeech tts;
-    if (tts.engine().isEmpty()) {
-        throw sol::error(tr("No TTS engine found").toStdString());
-    }
-    if (text.empty()) {
-        return;
-    }
-    tts.setLocale(QLocale::English);
-    // tts.setLocale(QLocale::Chinese);
-    tts.setRate(0.0);
-    tts.setVolume(1.0);
-    QEventLoop loop;
-    connect(&tts, &QTextToSpeech::stateChanged, [&](const QTextToSpeech::State state) { if (state == QTextToSpeech::Ready) loop.quit(); });
-    tts.say(QString::fromStdString(text));
-    loop.exec();
 }
 
 // private
