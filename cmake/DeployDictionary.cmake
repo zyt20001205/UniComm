@@ -1,4 +1,4 @@
-block(PROPAGATE NUSPELL_GENERATED_FILES)
+block()
     set(outputDir "${CMAKE_CURRENT_BINARY_DIR}/generated/dict")
     file(GLOB sources LIST_DIRECTORIES false CONFIGURE_DEPENDS "${CMAKE_CURRENT_LIST_DIR}/../3rd/cspell/*.txt")
     foreach(source IN LISTS sources)
@@ -13,6 +13,10 @@ block(PROPAGATE NUSPELL_GENERATED_FILES)
 
         file(CONFIGURE OUTPUT "${outputDir}/${name}.aff" CONTENT "SET UTF-8\n" @ONLY NEWLINE_STYLE LF)
         file(CONFIGURE OUTPUT "${outputDir}/${name}.dic" CONTENT "${count}\n${entries}\n" @ONLY NEWLINE_STYLE LF)
-        list(APPEND NUSPELL_GENERATED_FILES "${outputDir}/${name}.aff" "${outputDir}/${name}.dic")
+        list(APPEND generatedFiles "${outputDir}/${name}.aff" "${outputDir}/${name}.dic")
     endforeach()
+
+    install(DIRECTORY "${CMAKE_CURRENT_LIST_DIR}/../3rd/nuspell/dict/" DESTINATION "dict" COMPONENT Resources)
+    install(FILES ${generatedFiles} DESTINATION "dict" COMPONENT Resources)
+    set_property(TARGET UniComm APPEND PROPERTY LINK_DEPENDS "${CMAKE_CURRENT_LIST_FILE}" ${generatedFiles})
 endblock()

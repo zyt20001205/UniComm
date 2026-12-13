@@ -33,6 +33,19 @@ LspManager::LspManager(QObject *parent)
         .blockCommentEnd = "*/",
         .braces = {'(', ')', '[', ']', '{', '}'}
     });
+    serverAdd(ServerConfig{
+        .suffix = "html",
+        .name = tr("HTML Language Server"),
+        .program = rootDir.absoluteFilePath("nodejs/node.exe"),
+        .arguments = {rootDir.absoluteFilePath("langservers/vscode-langservers-extracted/bin/vscode-html-language-server"), "--stdio"},
+        .clientCapabilities = {
+            {"textDocument", QJsonObject{
+                {"completion", QJsonObject{
+                    {"completionItem", QJsonObject{{"snippetSupport", true}}}
+                }}
+            }}
+        }
+    });
 }
 
 LspManager::~LspManager() {

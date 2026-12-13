@@ -168,9 +168,7 @@ find_file(LUA_DLL NAMES lua55.dll HINTS "${LUA_PREFIX}/bin" REQUIRED)
 
 set(LUALS_DIR "${CMAKE_SOURCE_DIR}/3rd/lua-language-server")
 
-set(Nuspell_Dict "${CMAKE_SOURCE_DIR}/3rd/nuspell/dict")
 set(NUSPELL_DLL "$<TARGET_FILE:Nuspell::nuspell>")
-include(cmake/GenerateNuspellDictionary.cmake)
 
 set(QTKEYCHAIN_DLL "$<TARGET_FILE:Qt6Keychain::Qt6Keychain>")
 
@@ -348,14 +346,14 @@ install(CODE [[
     )
 ]] COMPONENT Resources)
 install(DIRECTORY "${CMAKE_SOURCE_DIR}/resources/meta/" DESTINATION "lua-language-server/meta" COMPONENT Resources)
-install(DIRECTORY "${Nuspell_Dict}/" DESTINATION "dict" COMPONENT Resources)
-install(FILES ${NUSPELL_GENERATED_FILES} DESTINATION "dict" COMPONENT Resources)
+include(cmake/DeployLangservers.cmake)
+include(cmake/DeployDictionary.cmake)
 install(FILES ${RIPGREP_FILES} DESTINATION "ripgrep" COMPONENT Resources)
 install(FILES "${CMAKE_SOURCE_DIR}/3rd/yolo/yolo26s.onnx" DESTINATION "yolo" COMPONENT Resources)
 install(FILES "${CMAKE_SOURCE_DIR}/3rd/paddleocr/rec/inference.onnx" "${CMAKE_SOURCE_DIR}/3rd/paddleocr/rec/inference.yml" DESTINATION "paddleocr/rec" COMPONENT Resources)
 install(FILES "${CMAKE_SOURCE_DIR}/3rd/paddleocr/det/inference.onnx" "${CMAKE_SOURCE_DIR}/3rd/paddleocr/det/inference.yml" DESTINATION "paddleocr/det" COMPONENT Resources)
 
-set_property(TARGET UniComm APPEND PROPERTY LINK_DEPENDS "${CMAKE_SOURCE_DIR}/cmake/DeployRuntime.cmake" ${NUSPELL_GENERATED_FILES})
+set_property(TARGET UniComm APPEND PROPERTY LINK_DEPENDS "${CMAKE_SOURCE_DIR}/cmake/DeployRuntime.cmake")
 add_custom_command(TARGET UniComm POST_BUILD
         COMMAND ${CMAKE_COMMAND} --install "${CMAKE_BINARY_DIR}" --config "$<CONFIG>"
         --component Runtime --prefix "$<TARGET_FILE_DIR:UniComm>"
