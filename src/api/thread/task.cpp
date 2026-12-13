@@ -8,7 +8,7 @@
 #include "core/globalManager.h"
 #include "runtime/threadpoolModule.h"
 
-Task::Task(QString threadId, QFuture<QCborValue> future)
+Task::Task(QString threadId, QFuture<QVariant> future)
     : m_threadId(std::move(threadId)),
       m_future(std::move(future)) {
 }
@@ -35,6 +35,6 @@ sol::object Task::result(const sol::this_state ts) const {
     return Closure::restore(ts, m_future.result());
 }
 
-QFuture<QCborValue> Task::future() const {
+QFuture<QVariant> Task::future() const {
     return m_future;
 }

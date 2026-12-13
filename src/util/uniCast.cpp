@@ -124,6 +124,7 @@ QVariant uni_cast<QVariant, sol::object>(const sol::object &s, const int depth) 
             return QVariant::fromValue(map);
         }
         case sol::type::userdata: {
+            if (!s.is<QVariantMap *>()) throw sol::error("cannot convert Lua userdata to QVariant");
             const auto mapPtr = s.as<sol::userdata>().as<QVariantMap *>();
             return QVariant::fromValue(*mapPtr);
         }

@@ -381,8 +381,8 @@ LuaInterpreter::LuaInterpreter(const QVariantMap &luaSession, QObject *parent)
         thread.set_function("channel", [](const std::optional<int> capacity, const std::optional<bool> overwrite) {
             return std::make_shared<Channel>(capacity, overwrite);
         });
-        thread.set_function("start", [this](const sol::object &fn) {
-            return Thread::start(fn, m_luaSession.value("documentUrl").toUrl(), m_luaSession.value("mode").value<RunMode::Value>());
+        thread.set_function("start", [this](const sol::object &fn, const sol::variadic_args &args) {
+            return Thread::start(fn, args, m_luaSession.value("documentUrl").toUrl(), m_luaSession.value("mode").value<RunMode::Value>());
         });
         thread.set_function("sleep", &Thread::sleep);
         m_lua["thread"] = thread;
@@ -447,7 +447,7 @@ void LuaInterpreter::stop() {
     emit m_ui->exit();
 }
 
-QFuture<QCborValue> LuaInterpreter::future() const {
+QFuture<QVariant> LuaInterpreter::future() const {
     return m_promise.future();
 }
 
@@ -506,7 +506,7 @@ void LuaInterpreter::wait() {
             if (worker->isInterruptionRequested()) return;
             if (!m_listeners.contains(channel)) continue;
             const auto message = channel->read();
-            if (message.isUndefined()) continue;
+            if (!message.isValid()) continue;
             if (message.isNull()) {
                 channel->listen({});
                 m_listeners.remove(channel);
@@ -514,9 +514,10 @@ void LuaInterpreter::wait() {
             }
             pending = true;
             const auto fn = m_listeners.value(channel);
-            const auto result = fn(Closure::restore(fn.lua_state(), message));
-            if (!result.valid()) {
-                const sol::error err = result;
+            try {
+                const auto result = fn(Closure::restore(fn.lua_state(), message));
+                if (!result.valid()) throw result.get<sol::error>();
+            } catch (const sol::error &err) {
                 m_io->stdErr(QByteArray("channel:listen: ") + err.what() + '\n');
                 if (m_listeners.remove(channel)) channel->listen({});
             }
@@ -529,7 +530,7 @@ void LuaInterpreter::resultSet(const sol::protected_function_result &result) {
         if (QThread::currentThread()->isInterruptionRequested()) throw sol::error("terminated");
         if (!result.valid()) throw result.get<sol::error>();
         if (result.return_count() > 1) throw sol::error("expected at most one return value");
-        if (result.return_count() == 0) m_promise.addResult(QCborValue::Null);
+        if (result.return_count() == 0) m_promise.addResult(QVariant{});
         else m_promise.addResult(Closure::snapshot(result.get<sol::object>(), "thread result"));
     } catch (...) {
         m_promise.setException(std::current_exception());

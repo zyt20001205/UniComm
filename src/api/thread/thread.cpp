@@ -9,10 +9,10 @@
 #include "runtime/luaInterpreter.h"
 #include "runtime/threadpoolModule.h"
 
-Task Thread::start(const sol::object &fn, const QUrl &documentUrl, const RunMode::Value mode) {
-    Closure closure(fn);
+Task Thread::start(const sol::object &fn, const sol::variadic_args &args, const QUrl &documentUrl, const RunMode::Value mode) {
+    Closure closure(fn, args);
     QString threadId{};
-    QFuture<QCborValue> future{};
+    QFuture<QVariant> future{};
     auto *threadpool = g_globalManager->threadpoolModuleGet();
     QMetaObject::invokeMethod(threadpool, [&threadId, &future, threadpool, &documentUrl, mode, &closure] {
         const auto id = threadpool->threadStart(documentUrl, mode, &closure);

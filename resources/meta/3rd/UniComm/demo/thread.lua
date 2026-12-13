@@ -1,22 +1,23 @@
 local readings = { 22.4, 23.0, 22.7 }
 
--- Summarize the previous batch while the main script starts a new one.
-local function summarize()
+-- Pass the batch as an argument. The function also captures the sensor name.
+local sensor = "Room"
+local function summarize(batch)
     local total = 0
-    for _, value in ipairs(readings) do
+    for _, value in ipairs(batch) do
         total = total + value
     end
-    return { count = #readings, average = total / #readings }
+    return { name = sensor, count = #batch, average = total / #batch }
 end
 
-local task = thread.start(summarize)
+local task = thread.start(summarize, readings)
 print("Started", task:id())
 readings = { 23.1 }
 
 -- done() never waits. result() waits only if the task is still running.
 if not task:done() then print("Waiting for the summary...") end
 local summary = task:result()
-print("Previous batch", summary.count, summary.average)
+print(summary.name, "previous batch", summary.count, summary.average)
 print("New batch", #readings)
 
 ---
@@ -38,6 +39,26 @@ for _, sample in ipairs({ 23.1, 23.6, 23.2 }) do
 end
 samples:close() -- The worker drains the queue before returning.
 print("Peak temperature", monitor:result())
+
+---
+
+-- Send a function to the thread that owns the reading.
+local jobs = thread.channel()
+local logger = thread.start(function()
+    local temperature = 23
+    jobs:listen(function(job)
+        job(temperature)
+    end)
+end)
+
+local offset = 2
+local function showAdjusted(raw)
+    print("Adjusted temperature", raw + offset)
+end
+
+jobs:write(showAdjusted) -- The logger supplies 23 and prints 25.
+jobs:close()
+logger:result()
 
 ---
 

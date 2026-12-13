@@ -10,7 +10,7 @@ class Task;
 
 class Thread final {
 public:
-    [[nodiscard]] static Task start(const sol::object &fn, const QUrl &documentUrl, RunMode::Value mode);
+    [[nodiscard]] static Task start(const sol::object &fn, const sol::variadic_args &args, const QUrl &documentUrl, RunMode::Value mode);
 
     static void sleep(int ms);
 };

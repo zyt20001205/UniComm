@@ -4,6 +4,8 @@
 #include <QFuture>
 #include <QHash>
 #include <QPromise>
+#include <QUrl>
+#include <QVariant>
 #include <memory>
 #include <sol/protected_function.hpp>
 #include <sol/state.hpp>
@@ -12,6 +14,7 @@
 #include "api/thread/closure.h"
 #include "types/runtimeTypes.h"
 
+class Channel;
 class QJsonObject;
 class IO;
 class Key;
@@ -29,7 +32,7 @@ public:
 
     void stop();
 
-    [[nodiscard]] QFuture<QCborValue> future() const;
+    [[nodiscard]] QFuture<QVariant> future() const;
 
     void inputWrite(const QByteArray &data) const;
 
@@ -76,7 +79,7 @@ private:
     sol::state m_lua{};
     QHash<std::shared_ptr<Channel>, sol::protected_function> m_listeners{};
     QVariantMap m_luaSession{};
-    QPromise<QCborValue> m_promise{};
+    QPromise<QVariant> m_promise{};
     bool m_watchValuesRefresh{};
     IO *m_io{};
     Key *m_key{};

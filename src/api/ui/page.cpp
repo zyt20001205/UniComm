@@ -55,8 +55,8 @@ void UiPage::request(const int id, const QString &name, const QVariantList &args
 
 // private
 void UiPage::watch(const int id, const QString &name, const Task &task) {
-    auto *watcher = new QFutureWatcher<QCborValue>(this);
-    connect(watcher, &QFutureWatcher<QCborValue>::finished, this, [this, watcher, id, name] {
+    auto *watcher = new QFutureWatcher<QVariant>(this);
+    connect(watcher, &QFutureWatcher<QVariant>::finished, this, [this, watcher, id, name] {
         watcher->deleteLater();
         const auto it = m_handlers.constFind(name);
         if (it == m_handlers.cend()) return;
@@ -65,7 +65,7 @@ void UiPage::watch(const int id, const QString &name, const Task &task) {
             if (results.isEmpty()) throw sol::error("terminated");
             const auto &result = results.first();
             QVariant value;
-            if (!result.isNull()) value = uni_cast<QVariant>(Closure::restore(it.value().lua_state(), result));
+            if (result.isValid()) value = uni_cast<QVariant>(Closure::restore(it.value().lua_state(), result));
             emit reply(id, value, {});
         } catch (const std::exception &error) {
             reject(id, name, error);

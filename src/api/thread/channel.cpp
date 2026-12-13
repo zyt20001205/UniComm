@@ -34,7 +34,7 @@ bool Channel::write(const sol::object &data, const std::optional<int> timeout) {
 sol::object Channel::read(const sol::this_state ts, const std::optional<int> timeout, const bool peek) {
     if (timeout.value_or(0) < -1) throw sol::error("invalid channel timeout");
     const QDeadlineTimer deadline(timeout.value_or(0));
-    QCborValue message = QCborValue::Null;
+    QVariant message{};
     {
         const QMutexLocker locker(&m_mutex);
         while (!m_closed && m_queue.isEmpty() && (peek || !m_notify)) {
@@ -46,10 +46,11 @@ sol::object Channel::read(const sol::this_state ts, const std::optional<int> tim
     return Closure::restore(ts, message);
 }
 
-QCborValue Channel::read() {
+QVariant Channel::read() {
     const QMutexLocker locker(&m_mutex);
     if (!m_queue.isEmpty()) return readLocked();
-    return m_closed ? QCborValue::Null : QCborValue::Undefined;
+    // invalid means empty; a typed null ends the listener
+    return m_closed ? QVariant::fromValue(nullptr) : QVariant{};
 }
 
 void Channel::listen(std::function<void()> notify) {
@@ -80,7 +81,7 @@ void Channel::close() {
 }
 
 // private
-QCborValue Channel::readLocked(const bool peek) {
+QVariant Channel::readLocked(const bool peek) {
     if (peek) return m_queue.head();
     m_writable.wakeOne();
     return m_queue.dequeue();

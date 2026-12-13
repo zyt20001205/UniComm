@@ -2,6 +2,7 @@
 
 ---
 ---Runs Lua functions in independent interpreter threads.
+---Values are copied between threads. Channels always share the same queue.
 ---
 ---[Thread demo](../demo/thread.lua)
 ---
@@ -11,10 +12,11 @@ thread = {}
 local channel = {}
 
 ---
----Queue a copy of one message. A full queue waits for space unless overwrite
+---Queue one message. A full queue waits for space unless overwrite
 ---is enabled, in which case the oldest message is replaced immediately.
+---A Lua function is sent with its captured values as of write time. The receiver decides when to run it.
 ---
----@param data boolean|number|string|table Binary strings and plain acyclic tables are supported. A message cannot be nil.
+---@param data boolean|number|string|table|function|Channel Binary strings and plain acyclic tables are supported. A message cannot be nil.
 ---@param timeout? integer Milliseconds: 0 (default) returns immediately, -1 waits indefinitely.
 ---@return boolean written False on timeout or if the channel is closed.
 function channel:write(data, timeout) end
@@ -85,7 +87,7 @@ function task:done() end
 function task:result() end
 
 ---
----Create a FIFO queue shared by threads that capture this channel directly.
+---Create a FIFO queue.
 ---Use thread.channel(1, true) with peek() to keep the latest sample.
 ---
 ---@param capacity? integer Maximum number of messages (default: 64, minimum: 1).
@@ -95,16 +97,15 @@ function thread.channel(capacity, overwrite) end
 
 ---
 ---Starts a Lua function in a new thread with the caller's execution mode.
----Directly captured channels share their queue. Other locals are copied at launch.
----The function can return at most one value. Channels cannot be returned or nested in tables.
----Captures and results support nil, booleans, numbers, strings and acyclic
----tables without metatables.
----Table keys must be strings or integers.
+---Arguments and captured locals are copied at launch. The function can return at most one value.
+---Supported values: nil, booleans, numbers, strings, channels, Lua functions and plain tables
+---with string or integer keys. C functions and cyclic references cannot be copied.
 ---The new thread has its own globals. Discarding the task does not stop it.
 ---
----@param fn function The Lua function to run without arguments.
+---@param fn function The Lua function to run in the new thread.
+---@param ... any Arguments passed to fn in order, including nil values.
 ---@return Task task
-function thread.start(fn) end
+function thread.start(fn, ...) end
 
 ---Suspends the current thread for a specified amount of time.
 ---@param ms integer The number of milliseconds to sleep.
