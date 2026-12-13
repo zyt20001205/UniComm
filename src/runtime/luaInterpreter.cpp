@@ -72,8 +72,6 @@ QJsonObject LuaInterpreter::start(std::optional<Job> &job) {
     if (!resident) result = taskRun(job.value());
     const bool valid = resident || result.valid();
     if (valid) wait(resident);
-    for (const auto &channel: m_listeners.keys()) channel->listen({});
-    m_listeners.clear();
     emit m_ui->exit();
     if (!valid) {
         const sol::error err = result;
@@ -111,53 +109,14 @@ void LuaInterpreter::inputWrite(const QByteArray &data) const {
     m_io->stdIn(data);
 }
 
-void LuaInterpreter::listen(const std::shared_ptr<Channel> &channel, const sol::object &fn) {
-    if (fn.get_type() == sol::type::nil) {
-        if (!m_listeners.remove(channel)) return;
-        channel->listen({});
-    } else {
-        if (fn.get_type() != sol::type::function) throw sol::error("channel:listen expects a function or nil");
-        const auto callback = fn.as<sol::protected_function>();
-        channel->listen([this] { emit workReady(); });
-        m_listeners.insert(channel, callback);
-    }
-    emit workReady();
-}
-
 // private
 void LuaInterpreter::wait(const bool resident) {
     const auto *worker = QThread::currentThread();
     QEventLoop loop{};
     connect(m_ui, &Ui::close, &loop, &QEventLoop::quit);
     connect(m_ui, &Ui::exit, &loop, &QEventLoop::quit);
-    connect(this, &LuaInterpreter::workReady, &loop, &QEventLoop::quit, Qt::QueuedConnection);
 
-    bool pending = !m_listeners.isEmpty();
-    while (!worker->isInterruptionRequested() && (resident || !m_ui->empty() || !m_listeners.isEmpty())) {
-        if (pending) loop.processEvents();
-        else loop.exec();
-        pending = false;
-        for (const auto &channel: m_listeners.keys()) {
-            if (worker->isInterruptionRequested()) return;
-            if (!m_listeners.contains(channel)) continue;
-            const auto message = channel->read();
-            if (!message.isValid()) continue;
-            if (message.isNull()) {
-                channel->listen({});
-                m_listeners.remove(channel);
-                continue;
-            }
-            pending = true;
-            const auto fn = m_listeners.value(channel);
-            try {
-                const auto result = fn(Closure::restore(fn.lua_state(), message));
-                if (!result.valid()) throw result.get<sol::error>();
-            } catch (const sol::error &err) {
-                m_io->stdErr(QByteArray("channel:listen: ") + err.what() + '\n');
-                if (m_listeners.remove(channel)) channel->listen({});
-            }
-        }
-    }
+    while (!worker->isInterruptionRequested() && (resident || !m_ui->empty())) loop.exec();
 }
 
 sol::protected_function_result LuaInterpreter::taskRun(const Job &job) {

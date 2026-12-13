@@ -22,9 +22,8 @@ print("Peak temperature", monitor:result())
 local jobs = Channel.new()
 local logger = Task.run(function()
     local temperature = 23
-    jobs:listen(function(job)
-        job(temperature)
-    end)
+    local job = jobs:read(-1)
+    if job then job(temperature) end
 end)
 
 local offset = 2
@@ -35,19 +34,3 @@ end
 jobs:write(showAdjusted) -- The logger supplies 23 and prints 25.
 jobs:close()
 logger:result()
-
----
-
--- Let the main script handle incoming temperatures without a blocking read loop.
-local temperatures = Channel.new()
-temperatures:listen(function(value)
-    print("Temperature", value)
-end)
-
-Task.run(function()
-    for _, value in ipairs({ 22.4, 23.0, 22.7 }) do
-        Thread.sleep(500)
-        temperatures:write(value)
-    end
-    temperatures:close() -- The listener ends after the last reading.
-end)

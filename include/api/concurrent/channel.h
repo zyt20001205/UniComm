@@ -5,7 +5,6 @@
 #include <QQueue>
 #include <QVariant>
 #include <QWaitCondition>
-#include <functional>
 #include <optional>
 #include <sol/forward.hpp>
 
@@ -21,10 +20,6 @@ public:
 
     [[nodiscard]] sol::object read(sol::this_state ts, std::optional<int> timeout, bool peek = false);
 
-    [[nodiscard]] QVariant read();
-
-    void listen(std::function<void()> notify);
-
     [[nodiscard]] qsizetype used() const;
 
     void clear();
@@ -39,9 +34,6 @@ private:
     mutable QMutex m_mutex{};
     QWaitCondition m_readable{};
     QWaitCondition m_writable{};
-    std::function<void()> m_notify{};
-
-    [[nodiscard]] QVariant readLocked(bool peek = false);
 
     bool wait(QWaitCondition &condition, const QDeadlineTimer &deadline) const;
 };

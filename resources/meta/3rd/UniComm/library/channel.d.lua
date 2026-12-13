@@ -29,7 +29,6 @@ function channel:write(data, timeout) end
 
 ---
 ---Remove and return the oldest message. Only nil means no message; false is valid data.
----Raises an error while a listener is registered. Use peek() to inspect without consuming.
 ---
 ---@param timeout? integer Milliseconds: 0 (default) returns immediately, -1 waits indefinitely.
 ---@return any data Nil on timeout or once a closed channel is drained.
@@ -42,16 +41,6 @@ function channel:read(timeout) end
 ---@return any data Nil on timeout or once a closed channel is drained.
 function channel:peek(timeout) end
 
----
----Consume messages in order on the interpreter that registered the callback.
----Delivery starts when the interpreter returns to its event loop, including messages
----already in the queue. The listener keeps the script alive even without a UI.
----Only one listener is allowed per channel. Call listen(nil) on the same interpreter
----to detach it without closing the channel. A callback error also detaches it.
----
----@param fn (fun(data: any))|nil
-function channel:listen(fn) end
-
 ---@return integer count Number of messages currently queued.
 function channel:used() end
 
@@ -59,5 +48,4 @@ function channel:used() end
 function channel:clear() end
 
 ---Stop accepting writes and wake all waiters. Queued messages can still be read.
----An active listener detaches after the last message is delivered.
 function channel:close() end

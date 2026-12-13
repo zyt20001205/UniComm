@@ -2,15 +2,12 @@
 #define UNICOMM_LUAINTERPRETER_H
 
 #include <QUrl>
-#include <memory>
 #include <optional>
-#include <sol/protected_function.hpp>
 #include <sol/state.hpp>
 
 #include "api/concurrent/task.h"
 #include "types/runtimeTypes.h"
 
-class Channel;
 class QJsonObject;
 class IO;
 class LuaDebugger;
@@ -36,12 +33,8 @@ public:
 
     void inputWrite(const QByteArray &data) const;
 
-    void listen(const std::shared_ptr<Channel> &channel, const sol::object &fn);
-
 signals:
     void writeTerminal(const QString &id, const QByteArray &data);
-
-    void workReady();
 
 private:
     void wait(bool resident);
@@ -53,7 +46,6 @@ private:
     static void luaRunHook(lua_State *L, lua_Debug *ar);
 
     sol::state m_lua{};
-    QHash<std::shared_ptr<Channel>, sol::protected_function> m_listeners{};
     QVariantMap m_luaSession{};
     LuaDebugger *m_debugger{};
     IO *m_io{};
