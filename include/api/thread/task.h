@@ -4,15 +4,12 @@
 #include <QFuture>
 #include <QVariant>
 #include <sol/forward.hpp>
-#include <string>
 
-class Task final {
+class Thread;
+
+class Task {
 public:
-    Task(QString threadId, QFuture<QVariant> future);
-
-    [[nodiscard]] std::string id() const;
-
-    void stop() const;
+    explicit Task(QFuture<QVariant> future);
 
     [[nodiscard]] bool done() const;
 
@@ -21,8 +18,10 @@ public:
     [[nodiscard]] QFuture<QVariant> future() const;
 
 private:
-    QString m_threadId{};
     QFuture<QVariant> m_future{};
 };
+
+// avoid reading sol2's runtime inheritance flag while another VM registers Thread
+SOL_DERIVED_CLASSES(Task, Thread);
 
 #endif //UNICOMM_THREAD_TASK_H

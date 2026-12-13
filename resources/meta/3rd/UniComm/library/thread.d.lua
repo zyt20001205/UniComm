@@ -60,31 +60,34 @@ function channel:close() end
 local task = {}
 
 ---
----Get the full thread UUID. The Threadpool panel shows its first eight characters.
----
----@return string threadId
-function task:id() end
-
----
----Request a stop without waiting for the thread to finish.
----Calling this after the thread has finished has no effect.
----
-function task:stop() end
-
----
 ---Check without waiting whether the task has finished, failed or stopped.
----A stop request alone does not mean the task is done.
 ---
 ---@return boolean
 function task:done() end
 
 ---
----Wait for the task to finish, including any open UI windows and active listeners.
----Returns nil if the function returned nothing. Each call copies the result.
+---Wait for the task to finish. Each call copies the result.
+---Returns nil if the function returned nothing.
 ---Raises an error if the task failed, was stopped or returned an unsupported value.
 ---
 ---@return any
 function task:result() end
+
+---@class Thread: Task
+local worker = {}
+
+---
+---Get the full thread UUID. The Threadpool panel shows its first eight characters.
+---
+---@return string threadId
+function worker:id() end
+
+---
+---Request a stop without waiting for the thread to finish.
+---A stop request alone does not mean the thread is done.
+---Calling this after the thread has finished has no effect.
+---
+function worker:stop() end
 
 ---
 ---Create a FIFO queue.
@@ -100,11 +103,12 @@ function thread.channel(capacity, overwrite) end
 ---Arguments and captured locals are copied at launch. The function can return at most one value.
 ---Supported values: nil, booleans, numbers, strings, channels, Lua functions and plain tables
 ---with string or integer keys. C functions and cyclic references cannot be copied.
----The new thread has its own globals. Discarding the task does not stop it.
+---The new thread has its own globals. Discarding the handle does not stop it.
+---Open UI windows and active listeners keep the thread alive after the function returns.
 ---
 ---@param fn function The Lua function to run in the new thread.
 ---@param ... any Arguments passed to fn in order, including nil values.
----@return Task task
+---@return Thread worker
 function thread.start(fn, ...) end
 
 ---Suspends the current thread for a specified amount of time.

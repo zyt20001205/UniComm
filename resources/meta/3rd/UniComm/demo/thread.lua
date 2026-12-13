@@ -10,13 +10,13 @@ local function summarize(batch)
     return { name = sensor, count = #batch, average = total / #batch }
 end
 
-local task = thread.start(summarize, readings)
-print("Started", task:id())
+local worker = thread.start(summarize, readings)
+print("Started", worker:id())
 readings = { 23.1 }
 
--- done() never waits. result() waits only if the task is still running.
-if not task:done() then print("Waiting for the summary...") end
-local summary = task:result()
+-- done() never waits. result() waits only if the thread is still running.
+if not worker:done() then print("Waiting for the summary...") end
+local summary = worker:result()
 print(summary.name, "previous batch", summary.count, summary.average)
 print("New batch", #readings)
 

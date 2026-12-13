@@ -373,10 +373,15 @@ LuaInterpreter::LuaInterpreter(const QVariantMap &luaSession, QObject *parent)
         thread.new_usertype<Task>(
             "Task",
             sol::no_constructor,
-            "id", &Task::id,
-            "stop", &Task::stop,
             "done", &Task::done,
             "result", &Task::result
+        );
+        thread.new_usertype<Thread>(
+            "Thread",
+            sol::no_constructor,
+            sol::base_classes, sol::bases<Task>(),
+            "id", &Thread::id,
+            "stop", &Thread::stop
         );
         thread.set_function("channel", [](const std::optional<int> capacity, const std::optional<bool> overwrite) {
             return std::make_shared<Channel>(capacity, overwrite);

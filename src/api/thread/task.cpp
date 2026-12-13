@@ -3,23 +3,10 @@
 #include <QThread>
 #include <sol/sol.hpp>
 
-#include "globals.h"
 #include "api/thread/closure.h"
-#include "core/globalManager.h"
-#include "runtime/threadpoolModule.h"
 
-Task::Task(QString threadId, QFuture<QVariant> future)
-    : m_threadId(std::move(threadId)),
-      m_future(std::move(future)) {
-}
-
-std::string Task::id() const {
-    return m_threadId.toStdString();
-}
-
-void Task::stop() const {
-    auto *threadpool = g_globalManager->threadpoolModuleGet();
-    QMetaObject::invokeMethod(threadpool, &ThreadpoolModule::threadStatusSet, Qt::QueuedConnection, m_threadId, ThreadStatus::Terminating);
+Task::Task(QFuture<QVariant> future)
+    : m_future(std::move(future)) {
 }
 
 bool Task::done() const {
