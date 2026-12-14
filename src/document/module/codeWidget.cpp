@@ -592,106 +592,26 @@ void CodeWidget::markerInit() const {
 void CodeWidget::lexerInit() const {
     if (m_languageId == "html") EditorWidget::lexerInit();
     const auto luaTheme = g_globalManager->themeGet()["lua"].toObject()["semantics"].toObject();
-    m_scintillaWidget->styleDefine(
-        ScintillaStyle::Namespace,
-        QVariantHash{
-            {"fore", luaTheme["namespace"].toObject()["fore"].toString()}
-        });
-    m_scintillaWidget->styleDefine(
-        ScintillaStyle::Type,
-        QVariantHash{
-            {"fore", luaTheme["type"].toObject()["fore"].toString()}
-        });
-    m_scintillaWidget->styleDefine(
-        ScintillaStyle::Class,
-        QVariantHash{
-            {"fore", luaTheme["class"].toObject()["fore"].toString()}
-        });
-    m_scintillaWidget->styleDefine(
-        ScintillaStyle::Struct,
-        QVariantHash{
-            {"fore", luaTheme["struct"].toObject()["fore"].toString()}
-        });
-    m_scintillaWidget->styleDefine(
-        ScintillaStyle::TypeParameter,
-        QVariantHash{
-            {"fore", luaTheme["typeParameter"].toObject()["fore"].toString()}
-        });
-    m_scintillaWidget->styleDefine(
-        ScintillaStyle::Parameter,
-        QVariantHash{
-            {"fore", luaTheme["parameter"].toObject()["fore"].toString()}
-        });
-    m_scintillaWidget->styleDefine(
-        ScintillaStyle::Variable,
-        QVariantHash{
-            {"fore", luaTheme["variable"].toObject()["fore"].toString()}
-        });
-    m_scintillaWidget->styleDefine(
-        ScintillaStyle::Property,
-        QVariantHash{
-            {"fore", luaTheme["property"].toObject()["fore"].toString()}
-        });
-    m_scintillaWidget->styleDefine(
-        ScintillaStyle::EnumMember,
-        QVariantHash{
-            {"fore", luaTheme["enumMember"].toObject()["fore"].toString()}
-        });
-    m_scintillaWidget->styleDefine(
-        ScintillaStyle::Event,
-        QVariantHash{
-            {"fore", luaTheme["event"].toObject()["fore"].toString()}
-        });
-    m_scintillaWidget->styleDefine(
-        ScintillaStyle::FunctionCall,
-        QVariantHash{
-            {"fore", luaTheme["functionCall"].toObject()["fore"].toString()}
-        });
-    m_scintillaWidget->styleDefine(
-        ScintillaStyle::FunctionDeclaration,
-        QVariantHash{
-            {"fore", luaTheme["functionDeclaration"].toObject()["fore"].toString()}
-        });
-    m_scintillaWidget->styleDefine(
-        ScintillaStyle::Method,
-        QVariantHash{
-            {"fore", luaTheme["method"].toObject()["fore"].toString()}
-        });
-    m_scintillaWidget->styleDefine(
-        ScintillaStyle::Macro,
-        QVariantHash{
-            {"fore", luaTheme["macro"].toObject()["fore"].toString()}
-        });
-    m_scintillaWidget->styleDefine(
-        ScintillaStyle::Keyword,
-        QVariantHash{
-            {"fore", luaTheme["keyword"].toObject()["fore"].toString()}
-        });
-    m_scintillaWidget->styleDefine(
-        ScintillaStyle::Comment,
-        QVariantHash{
-            {"fore", luaTheme["comment"].toObject()["fore"].toString()}
-        });
-    m_scintillaWidget->styleDefine(
-        ScintillaStyle::String,
-        QVariantHash{
-            {"fore", luaTheme["string"].toObject()["fore"].toString()}
-        });
-    m_scintillaWidget->styleDefine(
-        ScintillaStyle::Number,
-        QVariantHash{
-            {"fore", luaTheme["number"].toObject()["fore"].toString()}
-        });
-    m_scintillaWidget->styleDefine(
-        ScintillaStyle::Operator,
-        QVariantHash{
-            {"fore", luaTheme["operator"].toObject()["fore"].toString()}
-        });
-    m_scintillaWidget->styleDefine(
-        ScintillaStyle::Decorator,
-        QVariantHash{
-            {"fore", luaTheme["decorator"].toObject()["fore"].toString()}
-        });
+    m_scintillaWidget->styleDefine(ScintillaStyle::Namespace, luaTheme["namespace"].toObject().toVariantHash());
+    m_scintillaWidget->styleDefine(ScintillaStyle::Type, luaTheme["type"].toObject().toVariantHash());
+    m_scintillaWidget->styleDefine(ScintillaStyle::Class, luaTheme["class"].toObject().toVariantHash());
+    m_scintillaWidget->styleDefine(ScintillaStyle::Struct, luaTheme["struct"].toObject().toVariantHash());
+    m_scintillaWidget->styleDefine(ScintillaStyle::TypeParameter, luaTheme["typeParameter"].toObject().toVariantHash());
+    m_scintillaWidget->styleDefine(ScintillaStyle::Parameter, luaTheme["parameter"].toObject().toVariantHash());
+    m_scintillaWidget->styleDefine(ScintillaStyle::Variable, luaTheme["variable"].toObject().toVariantHash());
+    m_scintillaWidget->styleDefine(ScintillaStyle::Property, luaTheme["property"].toObject().toVariantHash());
+    m_scintillaWidget->styleDefine(ScintillaStyle::EnumMember, luaTheme["enumMember"].toObject().toVariantHash());
+    m_scintillaWidget->styleDefine(ScintillaStyle::Event, luaTheme["event"].toObject().toVariantHash());
+    m_scintillaWidget->styleDefine(ScintillaStyle::FunctionCall, luaTheme["functionCall"].toObject().toVariantHash());
+    m_scintillaWidget->styleDefine(ScintillaStyle::FunctionDeclaration, luaTheme["functionDeclaration"].toObject().toVariantHash());
+    m_scintillaWidget->styleDefine(ScintillaStyle::Method, luaTheme["method"].toObject().toVariantHash());
+    m_scintillaWidget->styleDefine(ScintillaStyle::Macro, luaTheme["macro"].toObject().toVariantHash());
+    m_scintillaWidget->styleDefine(ScintillaStyle::Keyword, luaTheme["keyword"].toObject().toVariantHash());
+    m_scintillaWidget->styleDefine(ScintillaStyle::Comment, luaTheme["comment"].toObject().toVariantHash());
+    m_scintillaWidget->styleDefine(ScintillaStyle::String, luaTheme["string"].toObject().toVariantHash());
+    m_scintillaWidget->styleDefine(ScintillaStyle::Number, luaTheme["number"].toObject().toVariantHash());
+    m_scintillaWidget->styleDefine(ScintillaStyle::Operator, luaTheme["operator"].toObject().toVariantHash());
+    m_scintillaWidget->styleDefine(ScintillaStyle::Decorator, luaTheme["decorator"].toObject().toVariantHash());
 }
 
 // private

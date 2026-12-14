@@ -260,6 +260,45 @@
       "fore": "#6aab73"
     }
   },
+  "javascript": {
+    "blockComment": {
+      "fore": "#7a7e85"
+    },
+    "lineComment": {
+      "fore": "#7a7e85"
+    },
+    "docComment": {
+      "fore": "#5f826b",
+      "italic": true
+    },
+    "number": {
+      "fore": "#2aacb8"
+    },
+    "word": {
+      "fore": "#bcbec4"
+    },
+    "keyword": {
+      "fore": "#cf8e6d"
+    },
+    "doubleString": {
+      "fore": "#6aab73"
+    },
+    "singleString": {
+      "fore": "#6aab73"
+    },
+    "symbols": {
+      "fore": "#bcbec4"
+    },
+    "stringEOL": {
+      "fore": "#f75464"
+    },
+    "regex": {
+      "fore": "#42c3d4"
+    },
+    "templateLiteral": {
+      "fore": "#6aab73"
+    }
+  },
   "json": {
     "number": {
       "fore": "#2aacb8"

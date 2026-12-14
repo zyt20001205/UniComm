@@ -197,7 +197,7 @@ bool EditorWidget::symbolPair(const QChar ch) {
 
     // handle close
     if (empty) m_scintillaWidget->pairClose(ch, it.value());
-    // handle surround
+        // handle surround
     else m_scintillaWidget->pairSurround(ch, it.value());
     charAdd(ch.unicode());
     return true;
@@ -392,77 +392,75 @@ void EditorWidget::styleInit() const {
 }
 
 void EditorWidget::lexerInit() const {
+    static const QString javascriptKeywords =
+        "as async await break case catch class const continue debugger default delete do "
+        "else enum export extends false finally for from function if import in instanceof "
+        "let new null of return static super switch this throw true try typeof var void "
+        "while with yield";
+    const auto theme = g_globalManager->themeGet();
+    const auto javascriptTheme = theme["javascript"].toObject();
     // html
     if (m_languageId == "html") {
-        const auto htmlTheme = g_globalManager->themeGet()["html"].toObject();
+        const auto htmlTheme = theme["html"].toObject();
         m_scintillaWidget->lexerCreate("hypertext");
         m_scintillaWidget->lexerPropertySet("lexer.html.allow.php", "0");
         m_scintillaWidget->lexerPropertySet("lexer.html.allow.asp", "0");
         m_scintillaWidget->lexerPropertySet("fold.html", "1");
-        m_scintillaWidget->styleDefine(
-            SCE_H_TAG,
-            QVariantHash{
-                {"fore", htmlTheme["tag"].toObject()["fore"].toString()}
-            });
-        m_scintillaWidget->styleDefine(
-            SCE_H_TAGUNKNOWN,
-            QVariantHash{
-                {"fore", htmlTheme["tagUnknown"].toObject()["fore"].toString()}
-            });
-        m_scintillaWidget->styleDefine(
-            SCE_H_ATTRIBUTE,
-            QVariantHash{
-                {"fore", htmlTheme["attribute"].toObject()["fore"].toString()}
-            });
-        m_scintillaWidget->styleDefine(
-            SCE_H_ATTRIBUTEUNKNOWN,
-            QVariantHash{
-                {"fore", htmlTheme["attributeUnknown"].toObject()["fore"].toString()}
-            });
-        m_scintillaWidget->styleDefine(
-            SCE_H_NUMBER,
-            QVariantHash{
-                {"fore", htmlTheme["number"].toObject()["fore"].toString()}
-            });
-        m_scintillaWidget->styleDefine(
-            SCE_H_DOUBLESTRING,
-            QVariantHash{
-                {"fore", htmlTheme["doubleString"].toObject()["fore"].toString()}
-            });
-        m_scintillaWidget->styleDefine(
-            SCE_H_SINGLESTRING,
-            QVariantHash{
-                {"fore", htmlTheme["singleString"].toObject()["fore"].toString()}
-            });
-        m_scintillaWidget->styleDefine(
-            SCE_H_OTHER,
-            QVariantHash{
-                {"fore", htmlTheme["other"].toObject()["fore"].toString()}
-            });
-        m_scintillaWidget->styleDefine(
-            SCE_H_COMMENT,
-            QVariantHash{
-                {"fore", htmlTheme["comment"].toObject()["fore"].toString()}
-            });
-        m_scintillaWidget->styleDefine(
-            SCE_H_ENTITY,
-            QVariantHash{
-                {"fore", htmlTheme["entity"].toObject()["fore"].toString()}
-            });
-        m_scintillaWidget->styleDefine(
-            SCE_H_TAGEND,
-            QVariantHash{
-                {"fore", htmlTheme["tagEnd"].toObject()["fore"].toString()}
-            });
-        m_scintillaWidget->styleDefine(
-            SCE_H_VALUE,
-            QVariantHash{
-                {"fore", htmlTheme["value"].toObject()["fore"].toString()}
-            });
+        m_scintillaWidget->lexerKeywordsSet(1, javascriptKeywords);
+        m_scintillaWidget->styleDefine(SCE_H_TAG, htmlTheme["tag"].toObject().toVariantHash());
+        m_scintillaWidget->styleDefine(SCE_H_TAGUNKNOWN, htmlTheme["tagUnknown"].toObject().toVariantHash());
+        m_scintillaWidget->styleDefine(SCE_H_ATTRIBUTE, htmlTheme["attribute"].toObject().toVariantHash());
+        m_scintillaWidget->styleDefine(SCE_H_ATTRIBUTEUNKNOWN, htmlTheme["attributeUnknown"].toObject().toVariantHash());
+        m_scintillaWidget->styleDefine(SCE_H_NUMBER, htmlTheme["number"].toObject().toVariantHash());
+        m_scintillaWidget->styleDefine(SCE_H_DOUBLESTRING, htmlTheme["doubleString"].toObject().toVariantHash());
+        m_scintillaWidget->styleDefine(SCE_H_SINGLESTRING, htmlTheme["singleString"].toObject().toVariantHash());
+        m_scintillaWidget->styleDefine(SCE_H_OTHER, htmlTheme["other"].toObject().toVariantHash());
+        m_scintillaWidget->styleDefine(SCE_H_COMMENT, htmlTheme["comment"].toObject().toVariantHash());
+        m_scintillaWidget->styleDefine(SCE_H_ENTITY, htmlTheme["entity"].toObject().toVariantHash());
+        m_scintillaWidget->styleDefine(SCE_H_TAGEND, htmlTheme["tagEnd"].toObject().toVariantHash());
+        m_scintillaWidget->styleDefine(SCE_H_VALUE, htmlTheme["value"].toObject().toVariantHash());
+        // embedded javascript
+        m_scintillaWidget->styleDefine(SCE_HJ_COMMENT, javascriptTheme["blockComment"].toObject().toVariantHash());
+        m_scintillaWidget->styleDefine(SCE_HJ_COMMENTLINE, javascriptTheme["lineComment"].toObject().toVariantHash());
+        m_scintillaWidget->styleDefine(SCE_HJ_COMMENTDOC, javascriptTheme["docComment"].toObject().toVariantHash());
+        m_scintillaWidget->styleDefine(SCE_HJ_NUMBER, javascriptTheme["number"].toObject().toVariantHash());
+        m_scintillaWidget->styleDefine(SCE_HJ_WORD, javascriptTheme["word"].toObject().toVariantHash());
+        m_scintillaWidget->styleDefine(SCE_HJ_KEYWORD, javascriptTheme["keyword"].toObject().toVariantHash());
+        m_scintillaWidget->styleDefine(SCE_HJ_DOUBLESTRING, javascriptTheme["doubleString"].toObject().toVariantHash());
+        m_scintillaWidget->styleDefine(SCE_HJ_SINGLESTRING, javascriptTheme["singleString"].toObject().toVariantHash());
+        m_scintillaWidget->styleDefine(SCE_HJ_SYMBOLS, javascriptTheme["symbols"].toObject().toVariantHash());
+        m_scintillaWidget->styleDefine(SCE_HJ_STRINGEOL, javascriptTheme["stringEOL"].toObject().toVariantHash());
+        m_scintillaWidget->styleDefine(SCE_HJ_REGEX, javascriptTheme["regex"].toObject().toVariantHash());
+        m_scintillaWidget->styleDefine(SCE_HJ_TEMPLATELITERAL, javascriptTheme["templateLiteral"].toObject().toVariantHash());
+    }
+    // javascript
+    else if (m_languageId == "javascript") {
+        m_scintillaWidget->lexerCreate("cpp");
+        m_scintillaWidget->lexerPropertySet("lexer.cpp.allow.hashes", "1");
+        m_scintillaWidget->lexerPropertySet("lexer.cpp.enable.preprocessor", "0");
+        m_scintillaWidget->lexerPropertySet("lexer.cpp.backquoted.strings", "2");
+        m_scintillaWidget->lexerPropertySet("lexer.cpp.continuation.only.in.strings", "1");
+        m_scintillaWidget->lexerKeywordsSet(0, javascriptKeywords);
+        m_scintillaWidget->styleDefine(SCE_C_COMMENT, javascriptTheme["blockComment"].toObject().toVariantHash());
+        m_scintillaWidget->styleDefine(SCE_C_COMMENTLINE, javascriptTheme["lineComment"].toObject().toVariantHash());
+        m_scintillaWidget->styleDefine(SCE_C_COMMENTDOC, javascriptTheme["docComment"].toObject().toVariantHash());
+        m_scintillaWidget->styleDefine(SCE_C_NUMBER, javascriptTheme["number"].toObject().toVariantHash());
+        m_scintillaWidget->styleDefine(SCE_C_WORD, javascriptTheme["keyword"].toObject().toVariantHash());
+        m_scintillaWidget->styleDefine(SCE_C_STRING, javascriptTheme["doubleString"].toObject().toVariantHash());
+        m_scintillaWidget->styleDefine(SCE_C_CHARACTER, javascriptTheme["singleString"].toObject().toVariantHash());
+        m_scintillaWidget->styleDefine(SCE_C_OPERATOR, javascriptTheme["symbols"].toObject().toVariantHash());
+        m_scintillaWidget->styleDefine(SCE_C_IDENTIFIER, javascriptTheme["word"].toObject().toVariantHash());
+        m_scintillaWidget->styleDefine(SCE_C_STRINGEOL, javascriptTheme["stringEOL"].toObject().toVariantHash());
+        m_scintillaWidget->styleDefine(SCE_C_REGEX, javascriptTheme["regex"].toObject().toVariantHash());
+        m_scintillaWidget->styleDefine(SCE_C_COMMENTLINEDOC, javascriptTheme["docComment"].toObject().toVariantHash());
+        m_scintillaWidget->styleDefine(SCE_C_COMMENTDOCKEYWORD, javascriptTheme["docComment"].toObject().toVariantHash());
+        m_scintillaWidget->styleDefine(SCE_C_COMMENTDOCKEYWORDERROR, javascriptTheme["docComment"].toObject().toVariantHash());
+        m_scintillaWidget->styleDefine(SCE_C_STRINGRAW, javascriptTheme["templateLiteral"].toObject().toVariantHash());
+        m_scintillaWidget->styleDefine(SCE_C_USERLITERAL, javascriptTheme["number"].toObject().toVariantHash());
     }
     // json
     else if (m_languageId == "json" || m_languageId == "jsonc" || m_languageId == "jsonld") {
-        const auto jsonTheme = g_globalManager->themeGet()["json"].toObject();
+        const auto jsonTheme = theme["json"].toObject();
         m_scintillaWidget->lexerCreate("json");
         m_scintillaWidget->lexerPropertySet("lexer.json.escape.sequence", "1");
         m_scintillaWidget->lexerPropertySet("lexer.json.allow.comments", "1");
@@ -473,337 +471,84 @@ void EditorWidget::lexerInit() const {
             "@import @included @index @json @language @list "
             "@nest @none @prefix @propagate @protected @reverse "
             "@set @type @value @version @vocab");
-        m_scintillaWidget->styleDefine(
-            SCE_JSON_NUMBER,
-            QVariantHash{
-                {"fore", jsonTheme["number"].toObject()["fore"].toString()}
-            });
-        m_scintillaWidget->styleDefine(
-            SCE_JSON_STRING,
-            QVariantHash{
-                {"fore", jsonTheme["string"].toObject()["fore"].toString()}
-            });
-        m_scintillaWidget->styleDefine(
-            SCE_JSON_STRINGEOL,
-            QVariantHash{
-                {"fore", jsonTheme["stringEOL"].toObject()["fore"].toString()}
-            });
-        m_scintillaWidget->styleDefine(
-            SCE_JSON_PROPERTYNAME,
-            QVariantHash{
-                {"fore", jsonTheme["propertyName"].toObject()["fore"].toString()}
-            });
-        m_scintillaWidget->styleDefine(
-            SCE_JSON_ESCAPESEQUENCE,
-            QVariantHash{
-                {"fore", jsonTheme["escapeSequence"].toObject()["fore"].toString()}
-            });
-        m_scintillaWidget->styleDefine(
-            SCE_JSON_LINECOMMENT,
-            QVariantHash{
-                {"fore", jsonTheme["lineComment"].toObject()["fore"].toString()}
-            });
-        m_scintillaWidget->styleDefine(
-            SCE_JSON_BLOCKCOMMENT,
-            QVariantHash{
-                {"fore", jsonTheme["blockComment"].toObject()["fore"].toString()}
-            });
-        m_scintillaWidget->styleDefine(
-            SCE_JSON_OPERATOR,
-            QVariantHash{
-                {"fore", jsonTheme["operator"].toObject()["fore"].toString()}
-            });
-        m_scintillaWidget->styleDefine(
-            SCE_JSON_URI,
-            QVariantHash{
-                {"fore", jsonTheme["uri"].toObject()["fore"].toString()},
-                {"underline", jsonTheme["uri"].toObject()["underline"].toBool()}
-            });
-        m_scintillaWidget->styleDefine(
-            SCE_JSON_COMPACTIRI,
-            QVariantHash{
-                {"fore", jsonTheme["compactIri"].toObject()["fore"].toString()}
-            });
-        m_scintillaWidget->styleDefine(
-            SCE_JSON_KEYWORD,
-            QVariantHash{
-                {"fore", jsonTheme["keyword"].toObject()["fore"].toString()}
-            });
-        m_scintillaWidget->styleDefine(
-            SCE_JSON_LDKEYWORD,
-            QVariantHash{
-                {"fore", jsonTheme["ldKeyword"].toObject()["fore"].toString()}
-            });
-        m_scintillaWidget->styleDefine(
-            SCE_JSON_ERROR,
-            QVariantHash{
-                {"fore", jsonTheme["error"].toObject()["fore"].toString()}
-            });
+        m_scintillaWidget->styleDefine(SCE_JSON_NUMBER, jsonTheme["number"].toObject().toVariantHash());
+        m_scintillaWidget->styleDefine(SCE_JSON_STRING, jsonTheme["string"].toObject().toVariantHash());
+        m_scintillaWidget->styleDefine(SCE_JSON_STRINGEOL, jsonTheme["stringEOL"].toObject().toVariantHash());
+        m_scintillaWidget->styleDefine(SCE_JSON_PROPERTYNAME, jsonTheme["propertyName"].toObject().toVariantHash());
+        m_scintillaWidget->styleDefine(SCE_JSON_ESCAPESEQUENCE, jsonTheme["escapeSequence"].toObject().toVariantHash());
+        m_scintillaWidget->styleDefine(SCE_JSON_LINECOMMENT, jsonTheme["lineComment"].toObject().toVariantHash());
+        m_scintillaWidget->styleDefine(SCE_JSON_BLOCKCOMMENT, jsonTheme["blockComment"].toObject().toVariantHash());
+        m_scintillaWidget->styleDefine(SCE_JSON_OPERATOR, jsonTheme["operator"].toObject().toVariantHash());
+        m_scintillaWidget->styleDefine(SCE_JSON_URI, jsonTheme["uri"].toObject().toVariantHash());
+        m_scintillaWidget->styleDefine(SCE_JSON_COMPACTIRI, jsonTheme["compactIri"].toObject().toVariantHash());
+        m_scintillaWidget->styleDefine(SCE_JSON_KEYWORD, jsonTheme["keyword"].toObject().toVariantHash());
+        m_scintillaWidget->styleDefine(SCE_JSON_LDKEYWORD, jsonTheme["ldKeyword"].toObject().toVariantHash());
+        m_scintillaWidget->styleDefine(SCE_JSON_ERROR, jsonTheme["error"].toObject().toVariantHash());
     }
     // markdown
     else if (m_languageId == "markdown") {
-        const auto markdownTheme = g_globalManager->themeGet()["markdown"].toObject();
+        const auto markdownTheme = theme["markdown"].toObject();
         m_scintillaWidget->lexerCreate("markdown");
-        m_scintillaWidget->styleDefine(
-            SCE_MARKDOWN_STRONG1,
-            QVariantHash{
-                {"fore", markdownTheme["strong1"].toObject()["fore"].toString()}
-            });
-        m_scintillaWidget->styleDefine(
-            SCE_MARKDOWN_STRONG2,
-            QVariantHash{
-                {"fore", markdownTheme["strong2"].toObject()["fore"].toString()}
-            });
-        m_scintillaWidget->styleDefine(
-            SCE_MARKDOWN_EM1,
-            QVariantHash{
-                {"fore", markdownTheme["em1"].toObject()["fore"].toString()}
-            });
-        m_scintillaWidget->styleDefine(
-            SCE_MARKDOWN_EM2,
-            QVariantHash{
-                {"fore", markdownTheme["em2"].toObject()["fore"].toString()}
-            });
-        m_scintillaWidget->styleDefine(
-            SCE_MARKDOWN_HEADER1,
-            QVariantHash{
-                {"fore", markdownTheme["header1"].toObject()["fore"].toString()}
-            });
-        m_scintillaWidget->styleDefine(
-            SCE_MARKDOWN_HEADER2,
-            QVariantHash{
-                {"fore", markdownTheme["header2"].toObject()["fore"].toString()}
-            });
-        m_scintillaWidget->styleDefine(
-            SCE_MARKDOWN_HEADER3,
-            QVariantHash{
-                {"fore", markdownTheme["header3"].toObject()["fore"].toString()}
-            });
-        m_scintillaWidget->styleDefine(
-            SCE_MARKDOWN_HEADER4,
-            QVariantHash{
-                {"fore", markdownTheme["header4"].toObject()["fore"].toString()}
-            });
-        m_scintillaWidget->styleDefine(
-            SCE_MARKDOWN_HEADER5,
-            QVariantHash{
-                {"fore", markdownTheme["header5"].toObject()["fore"].toString()}
-            });
-        m_scintillaWidget->styleDefine(
-            SCE_MARKDOWN_HEADER6,
-            QVariantHash{
-                {"fore", markdownTheme["header6"].toObject()["fore"].toString()}
-            });
-        m_scintillaWidget->styleDefine(
-            SCE_MARKDOWN_ULIST_ITEM,
-            QVariantHash{
-                {"fore", markdownTheme["ulistItem"].toObject()["fore"].toString()}
-            });
-        m_scintillaWidget->styleDefine(
-            SCE_MARKDOWN_OLIST_ITEM,
-            QVariantHash{
-                {"fore", markdownTheme["olistItem"].toObject()["fore"].toString()}
-            });
-        m_scintillaWidget->styleDefine(
-            SCE_MARKDOWN_BLOCKQUOTE,
-            QVariantHash{
-                {"fore", markdownTheme["blockquote"].toObject()["fore"].toString()}
-            });
-        m_scintillaWidget->styleDefine(
-            SCE_MARKDOWN_STRIKEOUT,
-            QVariantHash{
-                {"fore", markdownTheme["strikeout"].toObject()["fore"].toString()}
-            });
-        m_scintillaWidget->styleDefine(
-            SCE_MARKDOWN_HRULE,
-            QVariantHash{
-                {"fore", markdownTheme["hRule"].toObject()["fore"].toString()}
-            });
-        m_scintillaWidget->styleDefine(
-            SCE_MARKDOWN_LINK,
-            QVariantHash{
-                {"fore", markdownTheme["link"].toObject()["fore"].toString()}
-            });
-        m_scintillaWidget->styleDefine(
-            SCE_MARKDOWN_CODE,
-            QVariantHash{
-                {"fore", markdownTheme["code"].toObject()["fore"].toString()}
-            });
-        m_scintillaWidget->styleDefine(
-            SCE_MARKDOWN_CODE2,
-            QVariantHash{
-                {"fore", markdownTheme["code2"].toObject()["fore"].toString()}
-            });
-        m_scintillaWidget->styleDefine(
-            SCE_MARKDOWN_CODEBK,
-            QVariantHash{
-                {"fore", markdownTheme["codeBk"].toObject()["fore"].toString()}
-            });
+        m_scintillaWidget->styleDefine(SCE_MARKDOWN_STRONG1, markdownTheme["strong1"].toObject().toVariantHash());
+        m_scintillaWidget->styleDefine(SCE_MARKDOWN_STRONG2, markdownTheme["strong2"].toObject().toVariantHash());
+        m_scintillaWidget->styleDefine(SCE_MARKDOWN_EM1, markdownTheme["em1"].toObject().toVariantHash());
+        m_scintillaWidget->styleDefine(SCE_MARKDOWN_EM2, markdownTheme["em2"].toObject().toVariantHash());
+        m_scintillaWidget->styleDefine(SCE_MARKDOWN_HEADER1, markdownTheme["header1"].toObject().toVariantHash());
+        m_scintillaWidget->styleDefine(SCE_MARKDOWN_HEADER2, markdownTheme["header2"].toObject().toVariantHash());
+        m_scintillaWidget->styleDefine(SCE_MARKDOWN_HEADER3, markdownTheme["header3"].toObject().toVariantHash());
+        m_scintillaWidget->styleDefine(SCE_MARKDOWN_HEADER4, markdownTheme["header4"].toObject().toVariantHash());
+        m_scintillaWidget->styleDefine(SCE_MARKDOWN_HEADER5, markdownTheme["header5"].toObject().toVariantHash());
+        m_scintillaWidget->styleDefine(SCE_MARKDOWN_HEADER6, markdownTheme["header6"].toObject().toVariantHash());
+        m_scintillaWidget->styleDefine(SCE_MARKDOWN_ULIST_ITEM, markdownTheme["ulistItem"].toObject().toVariantHash());
+        m_scintillaWidget->styleDefine(SCE_MARKDOWN_OLIST_ITEM, markdownTheme["olistItem"].toObject().toVariantHash());
+        m_scintillaWidget->styleDefine(SCE_MARKDOWN_BLOCKQUOTE, markdownTheme["blockquote"].toObject().toVariantHash());
+        m_scintillaWidget->styleDefine(SCE_MARKDOWN_STRIKEOUT, markdownTheme["strikeout"].toObject().toVariantHash());
+        m_scintillaWidget->styleDefine(SCE_MARKDOWN_HRULE, markdownTheme["hRule"].toObject().toVariantHash());
+        m_scintillaWidget->styleDefine(SCE_MARKDOWN_LINK, markdownTheme["link"].toObject().toVariantHash());
+        m_scintillaWidget->styleDefine(SCE_MARKDOWN_CODE, markdownTheme["code"].toObject().toVariantHash());
+        m_scintillaWidget->styleDefine(SCE_MARKDOWN_CODE2, markdownTheme["code2"].toObject().toVariantHash());
+        m_scintillaWidget->styleDefine(SCE_MARKDOWN_CODEBK, markdownTheme["codeBk"].toObject().toVariantHash());
     }
     // powershell
     else if (m_languageId == "powershell") {
-        const auto powershellTheme = g_globalManager->themeGet()["powershell"].toObject();
+        const auto powershellTheme = theme["powershell"].toObject();
         m_scintillaWidget->lexerCreate("powershell");
-        m_scintillaWidget->styleDefine(
-            SCE_POWERSHELL_COMMENT,
-            QVariantHash{
-                {"fore", powershellTheme["comment"].toObject()["fore"].toString()}
-            });
-        m_scintillaWidget->styleDefine(
-            SCE_POWERSHELL_STRING,
-            QVariantHash{
-                {"fore", powershellTheme["string"].toObject()["fore"].toString()}
-            });
-        m_scintillaWidget->styleDefine(
-            SCE_POWERSHELL_CHARACTER,
-            QVariantHash{
-                {"fore", powershellTheme["character"].toObject()["fore"].toString()}
-            });
-        m_scintillaWidget->styleDefine(
-            SCE_POWERSHELL_NUMBER,
-            QVariantHash{
-                {"fore", powershellTheme["number"].toObject()["fore"].toString()}
-            });
-        m_scintillaWidget->styleDefine(
-            SCE_POWERSHELL_VARIABLE,
-            QVariantHash{
-                {"fore", powershellTheme["variable"].toObject()["fore"].toString()}
-            });
-        m_scintillaWidget->styleDefine(
-            SCE_POWERSHELL_OPERATOR,
-            QVariantHash{
-                {"fore", powershellTheme["operator"].toObject()["fore"].toString()}
-            });
-        m_scintillaWidget->styleDefine(
-            SCE_POWERSHELL_IDENTIFIER,
-            QVariantHash{
-                {"fore", powershellTheme["identifier"].toObject()["fore"].toString()}
-            });
-        m_scintillaWidget->styleDefine(
-            SCE_POWERSHELL_KEYWORD,
-            QVariantHash{
-                {"fore", powershellTheme["keyword"].toObject()["fore"].toString()}
-            });
-        m_scintillaWidget->styleDefine(
-            SCE_POWERSHELL_CMDLET,
-            QVariantHash{
-                {"fore", powershellTheme["cmdlet"].toObject()["fore"].toString()}
-            });
-        m_scintillaWidget->styleDefine(
-            SCE_POWERSHELL_ALIAS,
-            QVariantHash{
-                {"fore", powershellTheme["alias"].toObject()["fore"].toString()}
-            });
-        m_scintillaWidget->styleDefine(
-            SCE_POWERSHELL_FUNCTION,
-            QVariantHash{
-                {"fore", powershellTheme["function"].toObject()["fore"].toString()}
-            });
-        m_scintillaWidget->styleDefine(
-            SCE_POWERSHELL_USER1,
-            QVariantHash{
-                {"fore", powershellTheme["user1"].toObject()["fore"].toString()}
-            });
-        m_scintillaWidget->styleDefine(
-            SCE_POWERSHELL_COMMENTSTREAM,
-            QVariantHash{
-                {"fore", powershellTheme["commentStream"].toObject()["fore"].toString()}
-            });
-        m_scintillaWidget->styleDefine(
-            SCE_POWERSHELL_HERE_STRING,
-            QVariantHash{
-                {"fore", powershellTheme["hereString"].toObject()["fore"].toString()}
-            });
-        m_scintillaWidget->styleDefine(
-            SCE_POWERSHELL_HERE_CHARACTER,
-            QVariantHash{
-                {"fore", powershellTheme["hereCharacter"].toObject()["fore"].toString()}
-            });
-        m_scintillaWidget->styleDefine(
-            SCE_POWERSHELL_COMMENTDOCKEYWORD,
-            QVariantHash{
-                {"fore", powershellTheme["commentDocKeyword"].toObject()["fore"].toString()}
-            });
+        m_scintillaWidget->styleDefine(SCE_POWERSHELL_COMMENT, powershellTheme["comment"].toObject().toVariantHash());
+        m_scintillaWidget->styleDefine(SCE_POWERSHELL_STRING, powershellTheme["string"].toObject().toVariantHash());
+        m_scintillaWidget->styleDefine(SCE_POWERSHELL_CHARACTER, powershellTheme["character"].toObject().toVariantHash());
+        m_scintillaWidget->styleDefine(SCE_POWERSHELL_NUMBER, powershellTheme["number"].toObject().toVariantHash());
+        m_scintillaWidget->styleDefine(SCE_POWERSHELL_VARIABLE, powershellTheme["variable"].toObject().toVariantHash());
+        m_scintillaWidget->styleDefine(SCE_POWERSHELL_OPERATOR, powershellTheme["operator"].toObject().toVariantHash());
+        m_scintillaWidget->styleDefine(SCE_POWERSHELL_IDENTIFIER, powershellTheme["identifier"].toObject().toVariantHash());
+        m_scintillaWidget->styleDefine(SCE_POWERSHELL_KEYWORD, powershellTheme["keyword"].toObject().toVariantHash());
+        m_scintillaWidget->styleDefine(SCE_POWERSHELL_CMDLET, powershellTheme["cmdlet"].toObject().toVariantHash());
+        m_scintillaWidget->styleDefine(SCE_POWERSHELL_ALIAS, powershellTheme["alias"].toObject().toVariantHash());
+        m_scintillaWidget->styleDefine(SCE_POWERSHELL_FUNCTION, powershellTheme["function"].toObject().toVariantHash());
+        m_scintillaWidget->styleDefine(SCE_POWERSHELL_USER1, powershellTheme["user1"].toObject().toVariantHash());
+        m_scintillaWidget->styleDefine(SCE_POWERSHELL_COMMENTSTREAM, powershellTheme["commentStream"].toObject().toVariantHash());
+        m_scintillaWidget->styleDefine(SCE_POWERSHELL_HERE_STRING, powershellTheme["hereString"].toObject().toVariantHash());
+        m_scintillaWidget->styleDefine(SCE_POWERSHELL_HERE_CHARACTER, powershellTheme["hereCharacter"].toObject().toVariantHash());
+        m_scintillaWidget->styleDefine(SCE_POWERSHELL_COMMENTDOCKEYWORD, powershellTheme["commentDocKeyword"].toObject().toVariantHash());
     }
     // toml
     else if (m_languageId == "toml") {
-        const auto tomlTheme = g_globalManager->themeGet()["toml"].toObject();
+        const auto tomlTheme = theme["toml"].toObject();
         m_scintillaWidget->lexerCreate("toml");
-        m_scintillaWidget->styleDefine(
-            SCE_TOML_COMMENT,
-            QVariantHash{
-                {"fore", tomlTheme["comment"].toObject()["fore"].toString()}
-            });
-        m_scintillaWidget->styleDefine(
-            SCE_TOML_IDENTIFIER,
-            QVariantHash{
-                {"fore", tomlTheme["identifier"].toObject()["fore"].toString()}
-            });
-        m_scintillaWidget->styleDefine(
-            SCE_TOML_KEYWORD,
-            QVariantHash{
-                {"fore", tomlTheme["keyword"].toObject()["fore"].toString()}
-            });
-        m_scintillaWidget->styleDefine(
-            SCE_TOML_NUMBER,
-            QVariantHash{
-                {"fore", tomlTheme["number"].toObject()["fore"].toString()}
-            });
-        m_scintillaWidget->styleDefine(
-            SCE_TOML_TABLE,
-            QVariantHash{
-                {"fore", tomlTheme["table"].toObject()["fore"].toString()}
-            });
-        m_scintillaWidget->styleDefine(
-            SCE_TOML_KEY,
-            QVariantHash{
-                {"fore", tomlTheme["key"].toObject()["fore"].toString()}
-            });
-        m_scintillaWidget->styleDefine(
-            SCE_TOML_ERROR,
-            QVariantHash{
-                {"fore", tomlTheme["error"].toObject()["fore"].toString()}
-            });
-        m_scintillaWidget->styleDefine(
-            SCE_TOML_OPERATOR,
-            QVariantHash{
-                {"fore", tomlTheme["operator"].toObject()["fore"].toString()}
-            });
-        m_scintillaWidget->styleDefine(
-            SCE_TOML_STRING_SQ,
-            QVariantHash{
-                {"fore", tomlTheme["stringSQ"].toObject()["fore"].toString()}
-            });
-        m_scintillaWidget->styleDefine(
-            SCE_TOML_STRING_DQ,
-            QVariantHash{
-                {"fore", tomlTheme["stringDQ"].toObject()["fore"].toString()}
-            });
-        m_scintillaWidget->styleDefine(
-            SCE_TOML_TRIPLE_STRING_SQ,
-            QVariantHash{
-                {"fore", tomlTheme["tripleStringSQ"].toObject()["fore"].toString()}
-            });
-        m_scintillaWidget->styleDefine(
-            SCE_TOML_TRIPLE_STRING_DQ,
-            QVariantHash{
-                {"fore", tomlTheme["tripleStringDQ"].toObject()["fore"].toString()}
-            });
-        m_scintillaWidget->styleDefine(
-            SCE_TOML_ESCAPECHAR,
-            QVariantHash{
-                {"fore", tomlTheme["escapeChar"].toObject()["fore"].toString()}
-            });
-        m_scintillaWidget->styleDefine(
-            SCE_TOML_DATETIME,
-            QVariantHash{
-                {"fore", tomlTheme["datetime"].toObject()["fore"].toString()}
-            });
-        m_scintillaWidget->styleDefine(
-            SCE_TOML_STRINGEOL,
-            QVariantHash{
-                {"fore", tomlTheme["stringEOL"].toObject()["fore"].toString()}
-            });
+        m_scintillaWidget->styleDefine(SCE_TOML_COMMENT, tomlTheme["comment"].toObject().toVariantHash());
+        m_scintillaWidget->styleDefine(SCE_TOML_IDENTIFIER, tomlTheme["identifier"].toObject().toVariantHash());
+        m_scintillaWidget->styleDefine(SCE_TOML_KEYWORD, tomlTheme["keyword"].toObject().toVariantHash());
+        m_scintillaWidget->styleDefine(SCE_TOML_NUMBER, tomlTheme["number"].toObject().toVariantHash());
+        m_scintillaWidget->styleDefine(SCE_TOML_TABLE, tomlTheme["table"].toObject().toVariantHash());
+        m_scintillaWidget->styleDefine(SCE_TOML_KEY, tomlTheme["key"].toObject().toVariantHash());
+        m_scintillaWidget->styleDefine(SCE_TOML_ERROR, tomlTheme["error"].toObject().toVariantHash());
+        m_scintillaWidget->styleDefine(SCE_TOML_OPERATOR, tomlTheme["operator"].toObject().toVariantHash());
+        m_scintillaWidget->styleDefine(SCE_TOML_STRING_SQ, tomlTheme["stringSQ"].toObject().toVariantHash());
+        m_scintillaWidget->styleDefine(SCE_TOML_STRING_DQ, tomlTheme["stringDQ"].toObject().toVariantHash());
+        m_scintillaWidget->styleDefine(SCE_TOML_TRIPLE_STRING_SQ, tomlTheme["tripleStringSQ"].toObject().toVariantHash());
+        m_scintillaWidget->styleDefine(SCE_TOML_TRIPLE_STRING_DQ, tomlTheme["tripleStringDQ"].toObject().toVariantHash());
+        m_scintillaWidget->styleDefine(SCE_TOML_ESCAPECHAR, tomlTheme["escapeChar"].toObject().toVariantHash());
+        m_scintillaWidget->styleDefine(SCE_TOML_DATETIME, tomlTheme["datetime"].toObject().toVariantHash());
+        m_scintillaWidget->styleDefine(SCE_TOML_STRINGEOL, tomlTheme["stringEOL"].toObject().toVariantHash());
     }
     // more to go
     else {
