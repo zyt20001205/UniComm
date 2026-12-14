@@ -4,7 +4,9 @@
 #include "documentPage.h"
 #include "document/module/editorWidget.h"
 
-class TextPage final : public DocumentPage {
+class WebviewWidget;
+
+class TextPage : public DocumentPage {
     Q_OBJECT
 
 public:
@@ -12,7 +14,7 @@ public:
 
     ~TextPage() override = default;
 
-    void propertySet() const;
+    virtual void propertySet() const;
 
     [[nodiscard]] ScintillaWidget *handler() const { return m_editorWidget->handler(); }
 
@@ -23,10 +25,17 @@ public:
 signals:
     void changeSelection(const QHash<QString, int> &selection);
 
+protected:
+    TextPage(const QUrl &documentUrl, EditorWidget *editorWidget);
+
+    EditorWidget *const m_editorWidget;
+
 private:
     void savepointChange(bool status);
 
-    EditorWidget *m_editorWidget{};
+    void templateLoad() const;
+
+    WebviewWidget *m_webviewWidget{};
 };
 
 #endif //UNICOMM_TEXTPAGE_H

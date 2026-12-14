@@ -28,10 +28,10 @@
 #include "document/page/textPage.h"
 #include "document/page/conflictPage.h"
 #include "document/page/diffPage.h"
-#include "document/page/markupPage.h"
 #include "document/page/welcomePage.h"
 #include "mainWindow/toastModule.h"
 #include "service/git/gitService.h"
+#include "service/lsp/lspManager.h"
 #include "service/serviceModule.h"
 #include "types/scintillaEnums.h"
 #include "util/uniCast.h"
@@ -279,7 +279,7 @@ DocumentPage *DocumentModule::documentConstruct(const QUrl &documentUrl) {
         const auto documentPath = documentUrl.toLocalFile();
         const QFileInfo documentInfo(documentPath);
         const auto suffix = documentInfo.suffix().toLower();
-        const QStringList codeType = {"lua", "qml"};
+        const auto languageId = LspManager::languageIdGet(documentUrl);
         static const auto mediaSuffixes = [] {
             QSet<QString> result;
             const auto formats = QMediaFormat().supportedFileFormats(QMediaFormat::Decode);
@@ -302,11 +302,9 @@ DocumentPage *DocumentModule::documentConstruct(const QUrl &documentUrl) {
             documentPage = mediaPage;
         }
         // code page
-        else if (codeType.contains(suffix)) {
-            documentPage = new CodePage(m_config, documentUrl);
-            auto *codePage = qobject_cast<CodePage *>(documentPage);
-            connect(codePage, &CodePage::appendLog, this, &DocumentModule::appendLog);
-            connect(codePage, &CodePage::changeSelection, this, &DocumentModule::selectionSet);
+        else if (languageId == "lua" || languageId == "qml" || languageId == "html") {
+            auto *codePage = new CodePage(m_config, documentUrl);
+            documentPage = codePage;
             connect(codePage, &CodePage::showContextMenu, this, &DocumentModule::showContextMenu);
             connect(codePage, &CodePage::toggleBreakpoint, this, &DocumentModule::toggleBreakpoint);
             connect(codePage, &CodePage::notificationJson, this, &DocumentModule::notificationJson);
@@ -325,18 +323,6 @@ DocumentPage *DocumentModule::documentConstruct(const QUrl &documentUrl) {
             connect(codePage, &CodePage::requestSignatureHelp, this, &DocumentModule::signatureHelpRequest);
             connect(codePage, &CodePage::requestTypeDefinition, this, &DocumentModule::typeDefinitionRequest);
             connect(codePage, &CodePage::showDiagnostic, m_codeAssistant, &CodeAssistant::diagnosticShow);
-            codePage->propertySet();
-            codePage->diagnosticsNotification(m_diagnosticsHash[documentUrl]);
-        }
-        // markup page
-        else if (suffix == "md" || suffix == "markdown" || suffix == "html" || suffix == "htm") {
-            documentPage = new MarkupPage(m_config, documentUrl);
-            auto *markupPage = qobject_cast<MarkupPage *>(documentPage);
-            connect(markupPage, &MarkupPage::appendLog, this, &DocumentModule::appendLog);
-            connect(markupPage, &MarkupPage::changeSelection, this, &DocumentModule::selectionSet);
-            connect(markupPage, &MarkupPage::notificationJson, this, &DocumentModule::notificationJson);
-            connect(markupPage, &MarkupPage::requestCompletion, this, &DocumentModule::completionRequest);
-            markupPage->propertySet();
         }
         // pdf page
         else if (suffix == "pdf") {
@@ -347,10 +333,12 @@ DocumentPage *DocumentModule::documentConstruct(const QUrl &documentUrl) {
         // text page
         else {
             documentPage = new TextPage(m_config, documentUrl);
-            auto *textPage = qobject_cast<TextPage *>(documentPage);
-            textPage->propertySet();
+        }
+        if (auto *textPage = qobject_cast<TextPage *>(documentPage)) {
             connect(textPage, &TextPage::appendLog, this, &DocumentModule::appendLog);
             connect(textPage, &TextPage::changeSelection, this, &DocumentModule::selectionSet);
+            textPage->propertySet();
+            if (const auto *codePage = qobject_cast<CodePage *>(textPage)) codePage->diagnosticsNotification(m_diagnosticsHash[documentUrl]);
         }
     }
     // path disambiguation
@@ -1181,7 +1169,6 @@ void DocumentModule::renameResponse(const QUrl &documentUrl, const QJsonObject &
 }
 
 void DocumentModule::semanticTokensRequest(const QUrl &documentUrl) {
-    // semantic tokens request to lua language server
     const QJsonObject semanticTokensParams{
         {
             "textDocument", QJsonObject{
@@ -1547,9 +1534,7 @@ void DocumentModule::_transactionRename(const QString &undoGroupId, const QUrl &
 }
 
 ScintillaWidget *DocumentModule::handlerGet(const QUrl &documentUrl) const {
-    if (const auto *codePage = qobject_cast<CodePage *>(m_pageHash.value(documentUrl))) return codePage->handler();
     if (const auto *textPage = qobject_cast<TextPage *>(m_pageHash.value(documentUrl))) return textPage->handler();
-    if (const auto *markupPage = qobject_cast<MarkupPage *>(m_pageHash.value(documentUrl))) return markupPage->handler();
     if (const auto *conflictPage = qobject_cast<ConflictPage *>(m_pageHash.value(documentUrl))) return conflictPage->handler();
     return nullptr;
 }

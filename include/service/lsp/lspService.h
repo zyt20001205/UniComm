@@ -15,7 +15,7 @@ class LspService final : public BaseService {
 public:
     explicit LspService(const QString &name, const QString &program, const QStringList &arguments, QObject *parent = nullptr);
 
-    void initialize(const QJsonObject &clientCapabilities = {});
+    void initialize(const QString &languageId, const QJsonObject &clientCapabilities = {});
 
     void shutdown();
 
@@ -27,6 +27,8 @@ signals:
     void initialized(const QJsonObject &params);
 
     void shutdowned();
+
+    void mapSemanticTokens(const QJsonArray &types, const QJsonArray &modifiers);
 
     void notificationDiagnostics(const QUrl &documentUrl, const QJsonArray &diagnostics);
 

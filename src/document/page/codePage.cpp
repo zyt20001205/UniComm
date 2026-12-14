@@ -1,29 +1,17 @@
 #include "document/page/codePage.h"
 
-#include <QVBoxLayout>
+#include <QLayout>
 
-#include "globals.h"
 #include "document/module/scintilla/scintillaWidget.h"
 #include "document/module/symbolWidget.h"
 
 // public
 CodePage::CodePage(const QJsonObject &documentConfig, const QUrl &documentUrl)
-    : DocumentPage(documentUrl),
-      m_codeWidget(new CodeWidget(documentConfig, documentUrl, this)),
-      m_symbolWidget(new SymbolWidget(this)) {
-    auto *widget = new QWidget(); // NOLINT
-    setWidget(widget);
-    auto *layout = new QVBoxLayout(widget); // NOLINT
-    layout->setContentsMargins(0, 0, 0, 0);
-    layout->setSpacing(0);
-    layout->addWidget(m_codeWidget);
-    layout->addWidget(m_symbolWidget);
+    : TextPage(documentUrl, new CodeWidget(documentConfig, documentUrl)),
+      m_codeWidget(static_cast<CodeWidget *>(m_editorWidget)),
+      m_symbolWidget(new SymbolWidget(m_codeWidget)) {
+    m_codeWidget->layout()->addWidget(m_symbolWidget);
 
-    connect(m_codeWidget, &EditorWidget::appendLog, this, &CodePage::appendLog);
-    connect(m_codeWidget, &EditorWidget::changeSavepoint, this, &CodePage::savepointChange);
-    connect(m_codeWidget, &EditorWidget::changeSelection, this, &CodePage::changeSelection);
-    connect(m_codeWidget, &EditorWidget::gotoDocument, this, &DocumentPage::gotoDocument);
-    connect(m_codeWidget, &EditorWidget::showPermissionDialog, this, &DocumentPage::showPermissionDialog);
     connect(m_codeWidget, &CodeWidget::showContextMenu, this, &CodePage::showContextMenu);
     connect(m_codeWidget, &CodeWidget::toggleBreakpoint, this, &CodePage::toggleBreakpoint);
     connect(m_codeWidget, &CodeWidget::notificationJson, this, &CodePage::notificationJson);
@@ -50,16 +38,8 @@ CodePage::CodePage(const QJsonObject &documentConfig, const QUrl &documentUrl)
 }
 
 void CodePage::propertySet() const {
-    m_codeWidget->propertySet();
+    TextPage::propertySet();
     m_symbolWidget->propertySet();
-}
-
-QString CodePage::documentSave() {
-    return m_codeWidget->documentSave();
-}
-
-bool CodePage::documentModified() const {
-    return handler()->modifyGet();
 }
 
 QVariantHash CodePage::menuLoad(const QString &name) const {
@@ -105,14 +85,4 @@ void CodePage::renameResponse(const QJsonArray &changes) const {
 
 void CodePage::semanticTokensResponse(const QJsonArray &data) const {
     m_codeWidget->semanticTokensResponse(data);
-}
-
-// private
-void CodePage::savepointChange(const bool status) {
-    const QString pageName = title();
-    if (status) {
-        setTitle(pageName + "*");
-    } else {
-        setTitle(pageName.chopped(1));
-    }
 }

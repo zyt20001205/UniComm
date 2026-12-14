@@ -120,6 +120,7 @@ namespace LspTokenModifiers {
         Documentation = 1 << 8,
         DefaultLibrary = 1 << 9,
         Global = 1 << 10,
+        Local = 1 << 11,
     };
 
     Q_ENUM_NS(Value)

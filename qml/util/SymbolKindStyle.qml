@@ -10,9 +10,12 @@ QtObject {
             case LspSymbolKind.Module:
             case LspSymbolKind.Package:
                 return "qrc:/icon/symbolPackage.svg"
+            case LspSymbolKind.Class:
+                return "qrc:/icon/symbolClass.svg"
             case LspSymbolKind.Method:
                 return "qrc:/icon/symbolMethod.svg"
             case LspSymbolKind.Property:
+            case LspSymbolKind.Field:
                 return "qrc:/icon/symbolField.svg"
             case LspSymbolKind.Function:
                 return "qrc:/icon/symbolMethod.svg"
@@ -49,11 +52,17 @@ QtObject {
             case LspSymbolKind.Package:
                 key = "package";
                 break
+            case LspSymbolKind.Class:
+                key = "class";
+                break
             case LspSymbolKind.Method:
                 key = "method";
                 break
             case LspSymbolKind.Property:
                 key = "property";
+                break
+            case LspSymbolKind.Field:
+                key = "field";
                 break
             case LspSymbolKind.Function:
                 key = "function";

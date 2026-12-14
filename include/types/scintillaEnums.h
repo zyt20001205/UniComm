@@ -92,7 +92,8 @@ namespace ScintillaStyle {
 
     enum Value {
         Unused,
-        Namespace,
+        // Lexilla's HTML lexer uses styles 0-127.
+        Namespace = 128,
         Type,
         Class,
         // Enum,

@@ -1,12 +1,12 @@
 #ifndef UNICOMM_CODEPAGE_H
 #define UNICOMM_CODEPAGE_H
 
-#include "documentPage.h"
+#include "textPage.h"
 #include "document/module/codeWidget.h"
 
 class SymbolWidget;
 
-class CodePage final : public DocumentPage {
+class CodePage final : public TextPage {
     Q_OBJECT
 
 public:
@@ -14,13 +14,7 @@ public:
 
     ~CodePage() override = default;
 
-    void propertySet() const;
-
-    [[nodiscard]] ScintillaWidget *handler() const { return m_codeWidget->handler(); }
-
-    [[nodiscard]] QString documentSave() override;
-
-    [[nodiscard]] bool documentModified() const override;
+    void propertySet() const override;
 
     [[nodiscard]] QVariantHash menuLoad(const QString &name) const;
 
@@ -46,8 +40,6 @@ public:
     void semanticTokensResponse(const QJsonArray &data) const;
 
 signals:
-    void changeSelection(const QHash<QString, int> &selection);
-
     void showContextMenu();
 
     void toggleBreakpoint(const QUrl &documentUrl, int line);
@@ -85,9 +77,7 @@ signals:
     void showDiagnostic(const QVariantHash &diagnosticSession, const QString &message);
 
 private:
-    void savepointChange(bool status);
-
-    CodeWidget *m_codeWidget{};
+    CodeWidget *const m_codeWidget;
     SymbolWidget *m_symbolWidget{};
 };
 

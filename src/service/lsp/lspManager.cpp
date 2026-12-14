@@ -7,6 +7,7 @@
 #include <QJsonObject>
 #include <QMetaEnum>
 #include <QUrl>
+#include <utility>
 
 #include "types/lspTypes.h"
 
@@ -90,7 +91,8 @@ void LspManager::jsonRequest(const QString &method, const QJsonObject &params) c
     const auto textDocument = params["textDocument"].toObject();
     const auto *session = sessionGet(QUrl(textDocument["uri"].toString()));
     if (!session || session->server->statusGet() != BaseService::Status::Running || !session->supportedRequests.contains(method)) return;
-    session->server->jsonRequest(method, params);
+    if (session->config.languageId == "html" && method == "textDocument/semanticTokens/full") session->server->jsonRequest("html/semanticTokens", params);
+    else session->server->jsonRequest(method, params);
 }
 
 void LspManager::jsonNotification(const QString &method, const QJsonObject &params) const {
@@ -135,7 +137,13 @@ void LspManager::serverAdd(const ServerConfig &config) {
     connect(server, &LspService::initialized, this, [this, languageId](const QJsonObject &params) {
         sessionUpdate(languageId, params);
     });
-    server->initialize(config.clientCapabilities);
+    connect(server, &LspService::mapSemanticTokens, this, [this, languageId](const QJsonArray &types, const QJsonArray &modifiers) {
+        auto &session = m_session[languageId];
+        session.tokenTypes = semanticTokensMap(types, QMetaEnum::fromType<LspTokenType::Value>(), -1);
+        session.tokenModifiers = semanticTokensMap(modifiers, QMetaEnum::fromType<LspTokenModifiers::Value>(), 0);
+        if (languageId == "html" && !types.isEmpty()) session.supportedRequests.insert("textDocument/semanticTokens/full");
+    });
+    server->initialize(languageId, config.clientCapabilities);
 }
 
 void LspManager::sessionUpdate(const QString &languageId, const QJsonObject &params) {
@@ -188,10 +196,6 @@ void LspManager::sessionUpdate(const QString &languageId, const QJsonObject &par
         for (const auto &key: keys) value = value.toObject().value(key);
         if (value.toBool() || value.isObject()) session.supportedRequests.insert(method);
     }
-    // semantic token legend
-    const auto legend = capabilities["semanticTokensProvider"].toObject()["legend"].toObject();
-    session.tokenTypes = semanticTokensMap(legend["tokenTypes"].toArray(), QMetaEnum::fromType<LspTokenType::Value>(), -1);
-    session.tokenModifiers = semanticTokensMap(legend["tokenModifiers"].toArray(), QMetaEnum::fromType<LspTokenModifiers::Value>(), 0);
     // trigger characters
     const auto triggerSet = [](const QJsonArray &values) {
         QSet<QChar> chars;

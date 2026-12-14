@@ -178,10 +178,16 @@
       "package": {
         "fore": "#ced0d6"
       },
+      "class": {
+        "fore": "#548af7"
+      },
       "method": {
         "fore": "#db5c5c"
       },
       "property": {
+        "fore": "#b589ec"
+      },
+      "field": {
         "fore": "#b589ec"
       },
       "function": {

@@ -39,7 +39,7 @@ public:
 
     void renameResponse(const QJsonArray &changes) const;
 
-    void semanticTokensResponse(const QJsonArray &data);
+    void semanticTokensResponse(const QJsonArray &data) const;
 
     bool eventFilter(QObject *watched, QEvent *event) override;
 

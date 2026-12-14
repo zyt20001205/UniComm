@@ -1,24 +1,18 @@
 #include "document/page/textPage.h"
 
-#include <QDir>
-#include <QFileInfo>
-#include <QShortcut>
+#include <QFile>
+#include <QSplitter>
 
 #include "globals.h"
-#include "document/module/editorWidget.h"
+#include "core/globalManager.h"
 #include "document/module/scintilla/scintillaWidget.h"
+#include "document/module/webviewWidget.h"
+#include "service/lsp/lspManager.h"
+#include "util/uniCast.h"
 
 // public
 TextPage::TextPage(const QJsonObject &documentConfig, const QUrl &documentUrl)
-    : DocumentPage(documentUrl),
-      m_editorWidget(new EditorWidget(documentConfig, documentUrl, this)) {
-    setWidget(m_editorWidget);
-    connect(m_editorWidget, &EditorWidget::appendLog, this, &TextPage::appendLog);
-    connect(m_editorWidget, &EditorWidget::changeSavepoint, this, &TextPage::savepointChange);
-    connect(m_editorWidget, &EditorWidget::changeSelection, this, &TextPage::changeSelection);
-    connect(m_editorWidget, &EditorWidget::gotoDocument, this, &DocumentPage::gotoDocument);
-    connect(m_editorWidget, &EditorWidget::showPermissionDialog, this, &DocumentPage::showPermissionDialog);
-}
+    : TextPage(documentUrl, new EditorWidget(documentConfig, documentUrl)) {}
 
 void TextPage::propertySet() const {
     m_editorWidget->propertySet();
@@ -32,6 +26,46 @@ bool TextPage::documentModified() const {
     return handler()->modifyGet();
 }
 
+// protected
+TextPage::TextPage(const QUrl &documentUrl, EditorWidget *editorWidget)
+    : DocumentPage(documentUrl),
+      m_editorWidget(editorWidget) {
+    connect(m_editorWidget, &EditorWidget::appendLog, this, &TextPage::appendLog);
+    connect(m_editorWidget, &EditorWidget::changeSavepoint, this, &TextPage::savepointChange);
+    connect(m_editorWidget, &EditorWidget::changeSelection, this, &TextPage::changeSelection);
+    connect(m_editorWidget, &EditorWidget::gotoDocument, this, &DocumentPage::gotoDocument);
+    connect(m_editorWidget, &EditorWidget::showPermissionDialog, this, &DocumentPage::showPermissionDialog);
+
+    const auto languageId = LspManager::languageIdGet(documentUrl);
+    if (languageId != "markdown" && languageId != "html") {
+        setWidget(m_editorWidget);
+        return;
+    }
+
+    auto *splitter = new QSplitter(Qt::Horizontal); // NOLINT
+    m_webviewWidget = new WebviewWidget();
+    splitter->addWidget(m_editorWidget);
+    splitter->addWidget(m_webviewWidget);
+    splitter->setStretchFactor(0, 1);
+    splitter->setStretchFactor(1, 1);
+    splitter->setSizes({600, 600});
+    setWidget(splitter);
+
+    if (languageId == "markdown") {
+        connect(m_webviewWidget, &WebviewWidget::controllerCreated, this, &TextPage::templateLoad);
+        connect(m_webviewWidget, &WebviewWidget::navigationCompleted, this, [this](bool success) {
+            if (success) m_webviewWidget->postWebMessageAsString(uni_cast<QHtmlFragment>(handler()->textGet()));
+        });
+        connect(m_editorWidget, &EditorWidget::changeContent, this, [this] {
+            m_webviewWidget->postWebMessageAsString(uni_cast<QHtmlFragment>(handler()->textGet()));
+        });
+    } else {
+        const auto refresh = [this] { m_webviewWidget->navigateToString(handler()->textGet()); };
+        connect(m_webviewWidget, &WebviewWidget::controllerCreated, this, refresh);
+        connect(m_editorWidget, &EditorWidget::changeContent, this, refresh);
+    }
+}
+
 // private
 void TextPage::savepointChange(const bool status) {
     const QString pageName = title();
@@ -40,4 +74,25 @@ void TextPage::savepointChange(const bool status) {
     } else {
         setTitle(pageName.chopped(1));
     }
+}
+
+void TextPage::templateLoad() const {
+    QFile file(":/html/markup.html");
+    if (!file.open(QIODevice::ReadOnly)) {
+        qWarning() << "Cannot open markup template:" << file.errorString();
+        return;
+    }
+    QString html = QString::fromUtf8(file.readAll());
+    const auto theme = g_globalManager->themeGet();
+    const auto colors = theme["general"].toObject();
+    const bool light = theme["mode"].toInt() == Theme::Light;
+    html.replace("@fore", colors["fore"].toString());
+    html.replace("@back", colors["back"].toString());
+    html.replace("@link", colors["brandLink"].toString());
+    html.replace("@hover", colors["backHover"].toString());
+    html.replace("@stroke", colors["stroke"].toString());
+    html.replace("@selected", colors["backSelected"].toString());
+    html.replace("@mermaidTheme", light ? "default" : "dark");
+    html.replace("@highlightTheme", light ? "highlight-light.min.css" : "highlight-dark.min.css");
+    m_webviewWidget->navigateToString(html);
 }
