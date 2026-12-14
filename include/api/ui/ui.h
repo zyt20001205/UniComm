@@ -18,9 +18,9 @@ public:
 
     explicit Ui(QObject *parent = nullptr);
 
-    [[nodiscard]] UiQml *qml(const std::optional<std::string> &title, const std::string &path, const sol::table &handlers);
+    [[nodiscard]] UiQml *qml(const std::string &path, const sol::table &handlers);
 
-    [[nodiscard]] UiWeb *web(const std::optional<std::string> &title, const std::string &path, const sol::table &handlers);
+    [[nodiscard]] UiWeb *web(const std::string &path, const sol::table &handlers);
 
     void opened();
 
@@ -29,7 +29,9 @@ public:
     [[nodiscard]] bool empty() const { return m_windowCount == 0; }
 
 signals:
-    void callbackError(const QByteArray &error) const;
+    void stdOut(const QByteArray &data) const;
+
+    void stdErr(const QByteArray &data) const;
 
     void exit() const;
 

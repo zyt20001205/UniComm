@@ -13,7 +13,7 @@ UiQmlBridge::UiQmlBridge(QQuickWidget *widget, const QStringList &names)
             const handlers = Object.create(null)
             const pending = new Map()
             let nextId = 0
-            bridge.reply.connect((id, value, error) => {
+            bridge.response.connect((id, value, error) => {
                 const call = pending.get(id)
                 pending.delete(id)
                 if (error) call.reject(new Error(error))

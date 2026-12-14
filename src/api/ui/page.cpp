@@ -1,7 +1,6 @@
 #include "api/ui/page.h"
 
 #include <QFutureWatcher>
-#include <QThread>
 #include <sol/sol.hpp>
 
 #include "api/concurrent/closure.h"
@@ -10,14 +9,15 @@
 #include "util/uniCast.h"
 
 // public
-UiPage::UiPage(const std::optional<std::string> &title, const std::string &path, const sol::table &handlers, Ui *owner)
+UiPage::UiPage(const std::string &path, const sol::table &handlers, Ui *owner)
     : QObject(owner),
-      m_title(title.has_value() ? QString::fromStdString(title.value()) : owner->thread()->objectName().left(8)),
       m_source(uni_cast<QUrl>(LPath(QString::fromStdString(path)))) {
     for (const auto &[name, fn]: handlers) {
-        if (name.get_type() != sol::type::string || fn.get_type() != sol::type::function) throw sol::error("ui.qml expects named Lua handlers");
+        if (name.get_type() != sol::type::string || fn.get_type() != sol::type::function) throw sol::error("ui expects named Lua handlers");
         m_handlers.insert(QString::fromStdString(name.as<std::string>()), fn.as<sol::protected_function>());
     }
+    connect(this, &UiPage::stdOut, owner, &Ui::stdOut);
+    connect(this, &UiPage::stdErr, owner, &Ui::stdErr);
     // release Lua references before the interpreter shuts down
     connect(owner, &Ui::exit, this, [this] { m_handlers.clear(); });
 }
@@ -25,7 +25,10 @@ UiPage::UiPage(const std::optional<std::string> &title, const std::string &path,
 // protected
 void UiPage::request(const int id, const QString &name, const QVariantList &args) {
     const auto it = m_handlers.constFind(name);
-    if (it == m_handlers.cend()) return;
+    if (it == m_handlers.cend()) {
+        emit response(id, {}, "unknown handler: " + name);
+        return;
+    }
     try {
         const auto fn = it.value();
         std::vector<sol::object> values{};
@@ -47,7 +50,7 @@ void UiPage::request(const int id, const QString &name, const QVariantList &args
                 value = uni_cast<QVariant>(object);
             }
         }
-        emit reply(id, value, {});
+        emit response(id, value, {});
     } catch (const std::exception &error) {
         reject(id, name, error);
     }
@@ -66,7 +69,7 @@ void UiPage::watch(const int id, const QString &name, const Task &task) {
             const auto &result = results.first();
             QVariant value;
             if (result.isValid()) value = uni_cast<QVariant>(Closure::restore(it.value().lua_state(), result));
-            emit reply(id, value, {});
+            emit response(id, value, {});
         } catch (const std::exception &error) {
             reject(id, name, error);
         }
@@ -75,8 +78,7 @@ void UiPage::watch(const int id, const QString &name, const Task &task) {
 }
 
 void UiPage::reject(const int id, const QString &name, const std::exception &error) const {
-    const auto *owner = static_cast<Ui *>(parent());
-    const auto message = "ui.qml [" + name.toUtf8() + "]: " + error.what();
-    emit owner->callbackError(message + '\n');
-    emit reply(id, {}, QString::fromUtf8(message));
+    const auto message = "ui [" + name.toUtf8() + "]: " + error.what();
+    emit stdErr(message + '\n');
+    emit response(id, {}, QString::fromUtf8(message));
 }

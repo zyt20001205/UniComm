@@ -2,7 +2,9 @@
 
 #include <QColor>
 #include <QDebug>
+#include <QJsonArray>
 #include <QJsonDocument>
+#include <QMetaMethod>
 #include <QTimer>
 #include <QVBoxLayout>
 
@@ -19,7 +21,10 @@
 
 class WebviewWidget::ControllerHandler final : public ICoreWebView2CreateCoreWebView2ControllerCompletedHandler,
                                                public ICoreWebView2NavigationCompletedEventHandler,
-                                               public ICoreWebView2WebMessageReceivedEventHandler {
+                                               public ICoreWebView2DocumentTitleChangedEventHandler,
+                                               public ICoreWebView2WebMessageReceivedEventHandler,
+                                               public ICoreWebView2DevToolsProtocolEventReceivedEventHandler,
+                                               public ICoreWebView2CallDevToolsProtocolMethodCompletedHandler {
 public:
     explicit ControllerHandler(WebviewWidget *widget) : m_widget(widget) {
     }
@@ -44,8 +49,14 @@ public:
             *object = static_cast<ICoreWebView2CreateCoreWebView2ControllerCompletedHandler *>(this);
         } else if (iid == IID_ICoreWebView2NavigationCompletedEventHandler) {
             *object = static_cast<ICoreWebView2NavigationCompletedEventHandler *>(this);
+        } else if (iid == IID_ICoreWebView2DocumentTitleChangedEventHandler) {
+            *object = static_cast<ICoreWebView2DocumentTitleChangedEventHandler *>(this);
         } else if (iid == IID_ICoreWebView2WebMessageReceivedEventHandler) {
             *object = static_cast<ICoreWebView2WebMessageReceivedEventHandler *>(this);
+        } else if (iid == IID_ICoreWebView2DevToolsProtocolEventReceivedEventHandler) {
+            *object = static_cast<ICoreWebView2DevToolsProtocolEventReceivedEventHandler *>(this);
+        } else if (iid == IID_ICoreWebView2CallDevToolsProtocolMethodCompletedHandler) {
+            *object = static_cast<ICoreWebView2CallDevToolsProtocolMethodCompletedHandler *>(this);
         } else {
             *object = nullptr;
             return E_NOINTERFACE;
@@ -111,7 +122,15 @@ public:
         });
         EventRegistrationToken token{};
         m_widget->m_webView->add_NavigationCompleted(this, &token);
+        m_widget->m_webView->add_DocumentTitleChanged(this, &token);
         m_widget->m_webView->add_WebMessageReceived(this, &token);
+        // start listening before controllerCreated triggers the first navigation
+        if (m_widget->isSignalConnected(QMetaMethod::fromSignal(&WebviewWidget::stdOut)) ||
+            m_widget->isSignalConnected(QMetaMethod::fromSignal(&WebviewWidget::stdErr))) {
+            const auto hr = consoleEnable();
+            if (SUCCEEDED(hr)) return S_OK;
+            qWarning("WebView2 console unavailable (HRESULT 0x%08lx)", static_cast<unsigned long>(hr));
+        }
         emit m_widget->controllerCreated();
         return S_OK;
     }
@@ -119,6 +138,15 @@ public:
     HRESULT STDMETHODCALLTYPE Invoke(ICoreWebView2 *, ICoreWebView2NavigationCompletedEventArgs *args) override {
         BOOL success{};
         if (m_widget && SUCCEEDED(args->get_IsSuccess(&success))) emit m_widget->navigationCompleted(success);
+        return S_OK;
+    }
+
+    HRESULT STDMETHODCALLTYPE Invoke(ICoreWebView2 *sender, IUnknown *) override {
+        LPWSTR title{};
+        if (!m_widget || FAILED(sender->get_DocumentTitle(&title))) return S_OK;
+        const auto text = QString::fromWCharArray(title);
+        CoTaskMemFree(title);
+        emit m_widget->documentTitleChanged(text);
         return S_OK;
     }
 
@@ -131,7 +159,36 @@ public:
         return S_OK;
     }
 
+    HRESULT STDMETHODCALLTYPE Invoke(ICoreWebView2 *, ICoreWebView2DevToolsProtocolEventReceivedEventArgs *args) override {
+        LPWSTR json{};
+        if (!m_widget || FAILED(args->get_ParameterObjectAsJson(&json))) return S_OK;
+        const auto document = QJsonDocument::fromJson(QString::fromWCharArray(json).toUtf8());
+        CoTaskMemFree(json);
+        if (document.isObject()) m_widget->consoleWrite(document.object());
+        return S_OK;
+    }
+
+    HRESULT STDMETHODCALLTYPE Invoke(HRESULT result, LPCWSTR) override {
+        if (!m_widget) return S_OK;
+        if (FAILED(result)) qWarning("WebView2 Runtime.enable failed (HRESULT 0x%08lx)", static_cast<unsigned long>(result));
+        emit m_widget->controllerCreated();
+        return S_OK;
+    }
+
 private:
+    HRESULT consoleEnable() {
+        auto *webView = m_widget->m_webView;
+        for (const auto *event: {L"Runtime.consoleAPICalled", L"Runtime.exceptionThrown"}) {
+            ICoreWebView2DevToolsProtocolEventReceiver *receiver{};
+            if (const auto hr = webView->GetDevToolsProtocolEventReceiver(event, &receiver); FAILED(hr)) return hr;
+            EventRegistrationToken token{};
+            const auto hr = receiver->add_DevToolsProtocolEventReceived(this, &token);
+            receiver->Release();
+            if (FAILED(hr)) return hr;
+        }
+        return webView->CallDevToolsProtocolMethod(L"Runtime.enable", L"{}", this);
+    }
+
     std::atomic<ULONG> m_refs{1};
     WebviewWidget *m_widget;
 };
@@ -208,6 +265,34 @@ void WebviewWidget::ensureCreated() {
         m_controllerPending = false;
         qWarning("WebView2 CreateCoreWebView2Controller failed (HRESULT 0x%08lx)", static_cast<unsigned long>(hr));
     }
+}
+
+void WebviewWidget::consoleWrite(const QJsonObject &message) {
+    const auto text = [](const QJsonObject &arg) {
+        const auto value = arg["value"];
+        if (value.isString()) return value.toString();
+        if (!value.isUndefined()) return QString::fromUtf8(value.toJson(QJsonValue::JsonFormat::Compact));
+        return arg["description"].toString(arg["type"].toString());
+    };
+
+    const auto details = message["exceptionDetails"].toObject();
+    if (!details.isEmpty()) {
+        const auto url = details["url"].toString();
+        const auto line = details["lineNumber"].toInt() + 1;
+        auto error = details["text"].toString();
+        if (details.contains("exception")) error += ' ' + text(details["exception"].toObject());
+        if (!url.isEmpty()) error.prepend(QString("%1:%2: ").arg(url).arg(line));
+        emit stdErr(error.toUtf8() + '\n');
+        return;
+    }
+
+    const auto type = message["type"].toString();
+    QStringList parts;
+    if (type == "warning") parts.append("[warn]");
+    for (const auto &arg: message["args"].toArray()) parts.append(text(arg.toObject()));
+    const auto data = parts.join(' ').toUtf8() + '\n';
+    if (type == "error" || type == "assert") emit stdErr(data);
+    else emit stdOut(data);
 }
 
 void WebviewWidget::_resize() const {

@@ -31,7 +31,13 @@ signals:
 
     void navigationCompleted(bool success);
 
+    void documentTitleChanged(const QString &title);
+
     void webMessageReceived(const QJsonObject &message);
+
+    void stdOut(const QByteArray &data);
+
+    void stdErr(const QByteArray &data);
 
 protected:
     void showEvent(QShowEvent *event) override;
@@ -40,6 +46,8 @@ private:
     class ControllerHandler;
 
     void ensureCreated();
+
+    void consoleWrite(const QJsonObject &message);
 
     void _resize() const;
 

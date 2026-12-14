@@ -16,15 +16,18 @@ class UiPage : public QObject {
     Q_OBJECT
 
 public:
-    UiPage(const std::optional<std::string> &title, const std::string &path, const sol::table &handlers, Ui *owner);
+    UiPage(const std::string &path, const sol::table &handlers, Ui *owner);
 
 signals:
-    void reply(int id, const QVariant &value, const QString &error) const;
+    void response(int id, const QVariant &value, const QString &error) const;
+
+    void stdOut(const QByteArray &data) const;
+
+    void stdErr(const QByteArray &data) const;
 
 protected:
     void request(int id, const QString &name, const QVariantList &args);
 
-    QString m_title{};
     QUrl m_source{};
     QMap<QString, sol::protected_function> m_handlers{};
 

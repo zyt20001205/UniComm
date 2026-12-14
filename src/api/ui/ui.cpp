@@ -31,14 +31,14 @@ Ui::Ui(QObject *parent)
     : QObject(parent) {
 }
 
-UiQml *Ui::qml(const std::optional<std::string> &title, const std::string &path, const sol::table &handlers) {
-    auto *page = new UiQml(title, path, handlers, this);
+UiQml *Ui::qml(const std::string &path, const sol::table &handlers) {
+    auto *page = new UiQml(path, handlers, this);
     page->open();
     return page;
 }
 
-UiWeb *Ui::web(const std::optional<std::string> &title, const std::string &path, const sol::table &handlers) {
-    auto *page = new UiWeb(title, path, handlers, this);
+UiWeb *Ui::web(const std::string &path, const sol::table &handlers) {
+    auto *page = new UiWeb(path, handlers, this);
     page->open();
     return page;
 }

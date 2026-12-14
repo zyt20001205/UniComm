@@ -56,7 +56,8 @@ LuaInterpreter::LuaInterpreter(const QVariantMap &luaSession, QObject *parent)
     if (m_luaSession.value("mode").value<RunMode::Value>() == RunMode::Debug) m_debugger = new LuaDebugger(m_io, this);
 
     connect(m_io, &IO::writeTerminal, this, &LuaInterpreter::writeTerminal, Qt::DirectConnection);
-    connect(m_ui, &Ui::callbackError, m_io, &IO::stdErr);
+    connect(m_ui, &Ui::stdOut, m_io, &IO::stdOut);
+    connect(m_ui, &Ui::stdErr, m_io, &IO::stdErr);
 }
 
 QJsonObject LuaInterpreter::start(std::optional<Job> &job) {

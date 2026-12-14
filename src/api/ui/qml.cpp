@@ -1,5 +1,6 @@
 #include "api/ui/qml.h"
 
+#include <QQuickItem>
 #include <QQuickWidget>
 #include <QThread>
 #include <sol/sol.hpp>
@@ -26,7 +27,7 @@ void UiQml::open() {
         try {
             const auto *bridge = new UiQmlBridge(widget, names);
             connect(bridge, &UiQmlBridge::request, this, &UiQml::request);
-            connect(this, &UiQml::reply, bridge, &UiQmlBridge::reply);
+            connect(this, &UiQml::response, bridge, &UiQmlBridge::response);
             widget->setSource(m_source);
             if (widget->status() == QQuickWidget::Error) throw std::runtime_error(widget->errors().first().toString().toStdString());
             if (!widget->rootObject()) throw std::runtime_error("QML page is not ready");
@@ -39,7 +40,8 @@ void UiQml::open() {
         url.setScheme("blank");
         url.setPath(QUuid::createUuid().toString(QUuid::WithoutBraces));
         auto *page = g_globalManager->documentModuleGet()->documentOpen(url);
-        page->setTitle(m_title);
+        const auto title = widget->rootObject()->property("title").toString();
+        page->setTitle(title.isEmpty() ? m_source.fileName() : title);
         page->setIcon(QIcon(":/icon/fileTypeLua.svg"));
         page->setWidget(widget);
         widget->setFocus(Qt::FocusReason::MouseFocusReason);
