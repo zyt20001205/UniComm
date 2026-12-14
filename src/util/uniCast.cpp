@@ -271,9 +271,12 @@ QFileIcon uni_cast<QFileIcon, QUrl>(const QUrl &s, const int depth) {
     if (QImageReader::supportedImageFormats().contains(suffix)) return QUrl("qrc:/icon/fileTypeImage.svg");
     if (QMovie::supportedFormats().contains(suffix)) return QUrl("qrc:/icon/fileTypeVideo.svg");
     if (suffix == "bat") return QUrl("qrc:/icon/fileTypeBatch.svg");
+    if (suffix == "css") return QUrl("qrc:/icon/fileTypeCss.svg");
     if (suffix == "csv") return QUrl("qrc:/icon/fileTypeCsv.svg");
     if (suffix == "exe") return QUrl("qrc:/icon/fileTypeExe.svg");
     if (suffix == "gitignore") return QUrl("qrc:/icon/fileTypeGit.svg");
+    if (suffix == "html" || suffix == "htm") return QUrl("qrc:/icon/fileTypeHtml.svg");
+    if (suffix == "js" || suffix == "mjs" || suffix == "cjs") return QUrl("qrc:/icon/fileTypeJavascript.svg");
     if (suffix == "json" || suffix == "jsonc" || suffix == "jsonld") return QUrl("qrc:/icon/fileTypeJson.svg");
     if (libType.contains(suffix)) return QUrl("qrc:/icon/fileTypeLib.svg");
     if (suffix == "lua") return QUrl("qrc:/icon/fileTypeLua.svg");
