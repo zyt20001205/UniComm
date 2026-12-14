@@ -17,8 +17,6 @@ public:
 
     void close() const;
 
-    void set(const std::string &name, const sol::object &value) const;
-
 private:
     QPointer<DocumentPage> m_page{};
 };

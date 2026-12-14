@@ -8,6 +8,7 @@
 
 class LuaInterpreter;
 class UiQml;
+class UiWeb;
 
 class Ui final : public QObject {
     Q_OBJECT
@@ -18,6 +19,8 @@ public:
     explicit Ui(QObject *parent = nullptr);
 
     [[nodiscard]] UiQml *qml(const std::optional<std::string> &title, const std::string &path, const sol::table &handlers);
+
+    [[nodiscard]] UiWeb *web(const std::optional<std::string> &title, const std::string &path, const sol::table &handlers);
 
     void opened();
 
