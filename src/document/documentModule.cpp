@@ -19,7 +19,6 @@
 #include "core/undoModule.h"
 #include "document/assistant/codeAssistant.h"
 #include "document/module/scintilla/scintillaWidget.h"
-#include "document/page/blankPage.h"
 #include "document/page/webPage.h"
 #include "document/page/imagePage.h"
 #include "document/page/mediaPage.h"
@@ -249,12 +248,8 @@ QString DocumentModule::documentDelete(const QUrl &documentUrl, const QString &u
 DocumentPage *DocumentModule::documentConstruct(const QUrl &documentUrl) {
     DocumentPage *documentPage{};
     const auto scheme = documentUrl.scheme().toLower();
-    // blank page
-    if (scheme == "blank") {
-        documentPage = new BlankPage(documentUrl);
-    }
     // web page
-    else if (scheme == "http" || scheme == "https") {
+    if (scheme == "http" || scheme == "https") {
         documentPage = new WebPage(m_config, documentUrl);
         auto *webPage = qobject_cast<WebPage *>(documentPage);
         webPage->propertySet();
@@ -302,7 +297,7 @@ DocumentPage *DocumentModule::documentConstruct(const QUrl &documentUrl) {
             documentPage = mediaPage;
         }
         // code page
-        else if (languageId == "lua" || languageId == "qml" || languageId == "html") {
+        else if (languageId == "lua" || languageId == "html") {
             auto *codePage = new CodePage(m_config, documentUrl);
             documentPage = codePage;
             connect(codePage, &CodePage::showContextMenu, this, &DocumentModule::showContextMenu);

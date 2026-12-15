@@ -1,4 +1,4 @@
-#include "api/ui/webBridge.h"
+#include "api/ui/server.h"
 
 #include <QHttpServerRequest>
 #include <QHttpServerResponse>
@@ -12,15 +12,15 @@
 #include "api/ui/web.h"
 
 // public
-UiWebBridge::UiWebBridge(const QUrl &source, const QStringList &names, const WebOptions &options, QObject *parent)
+UiServer::UiServer(const QUrl &source, const QStringList &names, const WebOptions &options, QObject *parent)
     : QObject(parent), m_source(source.toLocalFile()), m_names(names) {
     if (!m_source.isFile() || !m_source.isReadable() || m_source.isSymLink()) throw std::runtime_error("cannot read web page: " + m_source.filePath().toStdString());
     const auto suffix = m_source.suffix().toLower();
     if (suffix != "html" && suffix != "htm") throw std::runtime_error("expected an HTML file");
 
-    if (!m_httpServer.route("/.*", QHttpServerRequest::Method::Get, this, &UiWebBridge::resourceHandle))
+    if (!m_httpServer.route("/.*", QHttpServerRequest::Method::Get, this, &UiServer::resourceHandle))
         throw std::runtime_error("failed to register web resources");
-    if (!m_httpServer.route("/invoke", QHttpServerRequest::Method::Post, this, &UiWebBridge::invokeHandle))
+    if (!m_httpServer.route("/invoke", QHttpServerRequest::Method::Post, this, &UiServer::invokeHandle))
         throw std::runtime_error("failed to register web handlers");
 
     auto *listener = new QTcpServer(&m_httpServer);
@@ -30,11 +30,11 @@ UiWebBridge::UiWebBridge(const QUrl &source, const QStringList &names, const Web
     if (listener->serverPort() != 80) m_url.setPort(listener->serverPort());
 }
 
-UiWebBridge::~UiWebBridge() {
+UiServer::~UiServer() {
     for (auto &[id, responder]: m_pending) responder.write(QHttpServerResponder::StatusCode::ServiceUnavailable);
 }
 
-void UiWebBridge::response(const int id, const QVariant &value, const QString &error) {
+void UiServer::response(const int id, const QVariant &value, const QString &error) {
     auto pending = m_pending.extract(id);
     if (pending.empty()) return;
     if (!error.isEmpty()) {
@@ -45,7 +45,7 @@ void UiWebBridge::response(const int id, const QVariant &value, const QString &e
 }
 
 // private
-QHostAddress UiWebBridge::addressGet(const bool lan) {
+QHostAddress UiServer::addressGet(const bool lan) {
     if (!lan) return QHostAddress::LocalHost;
 
     const auto interfaces = QNetworkInterface::allInterfaces();
@@ -61,13 +61,13 @@ QHostAddress UiWebBridge::addressGet(const bool lan) {
     throw std::runtime_error("no private IPv4 address on Wi-Fi or Ethernet");
 }
 
-bool UiWebBridge::accepts(const QHttpServerRequest &request) const {
+bool UiServer::accepts(const QHttpServerRequest &request) const {
     const auto headers = request.headers();
     if (headers.value("Host") != m_url.authority().toLatin1()) return false;
     return request.method() == QHttpServerRequest::Method::Get || headers.value("Origin") == m_url.adjusted(QUrl::RemovePath).toEncoded();
 }
 
-QHttpServerResponse UiWebBridge::resourceHandle(const QHttpServerRequest &request) const {
+QHttpServerResponse UiServer::resourceHandle(const QHttpServerRequest &request) const {
     if (!accepts(request)) return QHttpServerResponse::StatusCode::Forbidden;
     auto page = resourceGet(request.url().path());
     auto headers = page.headers();
@@ -77,7 +77,7 @@ QHttpServerResponse UiWebBridge::resourceHandle(const QHttpServerRequest &reques
     return page;
 }
 
-QHttpServerResponse UiWebBridge::resourceGet(const QString &path) const {
+QHttpServerResponse UiServer::resourceGet(const QString &path) const {
     using StatusCode = QHttpServerResponse::StatusCode;
     if (path == "/handlers.js") {
         const auto names = QJsonDocument(QJsonArray::fromStringList(m_names)).toJson(QJsonDocument::Compact);
@@ -115,7 +115,7 @@ QHttpServerResponse UiWebBridge::resourceGet(const QString &path) const {
     return QHttpServerResponse::fromFile(file.filePath());
 }
 
-void UiWebBridge::invokeHandle(const QHttpServerRequest &httpRequest, QHttpServerResponder &&responder) {
+void UiServer::invokeHandle(const QHttpServerRequest &httpRequest, QHttpServerResponder &&responder) {
     using StatusCode = QHttpServerResponder::StatusCode;
     if (!accepts(httpRequest)) return responder.write(StatusCode::Forbidden);
     if (httpRequest.headers().value("Content-Type") != "application/json") return responder.write(StatusCode::UnsupportedMediaType);

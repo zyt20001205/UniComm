@@ -8,7 +8,6 @@
 #include <string>
 
 class LuaInterpreter;
-class UiQml;
 class UiWeb;
 
 class Ui final : public QObject {
@@ -18,8 +17,6 @@ public:
     [[nodiscard]] static Ui *bind(LuaInterpreter *interpreter);
 
     explicit Ui(QObject *parent = nullptr);
-
-    [[nodiscard]] UiQml *qml(const std::string &path, const sol::table &handlers);
 
     [[nodiscard]] UiWeb *web(const std::string &path, const sol::table &handlers, const std::optional<sol::table> &options);
 

@@ -26,15 +26,6 @@ LspManager::LspManager(QObject *parent)
         .braces = {'(', ')', '[', ']', '{', '}'}
     });
     serverAdd(ServerConfig{
-        .languageId = "qml",
-        .name = tr("QML Language Server"),
-        .program = rootDir.absoluteFilePath("qmlls.exe"),
-        .lineComment = "//",
-        .blockCommentStart = "/*",
-        .blockCommentEnd = "*/",
-        .braces = {'(', ')', '[', ']', '{', '}'}
-    });
-    serverAdd(ServerConfig{
         .languageId = "html",
         .name = tr("HTML Language Server"),
         .program = rootDir.absoluteFilePath("nodejs/node.exe"),

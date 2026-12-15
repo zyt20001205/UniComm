@@ -14,22 +14,6 @@
 ui = {}
 
 ---
----Open a QML page. The tab uses the root item's `title` at load time or the file name.
----QML can call Lua directly, e.g. `handlers.read().then(value => label.text = value)`.
----
----@param path string QML file, absolute or relative to the workspace root.
----@param handlers table<string, function> Named Lua callbacks. Pass {} for none.
----@return Qml page
-function ui.qml(path, handlers) end
-
----@class Qml
----@field private __close fun(self: Qml, error: any)
-local qml = {}
-
----Close the QML page. Calling close again has no effect.
-function qml:close() end
-
----
 ---Open a local HTML page. The tab follows `document.title`.
 ---Include `<script src="/handlers.js"></script>` before calling Lua from JavaScript,
 ---e.g. `const value = await handlers.read()`. The editor preview has no Lua handlers.

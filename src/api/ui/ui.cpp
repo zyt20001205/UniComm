@@ -2,7 +2,6 @@
 
 #include <sol/utility/is_integer.hpp>
 
-#include "api/ui/qml.h"
 #include "api/ui/web.h"
 #include "runtime/luaInterpreter.h"
 
@@ -11,19 +10,12 @@ Ui *Ui::bind(LuaInterpreter *interpreter) {
     auto &lua = interpreter->luaGet();
     auto *obj = new Ui(interpreter);
     auto ui = lua.create_table();
-    ui.new_usertype<UiQml>(
-        "Qml",
-        sol::no_constructor,
-        "__close", [](const UiQml &qml, const sol::object &) { qml.close(); },
-        "close", &UiQml::close
-    );
     ui.new_usertype<UiWeb>(
         "Web",
         sol::no_constructor,
         "__close", [](const UiWeb &web, const sol::object &) { web.close(); },
         "close", &UiWeb::close
     );
-    ui.set_function("qml", &Ui::qml, obj);
     ui.set_function("web", &Ui::web, obj);
     lua["ui"] = ui;
     return obj;
@@ -31,12 +23,6 @@ Ui *Ui::bind(LuaInterpreter *interpreter) {
 
 Ui::Ui(QObject *parent)
     : QObject(parent) {
-}
-
-UiQml *Ui::qml(const std::string &path, const sol::table &handlers) {
-    auto *page = new UiQml(path, handlers, this);
-    page->open();
-    return page;
 }
 
 UiWeb *Ui::web(const std::string &path, const sol::table &handlers, const std::optional<sol::table> &options) {

@@ -1,5 +1,5 @@
-#ifndef UNICOMM_UI_WEBBRIDGE_H
-#define UNICOMM_UI_WEBBRIDGE_H
+#ifndef UNICOMM_UI_SERVER_H
+#define UNICOMM_UI_SERVER_H
 
 #include <QFileInfo>
 #include <QHttpServer>
@@ -10,13 +10,13 @@
 
 struct WebOptions;
 
-class UiWebBridge final : public QObject {
+class UiServer final : public QObject {
     Q_OBJECT
 
 public:
-    UiWebBridge(const QUrl &source, const QStringList &names, const WebOptions &options, QObject *parent = nullptr);
+    UiServer(const QUrl &source, const QStringList &names, const WebOptions &options, QObject *parent = nullptr);
 
-    ~UiWebBridge() override;
+    ~UiServer() override;
 
     [[nodiscard]] QUrl url() const { return m_url; }
 
@@ -44,4 +44,4 @@ private:
     std::map<int, QHttpServerResponder> m_pending{};
 };
 
-#endif //UNICOMM_UI_WEBBRIDGE_H
+#endif //UNICOMM_UI_SERVER_H
