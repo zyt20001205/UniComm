@@ -3,6 +3,7 @@
 
 #include <QJsonObject>
 #include <QJsonValue>
+#include <QSet>
 #include <QUrl>
 
 #include "service/baseService.h"
@@ -13,9 +14,41 @@ class LspService final : public BaseService {
     Q_OBJECT
 
 public:
-    explicit LspService(const QString &name, const QString &program, const QStringList &arguments, QObject *parent = nullptr);
+    struct Session {
+        QString languageId;
+        QString name;
+        QString program;
+        QStringList arguments{};
+        QJsonObject initializationOptions{};
 
-    void initialize(const QJsonObject &options);
+        QString lineComment{};
+        QString blockCommentStart{};
+        QString blockCommentEnd{};
+        QSet<QChar> braces{};
+        QHash<QChar, QChar> closingPairs{
+            {'"', '"'},
+            {'\'', '\''},
+            {'(', ')'},
+            {'[', ']'},
+            {'{', '}'}
+        };
+        QHash<QChar, QChar> surroundingPairs{closingPairs};
+
+        QSet<QString> supportedRequests{};
+        QList<int> tokenTypes{};
+        QList<int> tokenModifiers{};
+        QSet<QChar> completionTrigger{};
+        QSet<QChar> signatureHelpTrigger{};
+        QSet<QChar> formattingTrigger{};
+    };
+
+    explicit LspService(const Session &session, QObject *parent = nullptr);
+
+    [[nodiscard]] const Session &sessionGet() const {
+        return m_session;
+    }
+
+    void initialize();
 
     void shutdown();
 
@@ -73,6 +106,13 @@ private:
 
     void parser();
 
+    void capabilitiesSet(const QJsonObject &capabilities);
+
+    [[nodiscard]] static QList<int> semanticTokensMap(const QJsonArray &names, const QMetaEnum &meta, int fallback);
+
+    void semanticTokensForward(const QUrl &documentUrl, QJsonArray data);
+
+    Session m_session;
     QProcess *m_process{};
     QByteArray m_buffer{};
     int m_id{0};

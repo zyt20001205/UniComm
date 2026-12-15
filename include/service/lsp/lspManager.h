@@ -7,38 +7,6 @@ class LspManager final : public QObject {
     Q_OBJECT
 
 public:
-    struct ServerConfig {
-        QString languageId;
-        QString name;
-        QString program;
-        QStringList arguments{};
-        QJsonObject initializationOptions{};
-
-        QString lineComment{};
-        QString blockCommentStart{};
-        QString blockCommentEnd{};
-        QSet<QChar> braces{};
-        QHash<QChar, QChar> closingPairs{
-            {'"', '"'},
-            {'\'', '\''},
-            {'(', ')'},
-            {'[', ']'},
-            {'{', '}'}
-        };
-        QHash<QChar, QChar> surroundingPairs{closingPairs};
-    };
-
-    struct Session {
-        ServerConfig config{};
-        LspService *server{};
-        QSet<QString> supportedRequests{};
-        QList<int> tokenTypes{};
-        QList<int> tokenModifiers{};
-        QSet<QChar> completionTrigger{};
-        QSet<QChar> signatureHelpTrigger{};
-        QSet<QChar> formattingTrigger{};
-    };
-
     explicit LspManager(QObject *parent = nullptr);
 
     ~LspManager() override;
@@ -49,9 +17,9 @@ public:
 
     [[nodiscard]] static QString languageIdGet(const QUrl &documentUrl);
 
-    [[nodiscard]] const Session *sessionGet(const QString &languageId, bool fallback = false) const;
+    [[nodiscard]] const LspService::Session *sessionGet(const QString &languageId, bool fallback = false) const;
 
-    [[nodiscard]] const Session *sessionGet(const QUrl &documentUrl, bool fallback = false) const;
+    [[nodiscard]] const LspService::Session *sessionGet(const QUrl &documentUrl, bool fallback = false) const;
 
     void jsonRequest(const QString &method, const QJsonObject &params) const;
 
@@ -97,16 +65,12 @@ signals:
     void responseTypeDefinition(const QUrl &documentUrl, const QJsonArray &ranges);
 
 private:
-    void serverAdd(const ServerConfig &config);
+    void serverAdd(const LspService::Session &session);
 
-    void sessionUpdate(const QString &languageId, const QJsonObject &params);
+    [[nodiscard]] LspService *serverGet(const QString &languageId) const;
 
-    [[nodiscard]] static QList<int> semanticTokensMap(const QJsonArray &names, const QMetaEnum &meta, int fallback);
-
-    void semanticTokensForward(const QString &languageId, const QUrl &documentUrl, QJsonArray data);
-
-    const Session m_default{};
-    QHash<QString, Session> m_session{};
+    const LspService::Session m_default{};
+    QHash<QString, LspService *> m_servers{};
 };
 
 #endif //UNICOMM_LSPMANAGER_H

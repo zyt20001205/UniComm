@@ -406,7 +406,7 @@ void CodeWidget::shortcutInit() {
 void CodeWidget::selectionChange() {
     EditorWidget::selectionChange();
     const auto *session = g_globalManager->serviceModuleGet()->lspManagerGet()->sessionGet(m_languageId);
-    if (session) m_scintillaWidget->braceHighlight(session->config.braces);
+    if (session) m_scintillaWidget->braceHighlight(session->braces);
     if (m_scintillaWidget->selectionEmpty()) {
         documentHighlightRequest();
         emit showDocumentSymbol(m_selection["line"], m_selection["character"]);
@@ -914,15 +914,15 @@ void CodeWidget::commentToggle() {
     if (text.isEmpty()) {
         const auto index = m_scintillaWidget->indexGet();
         text = m_scintillaWidget->textGet(index.line, 0, index.line, -1);
-        const auto &prefix = session->config.lineComment;
+        const auto &prefix = session->lineComment;
         qsizetype offset = 0;
         while (offset < text.size() && text.at(offset).isSpace()) ++offset;
         if (QStringView{text}.sliced(offset).startsWith(prefix)) text.remove(offset, prefix.size());
         else text.insert(offset, prefix);
         m_scintillaWidget->textSet(text, index.line, 0, index.line, -1);
     } else {
-        const auto &start = session->config.blockCommentStart;
-        const auto &end = session->config.blockCommentEnd;
+        const auto &start = session->blockCommentStart;
+        const auto &end = session->blockCommentEnd;
         if (text.startsWith(start) && text.endsWith(end)) text = text.mid(start.size(), text.size() - start.size() - end.size());
         else text = start + text + end;
         m_scintillaWidget->textSetSelected(text);

@@ -3,17 +3,19 @@
 #include <QJsonArray>
 #include <QProcess>
 #include <QTimer>
+#include <utility>
 
 #include "globals.h"
 #include "types/lspTypes.h"
 #include "util/uniCast.h"
 
 // public
-LspService::LspService(const QString &name, const QString &program, const QStringList &arguments, QObject *parent)
-    : BaseService(name, parent),
+LspService::LspService(const Session &session, QObject *parent)
+    : BaseService(session.name, parent),
+      m_session(session),
       m_process(new QProcess(this)) {
-    m_process->setProgram(program);
-    m_process->setArguments(arguments);
+    m_process->setProgram(m_session.program);
+    m_process->setArguments(m_session.arguments);
     connect(m_process, &QProcess::readyRead, this, &LspService::parser);
     connect(m_process, &QProcess::errorOccurred, this, [this](const QProcess::ProcessError error) {
         if (statusGet() == Status::Error || error == QProcess::Crashed) return;
@@ -31,7 +33,7 @@ LspService::LspService(const QString &name, const QString &program, const QStrin
     });
 }
 
-void LspService::initialize(const QJsonObject &options) {
+void LspService::initialize() {
     const auto tokenNames = [](const QMetaEnum &meta) {
         QJsonArray names;
         for (int i = 0; i < meta.keyCount(); ++i) {
@@ -58,13 +60,13 @@ void LspService::initialize(const QJsonObject &options) {
 
     statusSet(Status::Stopped);
     QEventLoop loop;
-    connect(m_process, &QProcess::started, &loop, [this, options] {
+    connect(m_process, &QProcess::started, &loop, [this] {
         QJsonObject initializeParams{
             {"processId", QCoreApplication::applicationPid()},
             {"rootUri", g_workspaceUrl.toString()},
             {"capabilities", clientCapabilities}
         };
-        if (!options.isEmpty()) initializeParams.insert("initializationOptions", options);
+        if (!m_session.initializationOptions.isEmpty()) initializeParams.insert("initializationOptions", m_session.initializationOptions);
         jsonRequest("initialize", initializeParams);
     });
     connect(this, &LspService::initialized, &loop, [this] {
@@ -100,6 +102,9 @@ void LspService::shutdown() {
 }
 
 void LspService::jsonRequest(const QString &method, const QJsonValue &params) {
+    if (method != "initialize" && method != "shutdown") {
+        if (statusGet() != Status::Running || !m_session.supportedRequests.contains(method)) return;
+    }
     const QJsonObject textDocument = params["textDocument"].toObject();
     const auto url = QUrl(textDocument["uri"].toString());
     m_methods.insert(m_id, method);
@@ -120,6 +125,7 @@ void LspService::jsonRequest(const QString &method, const QJsonValue &params) {
 }
 
 void LspService::jsonNotification(const QString &method, const QJsonValue &params) const {
+    if (statusGet() != Status::Running && method != "initialized" && method != "exit") return;
     QJsonObject msg = {
         {"jsonrpc", "2.0"},
         {"method", method}
@@ -251,6 +257,7 @@ void LspService::parser() {
                         detail += QString("<br><b>%1</b><br>%2").arg(tr("Version:"), version.toHtmlEscaped());
                 }
                 const auto capabilities = result["capabilities"].toObject();
+                capabilitiesSet(capabilities);
                 QStringList providers{};
                 for (const auto &[keyView, provider] : capabilities.asKeyValueRange()) {
                     const auto key = keyView.toString();
@@ -361,7 +368,7 @@ void LspService::parser() {
             } else if (method == "textDocument/semanticTokens/full") {
                 // semanticTokens response
                 const auto data = json["result"].toObject().value("data");
-                if (data.isArray()) emit responseSemanticTokens(documentUrl, data.toArray());
+                if (data.isArray()) semanticTokensForward(documentUrl, data.toArray());
             } else if (method == "textDocument/signatureHelp") {
                 // signatureHelp response
                 if (!json["result"].isObject()) continue; // null result
@@ -383,4 +390,103 @@ void LspService::parser() {
         }
         if (m_buffer.size() == 0) break;
     }
+}
+
+void LspService::capabilitiesSet(const QJsonObject &capabilities) {
+    // supported requests
+    // https://microsoft.github.io/language-server-protocol/specifications/lsp/3.18/specification/
+    static constexpr std::pair<const char *, const char *> documentRequests[] = {
+        {"textDocument/codeAction", "codeActionProvider"},
+        {"textDocument/codeLens", "codeLensProvider"},
+        {"textDocument/colorPresentation", "colorProvider"},
+        {"textDocument/completion", "completionProvider"},
+        {"textDocument/declaration", "declarationProvider"},
+        {"textDocument/definition", "definitionProvider"},
+        {"textDocument/diagnostic", "diagnosticProvider"},
+        {"textDocument/documentColor", "colorProvider"},
+        {"textDocument/documentHighlight", "documentHighlightProvider"},
+        {"textDocument/documentLink", "documentLinkProvider"},
+        {"textDocument/documentSymbol", "documentSymbolProvider"},
+        {"textDocument/foldingRange", "foldingRangeProvider"},
+        {"textDocument/formatting", "documentFormattingProvider"},
+        {"textDocument/hover", "hoverProvider"},
+        {"textDocument/implementation", "implementationProvider"},
+        {"textDocument/inlayHint", "inlayHintProvider"},
+        {"textDocument/inlineCompletion", "inlineCompletionProvider"},
+        {"textDocument/inlineValue", "inlineValueProvider"},
+        {"textDocument/linkedEditingRange", "linkedEditingRangeProvider"},
+        {"textDocument/moniker", "monikerProvider"},
+        {"textDocument/onTypeFormatting", "documentOnTypeFormattingProvider"},
+        {"textDocument/prepareCallHierarchy", "callHierarchyProvider"},
+        {"textDocument/prepareRename", "renameProvider.prepareProvider"},
+        {"textDocument/prepareTypeHierarchy", "typeHierarchyProvider"},
+        {"textDocument/rangeFormatting", "documentRangeFormattingProvider"},
+        {"textDocument/rangesFormatting", "documentRangeFormattingProvider.rangesSupport"},
+        {"textDocument/references", "referencesProvider"},
+        {"textDocument/rename", "renameProvider"},
+        {"textDocument/selectionRange", "selectionRangeProvider"},
+        {"textDocument/semanticTokens/full", "semanticTokensProvider.full"},
+        {"textDocument/semanticTokens/full/delta", "semanticTokensProvider.full.delta"},
+        {"textDocument/semanticTokens/range", "semanticTokensProvider.range"},
+        {"textDocument/signatureHelp", "signatureHelpProvider"},
+        {"textDocument/typeDefinition", "typeDefinitionProvider"},
+        {"textDocument/willSaveWaitUntil", "textDocumentSync.willSaveWaitUntil"}
+    };
+    m_session.supportedRequests.clear();
+    for (const auto &[method, provider]: documentRequests) {
+        QJsonValue value = capabilities;
+        const auto keys = QString::fromLatin1(provider).split('.');
+        for (const auto &key: keys) value = value.toObject().value(key);
+        if (value.toBool() || value.isObject()) m_session.supportedRequests.insert(method);
+    }
+    // trigger characters
+    const auto triggerSet = [](const QJsonArray &values) {
+        QSet<QChar> chars;
+        for (const auto &value: values) {
+            const auto text = value.toString();
+            if (text.size() == 1) chars.insert(text.front());
+        }
+        return chars;
+    };
+    m_session.completionTrigger = triggerSet(capabilities["completionProvider"].toObject()["triggerCharacters"].toArray());
+    m_session.signatureHelpTrigger = triggerSet(capabilities["signatureHelpProvider"].toObject()["triggerCharacters"].toArray());
+    const auto formatting = capabilities["documentOnTypeFormattingProvider"].toObject();
+    auto characters = formatting["moreTriggerCharacter"].toArray();
+    characters.prepend(formatting["firstTriggerCharacter"]);
+    m_session.formattingTrigger = triggerSet(characters);
+    // semantic token legend
+    const auto legend = capabilities["semanticTokensProvider"].toObject()["legend"].toObject();
+    m_session.tokenTypes = semanticTokensMap(legend["tokenTypes"].toArray(), QMetaEnum::fromType<LspTokenType::Value>(), -1);
+    m_session.tokenModifiers = semanticTokensMap(legend["tokenModifiers"].toArray(), QMetaEnum::fromType<LspTokenModifiers::Value>(), 0);
+}
+
+QList<int> LspService::semanticTokensMap(const QJsonArray &names, const QMetaEnum &meta, const int fallback) {
+    QList<int> values{};
+    values.reserve(names.size());
+    for (const auto &value: names) {
+        const auto name = value.toString();
+        int mapped = fallback;
+        for (int i = 0; i < meta.keyCount(); ++i) {
+            if (name.compare(QLatin1StringView(meta.key(i)), Qt::CaseInsensitive) != 0) continue;
+            mapped = meta.value(i);
+            break;
+        }
+        if (mapped == fallback) qDebug() << "unmapped semantic token:" << meta.scope() << name;
+        values.append(mapped);
+    }
+    return values;
+}
+
+void LspService::semanticTokensForward(const QUrl &documentUrl, QJsonArray data) {
+    if (data.size() % 5 != 0) data = {};
+    for (qsizetype i = 0; i < data.size(); i += 5) {
+        data[i + 3] = m_session.tokenTypes.value(data.at(i + 3).toInt(-1), -1);
+        int modifiers = 0;
+        auto bits = static_cast<unsigned int>(data.at(i + 4).toInt());
+        for (int bit = 0; bits != 0; ++bit, bits >>= 1) {
+            if (bits & 1U) modifiers |= m_session.tokenModifiers.value(bit);
+        }
+        data[i + 4] = modifiers;
+    }
+    emit responseSemanticTokens(documentUrl, data);
 }
