@@ -26,6 +26,8 @@ public:
 
     [[nodiscard]] QUrl source() const;
 
+    void virtualHostSet(const QString &host, const QString &path) const;
+
     Q_INVOKABLE void navigate(const QUrl &uri) const;
 
     void navigateToString(const QString &htmlContent) const;

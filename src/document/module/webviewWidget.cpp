@@ -41,6 +41,7 @@ class WebviewWidget::ControllerHandler final : public Handler<ICoreWebView2CallD
                                                public Handler<ICoreWebView2CreateCoreWebView2ControllerCompletedHandler>,
                                                public Handler<ICoreWebView2DevToolsProtocolEventReceivedEventHandler>,
                                                public Handler<ICoreWebView2DocumentTitleChangedEventHandler>,
+                                               public Handler<ICoreWebView2FocusChangedEventHandler>,
                                                public Handler<ICoreWebView2HistoryChangedEventHandler>,
                                                public Handler<ICoreWebView2NavigationCompletedEventHandler>,
                                                public Handler<ICoreWebView2NavigationStartingEventHandler>,
@@ -74,6 +75,8 @@ public:
             *object = static_cast<ICoreWebView2DevToolsProtocolEventReceivedEventHandler *>(this);
         } else if (iid == IID_ICoreWebView2DocumentTitleChangedEventHandler) {
             *object = static_cast<ICoreWebView2DocumentTitleChangedEventHandler *>(this);
+        } else if (iid == IID_ICoreWebView2FocusChangedEventHandler) {
+            *object = static_cast<ICoreWebView2FocusChangedEventHandler *>(this);
         } else if (iid == IID_ICoreWebView2HistoryChangedEventHandler) {
             *object = static_cast<ICoreWebView2HistoryChangedEventHandler *>(this);
         } else if (iid == IID_ICoreWebView2NavigationCompletedEventHandler) {
@@ -146,12 +149,7 @@ private:
             controller2->Release();
         }
 
-        ICoreWebView2_3 *webView3{};
-        if (SUCCEEDED(m_widget->m_webView->QueryInterface(IID_ICoreWebView2_3, reinterpret_cast<void **>(&webView3)))) {
-            const auto path = (QCoreApplication::applicationDirPath() + "/web").toStdWString();
-            webView3->SetVirtualHostNameToFolderMapping(L"unicomm", path.c_str(), COREWEBVIEW2_HOST_RESOURCE_ACCESS_KIND_ALLOW);
-            webView3->Release();
-        }
+        m_widget->virtualHostSet("unicomm", QCoreApplication::applicationDirPath() + "/web");
 
         m_widget->_resize();
         QTimer::singleShot(0, m_widget, [widget = m_widget] {
@@ -159,6 +157,7 @@ private:
         });
         EventRegistrationToken token{};
         m_widget->m_webView->add_DocumentTitleChanged(this, &token);
+        controller->add_GotFocus(this, &token);
         m_widget->m_webView->add_HistoryChanged(this, &token);
         m_widget->m_webView->add_NavigationCompleted(this, &token);
         m_widget->m_webView->add_NavigationStarting(this, &token);
@@ -190,6 +189,11 @@ private:
         const auto text = QString::fromWCharArray(title);
         CoTaskMemFree(title);
         emit m_widget->documentTitleChanged(text);
+        return S_OK;
+    }
+
+    HRESULT handle(ICoreWebView2FocusChangedEventHandler *, ICoreWebView2Controller *, IUnknown *) override {
+        if (m_widget && m_widget->focusPolicy() != Qt::NoFocus) m_widget->setFocus();
         return S_OK;
     }
 
@@ -272,6 +276,17 @@ QUrl WebviewWidget::source() const {
     const QUrl url(QString::fromWCharArray(uri));
     CoTaskMemFree(uri);
     return url;
+}
+
+void WebviewWidget::virtualHostSet(const QString &host, const QString &path) const {
+    if (!m_webView) return;
+
+    ICoreWebView2_3 *webView3{};
+    if (FAILED(m_webView->QueryInterface(IID_ICoreWebView2_3, reinterpret_cast<void **>(&webView3)))) return;
+    const auto hr = webView3->SetVirtualHostNameToFolderMapping(host.toStdWString().c_str(), path.toStdWString().c_str(), COREWEBVIEW2_HOST_RESOURCE_ACCESS_KIND_ALLOW);
+    webView3->Release();
+    if (FAILED(hr))
+        qWarning("WebView2 SetVirtualHostNameToFolderMapping failed (HRESULT 0x%08lx)", static_cast<unsigned long>(hr));
 }
 
 void WebviewWidget::navigate(const QUrl &uri) const {

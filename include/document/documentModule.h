@@ -226,6 +226,8 @@ signals:
 
     void showSaveDialog(const QUrl &documentUrl, const QString &documentName);
 
+    void documentSaved(const QUrl &documentUrl) const;
+
     void focusedUrlChanged();
 
     void selectionChanged();

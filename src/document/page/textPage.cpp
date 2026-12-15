@@ -2,9 +2,11 @@
 
 #include <QFile>
 #include <QSplitter>
+#include <QUuid>
 
 #include "globals.h"
 #include "core/globalManager.h"
+#include "document/documentModule.h"
 #include "document/module/scintilla/scintillaWidget.h"
 #include "document/module/webviewWidget.h"
 #include "service/lsp/lspManager.h"
@@ -60,9 +62,17 @@ TextPage::TextPage(const QUrl &documentUrl, EditorWidget *editorWidget)
             m_webviewWidget->postWebMessageAsString(uni_cast<QHtmlFragment>(handler()->textGet()));
         });
     } else {
-        const auto refresh = [this] { m_webviewWidget->navigateToString(handler()->textGet()); };
-        connect(m_webviewWidget, &WebviewWidget::controllerCreated, this, refresh);
-        connect(m_editorWidget, &EditorWidget::changeContent, this, refresh);
+        const auto directory = documentUrl.adjusted(QUrl::RemoveFilename);
+        connect(m_webviewWidget, &WebviewWidget::controllerCreated, this, [this, directory] {
+            const auto host = QUuid::createUuid().toString(QUuid::WithoutBraces) + ".example";
+            m_webviewWidget->virtualHostSet(host, directory.toLocalFile());
+            QUrl url("https://" + host);
+            url.setPath("/" + m_documentUrl.fileName());
+            m_webviewWidget->navigate(url);
+        });
+        connect(g_globalManager->documentModuleGet(), &DocumentModule::documentSaved, this, [this, directory](const QUrl &url) {
+            if (directory.isParentOf(url)) m_webviewWidget->reload();
+        });
     }
 }
 

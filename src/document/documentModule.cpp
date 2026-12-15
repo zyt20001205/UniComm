@@ -406,8 +406,10 @@ QString DocumentModule::documentSave(const QUrl &documentUrl) const {
     const bool watched = m_watcher->files().contains(documentPath);
     if (watched) m_watcher->removePath(documentPath);
 
+    const bool modified = documentPage->documentModified();
     const auto error = documentPage->documentSave();
     if (watched) m_watcher->addPath(documentPath);
+    if (modified && error.isEmpty()) emit documentSaved(documentUrl);
     return error;
 }
 
