@@ -96,9 +96,9 @@ void DwellWidget::propertySet() {
             if (m_preview->frameGeometry().contains(QCursor::pos())) disconnect(m_hold);
             else dwellHide();
         });
-        const auto topRight = m_preview->mapToGlobal(QPoint(m_preview->width(), 0));
+        const auto position = menu == linkMenu ? QCursor::pos() : m_preview->mapToGlobal(QPoint(m_preview->width(), 0));
         const auto *parentItem = menu->property("parent").value<QQuickItem *>();
-        QMetaObject::invokeMethod(menu, "popup", parentItem->mapFromGlobal(topRight));
+        QMetaObject::invokeMethod(menu, "popup", parentItem->mapFromGlobal(position));
     });
     qApp->installEventFilter(this);
 }
