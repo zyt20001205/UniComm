@@ -18,6 +18,7 @@ CodePage::CodePage(const QJsonObject &documentConfig, const QUrl &documentUrl)
     connect(this, &DocumentPage::closeDocument, m_codeWidget, &CodeWidget::didCloseNotification);
     connect(m_codeWidget, &CodeWidget::requestCompletion, this, &CodePage::requestCompletion);
     connect(m_codeWidget, &CodeWidget::requestDefinition, this, &CodePage::requestDefinition);
+    connect(m_codeWidget, &CodeWidget::requestDiagnostic, this, &CodePage::requestDiagnostic);
     connect(m_codeWidget, &CodeWidget::requestDocumentColor, this, &CodePage::requestDocumentColor);
     connect(m_codeWidget, &CodeWidget::requestDocumentHighlight, this, &CodePage::requestDocumentHighlight);
     connect(m_codeWidget, &CodeWidget::requestDocumentSymbol, this, &CodePage::requestDocumentSymbol);

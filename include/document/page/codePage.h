@@ -44,6 +44,8 @@ signals:
 
     void requestDefinition(const QUrl &documentUrl, int line, int character);
 
+    void requestDiagnostic(const QUrl &documentUrl);
+
     void requestDocumentColor(const QUrl &documentUrl);
 
     void requestDocumentHighlight(const QUrl &documentUrl, int line, int character);

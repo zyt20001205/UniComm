@@ -419,6 +419,7 @@ void CodeWidget::contentChange() {
     breakpointLoad();
     // lsp request
     didChangeNotification();
+    diagnosticRequest();
     documentColorRequest();
     documentHighlightRequest();
     documentSymbolRequest();
@@ -745,6 +746,10 @@ void CodeWidget::completionRequest() {
 void CodeWidget::definitionRequest() {
     // definition request to script module
     emit requestDefinition(m_documentUrl, m_selection["line"], m_selection["character"]);
+}
+
+void CodeWidget::diagnosticRequest() {
+    emit requestDiagnostic(m_documentUrl);
 }
 
 void CodeWidget::documentColorRequest() {

@@ -46,6 +46,7 @@ void LspService::initialize(const QJsonObject &options) {
             {"completion", QJsonObject{
                 {"completionItem", QJsonObject{{"snippetSupport", true}}}
             }},
+            {"diagnostic", QJsonObject{}},
             {"semanticTokens", QJsonObject{
                 {"requests", QJsonObject{{"full", true}}},
                 {"tokenTypes", tokenNames(QMetaEnum::fromType<LspTokenType::Value>())},
@@ -292,6 +293,10 @@ void LspService::parser() {
                 if (!json["result"].isArray()) continue; // null result
                 const auto result = json["result"].toArray();
                 emit responseDefinition(documentUrl, result);
+            } else if (method == "textDocument/diagnostic") {
+                if (!success) continue;
+                const auto result = json["result"].toObject();
+                if (result["kind"].toString() == "full") emit notificationDiagnostics(documentUrl, result["items"].toArray());
             } else if (method == "textDocument/documentColor") {
                 if (!success) continue;
                 emit responseDocumentColor(documentUrl, json["result"].toArray());

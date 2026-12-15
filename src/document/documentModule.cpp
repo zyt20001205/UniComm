@@ -297,6 +297,7 @@ DocumentPage *DocumentModule::documentConstruct(const QUrl &documentUrl) {
             connect(codePage, &CodePage::notificationJson, this, &DocumentModule::notificationJson);
             connect(codePage, &CodePage::requestCompletion, this, &DocumentModule::completionRequest);
             connect(codePage, &CodePage::requestDefinition, this, &DocumentModule::definitionRequest);
+            connect(codePage, &CodePage::requestDiagnostic, this, &DocumentModule::diagnosticRequest);
             connect(codePage, &CodePage::requestDocumentColor, this, &DocumentModule::documentColorRequest);
             connect(codePage, &CodePage::requestDocumentHighlight, this, &DocumentModule::documentHighlightRequest);
             connect(codePage, &CodePage::requestDocumentSymbol, this, &DocumentModule::documentSymbolRequest);
@@ -821,6 +822,13 @@ void DocumentModule::definitionResponse(const QUrl &documentUrl, const QJsonArra
         };
         m_codeAssistant->navigationShow(navigationSession, definitions);
     }
+}
+
+void DocumentModule::diagnosticRequest(const QUrl &documentUrl) {
+    const QJsonObject diagnosticParams{
+        {"textDocument", QJsonObject{{"uri", documentUrl.toString()}}}
+    };
+    emit requestJson("textDocument/diagnostic", diagnosticParams);
 }
 
 void DocumentModule::documentColorRequest(const QUrl &documentUrl) {
