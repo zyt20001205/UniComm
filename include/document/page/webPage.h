@@ -3,6 +3,7 @@
 
 #include "documentPage.h"
 
+class WebNavigationWidget;
 class WebviewWidget;
 
 class WebPage final : public DocumentPage {
@@ -19,6 +20,7 @@ public:
 
 private:
     WebviewWidget *m_webviewWidget{};
+    WebNavigationWidget *m_webNavigationWidget{};
 };
 
 #endif //UNICOMM_WEBPAGE_H
