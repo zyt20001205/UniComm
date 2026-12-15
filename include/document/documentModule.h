@@ -163,6 +163,10 @@ public:
 
     void definitionResponse(const QUrl &documentUrl, const QJsonArray &definitions) const;
 
+    void documentColorRequest(const QUrl &documentUrl);
+
+    void documentColorResponse(const QUrl &documentUrl, const QJsonArray &result) const;
+
     void documentSymbolRequest(const QUrl &documentUrl);
 
     void documentSymbolResponse(const QUrl &documentUrl, const QJsonArray &result);

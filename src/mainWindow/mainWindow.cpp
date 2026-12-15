@@ -338,6 +338,7 @@ void MainWindow::moduleInit() {
     connect(lspManager, &LspManager::responseCodeAction, m_documentModule, &DocumentModule::responseCodeAction);
     connect(lspManager, &LspManager::responseCompletion, m_documentModule, &DocumentModule::completionResponse);
     connect(lspManager, &LspManager::responseDefinition, m_documentModule, &DocumentModule::definitionResponse);
+    connect(lspManager, &LspManager::responseDocumentColor, m_documentModule, &DocumentModule::documentColorResponse);
     connect(lspManager, &LspManager::responseDocumentHighlight, m_documentModule, &DocumentModule::documentHighlightResponse);
     connect(lspManager, &LspManager::responseDocumentSymbol, m_documentModule, &DocumentModule::documentSymbolResponse);
     connect(lspManager, &LspManager::responseDocumentSymbol, m_structureModule, &StructureModule::documentSymbolResponse);

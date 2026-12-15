@@ -112,6 +112,7 @@ void LspManager::serverAdd(const ServerConfig &config) {
     connect(server, &LspService::responseCodeAction, this, &LspManager::responseCodeAction);
     connect(server, &LspService::responseCompletion, this, &LspManager::responseCompletion);
     connect(server, &LspService::responseDefinition, this, &LspManager::responseDefinition);
+    connect(server, &LspService::responseDocumentColor, this, &LspManager::responseDocumentColor);
     connect(server, &LspService::responseDocumentHighlight, this, &LspManager::responseDocumentHighlight);
     connect(server, &LspService::responseDocumentSymbol, this, &LspManager::responseDocumentSymbol);
     connect(server, &LspService::responseFoldingRange, this, &LspManager::responseFoldingRange);

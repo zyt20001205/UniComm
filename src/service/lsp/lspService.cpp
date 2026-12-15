@@ -291,6 +291,9 @@ void LspService::parser() {
                 if (!json["result"].isArray()) continue; // null result
                 const auto result = json["result"].toArray();
                 emit responseDefinition(documentUrl, result);
+            } else if (method == "textDocument/documentColor") {
+                if (!success) continue;
+                emit responseDocumentColor(documentUrl, json["result"].toArray());
             } else if (method == "textDocument/documentHighlight") {
                 // document highlight response
                 // if (!json["result"].isArray()) return; // null result

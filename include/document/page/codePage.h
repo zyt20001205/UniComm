@@ -23,6 +23,8 @@ public:
     // public: lsp
     void diagnosticsNotification(const QJsonArray &diagnostics) const;
 
+    void documentColorResponse(const QJsonArray &result) const;
+
     void documentHighlightResponse(const QJsonArray &result) const;
 
     void documentSymbolResponse(const QJsonArray &result) const;
@@ -47,6 +49,8 @@ signals:
     void requestCompletion(const QUrl &documentUrl, int line, int character);
 
     void requestDefinition(const QUrl &documentUrl, int line, int character);
+
+    void requestDocumentColor(const QUrl &documentUrl);
 
     void requestDocumentHighlight(const QUrl &documentUrl, int line, int character);
 

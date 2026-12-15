@@ -154,6 +154,10 @@ void CodeWidget::diagnosticsNotification(const QJsonArray &diagnostics) {
     }
 }
 
+void CodeWidget::documentColorResponse(const QJsonArray &result) const {
+    qDebug() << "CodeWidget::documentColorResponse" << m_documentUrl << result;
+}
+
 void CodeWidget::documentHighlightResponse(const QJsonArray &result) const {
     // clear previous highlight
     m_scintillaWidget->indicatorClear(ScintillaIndicator::Highlight);
@@ -407,6 +411,7 @@ void CodeWidget::contentChange() {
     breakpointLoad();
     // lsp request
     didChangeNotification();
+    documentColorRequest();
     documentHighlightRequest();
     documentSymbolRequest();
     foldingRangeRequest();
@@ -731,6 +736,10 @@ void CodeWidget::completionRequest() {
 void CodeWidget::definitionRequest() {
     // definition request to script module
     emit requestDefinition(m_documentUrl, m_selection["line"], m_selection["character"]);
+}
+
+void CodeWidget::documentColorRequest() {
+    emit requestDocumentColor(m_documentUrl);
 }
 
 void CodeWidget::documentHighlightRequest() {

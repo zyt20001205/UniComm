@@ -18,6 +18,7 @@ CodePage::CodePage(const QJsonObject &documentConfig, const QUrl &documentUrl)
     connect(this, &DocumentPage::closeDocument, m_codeWidget, &CodeWidget::didCloseNotification);
     connect(m_codeWidget, &CodeWidget::requestCompletion, this, &CodePage::requestCompletion);
     connect(m_codeWidget, &CodeWidget::requestDefinition, this, &CodePage::requestDefinition);
+    connect(m_codeWidget, &CodeWidget::requestDocumentColor, this, &CodePage::requestDocumentColor);
     connect(m_codeWidget, &CodeWidget::requestDocumentHighlight, this, &CodePage::requestDocumentHighlight);
     connect(m_codeWidget, &CodeWidget::requestDocumentSymbol, this, &CodePage::requestDocumentSymbol);
     connect(m_codeWidget, &CodeWidget::requestFoldingRange, this, &CodePage::requestFoldingRange);
@@ -52,6 +53,10 @@ void CodePage::menuCall(const QString &name) const {
 
 void CodePage::diagnosticsNotification(const QJsonArray &diagnostics) const {
     m_codeWidget->diagnosticsNotification(diagnostics);
+}
+
+void CodePage::documentColorResponse(const QJsonArray &result) const {
+    m_codeWidget->documentColorResponse(result);
 }
 
 void CodePage::documentHighlightResponse(const QJsonArray &result) const {

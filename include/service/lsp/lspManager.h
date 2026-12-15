@@ -65,6 +65,8 @@ signals:
 
     void responseDefinition(const QUrl &documentUrl, const QJsonArray &ranges);
 
+    void responseDocumentColor(const QUrl &documentUrl, const QJsonArray &result);
+
     void responseDocumentHighlight(const QUrl &documentUrl, const QJsonArray &result);
 
     void responseDocumentSymbol(const QUrl &documentUrl, const QJsonArray &result);

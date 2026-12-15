@@ -297,6 +297,7 @@ DocumentPage *DocumentModule::documentConstruct(const QUrl &documentUrl) {
             connect(codePage, &CodePage::notificationJson, this, &DocumentModule::notificationJson);
             connect(codePage, &CodePage::requestCompletion, this, &DocumentModule::completionRequest);
             connect(codePage, &CodePage::requestDefinition, this, &DocumentModule::definitionRequest);
+            connect(codePage, &CodePage::requestDocumentColor, this, &DocumentModule::documentColorRequest);
             connect(codePage, &CodePage::requestDocumentHighlight, this, &DocumentModule::documentHighlightRequest);
             connect(codePage, &CodePage::requestDocumentSymbol, this, &DocumentModule::documentSymbolRequest);
             connect(codePage, &CodePage::requestFoldingRange, this, &DocumentModule::foldingRangeRequest);
@@ -820,6 +821,17 @@ void DocumentModule::definitionResponse(const QUrl &documentUrl, const QJsonArra
         };
         m_codeAssistant->navigationShow(navigationSession, definitions);
     }
+}
+
+void DocumentModule::documentColorRequest(const QUrl &documentUrl) {
+    const QJsonObject documentColorParams{
+        {"textDocument", QJsonObject{{"uri", documentUrl.toString()}}}
+    };
+    emit requestJson("textDocument/documentColor", documentColorParams);
+}
+
+void DocumentModule::documentColorResponse(const QUrl &documentUrl, const QJsonArray &result) const {
+    if (const auto *codePage = qobject_cast<CodePage *>(m_pageHash.value(documentUrl))) codePage->documentColorResponse(result);
 }
 
 void DocumentModule::documentSymbolRequest(const QUrl &documentUrl) {
