@@ -30,7 +30,7 @@ LspService::LspService(const QString &name, const QString &program, const QStrin
     });
 }
 
-void LspService::initialize(const QString &languageId, const QJsonObject &clientCapabilities) {
+void LspService::initialize(const QJsonObject &clientCapabilities) {
     statusSet(Status::Stopped);
     QEventLoop loop;
     connect(m_process, &QProcess::started, &loop, [this, clientCapabilities] {
@@ -41,18 +41,12 @@ void LspService::initialize(const QString &languageId, const QJsonObject &client
         };
         jsonRequest("initialize", initializeParams);
     });
-    connect(this, &LspService::initialized, &loop, [this, languageId] {
+    connect(this, &LspService::initialized, &loop, [this] {
         jsonNotification("initialized", {});
-        if (languageId == "html") jsonRequest("html/semanticTokenLegend", {});
-        else statusSet(Status::Running);
+        statusSet(Status::Running);
     });
     connect(this, &BaseService::changeStatus, &loop, &QEventLoop::quit);
     QTimer::singleShot(3000, &loop, [this] {
-        // the HTML legend is optional
-        if (m_methods.values().contains("html/semanticTokenLegend")) {
-            statusSet(Status::Running);
-            return;
-        }
         detailSet(tr("Initialization timed out"));
         statusSet(Status::Error);
     });
@@ -253,17 +247,10 @@ void LspService::parser() {
                     detail += QString("<b>%1</b><br>%2").arg(tr("Document capabilities"), providers.join("<br>"));
                 }
                 detailSet(detail);
-                const auto legend = capabilities["semanticTokensProvider"].toObject()["legend"].toObject();
-                if (!legend.isEmpty()) emit mapSemanticTokens(legend["tokenTypes"].toArray(), legend["tokenModifiers"].toArray());
                 emit initialized(json);
             } else if (method == "shutdown") {
                 if (!success) statusSet(Status::Error);
                 emit shutdowned();
-            } else if (method == "html/semanticTokenLegend") {
-                if (statusGet() != Status::Stopped) continue;
-                const auto legend = json["result"].toObject();
-                emit mapSemanticTokens(legend["types"].toArray(), legend["modifiers"].toArray());
-                statusSet(Status::Running);
             } else if (method == "textDocument/codeAction") {
                 // code action response
                 // if (!json["result"].isArray()) return; // null result
@@ -347,10 +334,9 @@ void LspService::parser() {
                 if (!json["result"].isObject()) continue; // null result
                 const auto workspaceEdit = json["result"].toObject();
                 emit responseRename(documentUrl, workspaceEdit);
-            } else if (method == "textDocument/semanticTokens/full" || method == "html/semanticTokens") {
+            } else if (method == "textDocument/semanticTokens/full") {
                 // semanticTokens response
-                const auto result = json["result"];
-                const auto data = result.isArray() ? result : result.toObject().value("data");
+                const auto data = json["result"].toObject().value("data");
                 if (data.isArray()) emit responseSemanticTokens(documentUrl, data.toArray());
             } else if (method == "textDocument/signatureHelp") {
                 // signatureHelp response

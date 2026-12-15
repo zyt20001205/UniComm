@@ -235,9 +235,7 @@ void CodeWidget::renameResponse(const QJsonArray &changes) const {
 }
 
 void CodeWidget::semanticTokensResponse(const QJsonArray &data) const {
-    // restore lexer styles before applying semantic tokens
-    if (m_languageId == "html") m_scintillaWidget->lexerColourise();
-    else m_scintillaWidget->styleSet(ScintillaStyle::Unused);
+    m_scintillaWidget->styleSet(ScintillaStyle::Unused);
     // publish
     int line = 0;
     int character = 0;
@@ -316,8 +314,6 @@ void CodeWidget::semanticTokensResponse(const QJsonArray &data) const {
         }
         m_scintillaWidget->styleSet(type, line, character, length);
     }
-    // keep Lexilla from restyling the last token's line on repaint
-    if (m_languageId == "html") m_scintillaWidget->send(SCI_STARTSTYLING, m_scintillaWidget->lengthGet()); // NOLINT
 }
 
 bool CodeWidget::eventFilter(QObject *watched, QEvent *event) {
@@ -590,7 +586,7 @@ void CodeWidget::markerInit() const {
 }
 
 void CodeWidget::lexerInit() const {
-    if (m_languageId == "html") EditorWidget::lexerInit();
+    if (m_languageId == "html") return EditorWidget::lexerInit();
     const auto luaTheme = g_globalManager->themeGet()["lua"].toObject()["semantics"].toObject();
     m_scintillaWidget->styleDefine(ScintillaStyle::Namespace, luaTheme["namespace"].toObject().toVariantHash());
     m_scintillaWidget->styleDefine(ScintillaStyle::Type, luaTheme["type"].toObject().toVariantHash());
