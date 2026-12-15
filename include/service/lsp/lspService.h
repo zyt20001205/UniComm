@@ -19,9 +19,9 @@ public:
 
     void shutdown();
 
-    void jsonRequest(const QString &method, const QJsonObject &params);
+    void jsonRequest(const QString &method, const QJsonValue &params = QJsonValue::Undefined);
 
-    void jsonNotification(const QString &method, const QJsonObject &params) const;
+    void jsonNotification(const QString &method, const QJsonValue &params = QJsonValue::Undefined) const;
 
 signals:
     void initialized(const QJsonObject &params);

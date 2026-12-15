@@ -66,7 +66,7 @@ void LspService::initialize() {
         jsonRequest("initialize", initializeParams);
     });
     connect(this, &LspService::initialized, &loop, [this] {
-        jsonNotification("initialized", {});
+        jsonNotification("initialized", QJsonObject{});
         statusSet(Status::Running);
     });
     connect(this, &BaseService::changeStatus, &loop, &QEventLoop::quit);
@@ -83,7 +83,7 @@ void LspService::shutdown() {
     if (m_process->state() == QProcess::NotRunning) return;
     QEventLoop loop;
     connect(this, &LspService::shutdowned, &loop, [this] {
-        jsonNotification("exit", QJsonObject{});
+        jsonNotification("exit");
     });
     connect(m_process, &QProcess::finished, &loop, &QEventLoop::quit);
     connect(m_process, &QProcess::errorOccurred, &loop, &QEventLoop::quit);
@@ -92,22 +92,22 @@ void LspService::shutdown() {
         statusSet(Status::Error);
         loop.quit();
     });
-    jsonRequest("shutdown", QJsonObject{});
+    jsonRequest("shutdown");
     loop.exec();
     if (m_process->state() != QProcess::NotRunning) m_process->kill();
 }
 
-void LspService::jsonRequest(const QString &method, const QJsonObject &params) {
+void LspService::jsonRequest(const QString &method, const QJsonValue &params) {
     const QJsonObject textDocument = params["textDocument"].toObject();
     const auto url = QUrl(textDocument["uri"].toString());
     m_methods.insert(m_id, method);
     m_urls.insert(m_id, url);
-    const QJsonObject msg = {
+    QJsonObject msg = {
         {"jsonrpc", "2.0"},
         {"id", m_id},
-        {"method", method},
-        {"params", params}
+        {"method", method}
     };
+    if (!params.isUndefined()) msg.insert("params", params);
     // qDebug() << m_methods;
     m_id++;
     const QByteArray data = QJsonDocument(msg).toJson(QJsonDocument::Compact);
@@ -117,12 +117,12 @@ void LspService::jsonRequest(const QString &method, const QJsonObject &params) {
     // qDebug() << msg;
 }
 
-void LspService::jsonNotification(const QString &method, const QJsonObject &params) const {
-    const QJsonObject msg = {
+void LspService::jsonNotification(const QString &method, const QJsonValue &params) const {
+    QJsonObject msg = {
         {"jsonrpc", "2.0"},
-        {"method", method},
-        {"params", params}
+        {"method", method}
     };
+    if (!params.isUndefined()) msg.insert("params", params);
     const QByteArray data = QJsonDocument(msg).toJson(QJsonDocument::Compact);
     const QByteArray header = "Content-Length: " + QByteArray::number(data.size()) + "\r\n\r\n";
     m_process->write(header);
