@@ -152,7 +152,7 @@ namespace LspTokenType {
         Comment,
         String,
         Number,
-        RegExp,
+        Regexp,
         Operator,
         Decorator,
         Label

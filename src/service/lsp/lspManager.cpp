@@ -30,16 +30,19 @@ LspManager::LspManager(QObject *parent)
         .name = tr("HTML Language Server"),
         .program = rootDir.absoluteFilePath("nodejs/node.exe"),
         .arguments = {rootDir.absoluteFilePath("langservers/vscode-langservers-extracted/bin/vscode-html-language-server"), "--stdio"},
-        .clientCapabilities = {
-            {"textDocument", QJsonObject{
-                {"completion", QJsonObject{
-                    {"completionItem", QJsonObject{{"snippetSupport", true}}}
-                }}
-            }}
-        },
         .blockCommentStart = "<!--",
         .blockCommentEnd = "-->",
         .braces = {'(', ')', '[', ']', '{', '}', '<', '>'}
+    });
+    serverAdd(ServerConfig{
+        .languageId = "typescript",
+        .name = tr("TypeScript Language Server"),
+        .program = rootDir.absoluteFilePath("langservers/typescript/lib/tsc.exe"),
+        .arguments = {"--lsp", "--stdio"},
+        .lineComment = "//",
+        .blockCommentStart = "/*",
+        .blockCommentEnd = "*/",
+        .braces = {'(', ')', '[', ']', '{', '}'}
     });
 }
 
@@ -69,7 +72,8 @@ QString LspManager::languageIdGet(const QUrl &documentUrl) {
 }
 
 const LspManager::Session *LspManager::sessionGet(const QString &languageId, const bool fallback) const {
-    const auto it = m_session.constFind(languageId);
+    // JavaScript and TypeScript share one server but keep their own didOpen language IDs.
+    const auto it = m_session.constFind(languageId == "javascript" ? QStringLiteral("typescript") : languageId);
     if (it != m_session.cend()) return &it.value();
     return fallback ? &m_default : nullptr;
 }
@@ -127,7 +131,7 @@ void LspManager::serverAdd(const ServerConfig &config) {
     connect(server, &LspService::initialized, this, [this, languageId](const QJsonObject &params) {
         sessionUpdate(languageId, params);
     });
-    server->initialize(config.clientCapabilities);
+    server->initialize();
 }
 
 void LspManager::sessionUpdate(const QString &languageId, const QJsonObject &params) {

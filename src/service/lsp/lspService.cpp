@@ -5,6 +5,7 @@
 #include <QTimer>
 
 #include "globals.h"
+#include "types/lspTypes.h"
 #include "util/uniCast.h"
 
 // public
@@ -30,10 +31,33 @@ LspService::LspService(const QString &name, const QString &program, const QStrin
     });
 }
 
-void LspService::initialize(const QJsonObject &clientCapabilities) {
+void LspService::initialize() {
+    const auto tokenNames = [](const QMetaEnum &meta) {
+        QJsonArray names;
+        for (int i = 0; i < meta.keyCount(); ++i) {
+            auto name = QString::fromLatin1(meta.key(i));
+            name.front() = name.front().toLower();
+            names.append(name);
+        }
+        return names;
+    };
+    static const QJsonObject clientCapabilities{
+        {"textDocument", QJsonObject{
+            {"completion", QJsonObject{
+                {"completionItem", QJsonObject{{"snippetSupport", true}}}
+            }},
+            {"semanticTokens", QJsonObject{
+                {"requests", QJsonObject{{"full", true}}},
+                {"tokenTypes", tokenNames(QMetaEnum::fromType<LspTokenType::Value>())},
+                {"tokenModifiers", tokenNames(QMetaEnum::fromType<LspTokenModifiers::Value>())},
+                {"formats", QJsonArray{"relative"}}
+            }}
+        }}
+    };
+
     statusSet(Status::Stopped);
     QEventLoop loop;
-    connect(m_process, &QProcess::started, &loop, [this, clientCapabilities] {
+    connect(m_process, &QProcess::started, &loop, [this] {
         const QJsonObject initializeParams{
             {"processId", QCoreApplication::applicationPid()},
             {"rootUri", g_workspaceUrl.toString()},

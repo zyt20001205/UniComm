@@ -114,7 +114,7 @@ namespace ScintillaStyle {
         Comment,
         String,
         Number,
-        // RegExp,
+        // Regexp,
         Operator,
         Decorator,
         // Label,

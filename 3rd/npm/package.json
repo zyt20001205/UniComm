@@ -2,6 +2,7 @@
     "private": true,
     "dependencies": {
         "@highlightjs/cdn-assets": "11.11.1",
+        "@typescript/typescript-win32-x64": "7.0.2",
         "mermaid": "11.16.0",
         "vscode-langservers-extracted": "4.10.0"
     }

@@ -12,7 +12,6 @@ public:
         QString name;
         QString program;
         QStringList arguments{};
-        QJsonObject clientCapabilities{};
 
         QString lineComment{};
         QString blockCommentStart{};

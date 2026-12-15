@@ -26,6 +26,10 @@ block()
                 COMPONENT Resources MESSAGE_NEVER PATTERN "node_modules" EXCLUDE)
     endforeach ()
 
+    # Keep the native compiler and its standard library declarations together.
+    install(DIRECTORY "${NODE_MODULES_DIR}/@typescript/typescript-win32-x64/"
+            DESTINATION "langservers/typescript" COMPONENT Resources MESSAGE_NEVER)
+
     set_property(TARGET UniComm APPEND PROPERTY LINK_DEPENDS
             "${CMAKE_CURRENT_LIST_FILE}" "${nodeDir}/node.exe" "${npmDir}/package-lock.json")
 endblock()
