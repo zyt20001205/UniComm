@@ -48,7 +48,7 @@ LspManager::LspManager(QObject *parent)
 
 LspManager::~LspManager() {
     const auto timestamp = QDateTime::currentDateTime().toString("HH:mm:ss.zzz");
-    qDebug() << QString("[%1] lsp manager destructed").arg(timestamp);
+    qDebug() << QString("[%1] Lsp manager destructed").arg(timestamp);
 }
 
 void LspManager::shutdown() {

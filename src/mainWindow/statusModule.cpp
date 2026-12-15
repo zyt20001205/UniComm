@@ -12,7 +12,7 @@ StatusModule::StatusModule(QWidget *parent)
 
 StatusModule::~StatusModule() {
     const auto timestamp = QDateTime::currentDateTime().toString("HH:mm:ss.zzz");
-    qDebug() << QString("[%1] status module destructed").arg(timestamp);
+    qDebug() << QString("[%1] Status module destructed").arg(timestamp);
 }
 
 void StatusModule::propertySet() {

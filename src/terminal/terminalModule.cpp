@@ -20,7 +20,7 @@ TerminalModule::TerminalModule(QWidget *parent)
 
 TerminalModule::~TerminalModule() {
     const auto timestamp = QDateTime::currentDateTime().toString("HH:mm:ss.zzz");
-    qDebug() << QString("[%1] terminal module destructed").arg(timestamp);
+    qDebug() << QString("[%1] Terminal module destructed").arg(timestamp);
 }
 
 void TerminalModule::propertySet() const {

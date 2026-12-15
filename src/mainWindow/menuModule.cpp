@@ -15,7 +15,7 @@ MenuModule::MenuModule(QWidget *parent)
 
 MenuModule::~MenuModule() {
     const auto timestamp = QDateTime::currentDateTime().toString("HH:mm:ss.zzz");
-    qDebug() << QString("[%1] menu module destructed").arg(timestamp);
+    qDebug() << QString("[%1] Menu module destructed").arg(timestamp);
 }
 
 void MenuModule::propertySet() {

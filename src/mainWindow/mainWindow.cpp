@@ -65,7 +65,7 @@ MainWindow::MainWindow(QWidget *parent, const QString &uniqueName)
 
     // logging
     const auto timestamp = QDateTime::currentDateTime().toString("HH:mm:ss.zzz");
-    qDebug() << QString("[%1] main window created").arg(timestamp);
+    qDebug() << QString("[%1] Main window created").arg(timestamp);
 
     // preload multimedia to avoid lagging on port selection
     QThread *worker = QThread::create([] {
@@ -76,8 +76,23 @@ MainWindow::MainWindow(QWidget *parent, const QString &uniqueName)
 }
 
 MainWindow::~MainWindow() {
+    // Destroy persistent docks before their services and log.
+    delete m_agentModule;
+    delete m_watchModule;
+    delete m_debugModule;
+    delete m_breakpointModule;
+    delete m_diagnosticsModule;
+    delete m_structureModule;
+    delete m_explorerModule;
+    delete m_gitCommitModule;
+    delete m_gitModule;
+    delete m_threadpoolModule;
+    delete m_portModule;
+    delete m_serviceModule;
+    delete m_logModule;
+
     const auto timestamp = QDateTime::currentDateTime().toString("HH:mm:ss.zzz");
-    qDebug() << QString("[%1] main window destructed").arg(timestamp);
+    qDebug() << QString("[%1] Main window destructed").arg(timestamp);
 }
 
 void MainWindow::propertyGet(const QVariantMap &objects) {
@@ -181,8 +196,6 @@ void MainWindow::terminate() {
         m_overlay->hide();
         m_overlay->setSource(QUrl());
 
-        delete m_portModule;
-        m_portModule = nullptr;
         close();
     });
 }

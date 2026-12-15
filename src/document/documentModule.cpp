@@ -62,7 +62,7 @@ DocumentModule::DocumentModule(QWidget *parent)
 
 DocumentModule::~DocumentModule() {
     const auto timestamp = QDateTime::currentDateTime().toString("HH:mm:ss.zzz");
-    qDebug() << QString("[%1] document module destructed").arg(timestamp);
+    qDebug() << QString("[%1] Document module destructed").arg(timestamp);
 }
 
 void DocumentModule::propertySet() {
