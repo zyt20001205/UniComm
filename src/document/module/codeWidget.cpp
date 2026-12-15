@@ -18,13 +18,15 @@
 #include "types/scintillaEnums.h"
 #include "util/uniCast.h"
 
+constexpr int breakpointMargin = 0;
+
 // public
 CodeWidget::CodeWidget(const QJsonObject &documentConfig, const QUrl &documentUrl, QWidget *parent)
     : EditorWidget(documentConfig, documentUrl, parent),
       m_dwellTimer(new QTimer(this)) {
     connect(m_scintillaWidget, &ScintillaEdit::charAdded, this, &CodeWidget::charAdd);
     connect(m_scintillaWidget, &ScintillaEdit::notify, this, [this](const Scintilla::NotificationData *event) {
-        if (event->nmhdr.code == Scintilla::Notification::MarginClick && event->margin == 1)
+        if (event->nmhdr.code == Scintilla::Notification::MarginClick && event->margin == breakpointMargin)
             emit toggleBreakpoint(m_documentUrl, m_scintillaWidget->lineGet(event->position));
     });
     m_scintillaWidget->viewport()->installEventFilter(this);
@@ -533,25 +535,27 @@ void CodeWidget::indicatorInit() const {
 void CodeWidget::marginInit() const {
     const auto general = g_globalManager->themeGet()["general"].toObject();
     m_scintillaWidget->marginDefine(
-        0,
+        breakpointMargin,
         QVariantHash{
-            {"type", SC_MARGIN_NUMBER},
+            {"type", ScintillaMargin::Breakpoint},
             {"width", 32},
+            {"sensitive", true},
+            {"fore", general["dangerFore2"].toString()},
+            {"fill", general["dangerBack2"].toString()},
             {"back", general["back"].toString()}
         });
     m_scintillaWidget->marginDefine(
         1,
         QVariantHash{
-            {"type", SC_MARGIN_SYMBOL},
+            {"type", ScintillaMargin::Symbol},
             {"width", 16},
             {"mask", static_cast<int>(~SC_MASK_FOLDERS & ~SC_MASK_HISTORY)},
-            {"sensitive", true},
             {"back", general["back"].toString()}
         });
     m_scintillaWidget->marginDefine(
         2,
         QVariantHash{
-            {"type", SC_MARGIN_SYMBOL},
+            {"type", ScintillaMargin::Symbol},
             {"width", 16},
             {"mask", static_cast<int>(SC_MASK_FOLDERS)},
             {"sensitive", true},
@@ -560,7 +564,7 @@ void CodeWidget::marginInit() const {
     m_scintillaWidget->marginDefine(
         3,
         QVariantHash{
-            {"type", SC_MARGIN_SYMBOL},
+            {"type", ScintillaMargin::Symbol},
             {"width", 4},
             {"mask", SC_MASK_HISTORY},
             {"back", general["back"].toString()}
@@ -570,20 +574,6 @@ void CodeWidget::marginInit() const {
 void CodeWidget::markerInit() const {
     const auto general = g_globalManager->themeGet()["general"].toObject();
     EditorWidget::markerInit();
-    m_scintillaWidget->markerDefine(
-        ScintillaMarker::BreakpointEnabled,
-        QVariantHash{
-            {"symbol", SC_MARK_CIRCLE},
-            {"fore", general["dangerFore2"].toString()},
-            {"back", general["dangerBack2"].toString()}
-        });
-    m_scintillaWidget->markerDefine(
-        ScintillaMarker::BreakpointDisabled,
-        QVariantHash{
-            {"symbol", SC_MARK_CIRCLE},
-            {"fore", general["dangerFore2"].toString()},
-            {"back", general["back"].toString()}
-        });
     m_scintillaWidget->markerDefine(
         ScintillaMarker::Debug,
         QVariantHash{

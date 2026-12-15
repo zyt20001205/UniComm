@@ -3,6 +3,7 @@
 
 #include <QMetaObject>
 #include <QtQmlIntegration/qqmlintegration.h>
+#include <Scintilla.h>
 
 namespace ScintillaCodePage {
     Q_NAMESPACE
@@ -17,7 +18,7 @@ namespace ScintillaCodePage {
         UHC = 949,
         Big5 = 950,
         Johab = 1361,
-        UTF_8 = 65001
+        UTF_8 = SC_CP_UTF8
     };
 
     Q_ENUM_NS(Value)
@@ -30,9 +31,9 @@ namespace ScintillaEolMode {
 
     enum Value {
         None = -1,
-        CRLF = 0,
-        CR = 1,
-        LF = 2
+        CRLF = SC_EOL_CRLF,
+        CR = SC_EOL_CR,
+        LF = SC_EOL_LF
     };
 
     Q_ENUM_NS(Value)
@@ -44,7 +45,7 @@ namespace ScintillaIndicator {
     QML_ELEMENT
 
     enum Value {
-        Typo = 8,
+        Typo = INDICATOR_CONTAINER,
         Hint,
         Info,
         Warning,
@@ -61,6 +62,20 @@ namespace ScintillaIndicator {
     Q_ENUM_NS(Value)
 }
 
+namespace ScintillaMargin {
+    Q_NAMESPACE
+
+    QML_ELEMENT
+
+    enum Value {
+        Symbol = SC_MARGIN_SYMBOL,
+        Number = SC_MARGIN_NUMBER,
+        Breakpoint = SC_MARGIN_COLOUR + 1
+    };
+
+    Q_ENUM_NS(Value)
+}
+
 namespace ScintillaMarker {
     Q_NAMESPACE
 
@@ -72,14 +87,13 @@ namespace ScintillaMarker {
         Debug,
         DebugLine,
         Hint,
-        // Scintilla reserves marker slots 25–31 for folding.
-        FolderEnd = 25,
-        FolderOpenMid = 26,
-        FolderMidTail = 27,
-        FolderTail = 28,
-        FolderSub = 29,
-        Folder = 30,
-        FolderOpen = 31
+        FolderEnd = SC_MARKNUM_FOLDEREND,
+        FolderOpenMid = SC_MARKNUM_FOLDEROPENMID,
+        FolderMidTail = SC_MARKNUM_FOLDERMIDTAIL,
+        FolderTail = SC_MARKNUM_FOLDERTAIL,
+        FolderSub = SC_MARKNUM_FOLDERSUB,
+        Folder = SC_MARKNUM_FOLDER,
+        FolderOpen = SC_MARKNUM_FOLDEROPEN
     };
 
     Q_ENUM_NS(Value)
@@ -92,7 +106,17 @@ namespace ScintillaStyle {
 
     enum Value {
         Unused,
-        // Lexilla's HTML lexer uses styles 0-127.
+        Default = STYLE_DEFAULT,
+        LineNumber = STYLE_LINENUMBER,
+        BraceLight = STYLE_BRACELIGHT,
+        BraceBad = STYLE_BRACEBAD,
+        ControlChar = STYLE_CONTROLCHAR,
+        IndentGuide = STYLE_INDENTGUIDE,
+        CallTip = STYLE_CALLTIP,
+        FoldDisplayText = STYLE_FOLDDISPLAYTEXT,
+        LastPredefined = STYLE_LASTPREDEFINED,
+
+        // keep semantic tokens and annotations above the HTML lexer's styles (0-127).
         Namespace = 128,
         Type,
         Class,
@@ -118,26 +142,7 @@ namespace ScintillaStyle {
         Operator,
         Decorator,
         Label,
-    };
 
-    Q_ENUM_NS(Value)
-}
-
-namespace CustomStyle {
-    Q_NAMESPACE
-
-    QML_ELEMENT
-
-    enum Value {
-        Default = 32,
-        LineNumber,
-        BraceLight,
-        BraceBad,
-        ControlChar,
-        IndentGuide,
-        CallTip,
-        FoldDisplayText,
-        LastPredefined,
         Annotation,
         EolAnnotation
     };

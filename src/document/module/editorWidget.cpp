@@ -229,13 +229,13 @@ void EditorWidget::marginInit() const {
     m_scintillaWidget->marginDefine(
         0,
         QVariantHash{
-            {"type", SC_MARGIN_NUMBER},
+            {"type", ScintillaMargin::Number},
             {"width", 32}
         });
     m_scintillaWidget->marginDefine(
         1,
         QVariantHash{
-            {"type", SC_MARGIN_SYMBOL},
+            {"type", ScintillaMargin::Symbol},
             {"width", 16},
             {"mask", static_cast<int>(SC_MASK_FOLDERS)},
             {"sensitive", true},
@@ -244,7 +244,7 @@ void EditorWidget::marginInit() const {
     m_scintillaWidget->marginDefine(
         2,
         QVariantHash{
-            {"type", SC_MARGIN_SYMBOL},
+            {"type", ScintillaMargin::Symbol},
             {"width", 4},
             {"mask", SC_MASK_HISTORY},
         });
@@ -338,7 +338,7 @@ void EditorWidget::styleInit() const {
         });
     // style
     m_scintillaWidget->styleDefine(
-        CustomStyle::Default,
+        ScintillaStyle::Default,
         QVariantHash{
             {"font", m_config["fontFamily"].toString()},
             {"size", m_config["fontSize"].toDouble()},
@@ -348,42 +348,42 @@ void EditorWidget::styleInit() const {
         });
     m_scintillaWidget->styleClearAll();
     m_scintillaWidget->styleDefine(
-        CustomStyle::LineNumber,
+        ScintillaStyle::LineNumber,
         QVariantHash{
             {"fore", general["stroke"].toString()},
             {"back", general["back"].toString()}
         });
     m_scintillaWidget->styleDefine(
-        CustomStyle::BraceLight,
+        ScintillaStyle::BraceLight,
         QVariantHash{
             {"fore", general["fore"].toString()},
             {"back", general["stroke"].toString()}
         });
     m_scintillaWidget->styleDefine(
-        CustomStyle::BraceBad,
+        ScintillaStyle::BraceBad,
         QVariantHash{
             {"fore", general["dangerFore3"].toString()}
         });
     m_scintillaWidget->styleDefine(
-        CustomStyle::IndentGuide,
+        ScintillaStyle::IndentGuide,
         QVariantHash{
             {"fore", general["stroke"].toString()},
             {"back", general["back"].toString()}
         });
     m_scintillaWidget->styleDefine(
-        CustomStyle::FoldDisplayText,
+        ScintillaStyle::FoldDisplayText,
         QVariantHash{
             {"fore", general["fore"].toString()},
             {"back", general["backSelected"].toString()}
         });
     m_scintillaWidget->styleDefine(
-        CustomStyle::Annotation,
+        ScintillaStyle::Annotation,
         QVariantHash{
             {"fore", general["stroke"].toString()},
             {"back", general["back"].toString()}
         });
     m_scintillaWidget->styleDefine(
-        CustomStyle::EolAnnotation,
+        ScintillaStyle::EolAnnotation,
         QVariantHash{
             {"fore", general["warningFore2"].toString()},
             {"italic", true}

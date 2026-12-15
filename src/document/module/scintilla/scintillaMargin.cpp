@@ -1,16 +1,28 @@
 #include "document/module/scintilla/scintillaWidget.h"
 
+#include <QPaintEvent>
+#include <QPainter>
 #include <QTimer>
 
 // public: margin
-void ScintillaWidget::marginDefine(const int type, const QVariantHash &session) const {
+void ScintillaWidget::marginDefine(const int col, const QVariantHash &session) {
+    if (col < 0 || col >= marginCountGet()) return;
     const auto end = session.cend();
-    if (const auto it = session.constFind("type"); it != end) send(SCI_SETMARGINTYPEN, type, it->toInt()); // NOLINT
-    if (const auto it = session.constFind("width"); it != end) send(SCI_SETMARGINWIDTHN, type, it->toInt()); // NOLINT
-    if (const auto it = session.constFind("mask"); it != end) send(SCI_SETMARGINMASKN, type, it->toInt()); // NOLINT
-    if (const auto it = session.constFind("sensitive"); it != end) send(SCI_SETMARGINSENSITIVEN, type, it->toBool()); // NOLINT
-    // if (const auto it = session.constFind("cursor"); it != end) send(SCI_SETMARGINCURSORN, type, it->toInt()); // NOLINT
-    if (const auto it = session.constFind("back"); it != end) send(SCI_SETMARGINBACKN, type, colorGet(it->toString())); // NOLINT
+    if (const auto it = session.constFind("type"); it != end) {
+        int type = it->toInt();
+        if (type == ScintillaMargin::Breakpoint) {
+            type = ScintillaMargin::Number;
+            m_marginPainters.insert(col, breakpointPainter(session));
+        } else {
+            m_marginPainters.remove(col);
+        }
+        send(SCI_SETMARGINTYPEN, col, type); // NOLINT
+    }
+    if (const auto it = session.constFind("width"); it != end) send(SCI_SETMARGINWIDTHN, col, it->toInt()); // NOLINT
+    if (const auto it = session.constFind("mask"); it != end) send(SCI_SETMARGINMASKN, col, it->toInt()); // NOLINT
+    if (const auto it = session.constFind("sensitive"); it != end) send(SCI_SETMARGINSENSITIVEN, col, it->toBool()); // NOLINT
+    // if (const auto it = session.constFind("cursor"); it != end) send(SCI_SETMARGINCURSORN, col, it->toInt()); // NOLINT
+    if (const auto it = session.constFind("back"); it != end) send(SCI_SETMARGINBACKN, col, colorGet(it->toString())); // NOLINT
 
     // Per-line settings require a line number.
     // if (const auto it = session.constFind("text"); it != end) send(SCI_MARGINSETTEXT, line, reinterpret_cast<sptr_t>(it->toString().toUtf8().constData())); // NOLINT
@@ -66,4 +78,61 @@ void ScintillaWidget::markerDelete(const ScintillaMarker::Value type, const int 
 
 int ScintillaWidget::markerGet(const int line) const {
     return static_cast<int>(send(SCI_MARKERGET, line));
+}
+
+// protected
+void ScintillaWidget::paintEvent(QPaintEvent *event) {
+    ScintillaEdit::paintEvent(event);
+    if (m_marginPainters.isEmpty()) return;
+
+    const int height = lineHeightGet();
+    if (height <= 0) return;
+    const int first = static_cast<int>(send(SCI_GETFIRSTVISIBLELINE));
+    const int lineCount = lineCountGet();
+    const QRect dirty = event->rect();
+    int right = 0;
+    for (int col = 0; col <= m_marginPainters.lastKey() && right <= dirty.right(); ++col) {
+        const int left = right;
+        const int width = marginWidthGet(col);
+        right += width;
+        if (width <= 0 || right <= dirty.left()) continue;
+        const auto it = m_marginPainters.constFind(col);
+        if (it == m_marginPainters.cend()) continue;
+
+        QPainter painter(viewport());
+        painter.setClipRect(left, dirty.top(), width, dirty.height());
+        painter.setRenderHint(QPainter::Antialiasing);
+        for (int row = dirty.top() / height; row <= dirty.bottom() / height; ++row) {
+            const int displayLine = first + row;
+            const int line = static_cast<int>(send(SCI_DOCLINEFROMVISIBLE, displayLine));
+            if (line >= lineCount) break;
+            // draw once per document line, even when wrapped.
+            if (send(SCI_VISIBLEFROMDOCLINE, line) != displayLine) continue;
+            it.value()(painter, QRect(left, row * height, width, height), line);
+        }
+    }
+}
+
+// private
+ScintillaWidget::MarginPainter ScintillaWidget::breakpointPainter(const QVariantHash &session) const {
+    send(SCI_MARKERDEFINE, ScintillaMarker::BreakpointEnabled, SC_MARK_EMPTY); // NOLINT
+    send(SCI_MARKERDEFINE, ScintillaMarker::BreakpointDisabled, SC_MARK_EMPTY); // NOLINT
+    const auto outline = QColor::fromString(session.value("fore").toString());
+    const auto fill = QColor::fromString(session.value("fill").toString());
+    const auto background = QColor::fromString(session.value("back").toString());
+    return [this, outline, fill, background](QPainter &painter, const QRect &cell, int line) {
+        constexpr int enabled = 1 << ScintillaMarker::BreakpointEnabled;
+        constexpr int disabled = 1 << ScintillaMarker::BreakpointDisabled;
+        const int markers = markerGet(line);
+        if (!(markers & (enabled | disabled)) || !outline.isValid()) return;
+
+        const int diameter = qMin(14, cell.height() - 2);
+        if (diameter <= 0) return;
+        painter.fillRect(cell, background);
+        painter.setPen(outline);
+        painter.setBrush(markers & enabled ? fill : background);
+        const int x = cell.x() + cell.width() - diameter - 3;
+        const double y = cell.y() + (cell.height() - diameter) / 2.0;
+        painter.drawEllipse(QRectF(x, y, diameter, diameter));
+    };
 }

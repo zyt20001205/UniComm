@@ -9,7 +9,7 @@ void ScintillaWidget::annotationClear() const {
 
 void ScintillaWidget::annotationSet(const int line, const QString &annotation) const {
     send(SCI_ANNOTATIONSETTEXT, line, reinterpret_cast<sptr_t>(annotation.toUtf8().constData()));
-    send(SCI_ANNOTATIONSETSTYLE, line, CustomStyle::Annotation); // NOLINT
+    send(SCI_ANNOTATIONSETSTYLE, line, ScintillaStyle::Annotation); // NOLINT
 }
 
 void ScintillaWidget::eolAnnotationClear() const {
@@ -18,7 +18,7 @@ void ScintillaWidget::eolAnnotationClear() const {
 
 void ScintillaWidget::eolAnnotationSet(const int line, const QString &annotation) const {
     send(SCI_EOLANNOTATIONSETTEXT, line, reinterpret_cast<sptr_t>(annotation.toUtf8().constData()));
-    send(SCI_EOLANNOTATIONSETSTYLE, line, CustomStyle::EolAnnotation); // NOLINT
+    send(SCI_EOLANNOTATIONSETSTYLE, line, ScintillaStyle::EolAnnotation); // NOLINT
 }
 
 // public: brace

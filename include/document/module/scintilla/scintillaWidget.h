@@ -2,10 +2,12 @@
 #define UNICOMM_SCINTILLAWIDGET_H
 
 #include <ScintillaEdit.h>
+#include <functional>
 #include <type_traits>
 
 #include "types/scintillaEnums.h"
 
+class QPainter;
 class QQuickWidget;
 
 class ScintillaWidget final : public ScintillaEdit {
@@ -168,7 +170,7 @@ public:
     void pairSurround(QChar open, QChar close) const;
 
     // scintillaMargin
-    void marginDefine(int type, const QVariantHash &session) const;
+    void marginDefine(int col, const QVariantHash &session);
 
     void marginTextSet(int line, const QString &text) const;
 
@@ -274,6 +276,9 @@ public:
 
     [[nodiscard]] int lineHeightGet() const;
 
+protected:
+    void paintEvent(QPaintEvent *event) override;
+
 private:
     template<typename T>
     static constexpr bool coordinateType = std::is_same_v<T, Scintilla::Position>
@@ -318,6 +323,11 @@ private:
 
     [[nodiscard]] ViewportPoint viewportPointFrom(Scintilla::Position position) const;
 
+    // scintillaMargin
+    using MarginPainter = std::function<void(QPainter &painter, const QRect &cell, int line)>;
+
+    [[nodiscard]] MarginPainter breakpointPainter(const QVariantHash &session) const;
+
     // scintillaSnippet
     struct Snippet {
         struct Stop {
@@ -340,6 +350,7 @@ private:
 
     [[nodiscard]] static int colorAlphaGet(const QString &color);
 
+    QMap<int, MarginPainter> m_marginPainters;
     Snippet m_snippet{};
 };
 
