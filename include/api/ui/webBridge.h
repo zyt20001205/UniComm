@@ -8,11 +8,13 @@
 
 #include <map>
 
+struct WebOptions;
+
 class UiWebBridge final : public QObject {
     Q_OBJECT
 
 public:
-    UiWebBridge(const QUrl &source, const QStringList &names, QObject *parent = nullptr);
+    UiWebBridge(const QUrl &source, const QStringList &names, const WebOptions &options, QObject *parent = nullptr);
 
     ~UiWebBridge() override;
 
@@ -24,7 +26,13 @@ signals:
     void request(int id, const QString &name, const QVariantList &args);
 
 private:
+    [[nodiscard]] static QHostAddress addressGet(bool lan);
+
+    [[nodiscard]] bool accepts(const QHttpServerRequest &request) const;
+
     [[nodiscard]] QHttpServerResponse resourceHandle(const QHttpServerRequest &request) const;
+
+    [[nodiscard]] QHttpServerResponse resourceGet(const QString &path) const;
 
     void invokeHandle(const QHttpServerRequest &httpRequest, QHttpServerResponder &&responder);
 

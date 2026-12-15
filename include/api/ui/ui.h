@@ -4,6 +4,7 @@
 #include <QObject>
 #include <sol/table.hpp>
 
+#include <optional>
 #include <string>
 
 class LuaInterpreter;
@@ -20,7 +21,7 @@ public:
 
     [[nodiscard]] UiQml *qml(const std::string &path, const sol::table &handlers);
 
-    [[nodiscard]] UiWeb *web(const std::string &path, const sol::table &handlers);
+    [[nodiscard]] UiWeb *web(const std::string &path, const sol::table &handlers, const std::optional<sol::table> &options);
 
     void opened();
 

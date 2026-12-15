@@ -5,11 +5,14 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QNetworkInterface>
 #include <QTcpServer>
 #include <stdexcept>
 
+#include "api/ui/web.h"
+
 // public
-UiWebBridge::UiWebBridge(const QUrl &source, const QStringList &names, QObject *parent)
+UiWebBridge::UiWebBridge(const QUrl &source, const QStringList &names, const WebOptions &options, QObject *parent)
     : QObject(parent), m_source(source.toLocalFile()), m_names(names) {
     if (!m_source.isFile() || !m_source.isReadable() || m_source.isSymLink()) throw std::runtime_error("cannot read web page: " + m_source.filePath().toStdString());
     const auto suffix = m_source.suffix().toLower();
@@ -21,9 +24,10 @@ UiWebBridge::UiWebBridge(const QUrl &source, const QStringList &names, QObject *
         throw std::runtime_error("failed to register web handlers");
 
     auto *listener = new QTcpServer(&m_httpServer);
-    if (!listener->listen(QHostAddress::LocalHost, 0)) throw std::runtime_error(listener->errorString().toStdString());
+    if (!listener->listen(addressGet(options.lan), options.port)) throw std::runtime_error(listener->errorString().toStdString());
     if (!m_httpServer.bind(listener)) throw std::runtime_error("failed to bind web server");
-    m_url = QUrl(QString("http://127.0.0.1:%1/").arg(listener->serverPort()));
+    m_url = QUrl("http://" + listener->serverAddress().toString() + '/');
+    if (listener->serverPort() != 80) m_url.setPort(listener->serverPort());
 }
 
 UiWebBridge::~UiWebBridge() {
@@ -41,11 +45,40 @@ void UiWebBridge::response(const int id, const QVariant &value, const QString &e
 }
 
 // private
-QHttpServerResponse UiWebBridge::resourceHandle(const QHttpServerRequest &request) const {
-    using StatusCode = QHttpServerResponse::StatusCode;
-    if (request.headers().value("Host") != m_url.authority().toLatin1()) return StatusCode::Forbidden;
+QHostAddress UiWebBridge::addressGet(const bool lan) {
+    if (!lan) return QHostAddress::LocalHost;
 
-    const auto path = request.url().path();
+    const auto interfaces = QNetworkInterface::allInterfaces();
+    for (const auto type: {QNetworkInterface::Wifi, QNetworkInterface::Ethernet}) {
+        for (const auto &adapter: interfaces) {
+            if (adapter.type() != type || !adapter.flags().testFlag(QNetworkInterface::IsRunning)) continue;
+            for (const auto &entry: adapter.addressEntries()) {
+                const auto ip = entry.ip();
+                if (ip.protocol() == QAbstractSocket::IPv4Protocol && ip.isPrivateUse()) return ip;
+            }
+        }
+    }
+    throw std::runtime_error("no private IPv4 address on Wi-Fi or Ethernet");
+}
+
+bool UiWebBridge::accepts(const QHttpServerRequest &request) const {
+    const auto headers = request.headers();
+    if (headers.value("Host") != m_url.authority().toLatin1()) return false;
+    return request.method() == QHttpServerRequest::Method::Get || headers.value("Origin") == m_url.adjusted(QUrl::RemovePath).toEncoded();
+}
+
+QHttpServerResponse UiWebBridge::resourceHandle(const QHttpServerRequest &request) const {
+    if (!accepts(request)) return QHttpServerResponse::StatusCode::Forbidden;
+    auto page = resourceGet(request.url().path());
+    auto headers = page.headers();
+    headers.append("Cache-Control", "no-store");
+    headers.append("X-Frame-Options", "DENY");
+    page.setHeaders(headers);
+    return page;
+}
+
+QHttpServerResponse UiWebBridge::resourceGet(const QString &path) const {
+    using StatusCode = QHttpServerResponse::StatusCode;
     if (path == "/handlers.js") {
         const auto names = QJsonDocument(QJsonArray::fromStringList(m_names)).toJson(QJsonDocument::Compact);
         QByteArray script = R"JS(
@@ -84,10 +117,8 @@ QHttpServerResponse UiWebBridge::resourceHandle(const QHttpServerRequest &reques
 
 void UiWebBridge::invokeHandle(const QHttpServerRequest &httpRequest, QHttpServerResponder &&responder) {
     using StatusCode = QHttpServerResponder::StatusCode;
-    const auto &headers = httpRequest.headers();
-    if (headers.value("Host") != m_url.authority().toLatin1() || headers.value("Origin") != m_url.adjusted(QUrl::RemovePath).toEncoded())
-        return responder.write(StatusCode::Forbidden);
-    if (headers.value("Content-Type") != "application/json") return responder.write(StatusCode::UnsupportedMediaType);
+    if (!accepts(httpRequest)) return responder.write(StatusCode::Forbidden);
+    if (httpRequest.headers().value("Content-Type") != "application/json") return responder.write(StatusCode::UnsupportedMediaType);
 
     const auto message = QJsonDocument::fromJson(httpRequest.body()).object();
     if (!message["name"].isString() || !message["args"].isArray()) return responder.write(StatusCode::BadRequest);

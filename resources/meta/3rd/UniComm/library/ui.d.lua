@@ -33,11 +33,20 @@ function qml:close() end
 ---Open a local HTML page. The tab follows `document.title`.
 ---Include `<script src="/handlers.js"></script>` before calling Lua from JavaScript,
 ---e.g. `const value = await handlers.read()`. The editor preview has no Lua handlers.
+---With `lan = true`, the desktop and other devices use the same printed URL.
+---Any device that can reach it can read files under the HTML directory and call
+---all handlers without authentication. Use only on a trusted network.
+---Close the desktop tab to end sharing.
 ---
 ---@param path string HTML file, absolute or relative to the workspace root.
 ---@param handlers table<string, function> Named Lua callbacks. Pass {} for none.
+---@param options? WebOptions
 ---@return Web page
-function ui.web(path, handlers) end
+function ui.web(path, handlers, options) end
+
+---@class WebOptions
+---@field lan? boolean Share on a private IPv4 interface (default: false).
+---@field port? integer Listen port, 0 for automatic allocation (default: 0).
 
 ---@class Web
 ---@field private __close fun(self: Web, error: any)

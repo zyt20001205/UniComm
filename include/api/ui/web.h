@@ -7,13 +7,18 @@
 
 class DocumentPage;
 
+struct WebOptions {
+    bool lan{};
+    quint16 port{};
+};
+
 class UiWeb final : public UiPage {
     Q_OBJECT
 
 public:
     using UiPage::UiPage;
 
-    void open();
+    void open(const WebOptions &options);
 
     void close() const;
 

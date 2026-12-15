@@ -11,16 +11,16 @@
 #include "globals.h"
 
 // public
-void UiWeb::open() {
+void UiWeb::open(const WebOptions &options) {
     auto *worker = QThread::currentThread();
     auto *owner = static_cast<Ui *>(parent());
     QString exception{"failed to open web page"};
-    QMetaObject::invokeMethod(qApp, [this, worker, owner, names = m_handlers.keys()]() -> QString {
+    QMetaObject::invokeMethod(qApp, [this, worker, owner, names = m_handlers.keys(), options]() -> QString {
         if (worker->isInterruptionRequested()) return "terminated";
 
         UiWebBridge *bridge;
         try {
-            bridge = new UiWebBridge(m_source, names);
+            bridge = new UiWebBridge(m_source, names, options);
             connect(bridge, &UiWebBridge::request, this, &UiWeb::request);
             connect(this, &UiWeb::response, bridge, &UiWebBridge::response);
         } catch (const std::exception &error) {
@@ -29,6 +29,7 @@ void UiWeb::open() {
 
         auto *page = qobject_cast<WebPage *>(g_globalManager->documentModuleGet()->documentOpen(bridge->url()));
         bridge->setParent(page);
+        if (options.lan) emit stdOut("LAN: " + bridge->url().toEncoded() + '\n');
         connect(page->handler(), &WebviewWidget::documentTitleChanged, page, [page](const QString &title) { page->setTitle(title); });
         connect(page->handler(), &WebviewWidget::stdOut, this, &UiWeb::stdOut);
         connect(page->handler(), &WebviewWidget::stdErr, this, &UiWeb::stdErr);
