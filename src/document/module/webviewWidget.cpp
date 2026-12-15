@@ -219,6 +219,14 @@ WebviewWidget::~WebviewWidget() {
     if (m_controller) m_controller->Release();
 }
 
+QUrl WebviewWidget::source() const {
+    LPWSTR uri{};
+    if (!m_webView || FAILED(m_webView->get_Source(&uri))) return {};
+    const QUrl url(QString::fromWCharArray(uri));
+    CoTaskMemFree(uri);
+    return url;
+}
+
 void WebviewWidget::navigate(const QUrl &uri) const {
     if (!m_webView) return;
 
@@ -233,6 +241,48 @@ void WebviewWidget::navigateToString(const QString &htmlContent) const {
     const auto hr = m_webView->NavigateToString(htmlContent.toStdWString().c_str());
     if (FAILED(hr))
         qWarning("WebView2 NavigateToString failed (HRESULT 0x%08lx)", static_cast<unsigned long>(hr));
+}
+
+bool WebviewWidget::canGoBack() const {
+    BOOL available{};
+    return m_webView && SUCCEEDED(m_webView->get_CanGoBack(&available)) && available;
+}
+
+void WebviewWidget::goBack() const {
+    if (!m_webView) return;
+
+    const auto hr = m_webView->GoBack();
+    if (FAILED(hr))
+        qWarning("WebView2 GoBack failed (HRESULT 0x%08lx)", static_cast<unsigned long>(hr));
+}
+
+bool WebviewWidget::canGoForward() const {
+    BOOL available{};
+    return m_webView && SUCCEEDED(m_webView->get_CanGoForward(&available)) && available;
+}
+
+void WebviewWidget::goForward() const {
+    if (!m_webView) return;
+
+    const auto hr = m_webView->GoForward();
+    if (FAILED(hr))
+        qWarning("WebView2 GoForward failed (HRESULT 0x%08lx)", static_cast<unsigned long>(hr));
+}
+
+void WebviewWidget::reload() const {
+    if (!m_webView) return;
+
+    const auto hr = m_webView->Reload();
+    if (FAILED(hr))
+        qWarning("WebView2 Reload failed (HRESULT 0x%08lx)", static_cast<unsigned long>(hr));
+}
+
+void WebviewWidget::stop() const {
+    if (!m_webView) return;
+
+    const auto hr = m_webView->Stop();
+    if (FAILED(hr))
+        qWarning("WebView2 Stop failed (HRESULT 0x%08lx)", static_cast<unsigned long>(hr));
 }
 
 void WebviewWidget::postWebMessageAsString(const QString &webMessageAsString) const {

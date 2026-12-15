@@ -18,9 +18,23 @@ public:
 
     ~WebviewWidget() override;
 
+    [[nodiscard]] QUrl source() const;
+
     void navigate(const QUrl &uri) const;
 
     void navigateToString(const QString &htmlContent) const;
+
+    [[nodiscard]] bool canGoBack() const;
+
+    void goBack() const;
+
+    [[nodiscard]] bool canGoForward() const;
+
+    void goForward() const;
+
+    void reload() const;
+
+    void stop() const;
 
     void postWebMessageAsString(const QString &webMessageAsString) const;
 
