@@ -6,7 +6,6 @@
 #include <QQuickWidget>
 #include <QTextBlock>
 
-#include "globals.h"
 #include "core/fileModule.h"
 #include "core/globalManager.h"
 #include "mainWindow/toastModule.h"

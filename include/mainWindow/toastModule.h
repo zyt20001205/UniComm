@@ -2,11 +2,11 @@
 #define UNICOMM_TOASTMODULE_H
 
 #include <functional>
-
-#include <QHash>
-#include <QList>
 #include <QQuickView>
 #include <QString>
+#include <QtQmlIntegration/qqmlintegration.h>
+
+#include "types/toastTypes.h"
 
 class QQmlEngine;
 
@@ -17,11 +17,15 @@ struct ToastAction {
 
 class ToastModule final : public QQuickView {
     Q_OBJECT
+    QML_ELEMENT
+    QML_UNCREATABLE("ToastModule is created by C++.")
 
 public:
     explicit ToastModule(QQmlEngine *engine, QWindow &owner);
 
-    void show(int level, const QString &title, const QString &text = QString(), QList<ToastAction> actions = {}, int duration = 0);
+    Q_INVOKABLE void show(int level, const QString &title, const QString &text = {}, int duration = 0);
+
+    void show(int level, const QString &title, const QString &text, QList<ToastAction> actions, int duration = 0);
 
     Q_INVOKABLE void actionTrigger(int actionGroupId, int actionIndex);
 

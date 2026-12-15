@@ -8,7 +8,6 @@
 #include <QQuickWidget>
 #include <QUuid>
 
-#include "globals.h"
 #include "mainWindow/mainWindow.h"
 #include "agent/module/contextModule.h"
 #include "agent/module/evalModule.h"

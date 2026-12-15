@@ -7,7 +7,6 @@
 #include <QTextStream>
 #include <QUuid>
 
-#include "globals.h"
 #include "core/globalManager.h"
 #include "document/module/diffOverlay.h"
 #include "document/module/editorWidget.h"

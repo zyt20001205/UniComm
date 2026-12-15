@@ -4,17 +4,14 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Controls.impl
 import QtQuick.Layouts
+import UniComm
 
 Item {
     id: root
-    required property QtObject toastModule
+    required property ToastModule toastModule
     width: 360
     height: activeToasts.count > 0 ? Math.max(1, toastColumn.implicitHeight) : 0
 
-    readonly property int errorLevel: 0
-    readonly property int warningLevel: 1
-    readonly property int infoLevel: 2
-    readonly property int successLevel: 3
     readonly property int maximumVisible: 5
     readonly property int motionDuration: 200
     property int nextId
@@ -45,13 +42,13 @@ Item {
                 property real remaining: 1
                 property real popupOpacity: 0
                 property bool closing: false
-                readonly property url iconSource: toastLevel === root.errorLevel ? "qrc:/icon/error.svg"
-                                                  : toastLevel === root.warningLevel ? "qrc:/icon/warning.svg"
-                                                  : toastLevel === root.infoLevel ? "qrc:/icon/info.svg"
+                readonly property url iconSource: toastLevel === ToastLevel.Error ? "qrc:/icon/error.svg"
+                                                  : toastLevel === ToastLevel.Warning ? "qrc:/icon/warning.svg"
+                                                  : toastLevel === ToastLevel.Info ? "qrc:/icon/info.svg"
                                                   : "qrc:/icon/checkmarkCircle.svg"
-                readonly property color levelColor: toastLevel === root.errorLevel ? global.theme.general.dangerBack3
-                                                    : toastLevel === root.warningLevel ? global.theme.general.warningBack3
-                                                    : toastLevel === root.infoLevel ? global.theme.general.brandBack
+                readonly property color levelColor: toastLevel === ToastLevel.Error ? global.theme.general.dangerBack3
+                                                    : toastLevel === ToastLevel.Warning ? global.theme.general.warningBack3
+                                                    : toastLevel === ToastLevel.Info ? global.theme.general.brandBack
                                                     : global.theme.general.successBack3
 
                 Behavior on y {

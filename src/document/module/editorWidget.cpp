@@ -8,7 +8,6 @@
 #include <QVBoxLayout>
 #include <SciLexer.h>
 
-#include "globals.h"
 #include "core/globalManager.h"
 #include "document/module/scintilla/scintillaWidget.h"
 #include "document/module/searchWidget.h"

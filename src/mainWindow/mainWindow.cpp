@@ -20,7 +20,6 @@
 #include <kddockwidgets/qtwidgets/views/DockWidget.h>
 #include <kddockwidgets/qtwidgets/views/MainWindow.h>
 
-#include "globals.h"
 #include "agent/agentModule.h"
 #include "analysis/diagnosticsModule.h"
 #include "analysis/nuspellModule.h"

@@ -3,7 +3,6 @@
 #include <QFileInfo>
 #include <QJsonArray>
 
-#include "globals.h"
 #include "core/globalManager.h"
 #include "mainWindow/toastModule.h"
 #include "runtime/threadpoolModule.h"

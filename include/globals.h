@@ -17,13 +17,4 @@ namespace Theme {
     };
 }
 
-namespace ToastLevel {
-    enum {
-        Error,
-        Warning,
-        Info,
-        Success
-    };
-}
-
 #endif //UNICOMM_GLOBALS_H

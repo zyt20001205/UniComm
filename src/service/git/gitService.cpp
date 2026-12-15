@@ -8,7 +8,6 @@
 #include <utility>
 #include <algorithm>
 
-#include "globals.h"
 #include "core/globalManager.h"
 #include "mainWindow/mainWindow.h"
 #include "mainWindow/toastModule.h"

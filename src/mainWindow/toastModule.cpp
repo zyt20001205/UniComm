@@ -6,8 +6,6 @@
 #include <QVariant>
 #include <utility>
 
-#include "globals.h"
-
 ToastModule::ToastModule(QQmlEngine *engine, QWindow &owner)
     : QQuickView(engine, nullptr),
       m_owner(owner) {
@@ -28,6 +26,10 @@ ToastModule::ToastModule(QQmlEngine *engine, QWindow &owner)
 
     geometryUpdate();
     QTimer::singleShot(0, this, &ToastModule::geometryUpdate);
+}
+
+void ToastModule::show(const int level, const QString &title, const QString &text, const int duration) {
+    show(level, title, text, {}, duration);
 }
 
 void ToastModule::show(const int level, const QString &title, const QString &text, QList<ToastAction> actions, const int duration) {

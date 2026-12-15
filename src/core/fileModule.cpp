@@ -8,7 +8,6 @@
 #include <QtConcurrentRun>
 #include <filesystem>
 
-#include "globals.h"
 #include "core/globalManager.h"
 #include "document/documentModule.h"
 #include "mainWindow/toastModule.h"

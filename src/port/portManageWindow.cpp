@@ -12,7 +12,6 @@
 #include <utility>
 #include <simpleble/Peripheral.h>
 
-#include "globals.h"
 #include "mainWindow/mainWindow.h"
 #include "mainWindow/toastModule.h"
 #include "core/globalManager.h"

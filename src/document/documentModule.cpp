@@ -13,7 +13,6 @@
 #include <QTextBrowser>
 #include <QTextStream>
 
-#include "globals.h"
 #include "core/fileModule.h"
 #include "core/globalManager.h"
 #include "core/undoModule.h"
