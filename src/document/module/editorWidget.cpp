@@ -432,14 +432,18 @@ void EditorWidget::lexerInit() const {
         m_scintillaWidget->styleDefine(SCE_HJ_REGEX, javascriptTheme["regex"].toObject().toVariantHash());
         m_scintillaWidget->styleDefine(SCE_HJ_TEMPLATELITERAL, javascriptTheme["templateLiteral"].toObject().toVariantHash());
     }
-    // javascript
-    else if (m_languageId == "javascript") {
+    // javascript and typescript
+    else if (m_languageId == "javascript" || m_languageId == "typescript") {
+        static const QString typescriptKeywords = javascriptKeywords +
+            " abstract accessor any asserts bigint boolean constructor declare global implements infer "
+            "interface intrinsic is keyof module namespace never number object out override private "
+            "protected public readonly require satisfies string symbol type undefined unique unknown using";
         m_scintillaWidget->lexerCreate("cpp");
         m_scintillaWidget->lexerPropertySet("lexer.cpp.allow.hashes", "1");
         m_scintillaWidget->lexerPropertySet("lexer.cpp.enable.preprocessor", "0");
         m_scintillaWidget->lexerPropertySet("lexer.cpp.backquoted.strings", "2");
         m_scintillaWidget->lexerPropertySet("lexer.cpp.continuation.only.in.strings", "1");
-        m_scintillaWidget->lexerKeywordsSet(0, javascriptKeywords);
+        m_scintillaWidget->lexerKeywordsSet(0, m_languageId == "typescript" ? typescriptKeywords : javascriptKeywords);
         m_scintillaWidget->styleDefine(SCE_C_COMMENT, javascriptTheme["blockComment"].toObject().toVariantHash());
         m_scintillaWidget->styleDefine(SCE_C_COMMENTLINE, javascriptTheme["lineComment"].toObject().toVariantHash());
         m_scintillaWidget->styleDefine(SCE_C_COMMENTDOC, javascriptTheme["docComment"].toObject().toVariantHash());

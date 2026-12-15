@@ -273,7 +273,6 @@ DocumentPage *DocumentModule::documentConstruct(const QUrl &documentUrl) {
         const auto documentPath = documentUrl.toLocalFile();
         const QFileInfo documentInfo(documentPath);
         const auto suffix = documentInfo.suffix().toLower();
-        const auto languageId = LspManager::languageIdGet(documentUrl);
         static const auto mediaSuffixes = [] {
             QSet<QString> result;
             const auto formats = QMediaFormat().supportedFileFormats(QMediaFormat::Decode);
@@ -289,14 +288,8 @@ DocumentPage *DocumentModule::documentConstruct(const QUrl &documentUrl) {
             auto *imagePage = qobject_cast<ImagePage *>(documentPage);
             imagePage->propertySet();
         }
-        // media page
-        else if (mediaSuffixes.contains(suffix)) {
-            auto *mediaPage = new MediaPage(documentUrl);
-            mediaPage->propertySet();
-            documentPage = mediaPage;
-        }
         // code page
-        else if (languageId == "lua" || languageId == "html") {
+        else if (g_globalManager->serviceModuleGet()->lspManagerGet()->sessionGet(documentUrl)) {
             auto *codePage = new CodePage(m_config, documentUrl);
             documentPage = codePage;
             connect(codePage, &CodePage::showContextMenu, this, &DocumentModule::showContextMenu);
@@ -317,6 +310,12 @@ DocumentPage *DocumentModule::documentConstruct(const QUrl &documentUrl) {
             connect(codePage, &CodePage::requestSignatureHelp, this, &DocumentModule::signatureHelpRequest);
             connect(codePage, &CodePage::requestTypeDefinition, this, &DocumentModule::typeDefinitionRequest);
             connect(codePage, &CodePage::showDiagnostic, m_codeAssistant, &CodeAssistant::diagnosticShow);
+        }
+        // media page
+        else if (mediaSuffixes.contains(suffix)) {
+            auto *mediaPage = new MediaPage(documentUrl);
+            mediaPage->propertySet();
+            documentPage = mediaPage;
         }
         // pdf page
         else if (suffix == "pdf") {

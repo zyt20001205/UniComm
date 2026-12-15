@@ -3,6 +3,7 @@
 #include <QShortcut>
 #include <QTimer>
 #include <QVector>
+#include <SciLexer.h>
 #include <utility>
 
 #include "globals.h"
@@ -235,7 +236,9 @@ void CodeWidget::renameResponse(const QJsonArray &changes) const {
 }
 
 void CodeWidget::semanticTokensResponse(const QJsonArray &data) const {
-    m_scintillaWidget->styleSet(ScintillaStyle::Unused);
+    const bool hasLexer = m_scintillaWidget->send(SCI_GETLEXER) != SCLEX_CONTAINER;
+    if (hasLexer) m_scintillaWidget->lexerColourise();
+    else m_scintillaWidget->styleSet(ScintillaStyle::Unused);
     // publish
     int line = 0;
     int character = 0;
@@ -257,6 +260,12 @@ void CodeWidget::semanticTokensResponse(const QJsonArray &data) const {
                 break;
             case LspTokenType::Class:
                 type = ScintillaStyle::Class;
+                break;
+            case LspTokenType::Enum:
+                type = ScintillaStyle::Enum;
+                break;
+            case LspTokenType::Interface:
+                type = ScintillaStyle::Interface;
                 break;
             case LspTokenType::Struct:
                 type = ScintillaStyle::Struct;
@@ -292,6 +301,9 @@ void CodeWidget::semanticTokensResponse(const QJsonArray &data) const {
             case LspTokenType::Keyword:
                 type = ScintillaStyle::Keyword;
                 break;
+            case LspTokenType::Modifier:
+                type = ScintillaStyle::Modifier;
+                break;
             case LspTokenType::Comment:
                 type = ScintillaStyle::Comment;
                 break;
@@ -301,11 +313,17 @@ void CodeWidget::semanticTokensResponse(const QJsonArray &data) const {
             case LspTokenType::Number:
                 type = ScintillaStyle::Number;
                 break;
+            case LspTokenType::Regexp:
+                type = ScintillaStyle::Regexp;
+                break;
             case LspTokenType::Operator:
                 type = ScintillaStyle::Operator;
                 break;
             case LspTokenType::Decorator:
                 type = ScintillaStyle::Decorator;
+                break;
+            case LspTokenType::Label:
+                type = ScintillaStyle::Label;
                 break;
             default:
                 if (tokenType >= 0)
@@ -314,6 +332,8 @@ void CodeWidget::semanticTokensResponse(const QJsonArray &data) const {
         }
         m_scintillaWidget->styleSet(type, line, character, length);
     }
+    // keep Lexilla from restyling the last token's line on repaint
+    if (hasLexer) m_scintillaWidget->send(SCI_STARTSTYLING, m_scintillaWidget->lengthGet()); // NOLINT
 }
 
 bool CodeWidget::eventFilter(QObject *watched, QEvent *event) {
@@ -586,28 +606,33 @@ void CodeWidget::markerInit() const {
 }
 
 void CodeWidget::lexerInit() const {
-    if (m_languageId == "html") return EditorWidget::lexerInit();
-    const auto luaTheme = g_globalManager->themeGet()["lua"].toObject()["semantics"].toObject();
-    m_scintillaWidget->styleDefine(ScintillaStyle::Namespace, luaTheme["namespace"].toObject().toVariantHash());
-    m_scintillaWidget->styleDefine(ScintillaStyle::Type, luaTheme["type"].toObject().toVariantHash());
-    m_scintillaWidget->styleDefine(ScintillaStyle::Class, luaTheme["class"].toObject().toVariantHash());
-    m_scintillaWidget->styleDefine(ScintillaStyle::Struct, luaTheme["struct"].toObject().toVariantHash());
-    m_scintillaWidget->styleDefine(ScintillaStyle::TypeParameter, luaTheme["typeParameter"].toObject().toVariantHash());
-    m_scintillaWidget->styleDefine(ScintillaStyle::Parameter, luaTheme["parameter"].toObject().toVariantHash());
-    m_scintillaWidget->styleDefine(ScintillaStyle::Variable, luaTheme["variable"].toObject().toVariantHash());
-    m_scintillaWidget->styleDefine(ScintillaStyle::Property, luaTheme["property"].toObject().toVariantHash());
-    m_scintillaWidget->styleDefine(ScintillaStyle::EnumMember, luaTheme["enumMember"].toObject().toVariantHash());
-    m_scintillaWidget->styleDefine(ScintillaStyle::Event, luaTheme["event"].toObject().toVariantHash());
-    m_scintillaWidget->styleDefine(ScintillaStyle::FunctionCall, luaTheme["functionCall"].toObject().toVariantHash());
-    m_scintillaWidget->styleDefine(ScintillaStyle::FunctionDeclaration, luaTheme["functionDeclaration"].toObject().toVariantHash());
-    m_scintillaWidget->styleDefine(ScintillaStyle::Method, luaTheme["method"].toObject().toVariantHash());
-    m_scintillaWidget->styleDefine(ScintillaStyle::Macro, luaTheme["macro"].toObject().toVariantHash());
-    m_scintillaWidget->styleDefine(ScintillaStyle::Keyword, luaTheme["keyword"].toObject().toVariantHash());
-    m_scintillaWidget->styleDefine(ScintillaStyle::Comment, luaTheme["comment"].toObject().toVariantHash());
-    m_scintillaWidget->styleDefine(ScintillaStyle::String, luaTheme["string"].toObject().toVariantHash());
-    m_scintillaWidget->styleDefine(ScintillaStyle::Number, luaTheme["number"].toObject().toVariantHash());
-    m_scintillaWidget->styleDefine(ScintillaStyle::Operator, luaTheme["operator"].toObject().toVariantHash());
-    m_scintillaWidget->styleDefine(ScintillaStyle::Decorator, luaTheme["decorator"].toObject().toVariantHash());
+    EditorWidget::lexerInit();
+    const auto lspTheme = g_globalManager->themeGet()["lsp"].toObject()["semantics"].toObject();
+    m_scintillaWidget->styleDefine(ScintillaStyle::Namespace, lspTheme["namespace"].toObject().toVariantHash());
+    m_scintillaWidget->styleDefine(ScintillaStyle::Type, lspTheme["type"].toObject().toVariantHash());
+    m_scintillaWidget->styleDefine(ScintillaStyle::Class, lspTheme["class"].toObject().toVariantHash());
+    m_scintillaWidget->styleDefine(ScintillaStyle::Enum, lspTheme["enum"].toObject().toVariantHash());
+    m_scintillaWidget->styleDefine(ScintillaStyle::Interface, lspTheme["interface"].toObject().toVariantHash());
+    m_scintillaWidget->styleDefine(ScintillaStyle::Struct, lspTheme["struct"].toObject().toVariantHash());
+    m_scintillaWidget->styleDefine(ScintillaStyle::TypeParameter, lspTheme["typeParameter"].toObject().toVariantHash());
+    m_scintillaWidget->styleDefine(ScintillaStyle::Parameter, lspTheme["parameter"].toObject().toVariantHash());
+    m_scintillaWidget->styleDefine(ScintillaStyle::Variable, lspTheme["variable"].toObject().toVariantHash());
+    m_scintillaWidget->styleDefine(ScintillaStyle::Property, lspTheme["property"].toObject().toVariantHash());
+    m_scintillaWidget->styleDefine(ScintillaStyle::EnumMember, lspTheme["enumMember"].toObject().toVariantHash());
+    m_scintillaWidget->styleDefine(ScintillaStyle::Event, lspTheme["event"].toObject().toVariantHash());
+    m_scintillaWidget->styleDefine(ScintillaStyle::FunctionCall, lspTheme["functionCall"].toObject().toVariantHash());
+    m_scintillaWidget->styleDefine(ScintillaStyle::FunctionDeclaration, lspTheme["functionDeclaration"].toObject().toVariantHash());
+    m_scintillaWidget->styleDefine(ScintillaStyle::Method, lspTheme["method"].toObject().toVariantHash());
+    m_scintillaWidget->styleDefine(ScintillaStyle::Macro, lspTheme["macro"].toObject().toVariantHash());
+    m_scintillaWidget->styleDefine(ScintillaStyle::Keyword, lspTheme["keyword"].toObject().toVariantHash());
+    m_scintillaWidget->styleDefine(ScintillaStyle::Modifier, lspTheme["modifier"].toObject().toVariantHash());
+    m_scintillaWidget->styleDefine(ScintillaStyle::Comment, lspTheme["comment"].toObject().toVariantHash());
+    m_scintillaWidget->styleDefine(ScintillaStyle::String, lspTheme["string"].toObject().toVariantHash());
+    m_scintillaWidget->styleDefine(ScintillaStyle::Number, lspTheme["number"].toObject().toVariantHash());
+    m_scintillaWidget->styleDefine(ScintillaStyle::Regexp, lspTheme["regexp"].toObject().toVariantHash());
+    m_scintillaWidget->styleDefine(ScintillaStyle::Operator, lspTheme["operator"].toObject().toVariantHash());
+    m_scintillaWidget->styleDefine(ScintillaStyle::Decorator, lspTheme["decorator"].toObject().toVariantHash());
+    m_scintillaWidget->styleDefine(ScintillaStyle::Label, lspTheme["label"].toObject().toVariantHash());
 }
 
 // private
@@ -895,10 +920,12 @@ void CodeWidget::commentToggle() {
 bool CodeWidget::navigable(const Scintilla::Position position) const {
     if (position < 0) return false;
     const int type = m_scintillaWidget->styleGet(position);
-    // semantic styles identify candidates; LuaLS resolves actual definition targets.
+    // semantic styles identify candidates; the language server resolves definition targets.
     switch (type) {
         case ScintillaStyle::Type:
         case ScintillaStyle::Class:
+        case ScintillaStyle::Enum:
+        case ScintillaStyle::Interface:
         case ScintillaStyle::Struct:
         case ScintillaStyle::Parameter:
         case ScintillaStyle::Variable:

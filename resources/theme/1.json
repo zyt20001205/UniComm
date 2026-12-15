@@ -55,7 +55,7 @@
     "platinumFore2": "#cdd6d8",
     "platinumBack2": "#3b4447"
   },
-  "lua": {
+  "lsp": {
     "completion": {
       "text": {
         "fore": "#ced0d6"
@@ -67,10 +67,10 @@
         "fore": "#db5c5c"
       },
       "constructor": {
-        "fore": "#548af7"
+        "fore": "#db5c5c"
       },
       "field": {
-        "fore": "#b589ec"
+        "fore": "#c77d55"
       },
       "variable": {
         "fore": "#c77d55"
@@ -79,16 +79,22 @@
         "fore": "#548af7"
       },
       "interface": {
-        "fore": "#c77d55"
+        "fore": "#57965c"
+      },
+      "module": {
+        "fore": "#548af7"
       },
       "property": {
         "fore": "#b589ec"
+      },
+      "unit": {
+        "fore": "#ced0d6"
       },
       "value": {
         "fore": "#57965c"
       },
       "enum": {
-        "fore": "#b589ec"
+        "fore": "#a571e6"
       },
       "keyword": {
         "fore": "#cf8e6d"
@@ -96,17 +102,35 @@
       "snippet": {
         "fore": "#ced0d6"
       },
+      "color": {
+        "fore": "#b589ec"
+      },
       "file": {
+        "fore": "#ced0d6"
+      },
+      "reference": {
+        "fore": "#548af7"
+      },
+      "folder": {
         "fore": "#ced0d6"
       },
       "enumMember": {
         "fore": "#57965c"
+      },
+      "constant": {
+        "fore": "#c77d55"
+      },
+      "struct": {
+        "fore": "#548af7"
       },
       "event": {
         "fore": "#548af7"
       },
       "operator": {
         "fore": "#db5c5c"
+      },
+      "typeParameter": {
+        "fore": "#c77d55"
       }
     },
     "semantics": {
@@ -117,6 +141,12 @@
         "fore": "#b5b6e3"
       },
       "class": {
+        "fore": "#b5b6e3"
+      },
+      "enum": {
+        "fore": "#b5b6e3"
+      },
+      "interface": {
         "fore": "#b5b6e3"
       },
       "struct": {
@@ -155,6 +185,9 @@
       "keyword": {
         "fore": "#cf8e6d"
       },
+      "modifier": {
+        "fore": "#cf8e6d"
+      },
       "comment": {
         "fore": "#7a7e85"
       },
@@ -164,15 +197,27 @@
       "number": {
         "fore": "#2aacb8"
       },
+      "regexp": {
+        "fore": "#42c3d4"
+      },
       "operator": {
         "fore": "#bcbec4"
       },
       "decorator": {
         "fore": "#cf8e6d"
+      },
+      "label": {
+        "fore": "#9373a5"
       }
     },
     "structure": {
+      "file": {
+        "fore": "#ced0d6"
+      },
       "module": {
+        "fore": "#548af7"
+      },
+      "namespace": {
         "fore": "#548af7"
       },
       "package": {
@@ -188,7 +233,16 @@
         "fore": "#b589ec"
       },
       "field": {
-        "fore": "#b589ec"
+        "fore": "#c77d55"
+      },
+      "constructor": {
+        "fore": "#db5c5c"
+      },
+      "enum": {
+        "fore": "#a571e6"
+      },
+      "interface": {
+        "fore": "#57965c"
       },
       "function": {
         "fore": "#db5c5c"
@@ -197,7 +251,7 @@
         "fore": "#c77d55"
       },
       "constant": {
-        "fore": "#57965c"
+        "fore": "#c77d55"
       },
       "string": {
         "fore": "#57965c"
@@ -217,8 +271,23 @@
       "key": {
         "fore": "#b589ec"
       },
+      "null": {
+        "fore": "#ced0d6"
+      },
+      "enumMember": {
+        "fore": "#57965c"
+      },
+      "struct": {
+        "fore": "#548af7"
+      },
       "event": {
         "fore": "#548af7"
+      },
+      "operator": {
+        "fore": "#db5c5c"
+      },
+      "typeParameter": {
+        "fore": "#c77d55"
       }
     }
   },

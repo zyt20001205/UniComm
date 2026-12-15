@@ -96,8 +96,8 @@ namespace ScintillaStyle {
         Namespace = 128,
         Type,
         Class,
-        // Enum,
-        // Interface,
+        Enum,
+        Interface,
         Struct,
         TypeParameter,
         Parameter,
@@ -110,14 +110,14 @@ namespace ScintillaStyle {
         Method,
         Macro,
         Keyword,
-        // Modifier,
+        Modifier,
         Comment,
         String,
         Number,
-        // Regexp,
+        Regexp,
         Operator,
         Decorator,
-        // Label,
+        Label,
     };
 
     Q_ENUM_NS(Value)
