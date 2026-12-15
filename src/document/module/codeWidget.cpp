@@ -155,7 +155,23 @@ void CodeWidget::diagnosticsNotification(const QJsonArray &diagnostics) {
 }
 
 void CodeWidget::documentColorResponse(const QJsonArray &result) const {
-    qDebug() << "CodeWidget::documentColorResponse" << m_documentUrl << result;
+    QList<ScintillaWidget::MarginColor> colors;
+    colors.reserve(result.size());
+    for (const auto &value: result) {
+        const auto item = value.toObject();
+        const auto range = item["range"];
+        const auto start = range["start"];
+        const auto end = range["end"];
+        const auto color = item["color"];
+        colors.append(ScintillaWidget::MarginColor{
+            {
+                {start["line"].toInt(), start["character"].toInt()},
+                {end["line"].toInt(), end["character"].toInt()}
+            },
+            QColor::fromRgbF(color["red"].toDouble(), color["green"].toDouble(), color["blue"].toDouble(), color["alpha"].toDouble())
+        });
+    }
+    m_scintillaWidget->marginColorSet(colors);
 }
 
 void CodeWidget::documentHighlightResponse(const QJsonArray &result) const {
@@ -552,9 +568,10 @@ void CodeWidget::marginInit() const {
     m_scintillaWidget->marginDefine(
         1,
         QVariantHash{
-            {"type", ScintillaMargin::Symbol},
+            {"type", ScintillaMargin::Color},
             {"width", 16},
             {"mask", static_cast<int>(~SC_MASK_FOLDERS & ~SC_MASK_HISTORY)},
+            {"fore", general["stroke"].toString()},
             {"back", general["back"].toString()}
         });
     m_scintillaWidget->marginDefine(

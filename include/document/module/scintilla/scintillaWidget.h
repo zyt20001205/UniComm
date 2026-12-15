@@ -48,6 +48,11 @@ public:
         QPoint value{};
     };
 
+    struct MarginColor {
+        Utf16IndexRange range;
+        QColor color;
+    };
+
     template<typename To, typename From>
     [[nodiscard]] Range<To> cast(const Range<From> &from) const {
         return Range<To>{
@@ -171,6 +176,8 @@ public:
 
     // scintillaMargin
     void marginDefine(int col, const QVariantHash &session);
+
+    void marginColorSet(const QList<MarginColor> &colors);
 
     void marginTextSet(int line, const QString &text) const;
 
@@ -328,6 +335,8 @@ private:
 
     [[nodiscard]] MarginPainter breakpointPainter(const QVariantHash &session) const;
 
+    [[nodiscard]] MarginPainter colorPainter(const QVariantHash &session) const;
+
     // scintillaSnippet
     struct Snippet {
         struct Stop {
@@ -350,6 +359,7 @@ private:
 
     [[nodiscard]] static int colorAlphaGet(const QString &color);
 
+    QHash<int, QList<MarginColor>> m_marginColors;
     QMap<int, MarginPainter> m_marginPainters;
     Snippet m_snippet{};
 };

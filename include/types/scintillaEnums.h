@@ -70,7 +70,8 @@ namespace ScintillaMargin {
     enum Value {
         Symbol = SC_MARGIN_SYMBOL,
         Number = SC_MARGIN_NUMBER,
-        Breakpoint = SC_MARGIN_COLOUR + 1
+        Breakpoint = SC_MARGIN_COLOUR + 1,
+        Color
     };
 
     Q_ENUM_NS(Value)

@@ -3,6 +3,7 @@
 #include <QPaintEvent>
 #include <QPainter>
 #include <QTimer>
+#include <algorithm>
 
 // public: margin
 void ScintillaWidget::marginDefine(const int col, const QVariantHash &session) {
@@ -13,6 +14,9 @@ void ScintillaWidget::marginDefine(const int col, const QVariantHash &session) {
         if (type == ScintillaMargin::Breakpoint) {
             type = ScintillaMargin::Number;
             m_marginPainters.insert(col, breakpointPainter(session));
+        } else if (type == ScintillaMargin::Color) {
+            type = ScintillaMargin::Symbol;
+            m_marginPainters.insert(col, colorPainter(session));
         } else {
             m_marginPainters.remove(col);
         }
@@ -27,6 +31,16 @@ void ScintillaWidget::marginDefine(const int col, const QVariantHash &session) {
     // Per-line settings require a line number.
     // if (const auto it = session.constFind("text"); it != end) send(SCI_MARGINSETTEXT, line, reinterpret_cast<sptr_t>(it->toString().toUtf8().constData())); // NOLINT
     // if (const auto it = session.constFind("style"); it != end) send(SCI_MARGINSETSTYLE, line, it->toInt()); // NOLINT
+}
+
+void ScintillaWidget::marginColorSet(const QList<MarginColor> &colors) {
+    if (colors.isEmpty() && m_marginColors.isEmpty()) return;
+    m_marginColors.clear();
+    for (const auto &color: colors) m_marginColors[color.range.start.line].append(color);
+    for (auto &line: m_marginColors) {
+        std::ranges::sort(line, {}, [](const MarginColor &color) { return color.range.start.character; });
+    }
+    viewport()->update(0, 0, marginWidthGet(), viewport()->height());
 }
 
 void ScintillaWidget::marginTextSet(const int line, const QString &text) const {
@@ -134,5 +148,29 @@ ScintillaWidget::MarginPainter ScintillaWidget::breakpointPainter(const QVariant
         const int x = cell.x() + cell.width() - diameter - 3;
         const double y = cell.y() + (cell.height() - diameter) / 2.0;
         painter.drawEllipse(QRectF(x, y, diameter, diameter));
+    };
+}
+
+ScintillaWidget::MarginPainter ScintillaWidget::colorPainter(const QVariantHash &session) const {
+    const auto outline = QColor::fromString(session.value("fore").toString());
+    const auto background = QColor::fromString(session.value("back").toString());
+    return [this, outline, background](QPainter &painter, const QRect &cell, int line) {
+        const auto it = m_marginColors.constFind(line);
+        if (it == m_marginColors.cend() || (markerGet(line) & (1 << ScintillaMarker::Debug))) return;
+
+        const auto &colors = it.value();
+        const int size = qMin(12, cell.height());
+        const int offset = colors.size() > 1 ? 2 : 0;
+        const int side = size - offset;
+        const int x = cell.x() + (cell.width() - size) / 2;
+        const int y = cell.y() + (cell.height() - size) / 2;
+        const auto draw = [&](const QRect &rect, const QColor &color) {
+            painter.fillRect(rect, outline);
+            const auto inner = rect.adjusted(1, 1, -1, -1);
+            if (color.alpha() < 255) painter.fillRect(inner, background);
+            painter.fillRect(inner, color);
+        };
+        if (offset) draw(QRect(x + offset, y, side, side), colors.at(1).color);
+        draw(QRect(x, y + offset, side, side), colors.first().color);
     };
 }
