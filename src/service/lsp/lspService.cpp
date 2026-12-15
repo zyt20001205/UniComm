@@ -31,7 +31,7 @@ LspService::LspService(const QString &name, const QString &program, const QStrin
     });
 }
 
-void LspService::initialize() {
+void LspService::initialize(const QJsonObject &options) {
     const auto tokenNames = [](const QMetaEnum &meta) {
         QJsonArray names;
         for (int i = 0; i < meta.keyCount(); ++i) {
@@ -57,12 +57,13 @@ void LspService::initialize() {
 
     statusSet(Status::Stopped);
     QEventLoop loop;
-    connect(m_process, &QProcess::started, &loop, [this] {
-        const QJsonObject initializeParams{
+    connect(m_process, &QProcess::started, &loop, [this, options] {
+        QJsonObject initializeParams{
             {"processId", QCoreApplication::applicationPid()},
             {"rootUri", g_workspaceUrl.toString()},
             {"capabilities", clientCapabilities}
         };
+        if (!options.isEmpty()) initializeParams.insert("initializationOptions", options);
         jsonRequest("initialize", initializeParams);
     });
     connect(this, &LspService::initialized, &loop, [this] {
@@ -311,13 +312,8 @@ void LspService::parser() {
                 emit responseFoldingRange(documentUrl, result);
             } else if (method == "textDocument/formatting") {
                 // formatting response
-                if (!json["result"].isArray()) {
-                    emit responseFormatting(documentUrl, QString());
-                } else {
-                    const auto result = json["result"].toArray();
-                    const auto newText = result[0]["newText"].toString();
-                    emit responseFormatting(documentUrl, newText);
-                }
+                if (!success) continue;
+                emit responseFormatting(documentUrl, json["result"].toArray());
             } else if (method == "textDocument/hover") {
                 // hover response
                 if (!json["result"].isObject()) {
@@ -337,9 +333,7 @@ void LspService::parser() {
             } else if (method == "textDocument/onTypeFormatting") {
                 // on type formatting response
                 if (!json["result"].isArray()) continue; // null result
-                const auto result = json["result"].toArray();
-                const auto newText = result[0].toObject();
-                emit responseOnTypeFormatting(documentUrl, newText);
+                emit responseOnTypeFormatting(documentUrl, json["result"].toArray());
             } else if (method == "textDocument/prepareRename") {
                 if (!json["result"].isObject()) continue; // null result
                 const auto result = json["result"].toObject();
@@ -348,9 +342,7 @@ void LspService::parser() {
             } else if (method == "textDocument/rangeFormatting") {
                 // range formatting response
                 if (!json["result"].isArray()) continue; // null result
-                const auto result = json["result"].toArray();
-                const auto newText = result[0]["newText"].toString();
-                emit responseRangeFormatting(documentUrl, newText);
+                emit responseRangeFormatting(documentUrl, json["result"].toArray());
             } else if (method == "textDocument/references") {
                 // references response
                 if (!json["result"].isArray()) continue; // null result

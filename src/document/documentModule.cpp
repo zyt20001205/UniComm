@@ -909,9 +909,9 @@ void DocumentModule::formattingRequest(const QUrl &documentUrl) {
     emit requestJson("textDocument/formatting", formattingParams);
 }
 
-void DocumentModule::formattingResponse(const QUrl &documentUrl, const QString &newText) const {
-    if (newText.isEmpty()) g_globalManager->toastModuleGet()->show(ToastLevel::Info, tr("Format"), tr("File is already formatted."));
-    else if (const auto *codePage = qobject_cast<CodePage *>(m_pageHash.value(documentUrl))) codePage->formattingResponse(newText);
+void DocumentModule::formattingResponse(const QUrl &documentUrl, const QJsonArray &edits) const {
+    if (edits.isEmpty()) g_globalManager->toastModuleGet()->show(ToastLevel::Info, tr("Format"), tr("File is already formatted."));
+    else if (const auto *codePage = qobject_cast<CodePage *>(m_pageHash.value(documentUrl))) codePage->textEditsApply(edits);
 }
 
 void DocumentModule::hoverRequest(const QUrl &documentUrl, int line, int character) {
@@ -1004,8 +1004,9 @@ void DocumentModule::onTypeFormattingRequest(const QUrl &documentUrl, int line, 
     emit requestJson("textDocument/onTypeFormatting", onTypeFormattingParams);
 }
 
-void DocumentModule::onTypeFormattingResponse(const QUrl &documentUrl, const QJsonObject &newText) const {
-    if (const auto *codePage = qobject_cast<CodePage *>(m_pageHash.value(documentUrl))) codePage->onTypeFormattingResponse(newText);
+void DocumentModule::onTypeFormattingResponse(const QUrl &documentUrl, const QJsonArray &edits) const {
+    const auto *codePage = qobject_cast<CodePage *>(m_pageHash.value(documentUrl));
+    if (codePage && !codePage->handler()->snippetActive()) codePage->textEditsApply(edits);
 }
 
 void DocumentModule::prepareRenameRequest(const QUrl &documentUrl, const int line, const int character) {
@@ -1062,12 +1063,8 @@ void DocumentModule::rangeFormattingRequest(const QUrl &documentUrl, const int s
     emit requestJson("textDocument/rangeFormatting", rangeFormattingParams);
 }
 
-void DocumentModule::rangeFormattingResponse(const QUrl &documentUrl, const QString &newText) const {
-    if (const auto *codePage = qobject_cast<CodePage *>(m_pageHash.value(documentUrl))) {
-        auto text = newText;
-        if (text.endsWith("\r\n")) text.chop(2);
-        codePage->rangeFormattingResponse(text);
-    }
+void DocumentModule::rangeFormattingResponse(const QUrl &documentUrl, const QJsonArray &edits) const {
+    if (const auto *codePage = qobject_cast<CodePage *>(m_pageHash.value(documentUrl))) codePage->textEditsApply(edits);
 }
 
 void DocumentModule::referencesRequest(const QUrl &documentUrl, int line, int character) {
@@ -1148,7 +1145,7 @@ void DocumentModule::renameResponse(const QUrl &documentUrl, const QJsonObject &
     if (documentUrls.isEmpty()) {
         qDebug() << "lsp rename: no changes";
     } else if (documentUrls.size() == 1) {
-        if (const auto *codePage = qobject_cast<CodePage *>(m_pageHash.value(documentUrl))) codePage->renameResponse(changes.constBegin().value().toArray());
+        if (const auto *codePage = qobject_cast<CodePage *>(m_pageHash.value(documentUrl))) codePage->textEditsApply(changes.constBegin().value().toArray());
     } else {
         const auto undoGroupId = g_globalManager->undoModuleGet()->undoGroupBegin();
         for (auto change = changes.constBegin(); change != changes.constEnd(); ++change) {
@@ -1160,7 +1157,7 @@ void DocumentModule::renameResponse(const QUrl &documentUrl, const QJsonObject &
         for (auto change = changes.constBegin(); change != changes.constEnd(); ++change) {
             const auto targetUrl = uni_cast<QUrl>(LUrl(change.key()));
             const auto *codePage = qobject_cast<CodePage *>(m_pageHash.value(targetUrl));
-            codePage->renameResponse(change.value().toArray());
+            codePage->textEditsApply(change.value().toArray());
             transaction->documents[targetUrl].after = handlerGet(targetUrl)->textGet();
         }
 

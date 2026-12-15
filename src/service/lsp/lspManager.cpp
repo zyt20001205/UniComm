@@ -30,6 +30,7 @@ LspManager::LspManager(QObject *parent)
         .name = tr("HTML Language Server"),
         .program = rootDir.absoluteFilePath("nodejs/node.exe"),
         .arguments = {rootDir.absoluteFilePath("langservers/vscode-langservers-extracted/bin/vscode-html-language-server"), "--stdio"},
+        .initializationOptions = {{"provideFormatter", true}},
         .blockCommentStart = "<!--",
         .blockCommentEnd = "-->",
         .braces = {'(', ')', '[', ']', '{', '}', '<', '>'}
@@ -132,7 +133,7 @@ void LspManager::serverAdd(const ServerConfig &config) {
     connect(server, &LspService::initialized, this, [this, languageId](const QJsonObject &params) {
         sessionUpdate(languageId, params);
     });
-    server->initialize();
+    server->initialize(config.initializationOptions);
 }
 
 void LspManager::sessionUpdate(const QString &languageId, const QJsonObject &params) {

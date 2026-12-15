@@ -12,6 +12,7 @@ public:
         QString name;
         QString program;
         QStringList arguments{};
+        QJsonObject initializationOptions{};
 
         QString lineComment{};
         QString blockCommentStart{};
@@ -73,17 +74,17 @@ signals:
 
     void responseFoldingRange(const QUrl &documentUrl, const QJsonArray &result);
 
-    void responseFormatting(const QUrl &documentUrl, const QString &newText);
+    void responseFormatting(const QUrl &documentUrl, const QJsonArray &edits);
 
     void responseHover(const QUrl &documentUrl, const QString &message);
 
     void responseImplementation(const QUrl &documentUrl, const QJsonArray &ranges);
 
-    void responseOnTypeFormatting(const QUrl &documentUrl, const QJsonObject &newText);
+    void responseOnTypeFormatting(const QUrl &documentUrl, const QJsonArray &edits);
 
     void responsePrepareRename(const QUrl &documentUrl, const QString &oldName);
 
-    void responseRangeFormatting(const QUrl &documentUrl, const QString &newText);
+    void responseRangeFormatting(const QUrl &documentUrl, const QJsonArray &edits);
 
     void responseReferences(const QUrl &documentUrl, const QJsonArray &ranges);
 

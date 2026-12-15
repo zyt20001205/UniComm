@@ -72,22 +72,10 @@ void CodePage::foldingRangeResponse(const QJsonArray &result) const {
     m_codeWidget->foldingRangeResponse(result);
 }
 
-void CodePage::formattingResponse(const QString &newText) const {
-    m_codeWidget->formattingResponse(newText);
-}
-
-void CodePage::onTypeFormattingResponse(const QJsonObject &newText) const {
-    m_codeWidget->onTypeFormattingResponse(newText);
-}
-
-void CodePage::rangeFormattingResponse(const QString &newText) const {
-    m_codeWidget->rangeFormattingResponse(newText);
-}
-
-void CodePage::renameResponse(const QJsonArray &changes) const {
-    m_codeWidget->renameResponse(changes);
-}
-
 void CodePage::semanticTokensResponse(const QJsonArray &data) const {
     m_codeWidget->semanticTokensResponse(data);
+}
+
+void CodePage::textEditsApply(const QJsonArray &edits) const {
+    m_codeWidget->textEditsApply(edits);
 }

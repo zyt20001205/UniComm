@@ -31,15 +31,9 @@ public:
 
     void foldingRangeResponse(const QJsonArray &result) const;
 
-    void formattingResponse(const QString &newText) const;
-
-    void onTypeFormattingResponse(const QJsonObject &newText) const;
-
-    void rangeFormattingResponse(const QString &newText) const;
-
-    void renameResponse(const QJsonArray &changes) const;
-
     void semanticTokensResponse(const QJsonArray &data) const;
+
+    void textEditsApply(const QJsonArray &edits) const;
 
 signals:
     void showContextMenu();

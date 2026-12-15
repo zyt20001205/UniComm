@@ -4,6 +4,7 @@
 #include <QTimer>
 #include <QVector>
 #include <SciLexer.h>
+#include <algorithm>
 #include <utility>
 
 #include "globals.h"
@@ -218,45 +219,6 @@ void CodeWidget::foldingRangeResponse(const QJsonArray &result) const {
     }
 }
 
-void CodeWidget::formattingResponse(const QString &newText) const {
-    m_scintillaWidget->textSet(newText);
-}
-
-void CodeWidget::onTypeFormattingResponse(const QJsonObject &newText) const {
-    if (m_scintillaWidget->snippetActive()) return;
-    const QString text = newText["newText"].toString();
-    const QJsonObject range = newText["range"].toObject();
-    const QJsonObject start = range["start"].toObject();
-    const QJsonObject end = range["end"].toObject();
-    const int startLine = start["line"].toInt();
-    const int startCharacter = start["character"].toInt();
-    const int endLine = end["line"].toInt();
-    const int endCharacter = end["character"].toInt();
-    m_scintillaWidget->textSet(text, startLine, startCharacter, endLine, endCharacter);
-}
-
-void CodeWidget::rangeFormattingResponse(const QString &newText) const {
-    m_scintillaWidget->textSetSelected(newText);
-}
-
-void CodeWidget::renameResponse(const QJsonArray &changes) const {
-    m_scintillaWidget->undoBegin();
-    for (int index = static_cast<int>(changes.size()) - 1; index >= 0; --index) {
-        const auto edit = changes[index].toObject();
-        const auto range = edit["range"].toObject();
-        const auto start = range["start"].toObject();
-        const auto end = range["end"].toObject();
-        m_scintillaWidget->textSet(
-            edit["newText"].toString(),
-            start["line"].toInt(),
-            start["character"].toInt(),
-            end["line"].toInt(),
-            end["character"].toInt()
-        );
-    }
-    m_scintillaWidget->undoEnd();
-}
-
 void CodeWidget::semanticTokensResponse(const QJsonArray &data) const {
     const bool hasLexer = m_scintillaWidget->send(SCI_GETLEXER) != SCLEX_CONTAINER;
     if (hasLexer) m_scintillaWidget->lexerColourise();
@@ -356,6 +318,36 @@ void CodeWidget::semanticTokensResponse(const QJsonArray &data) const {
     }
     // keep Lexilla from restyling the last token's line on repaint
     if (hasLexer) m_scintillaWidget->send(SCI_STARTSTYLING, m_scintillaWidget->lengthGet()); // NOLINT
+}
+
+void CodeWidget::textEditsApply(const QJsonArray &edits) const {
+    if (edits.isEmpty()) return;
+    struct TextEdit {
+        ScintillaWidget::PositionRange range;
+        QString text;
+    };
+    QList<TextEdit> changes;
+    changes.reserve(edits.size());
+    for (const auto &value: edits) {
+        const auto edit = value.toObject();
+        const auto start = edit["range"]["start"];
+        const auto end = edit["range"]["end"];
+        const ScintillaWidget::Utf16IndexRange range{
+            {start["line"].toInt(-1), start["character"].toInt(-1)},
+            {end["line"].toInt(-1), end["character"].toInt(-1)}
+        };
+        if (!edit["newText"].isString() || range.start.line < 0 || range.start.character < 0 ||
+            range.end.line < 0 || range.end.character < 0) return;
+        changes.append({m_scintillaWidget->cast<Scintilla::Position>(range), edit["newText"].toString()});
+    }
+    // Applying the stable order backwards preserves the order of inserts at the same position.
+    std::ranges::stable_sort(changes, {}, [](const TextEdit &edit) { return edit.range.start; });
+    m_scintillaWidget->undoBegin();
+    for (auto it = changes.crbegin(); it != changes.crend(); ++it) {
+        m_scintillaWidget->targetSet(it->range);
+        m_scintillaWidget->targetReplace(it->text);
+    }
+    m_scintillaWidget->undoEnd();
 }
 
 bool CodeWidget::eventFilter(QObject *watched, QEvent *event) {

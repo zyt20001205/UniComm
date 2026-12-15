@@ -181,7 +181,7 @@ public:
 
     Q_INVOKABLE void formattingRequest(const QUrl &documentUrl);
 
-    void formattingResponse(const QUrl &documentUrl, const QString &newText) const;
+    void formattingResponse(const QUrl &documentUrl, const QJsonArray &edits) const;
 
     void hoverRequest(const QUrl &documentUrl, int line, int character);
 
@@ -193,13 +193,13 @@ public:
 
     void onTypeFormattingRequest(const QUrl &documentUrl, int line, int character, QChar ch);
 
-    void onTypeFormattingResponse(const QUrl &documentUrl, const QJsonObject &newText) const;
+    void onTypeFormattingResponse(const QUrl &documentUrl, const QJsonArray &edits) const;
 
     Q_INVOKABLE void prepareRenameRequest(const QUrl &documentUrl, int line, int character);
 
     Q_INVOKABLE void rangeFormattingRequest(const QUrl &documentUrl, int startLine, int startCharacter, int endLine, int endCharacter);
 
-    void rangeFormattingResponse(const QUrl &documentUrl, const QString &newText) const;
+    void rangeFormattingResponse(const QUrl &documentUrl, const QJsonArray &edits) const;
 
     Q_INVOKABLE void referencesRequest(const QUrl &documentUrl, int line, int character);
 
