@@ -25,5 +25,5 @@ WebPage::WebPage(const QJsonObject &documentConfig, const QUrl &documentUrl)
 }
 
 void WebPage::propertySet() {
-    m_webNavigationWidget->propertySet(m_documentUrl);
+    m_webNavigationWidget->propertySet(m_webviewWidget);
 }

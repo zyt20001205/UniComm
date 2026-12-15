@@ -19,12 +19,33 @@
 #include "service/serviceModule.h"
 #include "service/webviewService.h"
 
-class WebviewWidget::ControllerHandler final : public ICoreWebView2CreateCoreWebView2ControllerCompletedHandler,
-                                               public ICoreWebView2NavigationCompletedEventHandler,
-                                               public ICoreWebView2DocumentTitleChangedEventHandler,
-                                               public ICoreWebView2WebMessageReceivedEventHandler,
-                                               public ICoreWebView2DevToolsProtocolEventReceivedEventHandler,
-                                               public ICoreWebView2CallDevToolsProtocolMethodCompletedHandler {
+// Include the interface type in dispatch because different events can share an Invoke signature.
+template<typename Interface, typename Signature = decltype(&Interface::Invoke)>
+class Handler;
+
+template<typename Interface, typename... Args>
+class Handler<Interface, HRESULT (STDMETHODCALLTYPE Interface::*)(Args...)> : public Interface {
+public:
+    HRESULT STDMETHODCALLTYPE Invoke(Args... args) final {
+        return handle(this, args...);
+    }
+
+protected:
+    ~Handler() = default;
+
+private:
+    virtual HRESULT handle(Interface *, Args...) = 0;
+};
+
+class WebviewWidget::ControllerHandler final : public Handler<ICoreWebView2CallDevToolsProtocolMethodCompletedHandler>,
+                                               public Handler<ICoreWebView2CreateCoreWebView2ControllerCompletedHandler>,
+                                               public Handler<ICoreWebView2DevToolsProtocolEventReceivedEventHandler>,
+                                               public Handler<ICoreWebView2DocumentTitleChangedEventHandler>,
+                                               public Handler<ICoreWebView2HistoryChangedEventHandler>,
+                                               public Handler<ICoreWebView2NavigationCompletedEventHandler>,
+                                               public Handler<ICoreWebView2NavigationStartingEventHandler>,
+                                               public Handler<ICoreWebView2SourceChangedEventHandler>,
+                                               public Handler<ICoreWebView2WebMessageReceivedEventHandler> {
 public:
     explicit ControllerHandler(WebviewWidget *widget) : m_widget(widget) {
     }
@@ -45,18 +66,24 @@ public:
 
     HRESULT STDMETHODCALLTYPE QueryInterface(REFIID iid, void **object) override {
         if (!object) return E_POINTER;
-        if (iid == IID_IUnknown || iid == IID_ICoreWebView2CreateCoreWebView2ControllerCompletedHandler) {
+        if (iid == IID_ICoreWebView2CallDevToolsProtocolMethodCompletedHandler) {
+            *object = static_cast<ICoreWebView2CallDevToolsProtocolMethodCompletedHandler *>(this);
+        } else if (iid == IID_IUnknown || iid == IID_ICoreWebView2CreateCoreWebView2ControllerCompletedHandler) {
             *object = static_cast<ICoreWebView2CreateCoreWebView2ControllerCompletedHandler *>(this);
-        } else if (iid == IID_ICoreWebView2NavigationCompletedEventHandler) {
-            *object = static_cast<ICoreWebView2NavigationCompletedEventHandler *>(this);
-        } else if (iid == IID_ICoreWebView2DocumentTitleChangedEventHandler) {
-            *object = static_cast<ICoreWebView2DocumentTitleChangedEventHandler *>(this);
-        } else if (iid == IID_ICoreWebView2WebMessageReceivedEventHandler) {
-            *object = static_cast<ICoreWebView2WebMessageReceivedEventHandler *>(this);
         } else if (iid == IID_ICoreWebView2DevToolsProtocolEventReceivedEventHandler) {
             *object = static_cast<ICoreWebView2DevToolsProtocolEventReceivedEventHandler *>(this);
-        } else if (iid == IID_ICoreWebView2CallDevToolsProtocolMethodCompletedHandler) {
-            *object = static_cast<ICoreWebView2CallDevToolsProtocolMethodCompletedHandler *>(this);
+        } else if (iid == IID_ICoreWebView2DocumentTitleChangedEventHandler) {
+            *object = static_cast<ICoreWebView2DocumentTitleChangedEventHandler *>(this);
+        } else if (iid == IID_ICoreWebView2HistoryChangedEventHandler) {
+            *object = static_cast<ICoreWebView2HistoryChangedEventHandler *>(this);
+        } else if (iid == IID_ICoreWebView2NavigationCompletedEventHandler) {
+            *object = static_cast<ICoreWebView2NavigationCompletedEventHandler *>(this);
+        } else if (iid == IID_ICoreWebView2NavigationStartingEventHandler) {
+            *object = static_cast<ICoreWebView2NavigationStartingEventHandler *>(this);
+        } else if (iid == IID_ICoreWebView2SourceChangedEventHandler) {
+            *object = static_cast<ICoreWebView2SourceChangedEventHandler *>(this);
+        } else if (iid == IID_ICoreWebView2WebMessageReceivedEventHandler) {
+            *object = static_cast<ICoreWebView2WebMessageReceivedEventHandler *>(this);
         } else {
             *object = nullptr;
             return E_NOINTERFACE;
@@ -65,7 +92,17 @@ public:
         return S_OK;
     }
 
-    HRESULT STDMETHODCALLTYPE Invoke(HRESULT result, ICoreWebView2Controller *controller) override {
+private:
+    ~ControllerHandler() = default;
+
+    HRESULT handle(ICoreWebView2CallDevToolsProtocolMethodCompletedHandler *, HRESULT result, LPCWSTR) override {
+        if (!m_widget) return S_OK;
+        if (FAILED(result)) qWarning("WebView2 Runtime.enable failed (HRESULT 0x%08lx)", static_cast<unsigned long>(result));
+        emit m_widget->controllerCreated();
+        return S_OK;
+    }
+
+    HRESULT handle(ICoreWebView2CreateCoreWebView2ControllerCompletedHandler *, HRESULT result, ICoreWebView2Controller *controller) override {
         if (!m_widget) {
             if (controller) controller->Close();
             return S_OK;
@@ -121,8 +158,11 @@ public:
             for (auto *ancestor = widget->parentWidget(); ancestor; ancestor = ancestor->parentWidget()) ancestor->update();
         });
         EventRegistrationToken token{};
-        m_widget->m_webView->add_NavigationCompleted(this, &token);
         m_widget->m_webView->add_DocumentTitleChanged(this, &token);
+        m_widget->m_webView->add_HistoryChanged(this, &token);
+        m_widget->m_webView->add_NavigationCompleted(this, &token);
+        m_widget->m_webView->add_NavigationStarting(this, &token);
+        m_widget->m_webView->add_SourceChanged(this, &token);
         m_widget->m_webView->add_WebMessageReceived(this, &token);
         // start listening before controllerCreated triggers the first navigation
         if (m_widget->isSignalConnected(QMetaMethod::fromSignal(&WebviewWidget::stdOut)) ||
@@ -135,31 +175,7 @@ public:
         return S_OK;
     }
 
-    HRESULT STDMETHODCALLTYPE Invoke(ICoreWebView2 *, ICoreWebView2NavigationCompletedEventArgs *args) override {
-        BOOL success{};
-        if (m_widget && SUCCEEDED(args->get_IsSuccess(&success))) emit m_widget->navigationCompleted(success);
-        return S_OK;
-    }
-
-    HRESULT STDMETHODCALLTYPE Invoke(ICoreWebView2 *sender, IUnknown *) override {
-        LPWSTR title{};
-        if (!m_widget || FAILED(sender->get_DocumentTitle(&title))) return S_OK;
-        const auto text = QString::fromWCharArray(title);
-        CoTaskMemFree(title);
-        emit m_widget->documentTitleChanged(text);
-        return S_OK;
-    }
-
-    HRESULT STDMETHODCALLTYPE Invoke(ICoreWebView2 *, ICoreWebView2WebMessageReceivedEventArgs *args) override {
-        LPWSTR json{};
-        if (!m_widget || FAILED(args->get_WebMessageAsJson(&json))) return S_OK;
-        const auto document = QJsonDocument::fromJson(QString::fromWCharArray(json).toUtf8());
-        CoTaskMemFree(json);
-        if (document.isObject()) emit m_widget->webMessageReceived(document.object());
-        return S_OK;
-    }
-
-    HRESULT STDMETHODCALLTYPE Invoke(ICoreWebView2 *, ICoreWebView2DevToolsProtocolEventReceivedEventArgs *args) override {
+    HRESULT handle(ICoreWebView2DevToolsProtocolEventReceivedEventHandler *, ICoreWebView2 *, ICoreWebView2DevToolsProtocolEventReceivedEventArgs *args) override {
         LPWSTR json{};
         if (!m_widget || FAILED(args->get_ParameterObjectAsJson(&json))) return S_OK;
         const auto document = QJsonDocument::fromJson(QString::fromWCharArray(json).toUtf8());
@@ -168,14 +184,45 @@ public:
         return S_OK;
     }
 
-    HRESULT STDMETHODCALLTYPE Invoke(HRESULT result, LPCWSTR) override {
-        if (!m_widget) return S_OK;
-        if (FAILED(result)) qWarning("WebView2 Runtime.enable failed (HRESULT 0x%08lx)", static_cast<unsigned long>(result));
-        emit m_widget->controllerCreated();
+    HRESULT handle(ICoreWebView2DocumentTitleChangedEventHandler *, ICoreWebView2 *sender, IUnknown *) override {
+        LPWSTR title{};
+        if (!m_widget || FAILED(sender->get_DocumentTitle(&title))) return S_OK;
+        const auto text = QString::fromWCharArray(title);
+        CoTaskMemFree(title);
+        emit m_widget->documentTitleChanged(text);
         return S_OK;
     }
 
-private:
+    HRESULT handle(ICoreWebView2HistoryChangedEventHandler *, ICoreWebView2 *, IUnknown *) override {
+        if (m_widget) emit m_widget->historyChanged();
+        return S_OK;
+    }
+
+    HRESULT handle(ICoreWebView2NavigationCompletedEventHandler *, ICoreWebView2 *, ICoreWebView2NavigationCompletedEventArgs *args) override {
+        BOOL success{};
+        if (m_widget && SUCCEEDED(args->get_IsSuccess(&success))) emit m_widget->navigationCompleted(success);
+        return S_OK;
+    }
+
+    HRESULT handle(ICoreWebView2NavigationStartingEventHandler *, ICoreWebView2 *, ICoreWebView2NavigationStartingEventArgs *) override {
+        if (m_widget) emit m_widget->navigationStarting();
+        return S_OK;
+    }
+
+    HRESULT handle(ICoreWebView2SourceChangedEventHandler *, ICoreWebView2 *, ICoreWebView2SourceChangedEventArgs *) override {
+        if (m_widget) emit m_widget->sourceChanged();
+        return S_OK;
+    }
+
+    HRESULT handle(ICoreWebView2WebMessageReceivedEventHandler *, ICoreWebView2 *, ICoreWebView2WebMessageReceivedEventArgs *args) override {
+        LPWSTR json{};
+        if (!m_widget || FAILED(args->get_WebMessageAsJson(&json))) return S_OK;
+        const auto document = QJsonDocument::fromJson(QString::fromWCharArray(json).toUtf8());
+        CoTaskMemFree(json);
+        if (document.isObject()) emit m_widget->webMessageReceived(document.object());
+        return S_OK;
+    }
+
     HRESULT consoleEnable() {
         auto *webView = m_widget->m_webView;
         for (const auto *event: {L"Runtime.consoleAPICalled", L"Runtime.exceptionThrown"}) {

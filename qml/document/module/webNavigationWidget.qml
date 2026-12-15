@@ -4,9 +4,11 @@ import QtQuick.Layouts
 
 import "../../util"
 
+import UniComm
+
 Rectangle {
     id: root
-    required property url documentUrl
+    required property WebviewWidget webviewWidget
     color: global.theme.general.back
 
     RowLayout {
@@ -22,6 +24,9 @@ Rectangle {
             icon.source: "qrc:/icon/arrowLeft.svg"
             icon.width: 16; icon.height: 16
             Accessible.name: qsTr("Back")
+            enabled: root.webviewWidget.canGoBack
+
+            onClicked: root.webviewWidget.goBack()
 
             HoverHandler {
                 onHoveredChanged: { if (!hovered) mainTooltip.text = "" }
@@ -40,6 +45,9 @@ Rectangle {
             icon.source: "qrc:/icon/arrowRight.svg"
             icon.width: 16; icon.height: 16
             Accessible.name: qsTr("Forward")
+            enabled: root.webviewWidget.canGoForward
+
+            onClicked: root.webviewWidget.goForward()
 
             HoverHandler {
                 onHoveredChanged: { if (!hovered) mainTooltip.text = "" }
@@ -59,6 +67,8 @@ Rectangle {
             icon.width: 16; icon.height: 16
             Accessible.name: qsTr("Refresh")
 
+            onClicked: root.webviewWidget.reload()
+
             HoverHandler {
                 onHoveredChanged: { if (!hovered) mainTooltip.text = "" }
                 onPointChanged: {
@@ -72,8 +82,15 @@ Rectangle {
             Layout.fillWidth: true
             Layout.preferredHeight: 32
             Layout.leftMargin: 4; Layout.rightMargin: 4
-            text: root.documentUrl.toString()
+            clearable: true
+            text: String(root.webviewWidget.source)
             Accessible.name: qsTr("Address")
+
+            onAccepted: {
+                root.webviewWidget.navigate(text)
+                focus = false
+            }
+            Keys.onEscapePressed: focus = false
         }
 
         Button {

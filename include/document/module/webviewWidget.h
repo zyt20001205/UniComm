@@ -5,6 +5,7 @@
 #include <QPointer>
 #include <QUrl>
 #include <QWidget>
+#include <QtQmlIntegration/qqmlintegration.h>
 
 struct ICoreWebView2;
 struct ICoreWebView2Controller;
@@ -12,6 +13,11 @@ class WebviewService;
 
 class WebviewWidget final : public QWidget {
     Q_OBJECT
+    QML_ELEMENT
+    QML_UNCREATABLE("WebviewWidget is created by C++.")
+    Q_PROPERTY(bool canGoBack READ canGoBack NOTIFY historyChanged)
+    Q_PROPERTY(bool canGoForward READ canGoForward NOTIFY historyChanged)
+    Q_PROPERTY(QUrl source READ source NOTIFY sourceChanged)
 
 public:
     explicit WebviewWidget(QWidget *parent = nullptr);
@@ -20,21 +26,21 @@ public:
 
     [[nodiscard]] QUrl source() const;
 
-    void navigate(const QUrl &uri) const;
+    Q_INVOKABLE void navigate(const QUrl &uri) const;
 
     void navigateToString(const QString &htmlContent) const;
 
     [[nodiscard]] bool canGoBack() const;
 
-    void goBack() const;
+    Q_INVOKABLE void goBack() const;
 
     [[nodiscard]] bool canGoForward() const;
 
-    void goForward() const;
+    Q_INVOKABLE void goForward() const;
 
-    void reload() const;
+    Q_INVOKABLE void reload() const;
 
-    void stop() const;
+    Q_INVOKABLE void stop() const;
 
     void postWebMessageAsString(const QString &webMessageAsString) const;
 
@@ -43,15 +49,22 @@ public:
 signals:
     void controllerCreated();
 
+    void documentTitleChanged(const QString &title);
+
+    void historyChanged();
+
     void navigationCompleted(bool success);
 
-    void documentTitleChanged(const QString &title);
+    void navigationStarting();
+
+    void sourceChanged();
 
     void webMessageReceived(const QJsonObject &message);
 
-    void stdOut(const QByteArray &data);
-
+    // Console output
     void stdErr(const QByteArray &data);
+
+    void stdOut(const QByteArray &data);
 
 protected:
     void showEvent(QShowEvent *event) override;

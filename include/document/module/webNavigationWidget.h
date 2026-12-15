@@ -3,13 +3,15 @@
 
 #include <QQuickWidget>
 
+class WebviewWidget;
+
 class WebNavigationWidget final : public QQuickWidget {
     Q_OBJECT
 
 public:
     explicit WebNavigationWidget(QWidget *parent = nullptr);
 
-    void propertySet(const QUrl &documentUrl);
+    void propertySet(WebviewWidget *webviewWidget);
 };
 
 #endif //UNICOMM_WEBNAVIGATIONWIDGET_H
