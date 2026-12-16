@@ -48,7 +48,7 @@ public:
     ~ScintillaWidget() override = default;
 
     // scintillaCoordinate
-    [[nodiscard]] Scintilla::Position positionGet(int line = -1, int character = -1) const;
+    [[nodiscard]] Scintilla::Position positionGet(const Utf16Index &index = {-1, -1}) const;
 
     void positionSet(Scintilla::Position position) const;
 
@@ -56,7 +56,7 @@ public:
 
     [[nodiscard]] Utf16Index indexGet() const;
 
-    void indexSet(int line, int character) const;
+    void indexSet(const Utf16Index &index) const;
 
     [[nodiscard]] bool atLineEnd() const;
 
@@ -166,7 +166,7 @@ public:
     [[nodiscard]] Scintilla::Position targetSearch(const QString &text) const;
 
     // scintillaSelection
-    [[nodiscard]] QHash<QString, int> selectionGet() const;
+    [[nodiscard]] QVariantHash selectionGet() const;
 
     void selectionSet(const Utf16IndexRange &range) const;
 
@@ -206,7 +206,7 @@ public:
 
     [[nodiscard]] int styleGet(Scintilla::Position position) const;
 
-    void styleSet(int type, int startLine = -1, int startCharacter = -1, int length = -1) const;
+    void styleSet(int type, const Utf16Index &index = {-1, -1}, int length = -1) const;
 
     // scintillaText
     void lineDuplicate() const;

@@ -130,8 +130,8 @@ void ConflictPage::diffSet(ScintillaWidget *ours, ScintillaWidget *theirs, const
     const auto text = [](const ScintillaWidget *view, int start, int count) {
         if (!count) return QString{};
         const int end = start + count;
-        if (end < view->lineCountGet()) return view->textGet(start, 0, end, 0);
-        return view->textGet(start, 0, end - 1, -1);
+        if (end < view->lineCountGet()) return view->textGet({{start, 0}, {end, 0}});
+        return view->textGet({{start, 0}, {end - 1, -1}});
     };
     QList<DiffOverlay::Block> blocks{};
     std::array<int, 2> offset{};

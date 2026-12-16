@@ -1,6 +1,7 @@
 #ifndef UNICOMM_SCINTILLATYPE_H
 #define UNICOMM_SCINTILLATYPE_H
 
+#include <compare>
 #include <QColor>
 #include <QMetaObject>
 #include <QPoint>
@@ -26,7 +27,7 @@ public:
     int line{};
     int character{};
 
-    bool operator==(const Utf16Index &) const = default;
+    auto operator<=>(const Utf16Index &) const = default;
 };
 
 struct Utf32Index {
@@ -38,6 +39,12 @@ template<typename T>
 struct Range {
     T start{};
     T end{};
+
+    [[nodiscard]] bool contains(const T &index) const {
+        return start <= index && index <= end;
+    }
+
+    bool operator==(const Range &) const = default;
 };
 
 using PositionRange = Range<Scintilla::Position>;
