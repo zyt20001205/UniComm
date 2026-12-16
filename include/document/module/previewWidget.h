@@ -31,6 +31,7 @@ private:
     void templateLoad() const;
 
     WebviewWidget *m_webview{};
+    QString m_background{};
     QString m_content{};
     QMetaObject::Connection m_hold{};
 };

@@ -2,6 +2,7 @@
 
 #include <QFile>
 #include <QQmlContext>
+#include <QQmlProperty>
 #include <QQuickItem>
 #include <QSizeGrip>
 #include <QVBoxLayout>
@@ -57,9 +58,13 @@ PreviewWidget::PreviewWidget(QWidget *parent)
 }
 
 void PreviewWidget::propertySet() {
-    const auto general = g_globalManager->themeGet()["general"].toObject();
+    auto *tooltip = g_globalManager->engineGet()->rootContext()->contextProperty("mainTooltip").value<QObject *>();
+    const bool light = g_globalManager->themeGet()["mode"].toInt() == Theme::Light;
+    m_background = QQmlProperty::read(tooltip, "palette.toolTipBase").value<QColor>().name();
+    auto border = QQmlProperty::read(tooltip, light ? "palette.midlight" : "palette.shadow").value<QColor>();
+    if (!light) border.setAlphaF(0.2f);
     setStyleSheet(QString("#previewWidget { background-color: %1; border: 1px solid %2; border-radius: 4px; }")
-        .arg(general["back"].toString(), general["stroke"].toString()));
+        .arg(m_background, border.name(QColor::HexArgb)));
 }
 
 void PreviewWidget::contentSet(const QString &html) {
@@ -98,7 +103,7 @@ void PreviewWidget::templateLoad() const {
     const auto colors = theme["general"].toObject();
     const bool light = theme["mode"].toInt() == Theme::Light;
     html.replace("@fore", colors["fore"].toString());
-    html.replace("@back", colors["back"].toString());
+    html.replace("@back", m_background);
     html.replace("@link", colors["brandLink"].toString());
     html.replace("@hover", colors["backHover"].toString());
     html.replace("@stroke", colors["stroke"].toString());
