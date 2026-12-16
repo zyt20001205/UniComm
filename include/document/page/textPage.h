@@ -23,7 +23,7 @@ public:
     [[nodiscard]] bool documentModified() const override;
 
 signals:
-    void changeSelection(const QHash<QString, int> &selection);
+    void changeSelection(const QVariantHash &selection);
 
 protected:
     TextPage(const QUrl &documentUrl, EditorWidget *editorWidget);

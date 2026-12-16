@@ -32,7 +32,7 @@ signals:
 
     void changeSavepoint(bool status);
 
-    void changeSelection(const QHash<QString, int> &selection);
+    void changeSelection(const QVariantHash &selection);
 
     void changeContent();
 
@@ -68,7 +68,7 @@ protected:
     QUrl m_documentUrl{};
     const QString m_languageId;
     ScintillaWidget *m_scintillaWidget{};
-    QHash<QString, int> m_selection{};
+    QVariantHash m_selection{};
 
     QTimer *m_selectionTimer{};
     QTimer *m_contentTimer{};

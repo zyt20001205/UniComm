@@ -580,7 +580,7 @@ void EditorWidget::documentOpen() const {
     auto documentTextStream = QTextStream(&documentFile);
     const auto documentText = documentTextStream.readAll();
     documentFile.close();
-    m_scintillaWidget->textSet(documentText);
+    m_scintillaWidget->textSet({FullRange, documentText});
     // permission set
     const auto documentInfo = QFileInfo(documentPath);
     m_scintillaWidget->readonlySet(!documentInfo.isWritable());
@@ -606,14 +606,8 @@ void EditorWidget::searchRequest(const QString &text) {
             const auto range = m_scintillaWidget->targetGet();
             m_search.matches.append(range);
             const auto indexRange = m_scintillaWidget->cast<Utf16Index>(range);
-            m_scintillaWidget->indicatorFill(
-                ScintillaIndicator::Result,
-                indexRange.start.line,
-                indexRange.start.character,
-                indexRange.end.line,
-                indexRange.end.character
-            );
-            if (m_selection["startPosition"] > range.start) current++;
+            m_scintillaWidget->indicatorFill(ScintillaIndicator::Result, indexRange);
+            if (m_selection.value("startPosition").toInt() > range.start) current++;
             m_scintillaWidget->targetSet({range.end, length});
         }
         const auto total = static_cast<int>(m_search.matches.size());
@@ -636,17 +630,8 @@ void EditorWidget::searchResponse() {
     const auto current = m_search.current;
     m_searchWidget->searchResponse(QString("%1/%2").arg(QString::number(current + 1), QString::number(total)));
     const auto indexRange = m_scintillaWidget->cast<Utf16Index>(m_search.matches[current]);
-    m_scintillaWidget->indexSet(
-        indexRange.start.line,
-        indexRange.start.character
-    );
-    m_scintillaWidget->indicatorFill(
-        ScintillaIndicator::Current,
-        indexRange.start.line,
-        indexRange.start.character,
-        indexRange.end.line,
-        indexRange.end.character
-    );
+    m_scintillaWidget->indexSet(indexRange.start);
+    m_scintillaWidget->indicatorFill(ScintillaIndicator::Current, indexRange);
 }
 
 void EditorWidget::searchPrev() {
@@ -673,17 +658,8 @@ void EditorWidget::searchClear() {
 
 void EditorWidget::textReplace(const QString &text) {
     const auto indexRange = m_scintillaWidget->cast<Utf16Index>(m_search.matches[m_search.current]);
-    m_scintillaWidget->indexSet(
-        indexRange.start.line,
-        indexRange.start.character
-    );
-    m_scintillaWidget->textSet(
-        text,
-        indexRange.start.line,
-        indexRange.start.character,
-        indexRange.end.line,
-        indexRange.end.character
-    );
+    m_scintillaWidget->indexSet(indexRange.start);
+    m_scintillaWidget->textSet({indexRange, text});
     m_searchWidget->searchRequest();
 }
 
@@ -691,13 +667,7 @@ void EditorWidget::allReplace(const QString &text) {
     m_scintillaWidget->undoBegin();
     for (int index = static_cast<int>(m_search.matches.size()) - 1; index >= 0; --index) {
         const auto indexRange = m_scintillaWidget->cast<Utf16Index>(m_search.matches[index]);
-        m_scintillaWidget->textSet(
-            text,
-            indexRange.start.line,
-            indexRange.start.character,
-            indexRange.end.line,
-            indexRange.end.character
-        );
+        m_scintillaWidget->textSet({indexRange, text});
     }
     m_scintillaWidget->undoEnd();
     m_searchWidget->searchRequest();

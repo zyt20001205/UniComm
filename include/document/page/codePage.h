@@ -34,15 +34,15 @@ signals:
 
     void notificationJson(const QString &method, const QJsonObject &params);
 
-    void requestCompletion(const QUrl &documentUrl, int line, int character);
+    void requestCompletion(const QUrl &documentUrl, const Utf16Index &index);
 
-    void requestDefinition(const QUrl &documentUrl, int line, int character);
+    void requestDefinition(const QUrl &documentUrl, const Utf16Index &index);
 
     void requestDiagnostic(const QUrl &documentUrl);
 
     QFuture<QJsonObject> requestDocumentColor(const QUrl &documentUrl);
 
-    QFuture<QJsonObject> requestDocumentHighlight(const QUrl &documentUrl, int line, int character);
+    QFuture<QJsonObject> requestDocumentHighlight(const QUrl &documentUrl, const Utf16Index &index);
 
     void requestDocumentSymbol(const QUrl &documentUrl);
 
@@ -50,23 +50,23 @@ signals:
 
     void requestFormatting(const QUrl &documentUrl);
 
-    void requestHover(const QUrl &documentUrl, int line, int character);
+    void requestHover(const QUrl &documentUrl, const Utf16Index &index);
 
-    void requestImplementation(const QUrl &documentUrl, int line, int character);
+    void requestImplementation(const QUrl &documentUrl, const Utf16Index &index);
 
-    void requestOnTypeFormatting(const QUrl &documentUrl, int line, int character, QChar ch);
+    void requestOnTypeFormatting(const QUrl &documentUrl, const Utf16Index &index, QChar ch);
 
-    void requestPrepareRename(const QUrl &documentUrl, int line, int character);
+    void requestPrepareRename(const QUrl &documentUrl, const Utf16Index &index);
 
-    void requestReferences(const QUrl &documentUrl, int line, int character);
+    void requestReferences(const QUrl &documentUrl, const Utf16Index &index);
 
     QFuture<QJsonObject> requestSemanticTokens(const QUrl &documentUrl);
 
-    void requestSignatureHelp(const QUrl &documentUrl, int line, int character);
+    void requestSignatureHelp(const QUrl &documentUrl, const Utf16Index &index);
 
-    void requestTypeDefinition(const QUrl &documentUrl, int line, int character);
+    void requestTypeDefinition(const QUrl &documentUrl, const Utf16Index &index);
 
-    void showDiagnostic(const QVariantHash &diagnosticSession, const QString &message);
+    void showDiagnostic(const QUrl &documentUrl, const QPoint &position, const QString &message);
 
 private:
     CodeWidget *const m_codeWidget;
