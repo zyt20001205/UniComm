@@ -51,6 +51,7 @@ void LspService::initialize() {
             {"completion", QJsonObject{
                 {"completionItem", QJsonObject{
                     {"snippetSupport", true},
+                    {"documentationFormat", QJsonArray{"markdown", "plaintext"}},
                     {"resolveSupport", QJsonObject{
                         {"properties", QJsonArray{"documentation", "detail", "additionalTextEdits"}}
                     }}
@@ -58,6 +59,7 @@ void LspService::initialize() {
             }},
             {"diagnostic", QJsonObject{}},
             {"documentSymbol", QJsonObject{{"hierarchicalDocumentSymbolSupport", true}}},
+            {"hover", QJsonObject{{"contentFormat", QJsonArray{"markdown", "plaintext"}}}},
             {"semanticTokens", QJsonObject{
                 {"requests", QJsonObject{{"full", true}}},
                 {"tokenTypes", tokenNames(QMetaEnum::fromType<LspTokenType::Value>())},
@@ -67,6 +69,7 @@ void LspService::initialize() {
             {"signatureHelp", QJsonObject{
                 {"signatureInformation", QJsonObject{
                     {"activeParameterSupport", true},
+                    {"documentationFormat", QJsonArray{"markdown", "plaintext"}},
                     {"parameterInformation", QJsonObject{{"labelOffsetSupport", true}}}
                 }}
             }}

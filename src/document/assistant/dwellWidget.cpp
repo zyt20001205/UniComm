@@ -44,7 +44,7 @@ void DwellWidget::diagnosticShow(const QUrl &documentUrl, const QPoint &position
 
 void DwellWidget::hoverShow(const QUrl &documentUrl, const QString &message) {
     if (m_preview->isMenuActive() || m_documentUrl.isEmpty() || documentUrl != m_documentUrl || QCursor::pos() != m_position) return;
-    m_hoverHtml = uni_cast<QHtmlFragment>(message);
+    m_hoverHtml = message;
     previewUpdate();
 }
 

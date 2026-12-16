@@ -958,9 +958,12 @@ void DocumentModule::hoverRequest(const QUrl &documentUrl, const Utf16Index &ind
 }
 
 void DocumentModule::hoverResponse(const QUrl &documentUrl, const QJsonObject &response) const {
-    const auto message = response["result"]["contents"]["value"].toString();
-    // call hover show
-    m_codeAssistant->hoverShow(documentUrl, message);
+    const auto contents = response["result"]["contents"];
+    const auto text = contents.toString(contents["value"].toString());
+    if (contents["kind"].toString() == "plaintext")
+        m_codeAssistant->hoverShow(documentUrl, text.toHtmlEscaped().replace('\n', "<br>"));
+    else
+        m_codeAssistant->hoverShow(documentUrl, uni_cast<QHtmlFragment>(text));
 }
 
 void DocumentModule::implementationRequest(const QUrl &documentUrl, const Utf16Index &index) {
