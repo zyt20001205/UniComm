@@ -5,7 +5,7 @@
 #include <QQuickWidget>
 #include <QtQmlIntegration/qqmlintegration.h>
 
-#include "types/scintillaEnums.h"
+#include "types/scintillaType.h"
 
 class SymbolWidget : public QQuickWidget {
     Q_OBJECT

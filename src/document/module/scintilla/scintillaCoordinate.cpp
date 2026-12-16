@@ -15,7 +15,7 @@ Scintilla::Position ScintillaWidget::closePositionGet(const ViewportPoint &point
     return send(SCI_POSITIONFROMPOINTCLOSE, point.value.x(), point.value.y());
 }
 
-ScintillaWidget::Utf16Index ScintillaWidget::indexGet() const {
+Utf16Index ScintillaWidget::indexGet() const {
     return cast<Utf16Index>(positionGet());
 }
 
@@ -28,7 +28,7 @@ bool ScintillaWidget::atLineEnd() const {
     return position == positionGet(lineGet(position));
 }
 
-ScintillaWidget::Utf16IndexRange ScintillaWidget::wordIndexGet(Scintilla::Position position, const bool onlyWordCharacters) const {
+Utf16IndexRange ScintillaWidget::wordIndexGet(Scintilla::Position position, const bool onlyWordCharacters) const {
     if (position == -1) position = positionGet();
     return cast<Utf16Index>(PositionRange{
         send(SCI_WORDSTARTPOSITION, position, onlyWordCharacters),
@@ -67,14 +67,14 @@ Scintilla::Position ScintillaWidget::positionFrom(const ViewportPoint &point) co
     return send(SCI_POSITIONFROMPOINT, point.value.x(), point.value.y());
 }
 
-ScintillaWidget::Utf8Index ScintillaWidget::utf8IndexFrom(const Scintilla::Position position) const {
+Utf8Index ScintillaWidget::utf8IndexFrom(const Scintilla::Position position) const {
     const Scintilla::Position boundedPosition = qBound(Scintilla::Position{}, position, lengthGet());
     const int line = static_cast<int>(send(SCI_LINEFROMPOSITION, boundedPosition));
     const Scintilla::Position lineStart = send(SCI_POSITIONFROMLINE, line);
     return Utf8Index{line, static_cast<int>(boundedPosition - lineStart)};
 }
 
-ScintillaWidget::Utf16Index ScintillaWidget::utf16IndexFrom(const Scintilla::Position position) const {
+Utf16Index ScintillaWidget::utf16IndexFrom(const Scintilla::Position position) const {
     const Scintilla::Position boundedPosition = qBound(Scintilla::Position{}, position, lengthGet());
     const int line = static_cast<int>(send(SCI_LINEFROMPOSITION, boundedPosition));
     const Scintilla::Position lineStart = send(SCI_POSITIONFROMLINE, line);
@@ -82,7 +82,7 @@ ScintillaWidget::Utf16Index ScintillaWidget::utf16IndexFrom(const Scintilla::Pos
     return Utf16Index{line, character};
 }
 
-ScintillaWidget::Utf32Index ScintillaWidget::utf32IndexFrom(const Scintilla::Position position) const {
+Utf32Index ScintillaWidget::utf32IndexFrom(const Scintilla::Position position) const {
     const Scintilla::Position boundedPosition = qBound(Scintilla::Position{}, position, lengthGet());
     const int line = static_cast<int>(send(SCI_LINEFROMPOSITION, boundedPosition));
     const Scintilla::Position lineStart = send(SCI_POSITIONFROMLINE, line);
@@ -90,7 +90,7 @@ ScintillaWidget::Utf32Index ScintillaWidget::utf32IndexFrom(const Scintilla::Pos
     return Utf32Index{line, character};
 }
 
-ScintillaWidget::ViewportPoint ScintillaWidget::viewportPointFrom(const Scintilla::Position position) const {
+ViewportPoint ScintillaWidget::viewportPointFrom(const Scintilla::Position position) const {
     const Scintilla::Position boundedPosition = qBound(Scintilla::Position{}, position, lengthGet());
     const int x = static_cast<int>(send(SCI_POINTXFROMPOSITION, 0, boundedPosition));
     const int y = static_cast<int>(send(SCI_POINTYFROMPOSITION, 0, boundedPosition));

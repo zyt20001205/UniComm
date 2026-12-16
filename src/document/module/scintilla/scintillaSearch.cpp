@@ -10,7 +10,7 @@ void ScintillaWidget::searchFlagsSet(const bool matchCase, const bool wholeWord,
     send(SCI_SETSEARCHFLAGS, flags); // NOLINT
 }
 
-ScintillaWidget::PositionRange ScintillaWidget::targetGet() const {
+PositionRange ScintillaWidget::targetGet() const {
     return PositionRange{.start = send(SCI_GETTARGETSTART), .end = send(SCI_GETTARGETEND)};
 }
 

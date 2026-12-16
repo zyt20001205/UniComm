@@ -1,13 +1,14 @@
 #ifndef UNICOMM_EDITORWIDGET_H
 #define UNICOMM_EDITORWIDGET_H
 
-#include "document/module/scintilla/scintillaWidget.h"
-
 #include <QJsonObject>
+#include <QUrl>
 #include <QWidget>
 
 #include "types/logTypes.h"
+#include "types/scintillaType.h"
 
+class ScintillaWidget;
 class SearchWidget;
 
 class EditorWidget : public QWidget {
@@ -75,7 +76,7 @@ protected:
 private:
     struct SearchState {
         int current{};
-        QList<ScintillaWidget::PositionRange> matches{};
+        QList<PositionRange> matches{};
     };
 
     void documentOpen() const;

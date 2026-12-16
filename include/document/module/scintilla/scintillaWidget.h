@@ -5,7 +5,7 @@
 #include <functional>
 #include <type_traits>
 
-#include "types/scintillaEnums.h"
+#include "types/scintillaType.h"
 
 class QPainter;
 class QQuickWidget;
@@ -14,45 +14,6 @@ class ScintillaWidget final : public ScintillaEdit {
     Q_OBJECT
 
 public:
-    struct Utf8Index {
-        int line{};
-        int character{};
-    };
-
-    struct Utf16Index {
-        int line{};
-        int character{};
-    };
-
-    struct Utf32Index {
-        int line{};
-        int character{};
-    };
-
-    template<typename T>
-    struct Range {
-        T start{};
-        T end{};
-    };
-
-    using PositionRange = Range<Scintilla::Position>;
-    using Utf8IndexRange = Range<Utf8Index>;
-    using Utf16IndexRange = Range<Utf16Index>;
-    using Utf32IndexRange = Range<Utf32Index>;
-
-    struct ViewportPoint {
-        QPoint value{};
-    };
-
-    struct GlobalPoint {
-        QPoint value{};
-    };
-
-    struct MarginColor {
-        Utf16IndexRange range;
-        QColor color;
-    };
-
     template<typename To, typename From>
     [[nodiscard]] Range<To> cast(const Range<From> &from) const {
         return Range<To>{

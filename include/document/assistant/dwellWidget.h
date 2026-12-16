@@ -2,9 +2,10 @@
 #define UNICOMM_DWELLWIDGET_H
 
 #include <QJsonObject>
+#include <QObject>
 #include <QUrl>
 
-#include "document/module/scintilla/scintillaWidget.h"
+#include "types/scintillaType.h"
 
 class PreviewWidget;
 
@@ -38,7 +39,7 @@ signals:
 private:
     struct Target {
         QUrl documentUrl;
-        ScintillaWidget::Utf16IndexRange range;
+        Utf16IndexRange range;
     };
 
     void previewUpdate() const;

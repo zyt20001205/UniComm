@@ -14,7 +14,7 @@
 #include "mainWindow/toastModule.h"
 #include "service/lsp/lspManager.h"
 #include "service/serviceModule.h"
-#include "types/scintillaEnums.h"
+#include "types/scintillaType.h"
 
 // public
 EditorWidget::EditorWidget(const QJsonObject &documentConfig, const QUrl &documentUrl, QWidget *parent)
@@ -605,7 +605,7 @@ void EditorWidget::searchRequest(const QString &text) {
             if (m_scintillaWidget->targetSearch(text) == -1) break;
             const auto range = m_scintillaWidget->targetGet();
             m_search.matches.append(range);
-            const auto indexRange = m_scintillaWidget->cast<ScintillaWidget::Utf16Index>(range);
+            const auto indexRange = m_scintillaWidget->cast<Utf16Index>(range);
             m_scintillaWidget->indicatorFill(
                 ScintillaIndicator::Result,
                 indexRange.start.line,
@@ -635,7 +635,7 @@ void EditorWidget::searchResponse() {
     m_searchWidget->replaceEnable(true);
     const auto current = m_search.current;
     m_searchWidget->searchResponse(QString("%1/%2").arg(QString::number(current + 1), QString::number(total)));
-    const auto indexRange = m_scintillaWidget->cast<ScintillaWidget::Utf16Index>(m_search.matches[current]);
+    const auto indexRange = m_scintillaWidget->cast<Utf16Index>(m_search.matches[current]);
     m_scintillaWidget->indexSet(
         indexRange.start.line,
         indexRange.start.character
@@ -672,7 +672,7 @@ void EditorWidget::searchClear() {
 }
 
 void EditorWidget::textReplace(const QString &text) {
-    const auto indexRange = m_scintillaWidget->cast<ScintillaWidget::Utf16Index>(m_search.matches[m_search.current]);
+    const auto indexRange = m_scintillaWidget->cast<Utf16Index>(m_search.matches[m_search.current]);
     m_scintillaWidget->indexSet(
         indexRange.start.line,
         indexRange.start.character
@@ -690,7 +690,7 @@ void EditorWidget::textReplace(const QString &text) {
 void EditorWidget::allReplace(const QString &text) {
     m_scintillaWidget->undoBegin();
     for (int index = static_cast<int>(m_search.matches.size()) - 1; index >= 0; --index) {
-        const auto indexRange = m_scintillaWidget->cast<ScintillaWidget::Utf16Index>(m_search.matches[index]);
+        const auto indexRange = m_scintillaWidget->cast<Utf16Index>(m_search.matches[index]);
         m_scintillaWidget->textSet(
             text,
             indexRange.start.line,

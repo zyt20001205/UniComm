@@ -16,7 +16,7 @@
 #include "service/lsp/lspManager.h"
 #include "service/serviceModule.h"
 #include "types/lspTypes.h"
-#include "types/scintillaEnums.h"
+#include "types/scintillaType.h"
 #include "util/uniCast.h"
 
 constexpr int breakpointMargin = 0;
@@ -158,7 +158,7 @@ void CodeWidget::diagnosticsNotification(const QJsonArray &diagnostics) {
 void CodeWidget::textEditsApply(const QJsonArray &edits) const {
     if (edits.isEmpty()) return;
     struct TextEdit {
-        ScintillaWidget::PositionRange range;
+        PositionRange range;
         QString text;
     };
     QList<TextEdit> changes;
@@ -167,7 +167,7 @@ void CodeWidget::textEditsApply(const QJsonArray &edits) const {
         const auto edit = value.toObject();
         const auto start = edit["range"]["start"];
         const auto end = edit["range"]["end"];
-        const ScintillaWidget::Utf16IndexRange range{
+        const Utf16IndexRange range{
             {start["line"].toInt(-1), start["character"].toInt(-1)},
             {end["line"].toInt(-1), end["character"].toInt(-1)}
         };
@@ -193,8 +193,8 @@ bool CodeWidget::eventFilter(QObject *watched, QEvent *event) {
             m_dwellTimer->stop();
             const auto *mouseEvent = static_cast<QMouseEvent *>(event);
             const auto modifiers = mouseEvent->modifiers();
-            const auto position = m_scintillaWidget->cast<Scintilla::Position>(ScintillaWidget::ViewportPoint{localPos});
-            const auto index = m_scintillaWidget->cast<ScintillaWidget::Utf16Index>(position);
+            const auto position = m_scintillaWidget->cast<Scintilla::Position>(ViewportPoint{localPos});
+            const auto index = m_scintillaWidget->cast<Utf16Index>(position);
             // margin click
             if (localPos.x() < m_scintillaWidget->marginWidthGet()) return false;
             // text area click
@@ -218,7 +218,7 @@ bool CodeWidget::eventFilter(QObject *watched, QEvent *event) {
             const auto modifiers = mouseEvent->modifiers();
             if (modifiers == Qt::ControlModifier) {
                 m_dwellTimer->stop();
-                const auto position = m_scintillaWidget->cast<Scintilla::Position>(ScintillaWidget::ViewportPoint{localPos});
+                const auto position = m_scintillaWidget->cast<Scintilla::Position>(ViewportPoint{localPos});
                 navigationToggle(position);
                 return true;
             }
@@ -595,7 +595,7 @@ void CodeWidget::documentColorRequest() {
 
 void CodeWidget::documentColorResponse(const QJsonObject &response) const {
     const auto result = response["result"].toArray();
-    QList<ScintillaWidget::MarginColor> colors;
+    QList<MarginColor> colors;
     colors.reserve(result.size());
     for (const auto &value: result) {
         const auto item = value.toObject();
@@ -603,7 +603,7 @@ void CodeWidget::documentColorResponse(const QJsonObject &response) const {
         const auto start = range["start"];
         const auto end = range["end"];
         const auto color = item["color"];
-        colors.append(ScintillaWidget::MarginColor{
+        colors.append(MarginColor{
             {
                 {start["line"].toInt(), start["character"].toInt()},
                 {end["line"].toInt(), end["character"].toInt()}
@@ -686,11 +686,11 @@ void CodeWidget::formattingRequest() {
 }
 
 void CodeWidget::hoverRequest() {
-    const auto point = m_scintillaWidget->cast<ScintillaWidget::ViewportPoint>(ScintillaWidget::GlobalPoint{QCursor::pos()});
+    const auto point = m_scintillaWidget->cast<ViewportPoint>(GlobalPoint{QCursor::pos()});
     if (!m_scintillaWidget->viewport()->rect().contains(point.value)) return;
     const auto closePosition = m_scintillaWidget->closePositionGet(point);
     if (closePosition == -1) return;
-    const auto index = m_scintillaWidget->cast<ScintillaWidget::Utf16Index>(closePosition);
+    const auto index = m_scintillaWidget->cast<Utf16Index>(closePosition);
     const auto line = index.line;
     const auto character = index.character;
     if (line == 0 && character == 0) return;

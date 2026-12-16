@@ -1,9 +1,51 @@
-#ifndef UNICOMM_SCINTILLAENUMS_H
-#define UNICOMM_SCINTILLAENUMS_H
+#ifndef UNICOMM_SCINTILLATYPE_H
+#define UNICOMM_SCINTILLATYPE_H
 
+#include <QColor>
 #include <QMetaObject>
+#include <QPoint>
 #include <QtQmlIntegration/qqmlintegration.h>
+#include <ScintillaTypes.h>
 #include <Scintilla.h>
+
+struct Utf8Index {
+    int line{};
+    int character{};
+};
+
+struct Utf16Index {
+    int line{};
+    int character{};
+};
+
+struct Utf32Index {
+    int line{};
+    int character{};
+};
+
+template<typename T>
+struct Range {
+    T start{};
+    T end{};
+};
+
+using PositionRange = Range<Scintilla::Position>;
+using Utf8IndexRange = Range<Utf8Index>;
+using Utf16IndexRange = Range<Utf16Index>;
+using Utf32IndexRange = Range<Utf32Index>;
+
+struct ViewportPoint {
+    QPoint value{};
+};
+
+struct GlobalPoint {
+    QPoint value{};
+};
+
+struct MarginColor {
+    Utf16IndexRange range;
+    QColor color;
+};
 
 namespace ScintillaCodePage {
     Q_NAMESPACE
@@ -151,4 +193,4 @@ namespace ScintillaStyle {
     Q_ENUM_NS(Value)
 }
 
-#endif //UNICOMM_SCINTILLAENUMS_H
+#endif //UNICOMM_SCINTILLATYPE_H

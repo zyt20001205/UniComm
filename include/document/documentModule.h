@@ -9,7 +9,7 @@
 
 #include "document/page/welcomePage.h"
 #include "types/logTypes.h"
-#include "types/scintillaEnums.h"
+#include "types/scintillaType.h"
 
 class QFileSystemWatcher;
 class QLabel;

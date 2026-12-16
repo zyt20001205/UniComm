@@ -5,7 +5,7 @@
 #include <QJsonObject>
 #include <QObject>
 
-#include "types/scintillaEnums.h"
+#include "types/scintillaType.h"
 
 class CompletionWidget;
 class DwellWidget;

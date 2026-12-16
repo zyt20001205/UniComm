@@ -5,7 +5,7 @@
 #include <QSizeF>
 #include <QVariant>
 
-#include "types/scintillaEnums.h"
+#include "types/scintillaType.h"
 
 class NavigationWidget final : public QObject {
     Q_OBJECT

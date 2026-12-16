@@ -31,7 +31,7 @@
 #include "service/git/gitService.h"
 #include "service/lsp/lspManager.h"
 #include "service/serviceModule.h"
-#include "types/scintillaEnums.h"
+#include "types/scintillaType.h"
 #include "util/uniCast.h"
 
 // public
@@ -790,7 +790,7 @@ void DocumentModule::completionResponse(const QUrl &documentUrl, const QJsonObje
         const auto index = scintilla->indexGet();
         const auto prefix = scintilla->textGet(startLine, startCharacter, index.line, index.character);
         const auto height = scintilla->lineHeightGet();
-        auto position = scintilla->cast<ScintillaWidget::GlobalPoint>(ScintillaWidget::Utf16Index{startLine, startCharacter}).value;
+        auto position = scintilla->cast<GlobalPoint>(Utf16Index{startLine, startCharacter}).value;
         position.ry() += height;
         // call completion show
         const QVariantHash completionSession = {
@@ -842,7 +842,7 @@ void DocumentModule::definitionResponse(const QUrl &documentUrl, const QJsonObje
         const auto startLine = wordRange.start.line;
         const auto startCharacter = wordRange.start.character;
         const auto height = scintilla->lineHeightGet();
-        auto position = scintilla->cast<ScintillaWidget::GlobalPoint>(ScintillaWidget::Utf16Index{startLine, startCharacter}).value;
+        auto position = scintilla->cast<GlobalPoint>(Utf16Index{startLine, startCharacter}).value;
         position.ry() += height;
         // call navigation show
         const QVariantHash navigationSession = {
@@ -1031,7 +1031,7 @@ void DocumentModule::implementationResponse(const QUrl &documentUrl, const QJson
         const auto startLine = wordRange.start.line;
         const auto startCharacter = wordRange.start.character;
         const auto height = scintilla->lineHeightGet();
-        auto position = scintilla->cast<ScintillaWidget::GlobalPoint>(ScintillaWidget::Utf16Index{startLine, startCharacter}).value;
+        auto position = scintilla->cast<GlobalPoint>(Utf16Index{startLine, startCharacter}).value;
         position.ry() += height;
         // call navigation show
         const QVariantHash navigationSession = {
@@ -1198,7 +1198,7 @@ void DocumentModule::referencesResponse(const QUrl &documentUrl, const QJsonObje
         const auto startLine = wordRange.start.line;
         const auto startCharacter = wordRange.start.character;
         const auto height = scintilla->lineHeightGet();
-        auto position = scintilla->cast<ScintillaWidget::GlobalPoint>(ScintillaWidget::Utf16Index{startLine, startCharacter}).value;
+        auto position = scintilla->cast<GlobalPoint>(Utf16Index{startLine, startCharacter}).value;
         position.ry() += height;
         // call navigation show
         const QVariantHash navigationSession = {
@@ -1325,7 +1325,7 @@ void DocumentModule::signatureHelpResponse(const QUrl &documentUrl, const QJsonO
         const auto wordRange = scintilla->wordIndexGet();
         const auto startLine = wordRange.start.line;
         const auto startCharacter = wordRange.start.character;
-        const auto position = scintilla->cast<ScintillaWidget::GlobalPoint>(ScintillaWidget::Utf16Index{startLine, startCharacter - 1}).value;
+        const auto position = scintilla->cast<GlobalPoint>(Utf16Index{startLine, startCharacter - 1}).value;
         // call signature show
         const QVariantHash signatureSession = {
             {"documentUrl", documentUrl},
@@ -1367,7 +1367,7 @@ void DocumentModule::typeDefinitionResponse(const QUrl &documentUrl, const QJson
         const auto startLine = wordRange.start.line;
         const auto startCharacter = wordRange.start.character;
         const auto height = scintilla->lineHeightGet();
-        auto position = scintilla->cast<ScintillaWidget::GlobalPoint>(ScintillaWidget::Utf16Index{startLine, startCharacter}).value;
+        auto position = scintilla->cast<GlobalPoint>(Utf16Index{startLine, startCharacter}).value;
         position.ry() += height;
         // call navigation show
         const QVariantHash navigationSession = {

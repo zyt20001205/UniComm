@@ -7,7 +7,7 @@
 #include <QVariant>
 #include <QtQmlIntegration/qqmlintegration.h>
 
-#include "types/scintillaEnums.h"
+#include "types/scintillaType.h"
 
 class QQuickWidget;
 
