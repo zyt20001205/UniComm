@@ -292,10 +292,7 @@ Item {
                     required property var display
                     required property int severity
                     required property url documentUrl
-                    required property int startLine
-                    required property int startCharacter
-                    required property int endLine
-                    required property int endCharacter
+                    required property utf16IndexRange range
                     required property string message
                     implicitWidth: 120; implicitHeight: 24
 
@@ -365,8 +362,8 @@ Item {
                     TapHandler {
                         acceptedButtons: Qt.LeftButton
                         onTapped: {
-                            root.diagnosticsModule.setIndex(cell.documentUrl, cell.startLine, cell.startCharacter)
-                            root.diagnosticsModule.fillIndicator(cell.documentUrl, ScintillaIndicator.Highlight, cell.startLine, cell.startCharacter, cell.endLine, cell.endCharacter, 1000)
+                            root.diagnosticsModule.setIndex(cell.documentUrl, cell.range.start)
+                            root.diagnosticsModule.fillIndicator(cell.documentUrl, ScintillaIndicator.Highlight, cell.range, 1000)
                         }
                     }
 
@@ -374,10 +371,7 @@ Item {
                         acceptedButtons: Qt.RightButton
                         onTapped: {
                             contextMenu.documentUrl = cell.documentUrl
-                            contextMenu.startLine = cell.startLine
-                            contextMenu.startCharacter = cell.startCharacter
-                            contextMenu.endLine = cell.endLine
-                            contextMenu.endCharacter = cell.endCharacter
+                            contextMenu.range = cell.range
                             contextMenu.diagnostic = cell.message
                             contextMenu.popup()
                         }
@@ -414,10 +408,7 @@ Item {
         popupType: Popup.Item
         property string diagnostic
         property url documentUrl
-        property int startLine
-        property int startCharacter
-        property int endLine
-        property int endCharacter
+        property utf16IndexRange range
 
         onOpened: {
             global.mainWindow.overlayFlagSet(false, true)
@@ -439,8 +430,8 @@ Item {
             icon.width: 16; icon.height: 16
 
             onTriggered: {
-                root.diagnosticsModule.setIndex(contextMenu.documentUrl, contextMenu.startLine, contextMenu.startCharacter)
-                root.diagnosticsModule.fillIndicator(contextMenu.documentUrl, ScintillaIndicator.Highlight, contextMenu.startLine, contextMenu.startCharacter, contextMenu.endLine, contextMenu.endCharacter, 1000)
+                root.diagnosticsModule.setIndex(contextMenu.documentUrl, contextMenu.range.start)
+                root.diagnosticsModule.fillIndicator(contextMenu.documentUrl, ScintillaIndicator.Highlight, contextMenu.range, 1000)
             }
         }
     }

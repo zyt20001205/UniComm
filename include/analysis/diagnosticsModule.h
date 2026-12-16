@@ -51,9 +51,9 @@ public:
 signals:
     void changeDiagnostics();
 
-    void setIndex(const QUrl &documentUrl, int startLine, int startCharacter);
+    void setIndex(const QUrl &documentUrl, const Utf16Index &index);
 
-    void fillIndicator(const QUrl &documentUrl, ScintillaIndicator::Value type, int startLine, int startCharacter, int endLine, int endCharacter, int time);
+    void fillIndicator(const QUrl &documentUrl, ScintillaIndicator::Value type, const Utf16IndexRange &range, int time);
 
 private:
     static void diagnosticsSet(QStandardItemModel *model, const QUrl &documentUrl, const QJsonArray &diagnostics);
@@ -64,10 +64,7 @@ private:
     enum Role {
         SeverityRole = Qt::UserRole + 1,
         DocumentUrlRole,
-        StartLineRole,
-        StartCharacterRole,
-        EndLineRole,
-        EndCharacterRole,
+        RangeRole,
         MessageRole
     };
 };

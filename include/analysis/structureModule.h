@@ -33,7 +33,7 @@ signals:
 
     void setFocus(const QUrl &documentUrl, bool status);
 
-    void setIndex(const QUrl &documentUrl, int startLine, int startCharacter);
+    void setIndex(const QUrl &documentUrl, const Utf16Index &index);
 
     void addMarker(const QUrl &documentUrl, ScintillaMarker::Value type, int line, int time);
 
@@ -43,8 +43,7 @@ private:
     enum Role {
         KindRole = Qt::UserRole + 1,
         DetailRole,
-        StartLineRole,
-        StartCharacterRole
+        PositionRole
     };
 
     QQuickWidget *m_widget{};

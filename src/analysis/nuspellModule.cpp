@@ -15,9 +15,9 @@ NuspellModule::NuspellModule(QObject *parent)
     for (const auto &path : paths) m_dicts.emplace_back().load_aff_dic(path);
 }
 
-QVariantList NuspellModule::check(const QString &text) const {
+QList<Utf16IndexRange> NuspellModule::check(const QString &text) const {
     if (m_dicts.empty()) return {};
-    QVariantList typos{};
+    QList<Utf16IndexRange> typos{};
     int line = 0;
     qsizetype lineStart = 0;
     for (qsizetype i = 0; i < text.size();) {
@@ -42,10 +42,9 @@ QVariantList NuspellModule::check(const QString &text) const {
         while (i < text.size() && text[i].isLower()) ++i;
         const auto word = QStringView{text}.sliced(start, i - start).toUtf8();
         if (std::ranges::any_of(m_dicts, [&word](const auto &dict) { return dict.spell(word); })) continue;
-        typos.append(QVariantMap{
-            {"line", line},
-            {"startCharacter", start - lineStart},
-            {"endCharacter", i - lineStart}
+        typos.append(Utf16IndexRange{
+            {line, static_cast<int>(start - lineStart)},
+            {line, static_cast<int>(i - lineStart)}
         });
     }
     return typos;

@@ -53,7 +53,7 @@ Item {
                         text: breadcrumbItem.modelData.text
                         Layout.preferredWidth: implicitContentWidth + 8; Layout.preferredHeight: 20
 
-                        onClicked: root.symbolWidget.indicatorFill(breadcrumbItem.modelData.position)
+                        onClicked: root.symbolWidget.indicatorFill(breadcrumbItem.modelData.range)
 
                         HoverHandler {
                             onHoveredChanged: {

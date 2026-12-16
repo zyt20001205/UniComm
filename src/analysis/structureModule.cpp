@@ -53,8 +53,7 @@ void StructureModule::documentSymbolResponse(const QUrl &documentUrl, const QJso
             {KindRole, "kind"},
             {Qt::DisplayRole, "display"},
             {DetailRole, "detail"},
-            {StartLineRole, "startLine"},
-            {StartCharacterRole, "startCharacter"}
+            {PositionRole, "position"}
         });
         m_documentSymbolModelHash.insert(documentUrl, model);
     }
@@ -80,8 +79,7 @@ void StructureModule::documentSymbolSet(const QJsonArray &result, QStandardItem 
         auto *item = new QStandardItem(name); // NOLINT
         item->setData(kind, KindRole);
         item->setData(detail, DetailRole);
-        item->setData(start["line"].toInt(), StartLineRole);
-        item->setData(start["character"].toInt(), StartCharacterRole);
+        item->setData(QVariant::fromValue(Utf16Index{start["line"].toInt(), start["character"].toInt()}), PositionRole);
         parentItem->appendRow(item);
         if (symbol.contains("children")) {
             QJsonArray children = symbol["children"].toArray();

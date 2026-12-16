@@ -1,10 +1,12 @@
 #ifndef UNICOMM_NUSPELLMODULE_H
 #define UNICOMM_NUSPELLMODULE_H
 
-#include <QVariantList>
+#include <QObject>
 #include <QtQmlIntegration/qqmlintegration.h>
 #include <nuspell/dictionary.hxx>
 #include <vector>
+
+#include "types/scintillaType.h"
 
 class NuspellModule final : public QObject {
     Q_OBJECT
@@ -16,7 +18,7 @@ public:
 
     ~NuspellModule() override = default;
 
-    [[nodiscard]] QVariantList check(const QString &text) const;
+    [[nodiscard]] QList<Utf16IndexRange> check(const QString &text) const;
 
     Q_INVOKABLE QStringList suggest(const QString &word, int limit) const;
 

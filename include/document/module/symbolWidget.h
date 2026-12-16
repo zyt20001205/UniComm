@@ -24,21 +24,21 @@ public:
 
     void documentSymbolSet(const QJsonArray &result);
 
-    void documentSymbolShow(int line, int character);
+    void documentSymbolShow(const Utf16Index &index);
 
-    Q_INVOKABLE void indicatorFill(const QVariantHash &position);
+    Q_INVOKABLE void indicatorFill(const Utf16IndexRange &range);
 
 signals:
     void modelChanged();
 
     void setFocus(bool status);
 
-    void setIndex(int startLine, int startCharacter);
+    void setIndex(const Utf16Index &index);
 
-    void fillIndicator(ScintillaIndicator::Value type, int startLine, int startCharacter, int endLine, int endCharacter, int time);
+    void fillIndicator(ScintillaIndicator::Value type, const Utf16IndexRange &range, int time);
 
 private:
-    static QVariantList symbolParse(const QJsonArray &result, int line, int character);
+    static QVariantList symbolParse(const QJsonArray &result, const Utf16Index &index);
 
     QVariantList m_model{};
     QJsonArray m_symbol{};

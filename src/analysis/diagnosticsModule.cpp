@@ -63,10 +63,7 @@ void DiagnosticsModule::diagnosticsNotification(const QUrl &documentUrl, const Q
         {Qt::DisplayRole, "display"},
         {SeverityRole, "severity"},
         {DocumentUrlRole, "documentUrl"},
-        {StartLineRole, "startLine"},
-        {StartCharacterRole, "startCharacter"},
-        {EndLineRole, "endLine"},
-        {EndCharacterRole, "endCharacter"},
+        {RangeRole, "range"},
         {MessageRole, "message"}
     });
     diagnosticsModel->setColumnCount(Count);
@@ -96,13 +93,12 @@ void DiagnosticsModule::diagnosticsSet(QStandardItemModel *model, const QUrl &do
         const auto message = diagnostic["message"].toString();
         if (message.contains("__PLACEHOLDER__")) continue;
         // range
-        const auto range = diagnostic["range"].toObject();
-        const auto start = range["start"].toObject();
-        const auto end = range["end"].toObject();
-        const auto startLine = start["line"].toInt();
-        const auto startCharacter = start["character"].toInt();
-        const auto endLine = end["line"].toInt();
-        const auto endCharacter = end["character"].toInt();
+        const auto start = diagnostic["range"]["start"];
+        const auto end = diagnostic["range"]["end"];
+        const Utf16IndexRange range{
+            {start["line"].toInt(), start["character"].toInt()},
+            {end["line"].toInt(), end["character"].toInt()}
+        };
         // information
         const auto severity = diagnostic["severity"].toInt();
         switch (severity) {
@@ -128,10 +124,7 @@ void DiagnosticsModule::diagnosticsSet(QStandardItemModel *model, const QUrl &do
         for (auto *item: row) {
             item->setData(severity, SeverityRole);
             item->setData(documentUrl, DocumentUrlRole);
-            item->setData(startLine, StartLineRole);
-            item->setData(startCharacter, StartCharacterRole);
-            item->setData(endLine, EndLineRole);
-            item->setData(endCharacter, EndCharacterRole);
+            item->setData(QVariant::fromValue(range), RangeRole);
             item->setData(message, MessageRole);
         }
         model->appendRow(row);

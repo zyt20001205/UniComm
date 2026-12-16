@@ -240,8 +240,7 @@ Item {
                 required property bool current
                 required property string detail
                 required property int kind
-                required property int startLine
-                required property int startCharacter
+                required property utf16Index position
 
                 leftPadding: 11; rightPadding: 6 + treeScrollBar.width
                 topPadding: 0; bottomPadding: 0
@@ -317,8 +316,8 @@ Item {
                     treeView.selectionModel.setCurrentIndex(treeView.index(node.row, 0), ItemSelectionModel.ClearAndSelect)
                     const documentUrl = global.documentModule.focusedUrl
                     root.structureModule.setFocus(documentUrl, true)
-                    root.structureModule.setIndex(documentUrl, node.startLine, node.startCharacter)
-                    root.structureModule.addMarker(documentUrl, ScintillaMarker.Hint, node.startLine, 1000)
+                    root.structureModule.setIndex(documentUrl, node.position)
+                    root.structureModule.addMarker(documentUrl, ScintillaMarker.Hint, node.position.line, 1000)
                 }
 
                 TapHandler {
