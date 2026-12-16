@@ -76,13 +76,13 @@ int ScintillaWidget::styleGet(const Scintilla::Position position) const {
     return send(SCI_GETSTYLEINDEXAT, position); // NOLINT
 }
 
-void ScintillaWidget::styleSet(const int type, const int startLine, const int startCharacter, const int length) const {
+void ScintillaWidget::styleSet(const int type, const Utf16Index &index, const int length) const {
     const Scintilla::Position documentLength = lengthGet();
     Scintilla::Position start{};
     Scintilla::Position end = documentLength;
-    if (startLine != -1) {
-        start = positionGet(startLine, startCharacter);
-        end = positionGet(startLine, startCharacter + length);
+    if (index.line != -1) {
+        start = positionGet(index);
+        end = positionGet({index.line, index.character + length});
     }
     if (start < 0 || end > documentLength || end <= start) return;
     send(SCI_STARTSTYLING, start); // NOLINT

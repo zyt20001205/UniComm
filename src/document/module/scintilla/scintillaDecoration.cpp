@@ -57,24 +57,23 @@ void ScintillaWidget::indicatorDefine(const ScintillaIndicator::Value type, cons
     // if (const auto it = session.constFind("flags"); it != end) send(SCI_INDICSETFLAGS, type, it->toInt()); // NOLINT
 }
 
-void ScintillaWidget::indicatorFill(const ScintillaIndicator::Value type, const int startLine, const int startCharacter, const int endLine, const int endCharacter,
-                                    const int time) const {
-    const Scintilla::Position start = positionGet(startLine, startCharacter);
-    const Scintilla::Position end = positionGet(endLine, endCharacter);
+void ScintillaWidget::indicatorFill(const ScintillaIndicator::Value type, const Utf16IndexRange &range, const int time) const {
+    const Scintilla::Position start = positionGet(range.start);
+    const Scintilla::Position end = positionGet(range.end);
     const Scintilla::Position length = end - start;
     if (length <= 0) return;
     send(SCI_SETINDICATORCURRENT, type); // NOLINT
     send(SCI_INDICATORFILLRANGE, start, length); // NOLINT
     if (time == -1) return;
-    QTimer::singleShot(time, this, [this, type, startLine, startCharacter, endLine, endCharacter] { indicatorClear(type, startLine, startCharacter, endLine, endCharacter); });
+    QTimer::singleShot(time, this, [this, type, range] { indicatorClear(type, range); });
 }
 
-void ScintillaWidget::indicatorClear(const ScintillaIndicator::Value type, const int startLine, const int startCharacter, const int endLine, const int endCharacter) const {
+void ScintillaWidget::indicatorClear(const ScintillaIndicator::Value type, const Utf16IndexRange &range) const {
     Scintilla::Position start{};
     Scintilla::Position length;
-    if (startLine != -1) {
-        start = positionGet(startLine, startCharacter);
-        length = positionGet(endLine, endCharacter) - start;
+    if (range.start.line != -1) {
+        start = positionGet(range.start);
+        length = positionGet(range.end) - start;
     } else {
         length = lengthGet();
     }

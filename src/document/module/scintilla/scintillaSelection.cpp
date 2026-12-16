@@ -1,7 +1,7 @@
 #include "document/module/scintilla/scintillaWidget.h"
 
 // public: selection
-QHash<QString, int> ScintillaWidget::selectionGet() const {
+QVariantHash ScintillaWidget::selectionGet() const {
     const auto position = positionGet();
     const Scintilla::Position startPosition{send(SCI_GETSELECTIONSTART)};
     const Scintilla::Position endPosition{send(SCI_GETSELECTIONEND)};
@@ -12,22 +12,19 @@ QHash<QString, int> ScintillaWidget::selectionGet() const {
     if (position == startPosition) index = startIndex;
     else if (position == endPosition) index = endIndex;
     else index = cast<Utf16Index>(position);
-    return QHash<QString, int>{
+    return {
         {"line", index.line},
         {"character", index.character},
-        {"startLine", startIndex.line},
-        {"startCharacter", startIndex.character},
+        {"range", QVariant::fromValue(Utf16IndexRange{startIndex, endIndex})},
         {"startPosition", static_cast<int>(startPosition)},
-        {"endLine", endIndex.line},
-        {"endCharacter", endIndex.character},
         {"lines", endIndex.line - startIndex.line},
         {"characters", characters}
     };
 }
 
-void ScintillaWidget::selectionSet(const int startLine, const int startCharacter, const int endLine, const int endCharacter) const {
-    const Scintilla::Position anchor = positionGet(startLine, startCharacter);
-    const Scintilla::Position caret = positionGet(endLine, endCharacter);
+void ScintillaWidget::selectionSet(const Utf16IndexRange &range) const {
+    const Scintilla::Position anchor = positionGet(range.start);
+    const Scintilla::Position caret = positionGet(range.end);
     send(SCI_SETSEL, anchor, caret); // NOLINT
 }
 

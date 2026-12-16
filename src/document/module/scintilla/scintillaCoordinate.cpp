@@ -1,10 +1,10 @@
 #include "document/module/scintilla/scintillaWidget.h"
 
 // public: position
-Scintilla::Position ScintillaWidget::positionGet(const int line, const int character) const {
-    if (line == -1) return send(SCI_GETCURRENTPOS);
-    if (character == -1) return send(SCI_GETLINEENDPOSITION, line);
-    return cast<Scintilla::Position>(Utf16Index{line, character});
+Scintilla::Position ScintillaWidget::positionGet(const Utf16Index &index) const {
+    if (index.line == -1) return send(SCI_GETCURRENTPOS);
+    if (index.character == -1) return send(SCI_GETLINEENDPOSITION, index.line);
+    return cast<Scintilla::Position>(index);
 }
 
 void ScintillaWidget::positionSet(const Scintilla::Position position) const {
@@ -19,13 +19,13 @@ Utf16Index ScintillaWidget::indexGet() const {
     return cast<Utf16Index>(positionGet());
 }
 
-void ScintillaWidget::indexSet(const int line, const int character) const {
-    positionSet(positionGet(line, character));
+void ScintillaWidget::indexSet(const Utf16Index &index) const {
+    positionSet(positionGet(index));
 }
 
 bool ScintillaWidget::atLineEnd() const {
     const auto position = positionGet();
-    return position == positionGet(lineGet(position));
+    return position == positionGet({lineGet(position), -1});
 }
 
 Utf16IndexRange ScintillaWidget::wordIndexGet(Scintilla::Position position, const bool onlyWordCharacters) const {
