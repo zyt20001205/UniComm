@@ -317,6 +317,7 @@ void LspService::capabilitiesSet(const QJsonObject &capabilities) {
         {"textDocument/codeLens", "codeLensProvider"},
         {"textDocument/colorPresentation", "colorProvider"},
         {"textDocument/completion", "completionProvider"},
+        {"completionItem/resolve", "completionProvider.resolveProvider"},
         {"textDocument/declaration", "declarationProvider"},
         {"textDocument/definition", "definitionProvider"},
         {"textDocument/diagnostic", "diagnosticProvider"},

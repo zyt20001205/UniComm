@@ -58,6 +58,7 @@ DocumentModule::DocumentModule(QWidget *parent)
     connect(m_codeAssistant, &CodeAssistant::addMarker, this, &DocumentModule::markerAdd);
     connect(m_codeAssistant, &CodeAssistant::insertIndicator, this, &DocumentModule::indicatorFill);
     connect(m_codeAssistant, &CodeAssistant::recordNavigation, this, &DocumentModule::navigationRecord);
+    connect(m_codeAssistant, &CodeAssistant::requestCompletionResolve, this, &DocumentModule::completionResolveRequest);
 }
 
 DocumentModule::~DocumentModule() {
@@ -805,6 +806,10 @@ void DocumentModule::completionResponse(const QUrl &documentUrl, const QJsonObje
         };
         m_codeAssistant->completionShow(completionSession, items);
     }
+}
+
+QFuture<QJsonObject> DocumentModule::completionResolveRequest(const QUrl &documentUrl, const QJsonObject &item) {
+    return emit requestJson(documentUrl, "completionItem/resolve", item);
 }
 
 void DocumentModule::definitionRequest(const QUrl &documentUrl, const int line, const int character) {

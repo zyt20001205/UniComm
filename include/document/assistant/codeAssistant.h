@@ -1,6 +1,8 @@
 #ifndef UNICOMM_CODEASSISTANT_H
 #define UNICOMM_CODEASSISTANT_H
 
+#include <QFuture>
+#include <QJsonObject>
 #include <QObject>
 
 #include "types/scintillaEnums.h"
@@ -60,6 +62,8 @@ signals:
     void insertIndicator(const QUrl &documentUrl, ScintillaIndicator::Value type, int startLine, int startCharacter, int endLine, int endCharacter, int time);
 
     void recordNavigation(const QUrl &documentUrl, int line, int character);
+
+    QFuture<QJsonObject> requestCompletionResolve(const QUrl &documentUrl, const QJsonObject &item);
 
 private:
     CompletionWidget *m_completionWidget{};

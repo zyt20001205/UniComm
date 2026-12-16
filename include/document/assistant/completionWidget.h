@@ -2,6 +2,8 @@
 #define UNICOMM_COMPLETIONPOPUP_H
 
 #include <QFont>
+#include <QFuture>
+#include <QJsonObject>
 #include <QObject>
 #include <QSizeF>
 #include <QVariant>
@@ -41,6 +43,10 @@ public:
 
     Q_INVOKABLE void completionHide();
 
+    Q_INVOKABLE void completionResolveRequest(int index);
+
+    void completionResolveResponse(const QJsonObject &result) const;
+
     void completionPrev() { emit selectPrevious(); }
 
     void completionNext() { emit selectNext(); }
@@ -72,14 +78,17 @@ signals:
 
     void showPosition(const QVariantMap &positionSession);
 
+    QFuture<QJsonObject> requestCompletionResolve(const QUrl &documentUrl, const QJsonObject &item);
+
 private:
-    static void candidateAppend(QVariantList &model, const QJsonObject &item, const QString &prefix);
+    static void candidateAppend(QVariantList &model, const QJsonObject &item, const QString &prefix, bool resolve = true);
 
     void sizesRefresh();
 
     QObject *m_popup{};
     bool m_visible{};
     QVariantHash m_completionSession{};
+    quint64 m_resolveId{};
     QVariantList m_model{};
     QFont m_font{};
     qreal m_rowHeight{28};

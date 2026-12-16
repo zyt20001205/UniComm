@@ -41,7 +41,7 @@ void CompletionWidget::completionShow(const QVariantHash &completionSession, con
     const auto prefix = completionSession["prefix"].toString();
     // _ENV check
     for (const auto &value: items) {
-        auto item = value.toObject();
+        const auto item = value.toObject();
         const auto label = item["label"].toString();
         const auto insertText = item["insertText"].toString(label);
         if (insertText == "_ENV" && item["insertTextFormat"].toInt() != LspInsertTextFormat::Snippet) {
@@ -50,7 +50,7 @@ void CompletionWidget::completionShow(const QVariantHash &completionSession, con
         }
     }
     for (const auto &value: items) {
-        auto item = value.toObject();
+        const auto item = value.toObject();
         if (completionMode == Simple && item["kind"].toInt() != LspCompletionKind::EnumMember) continue;
         // placeholder check
         const auto insertText = item["insertText"].toString(item["label"].toString());
@@ -59,7 +59,7 @@ void CompletionWidget::completionShow(const QVariantHash &completionSession, con
             const auto &ports = g_globalManager->portModuleGet()->portsGet();
             for (const auto &port: ports) {
                 const auto name = port.toHash().value("name").toString();
-                candidateAppend(model, QJsonObject{{"label", name}, {"insertText", "\"" + name + "\""}, {"kind", static_cast<int>(LspCompletionKind::EnumMember)}}, prefix);
+                candidateAppend(model, QJsonObject{{"label", name}, {"insertText", "\"" + name + "\""}, {"kind", static_cast<int>(LspCompletionKind::EnumMember)}}, prefix, false);
             }
             continue;
         }
@@ -82,6 +82,29 @@ void CompletionWidget::completionHide() {
         emit modelChanged();
     }
     if (m_visible) emit hideCompletion();
+}
+
+void CompletionWidget::completionResolveRequest(const int index) {
+    if (index < 0 || index >= m_model.size()) return;
+    const auto id = ++m_resolveId;
+    const auto item = m_model[index].toHash()["item"].toJsonObject();
+    if (item.isEmpty()) return;
+    if (item.contains("documentation")) {
+        completionResolveResponse(item);
+        return;
+    }
+
+    const auto documentUrl = m_completionSession["documentUrl"].toUrl();
+    auto future = emit requestCompletionResolve(documentUrl, item);
+    future.then(this, [this, id](const QJsonObject &response) {
+        if (!m_visible || id != m_resolveId || response.contains("error")) return;
+        completionResolveResponse(response["result"].toObject());
+    });
+}
+
+void CompletionWidget::completionResolveResponse(const QJsonObject &result) const {
+    qDebug() << result["detail"];
+    qDebug() << result["documentation"];
 }
 
 void CompletionWidget::textReplace(const int index) {
@@ -120,7 +143,7 @@ void CompletionWidget::textReplace(const int index) {
 }
 
 // private
-void CompletionWidget::candidateAppend(QVariantList &model, const QJsonObject &item, const QString &prefix) {
+void CompletionWidget::candidateAppend(QVariantList &model, const QJsonObject &item, const QString &prefix, const bool resolve) {
     const auto label = item["label"].toString();
     if (!item["filterText"].toString(label).startsWith(prefix, Qt::CaseInsensitive)) return;
     const bool snippet = item["insertTextFormat"].toInt() == LspInsertTextFormat::Snippet;
@@ -130,6 +153,7 @@ void CompletionWidget::candidateAppend(QVariantList &model, const QJsonObject &i
     const auto color = g_globalManager->themeGet()["general"].toObject()["foreDisabled"].toString();
     const auto matched = label.startsWith(prefix, Qt::CaseInsensitive) ? prefix.size() : 0;
     model.append(QVariantHash{
+        {"item", resolve ? item : QJsonObject{}},
         {"text", insertText},
         {"snippet", snippet},
         {"range", range},

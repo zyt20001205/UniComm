@@ -117,9 +117,6 @@ ToolTip {
         onCurrentIndexChanged: {
             if (root.visible) detailTimer.restart()
         }
-        onContentYChanged: {
-            if (root.visible) detailTimer.restart()
-        }
 
         Timer {
             id: detailTimer
@@ -137,12 +134,9 @@ ToolTip {
 
     ToolTip {
         id: detailTooltip
+        parent: listView
         x: root.width - root.leftPadding
-        y: {
-            const rowHeight = root.navigationWidget.rowHeight
-            const rowY = listView.previewIndex * rowHeight - listView.contentY
-            return Math.max(0, Math.min(listView.height - rowHeight, rowY)) - 6
-        }
+        y: -root.topPadding
         width: implicitWidth
         height: implicitHeight
 
@@ -152,11 +146,6 @@ ToolTip {
         }
         Behavior on height {
             enabled: detailTooltip.opened
-            NumberAnimation { duration: AnimationDuration.Follow; easing.type: Easing.OutCubic }
-        }
-
-        Behavior on y {
-            enabled: detailTooltip.visible
             NumberAnimation { duration: AnimationDuration.Follow; easing.type: Easing.OutCubic }
         }
 

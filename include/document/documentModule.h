@@ -162,6 +162,8 @@ public:
 
     void completionResponse(const QUrl &documentUrl, const QJsonObject &response) const;
 
+    [[nodiscard]] QFuture<QJsonObject> completionResolveRequest(const QUrl &documentUrl, const QJsonObject &item);
+
     Q_INVOKABLE void definitionRequest(const QUrl &documentUrl, int line, int character);
 
     void definitionResponse(const QUrl &documentUrl, const QJsonObject &response) const;

@@ -27,6 +27,7 @@ ToolTip {
             }
             listView.currentIndex = 0
             root.open()
+            resolveTimer.restart()
         }
 
         function onHideCompletion() { root.close() }
@@ -44,7 +45,10 @@ ToolTip {
         global.mainWindow.overlayFlagSet(false, false)
         mainOverlay.widgetCount += 1
     }
-    onClosed: mainOverlay.widgetCount -= 1
+    onClosed: {
+        mainOverlay.widgetCount -= 1
+        resolveTimer.stop()
+    }
 
     contentItem: ListView {
         id: listView
@@ -113,5 +117,18 @@ ToolTip {
         }
 
         onModelChanged: positionViewAtBeginning()
+        onCurrentIndexChanged: {
+            if (root.visible) resolveTimer.restart()
+        }
+
+        Timer {
+            id: resolveTimer
+            interval: 150
+
+            onTriggered: {
+                if (!root.visible) return
+                root.completionWidget.completionResolveRequest(listView.currentIndex)
+            }
+        }
     }
 }
