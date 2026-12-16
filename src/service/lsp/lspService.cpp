@@ -107,6 +107,7 @@ void LspService::shutdown() {
         if (m_process->state() != QProcess::Running) return;
         if (response.contains("error")) statusSet(Status::Error);
         jsonNotification("exit");
+        m_process->closeWriteChannel();
     });
     loop.exec();
     if (m_process->state() != QProcess::NotRunning) m_process->kill();
