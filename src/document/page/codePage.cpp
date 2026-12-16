@@ -57,7 +57,6 @@ void CodePage::diagnosticsNotification(const QJsonArray &diagnostics) const {
 }
 
 void CodePage::documentSymbolResponse(const QJsonArray &result) const {
-    if (!m_documentUrl.toString().endsWith(".lua")) return;
     m_symbolWidget->documentSymbolSet(result);
 }
 

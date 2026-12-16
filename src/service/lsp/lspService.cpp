@@ -52,6 +52,7 @@ void LspService::initialize() {
                 {"completionItem", QJsonObject{{"snippetSupport", true}}}
             }},
             {"diagnostic", QJsonObject{}},
+            {"documentSymbol", QJsonObject{{"hierarchicalDocumentSymbolSupport", true}}},
             {"semanticTokens", QJsonObject{
                 {"requests", QJsonObject{{"full", true}}},
                 {"tokenTypes", tokenNames(QMetaEnum::fromType<LspTokenType::Value>())},
