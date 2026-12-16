@@ -4,6 +4,8 @@
 #include <QUrl>
 #include <QVariantHash>
 
+#include "types/scintillaType.h"
+
 class FileModule final : public QObject {
     Q_OBJECT
 
@@ -32,7 +34,7 @@ public:
 
     static QString linesGet(const QUrl &documentUrl, int startLine, int lineCount);
 
-    static QString textGet(const QUrl &documentUrl, int startLine = -1, int startCharacter = -1, int endLine = -1, int endCharacter = -1);
+    static QString textGet(const QUrl &documentUrl, const Utf16IndexRange &range = FullRange);
 
     // void textSet();
 

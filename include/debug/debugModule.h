@@ -50,7 +50,7 @@ signals:
 
     void openDocument(const QUrl &documentUrl);
 
-    void setIndex(const QUrl &documentUrl, int line, int character);
+    void setIndex(const QUrl &documentUrl, const Utf16Index &index);
 
     void addMarker(const QUrl &documentUrl, ScintillaMarker::Value type, int line, int time);
 

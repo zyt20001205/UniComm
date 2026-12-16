@@ -187,17 +187,17 @@ QString FileModule::linesGet(const QUrl &documentUrl, const int startLine, const
     return lines.join('\n');
 }
 
-QString FileModule::textGet(const QUrl &documentUrl, const int startLine, const int startCharacter, const int endLine, const int endCharacter) {
+QString FileModule::textGet(const QUrl &documentUrl, const Utf16IndexRange &range) {
     // TODO: character not implemented
     QFile file(documentUrl.toLocalFile());
     if (!file.open(QIODevice::ReadOnly | QIODevice::Text)) return {};
     QTextStream in(&file);
-    if (startLine == -1) return in.readAll();
+    if (range.start.line == -1) return in.readAll();
     QStringList lines{};
     while (!in.atEnd()) {
         const auto line = in.readLine();
         lines.append(line);
     }
-    if (startLine < 0 || startLine >= lines.size() || endLine < startLine) return {};
-    return lines.mid(startLine, qMin(endLine, static_cast<int>(lines.size() - 1)) - startLine + 1).join('\n');
+    if (range.start.line < 0 || range.start.line >= lines.size() || range.end.line < range.start.line) return {};
+    return lines.mid(range.start.line, qMin(range.end.line, static_cast<int>(lines.size() - 1)) - range.start.line + 1).join('\n');
 }

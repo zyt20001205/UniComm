@@ -30,7 +30,7 @@ public:
     Q_INVOKABLE void searchNavigate(const QUrl &documentUrl, int line);
 
 signals:
-    void setIndex(const QUrl &documentUrl, int startLine, int startCharacter);
+    void setIndex(const QUrl &documentUrl, const Utf16Index &index);
 
     void addMarker(const QUrl &documentUrl, ScintillaMarker::Value type, int line, int time);
 

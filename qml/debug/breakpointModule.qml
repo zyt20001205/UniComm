@@ -213,7 +213,7 @@ Item {
                             const url = modelData.documentUrl
                             const line = modelData.line
                             listView.currentIndex = index
-                            root.breakpointModule.setIndex(url, line, 0)
+                            root.breakpointModule.setIndex(url, { line: line, character: 0 })
                             root.breakpointModule.addMarker(url, ScintillaMarker.Hint, line, 1000)
                         }
                     }

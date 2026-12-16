@@ -198,7 +198,7 @@ Rectangle {
                 onClicked: {
                     stackView.currentIndex = frame.index
                     if (frame.modelData.line >= 0 && frame.modelData.documentUrl != "") {
-                        root.debugModule.setIndex(frame.modelData.documentUrl, frame.modelData.line, 0)
+                        root.debugModule.setIndex(frame.modelData.documentUrl, { line: frame.modelData.line, character: 0 })
                         root.debugModule.addMarker(modelData.documentUrl, ScintillaMarker.Hint, modelData.line, 1000)
                     }
                 }

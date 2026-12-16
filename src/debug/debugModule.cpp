@@ -114,7 +114,7 @@ void DebugModule::debugRefresh() {
             emit addMarker(url, ScintillaMarker::Debug, line, -1);
             if (threads.first() == m_currentThread) {
                 emit addMarker(url, ScintillaMarker::DebugLine, line, -1);
-                emit setIndex(url, line, 0);
+                emit setIndex(url, {line, 0});
             }
             emit setEolAnnotation(url, line, threads.join(", "));
         }
