@@ -5,9 +5,11 @@
 #include <QFuture>
 #include <QJsonObject>
 #include <QObject>
-#include <QPointF>
 #include <QSizeF>
+#include <QUrl>
 #include <QVariant>
+
+#include "types/scintillaType.h"
 
 class PreviewWidget;
 
@@ -42,7 +44,7 @@ public:
 
     [[nodiscard]] bool isVisible() const { return m_visible; }
 
-    void completionShow(const QVariantHash &completionSession, const QJsonArray &items);
+    void completionShow(const QUrl &documentUrl, const QPoint &position, const Utf16IndexRange &range, const QString &prefix, const QJsonArray &items);
 
     Q_INVOKABLE void completionHide();
 
@@ -79,11 +81,11 @@ signals:
 
     void sizesChanged();
 
-    void insertSnippet(const QUrl &documentUrl, const QString &text, int startLine, int startCharacter, int endLine, int endCharacter);
+    void insertSnippet(const QUrl &documentUrl, const Utf16TextEdit &edit);
 
     void hideSignature();
 
-    void showPosition(const QVariantMap &positionSession);
+    void showPosition(const QUrl &documentUrl, const Utf16Index &index);
 
     QFuture<QJsonObject> requestCompletionResolve(const QUrl &documentUrl, const QJsonObject &item);
 
@@ -95,7 +97,8 @@ private:
     QObject *m_popup{};
     PreviewWidget *m_preview{};
     bool m_visible{};
-    QVariantHash m_completionSession{};
+    QUrl m_documentUrl{};
+    Utf16IndexRange m_range{};
     quint64 m_resolveId{};
     QVariantList m_model{};
     QFont m_font{};

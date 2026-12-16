@@ -3,14 +3,13 @@
 
 #include <QFont>
 #include <QJsonObject>
-#include <QUrl>
-#include <QVariantHash>
+#include <QObject>
+#include <QPoint>
 
 class SignatureWidget final : public QObject {
     Q_OBJECT
     Q_PROPERTY(QFont font MEMBER m_font NOTIFY fontChanged)
     Q_PROPERTY(QString text READ textGet NOTIFY textChanged)
-    Q_PROPERTY(bool visible MEMBER m_visible)
 
 public:
     explicit SignatureWidget(QObject *parent = nullptr);
@@ -25,15 +24,9 @@ public:
 
     void fontSet(const QString &family, qreal pointSize);
 
-    [[nodiscard]] bool isVisible() const {
-        return m_visible;
-    }
-
-    void signatureShow(const QVariantHash &signatureSession, const QJsonObject &result);
+    void signatureShow(const QPoint &position, const QJsonObject &result);
 
     void signatureHide();
-
-    void signatureNext();
 
 signals:
     void fontChanged();
@@ -44,16 +37,10 @@ signals:
 
     void hideSignature();
 
-    void setTextSelected(const QUrl &documentUrl, const QString &text);
-
-    void addChar(const QUrl &documentUrl, QChar character);
-
 private:
     QObject *m_popup{};
     QFont m_font{};
     QString m_text{};
-    bool m_visible{};
-    QUrl m_documentUrl{};
 };
 
 #endif //UNICOMM_SIGNATUREWIDGET_H

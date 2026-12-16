@@ -28,13 +28,12 @@ void SignatureWidget::fontSet(const QString &family, const qreal pointSize) {
     emit fontChanged();
 }
 
-void SignatureWidget::signatureShow(const QVariantHash &signatureSession, const QJsonObject &result) {
+void SignatureWidget::signatureShow(const QPoint &position, const QJsonObject &result) {
     const auto signatures = result["signatures"].toArray();
     if (signatures.isEmpty()) {
         signatureHide();
         return;
     }
-    m_documentUrl = signatureSession["documentUrl"].toUrl();
     const auto general = g_globalManager->themeGet()["general"].toObject();
     int activeSignature = result["activeSignature"].toInt();
     if (activeSignature < 0 || activeSignature >= signatures.size()) activeSignature = 0;
@@ -71,7 +70,7 @@ void SignatureWidget::signatureShow(const QVariantHash &signatureSession, const 
         m_text = helpText;
         emit textChanged();
     }
-    emit showSignature(signatureSession["position"].toPoint());
+    emit showSignature(position);
 }
 
 void SignatureWidget::signatureHide() {
@@ -79,9 +78,4 @@ void SignatureWidget::signatureHide() {
     if (m_text.isEmpty()) return;
     m_text.clear();
     emit textChanged();
-}
-
-void SignatureWidget::signatureNext() {
-    emit setTextSelected(m_documentUrl, ", ");
-    emit addChar(m_documentUrl, ',');
 }

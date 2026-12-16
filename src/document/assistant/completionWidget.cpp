@@ -44,11 +44,12 @@ void CompletionWidget::fontSet(const QString &family, const qreal pointSize) {
     if (!m_model.isEmpty()) emit modelChanged();
 }
 
-void CompletionWidget::completionShow(const QVariantHash &completionSession, const QJsonArray &items) {
-    m_completionSession = completionSession;
+void CompletionWidget::completionShow(const QUrl &documentUrl, const QPoint &position, const Utf16IndexRange &range,
+                                      const QString &prefix, const QJsonArray &items) {
+    m_documentUrl = documentUrl;
+    m_range = range;
     QVariantList model{};
     int completionMode = Full;
-    const auto prefix = completionSession["prefix"].toString();
     // _ENV check
     for (const auto &value: items) {
         const auto item = value.toObject();
@@ -82,7 +83,7 @@ void CompletionWidget::completionShow(const QVariantHash &completionSession, con
     m_model = model;
     sizesRefresh();
     emit modelChanged();
-    emit showCompletion(completionSession["position"].toPoint());
+    emit showCompletion(position);
 }
 
 void CompletionWidget::completionHide() {
@@ -108,8 +109,7 @@ void CompletionWidget::completionResolveRequest(const int index, const QPointF &
     if (item.contains("documentation")) return;
 
     const auto id = m_resolveId;
-    const auto documentUrl = m_completionSession["documentUrl"].toUrl();
-    auto future = emit requestCompletionResolve(documentUrl, item);
+    auto future = emit requestCompletionResolve(m_documentUrl, item);
     future.then(this, [this, id, position](const QJsonObject &response) {
         if (!m_visible || id != m_resolveId || response.contains("error")) return;
         completionResolveResponse(response["result"].toObject(), position);
@@ -139,7 +139,6 @@ void CompletionWidget::completionResolveResponse(const QJsonObject &result, cons
 void CompletionWidget::textReplace(const int index) {
     if (index < 0 || index >= m_model.size()) return;
     const auto item = m_model[index].toHash();
-    const auto documentUrl = m_completionSession["documentUrl"].toUrl();
     auto text = item["text"].toString();
     const auto range = item["range"].toJsonObject();
     if (item["snippet"].toBool()) {
@@ -147,11 +146,7 @@ void CompletionWidget::textReplace(const int index) {
     } else {
         if (item["kind"].toInt() == LspCompletionKind::EnumMember) {
             if (text == "\"__PLACEHOLDER__GETPOSITION__\"") {
-                emit showPosition(QVariantMap{
-                    {"documentUrl", documentUrl},
-                    {"line", m_completionSession["startLine"].toInt()},
-                    {"character", m_completionSession["startCharacter"].toInt()}
-                });
+                emit showPosition(m_documentUrl, m_range.start);
                 completionHide();
                 return;
             }
@@ -163,11 +158,11 @@ void CompletionWidget::textReplace(const int index) {
     }
     const auto start = range["start"].toObject();
     const auto end = range["end"].toObject();
-    emit insertSnippet(documentUrl, text,
-                       start["line"].toInt(m_completionSession["startLine"].toInt()),
-                       start["character"].toInt(m_completionSession["startCharacter"].toInt()),
-                       end["line"].toInt(m_completionSession["endLine"].toInt()),
-                       end["character"].toInt(m_completionSession["endCharacter"].toInt()));
+    const Utf16IndexRange editRange{
+        {start["line"].toInt(m_range.start.line), start["character"].toInt(m_range.start.character)},
+        {end["line"].toInt(m_range.end.line), end["character"].toInt(m_range.end.character)}
+    };
+    emit insertSnippet(m_documentUrl, {editRange, text});
     completionHide();
 }
 

@@ -26,42 +26,34 @@ public:
 
     void fontSet(const QString &family, qreal pointSize) const;
 
-    void completionShow(const QVariantHash &completionSession, const QJsonArray &items) const;
+    void completionShow(const QUrl &documentUrl, const QPoint &position, const Utf16IndexRange &range, const QString &prefix, const QJsonArray &items) const;
 
     void completionHide() const;
 
-    void diagnosticShow(const QVariantHash &diagnosticSession, const QString &message) const;
+    void diagnosticShow(const QUrl &documentUrl, const QPoint &position, const QString &message) const;
 
-    void hoverShow(const QVariantHash &hoverSession, const QString &message) const;
+    void hoverShow(const QUrl &documentUrl, const QString &message) const;
 
     void dwellHide() const;
 
-    void navigationShow(const QVariantHash &navigationSession, const QJsonArray &navigations) const;
+    void navigationShow(const QPoint &position, const QJsonArray &navigations, bool prepend) const;
 
-    void positionShow(const QVariantMap &positionSession) const;
-
-    void signatureShow(const QVariantHash &signatureSession, const QJsonObject &result) const;
+    void signatureShow(const QPoint &position, const QJsonObject &result) const;
 
     bool eventFilter(QObject *watched, QEvent *event) override;
 
 signals:
-    void addChar(const QUrl &documentUrl, QChar character);
+    void setIndex(const QUrl &documentUrl, const Utf16Index &index);
 
-    void setIndex(const QUrl &documentUrl, int line, int character);
+    void setText(const QUrl &documentUrl, const Utf16TextEdit &edit);
 
-    void setText(const QUrl &documentUrl, const QString &text, int startLine, int startCharacter, int endLine, int endCharacter);
-
-    void insertSnippet(const QUrl &documentUrl, const QString &text, int startLine, int startCharacter, int endLine, int endCharacter);
-
-    void setTextSelected(const QUrl &documentUrl, const QString &text);
-
-    void getText(const QUrl &documentUrl, int startLine, int startCharacter, int endLine, int endCharacter);
+    void insertSnippet(const QUrl &documentUrl, const Utf16TextEdit &edit);
 
     void addMarker(const QUrl &documentUrl, ScintillaMarker::Value type, int line, int time);
 
-    void insertIndicator(const QUrl &documentUrl, ScintillaIndicator::Value type, int startLine, int startCharacter, int endLine, int endCharacter, int time);
+    void insertIndicator(const QUrl &documentUrl, ScintillaIndicator::Value type, const Utf16IndexRange &range, int time);
 
-    void recordNavigation(const QUrl &documentUrl, int line, int character);
+    void recordNavigation(const QUrl &documentUrl, const Utf16Index &index);
 
     QFuture<QJsonObject> requestCompletionResolve(const QUrl &documentUrl, const QJsonObject &item);
 

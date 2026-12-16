@@ -1,9 +1,10 @@
 #ifndef UNICOMM_POSITIONWIDGET_H
 #define UNICOMM_POSITIONWIDGET_H
 
-#include <QMap>
 #include <QObject>
-#include <QPoint>
+#include <QUrl>
+
+#include "types/scintillaType.h"
 
 class QTimer;
 
@@ -20,7 +21,7 @@ public:
 
     [[nodiscard]] bool isVisible() const { return m_visible; }
 
-    void positionShow(const QVariantMap &positionSession);
+    void positionShow(const QUrl &documentUrl, const Utf16Index &index);
 
     void positionHide();
 
@@ -35,7 +36,7 @@ signals:
 
     void setPosition(const QPoint &position, const QString &text);
 
-    void setText(const QUrl &documentUrl, const QString &text, int startLine, int startCharacter, int endLine, int endCharacter);
+    void setText(const QUrl &documentUrl, const Utf16TextEdit &edit);
 
 private:
     void positionUpdate();
@@ -43,7 +44,8 @@ private:
     QObject *m_popup{};
     bool m_visible{};
     QString m_text{};
-    QVariantMap m_positionSession{};
+    QUrl m_documentUrl{};
+    Utf16Index m_index{};
     QTimer *m_timer{};
 };
 

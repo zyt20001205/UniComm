@@ -30,8 +30,9 @@ void PositionWidget::propertySet() {
     else qWarning().noquote() << component.errorString();
 }
 
-void PositionWidget::positionShow(const QVariantMap &positionSession) {
-    m_positionSession = positionSession;
+void PositionWidget::positionShow(const QUrl &documentUrl, const Utf16Index &index) {
+    m_documentUrl = documentUrl;
+    m_index = index;
     positionUpdate();
     emit showPosition();
 }
@@ -41,13 +42,7 @@ void PositionWidget::positionHide() {
 }
 
 void PositionWidget::textReplace() {
-    emit setText(
-        m_positionSession["documentUrl"].toUrl(),
-        m_text,
-        m_positionSession["line"].toInt(),
-        m_positionSession["character"].toInt(),
-        m_positionSession["line"].toInt(),
-        m_positionSession["character"].toInt());
+    emit setText(m_documentUrl, {{m_index, m_index}, m_text});
     positionHide();
 }
 

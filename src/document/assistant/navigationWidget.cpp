@@ -33,26 +33,24 @@ void NavigationWidget::fontSet(const QString &family, const qreal pointSize) {
     sizesRefresh();
 }
 
-void NavigationWidget::navigationShow(const QVariantHash &navigationSession, const QJsonArray &navigations) {
+void NavigationWidget::navigationShow(const QPoint &position, const QJsonArray &navigations, const bool prepend) {
     auto model = m_model;
     for (const auto &value: navigations) {
         const QJsonObject navigation = value.toObject();
         const LUrl uri = navigation["uri"].toString();
         const auto documentUrl = uni_cast<QUrl>(uri);
-        const QJsonObject range = navigation["range"].toObject();
-        const QJsonObject start = range["start"].toObject();
-        const QJsonObject end = range["end"].toObject();
+        const auto start = navigation["range"]["start"];
+        const auto end = navigation["range"]["end"];
+        const Utf16IndexRange range{
+            {start["line"].toInt(), start["character"].toInt()},
+            {end["line"].toInt(), end["character"].toInt()}
+        };
         const QVariantHash item = {
             {"text", documentUrl.fileName()},
-            {"position", QVariantHash{
-                {"documentUrl", documentUrl},
-                {"startLine", start["line"].toInt()},
-                {"startCharacter", start["character"].toInt()},
-                {"endLine", end["line"].toInt()},
-                {"endCharacter", end["character"].toInt()}
-            }}
+            {"documentUrl", documentUrl},
+            {"range", QVariant::fromValue(range)}
         };
-        if (navigationSession["type"].toString() == "definition") model.prepend(item);
+        if (prepend) model.prepend(item);
         else model.append(item);
     }
     if (m_model != model) {
@@ -60,7 +58,7 @@ void NavigationWidget::navigationShow(const QVariantHash &navigationSession, con
         sizesRefresh();
         emit modelChanged();
     }
-    if (!m_model.isEmpty()) emit showNavigation(navigationSession["position"].toPoint());
+    if (!m_model.isEmpty()) emit showNavigation(position);
     else navigationHide();
 }
 
@@ -79,11 +77,10 @@ void NavigationWidget::navigationHide() {
 
 void NavigationWidget::detailReload(const int index) {
     if (index < 0 || index >= m_model.size()) return;
-    const auto position = m_model[index].toHash()["position"].toHash();
-    const int startLine = position["startLine"].toInt();
-    const int endLine = position["endLine"].toInt();
-    const int firstLine = qMax(0, startLine - 2);
-    auto text = g_globalManager->documentModuleGet()->textGet(position["documentUrl"].toUrl(), firstLine, 0, startLine + 2, -1);
+    const auto item = m_model[index].toHash();
+    const auto range = item["range"].value<Utf16IndexRange>();
+    const int firstLine = qMax(0, range.start.line - 2);
+    auto text = g_globalManager->documentModuleGet()->textGet(item["documentUrl"].toUrl(), {{firstLine, 0}, {range.start.line + 2, -1}});
     QString hintText{};
     if (!text.isNull()) {
         const auto general = g_globalManager->themeGet()["general"].toObject();
@@ -95,9 +92,9 @@ void NavigationWidget::detailReload(const int index) {
             const auto lineNumber = firstLine + i;
             const auto line = lines[i];
             QString content{};
-            if (lineNumber >= startLine && lineNumber <= endLine) {
-                const auto startCharacter = lineNumber == startLine ? position["startCharacter"].toInt() : 0;
-                const auto endCharacter = lineNumber == endLine ? position["endCharacter"].toInt() : line.size();
+            if (lineNumber >= range.start.line && lineNumber <= range.end.line) {
+                const auto startCharacter = lineNumber == range.start.line ? range.start.character : 0;
+                const auto endCharacter = lineNumber == range.end.line ? range.end.character : line.size();
                 content = QString("%1<span style='color: %2;'>%3</span>%4").arg(
                     line.left(startCharacter).toHtmlEscaped(),
                     general["warningFore3"].toString(),
@@ -117,24 +114,13 @@ void NavigationWidget::detailReload(const int index) {
 
 void NavigationWidget::indicatorInsert(const int index) {
     if (index < 0 || index >= m_model.size()) return;
-    const auto position = m_model[index].toHash()["position"].toHash();
-    emit recordNavigation(QUrl(), 0, 0);
-    emit recordNavigation(
-        position["documentUrl"].toUrl(),
-        position["startLine"].toInt(),
-        position["startCharacter"].toInt());
-    emit setIndex(
-        position["documentUrl"].toUrl(),
-        position["startLine"].toInt(),
-        position["startCharacter"].toInt());
-    emit insertIndicator(
-        position["documentUrl"].toUrl(),
-        ScintillaIndicator::Current,
-        position["startLine"].toInt(),
-        position["startCharacter"].toInt(),
-        position["endLine"].toInt(),
-        position["endCharacter"].toInt(),
-        1000);
+    const auto item = m_model[index].toHash();
+    const auto documentUrl = item["documentUrl"].toUrl();
+    const auto range = item["range"].value<Utf16IndexRange>();
+    emit recordNavigation({}, {});
+    emit recordNavigation(documentUrl, range.start);
+    emit setIndex(documentUrl, range.start);
+    emit insertIndicator(documentUrl, ScintillaIndicator::Current, range, 1000);
     navigationHide();
 }
 

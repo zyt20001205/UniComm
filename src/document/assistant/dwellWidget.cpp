@@ -32,20 +32,18 @@ void DwellWidget::propertySet() {
     qApp->installEventFilter(this);
 }
 
-void DwellWidget::diagnosticShow(const QVariantHash &diagnosticSession, const QString &message) {
+void DwellWidget::diagnosticShow(const QUrl &documentUrl, const QPoint &position, const QString &message) {
     if (m_preview->isMenuActive()) return;
-    const auto position = diagnosticSession["position"].toPoint();
     if (m_preview->isVisible() && m_preview->frameGeometry().contains(position)) return;
-    const auto url = diagnosticSession["documentUrl"].toUrl();
-    if (url != m_documentUrl || position != m_hoverPosition) dwellHide();
-    m_documentUrl = url;
-    m_hoverPosition = position;
+    if (documentUrl != m_documentUrl || position != m_position) dwellHide();
+    m_documentUrl = documentUrl;
+    m_position = position;
     m_diagnosticHtml = message;
     previewUpdate();
 }
 
-void DwellWidget::hoverShow(const QVariantHash &hoverSession, const QString &message) {
-    if (m_preview->isMenuActive() || m_documentUrl.isEmpty() || hoverSession["documentUrl"].toUrl() != m_documentUrl || QCursor::pos() != m_hoverPosition) return;
+void DwellWidget::hoverShow(const QUrl &documentUrl, const QString &message) {
+    if (m_preview->isMenuActive() || m_documentUrl.isEmpty() || documentUrl != m_documentUrl || QCursor::pos() != m_position) return;
     m_hoverHtml = uni_cast<QHtmlFragment>(message);
     previewUpdate();
 }
@@ -69,16 +67,17 @@ void DwellWidget::codeActionAccept(const QJsonObject &action) {
     const auto changes = action["edit"].toObject()["changes"].toObject();
     const auto change = changes.begin();
     const auto edit = change.value().toArray().first().toObject();
-    const auto range = edit["range"].toObject();
-    const auto start = range["start"].toObject();
-    const auto end = range["end"].toObject();
-    emit setText(uni_cast<QUrl>(LUrl(change.key())), edit["newText"].toString(),
-                 start["line"].toInt(), start["character"].toInt(), end["line"].toInt(), end["character"].toInt());
+    const auto start = edit["range"]["start"];
+    const auto end = edit["range"]["end"];
+    const Utf16IndexRange range{
+        {start["line"].toInt(), start["character"].toInt()},
+        {end["line"].toInt(), end["character"].toInt()}
+    };
+    emit setText(uni_cast<QUrl>(LUrl(change.key())), {range, edit["newText"].toString()});
 }
 
 void DwellWidget::suggestionAccept(const QString &text) {
-    const auto &[start, end] = m_target.range;
-    emit setText(m_target.documentUrl, text, start.line, start.character, end.line, end.character);
+    emit setText(m_target.documentUrl, {m_target.range, text});
 }
 
 bool DwellWidget::eventFilter(QObject *watched, QEvent *event) {
@@ -103,7 +102,7 @@ void DwellWidget::previewUpdate() const {
         m_preview->hide();
         return;
     }
-    m_preview->move(m_hoverPosition + QPoint(10, 12));
+    m_preview->move(m_position + QPoint(10, 12));
     m_preview->contentSet(content);
     m_preview->show();
 }
@@ -116,21 +115,22 @@ void DwellWidget::linkActivate(const QUrl &url) {
 
     const auto parts = url.path().split('/');
     if (m_documentUrl.isEmpty() || parts.size() != 5 || !parts.first().isEmpty()) return;
-    std::array<int, 4> range;
+    std::array<int, 4> coordinates;
     for (int i = 0; i < 4; ++i) {
         bool ok;
-        range[i] = parts[i + 1].toInt(&ok);
-        if (!ok || range[i] < 0) return;
+        coordinates[i] = parts[i + 1].toInt(&ok);
+        if (!ok || coordinates[i] < 0) return;
     }
-    const auto [startLine, startCharacter, endLine, endCharacter] = range;
-    if (endLine < startLine || (endLine == startLine && endCharacter < startCharacter)) return;
+    const auto [startLine, startCharacter, endLine, endCharacter] = coordinates;
+    const Utf16IndexRange range{{startLine, startCharacter}, {endLine, endCharacter}};
+    if (range.end < range.start) return;
     auto *documentModule = g_globalManager->documentModuleGet();
     if (scheme == "request.spell.suggestion") {
-        const auto word = documentModule->textGet(m_documentUrl, startLine, startCharacter, endLine, endCharacter);
-        m_target = {m_documentUrl, {{startLine, startCharacter}, {endLine, endCharacter}}};
+        const auto word = documentModule->textGet(m_documentUrl, range);
+        m_target = {m_documentUrl, range};
         menu->setProperty("word", word);
     } else {
-        documentModule->codeActionRequest(m_documentUrl, startLine, startCharacter, endLine, endCharacter);
+        documentModule->codeActionRequest(m_documentUrl, range);
     }
     m_preview->menuPopup(menu, m_preview->mapToGlobal(QPoint(m_preview->width(), 0)));
 }

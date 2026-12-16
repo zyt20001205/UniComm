@@ -43,7 +43,7 @@ public:
 
     [[nodiscard]] bool isVisible() const { return m_visible; }
 
-    void navigationShow(const QVariantHash &navigationSession, const QJsonArray &navigations);
+    void navigationShow(const QPoint &position, const QJsonArray &navigations, bool prepend);
 
     Q_INVOKABLE void navigationHide();
 
@@ -76,13 +76,11 @@ signals:
 
     void sizesChanged();
 
-    void setIndex(const QUrl &documentUrl, int startLine, int startCharacter);
+    void setIndex(const QUrl &documentUrl, const Utf16Index &index);
 
-    void getText(const QUrl &documentUrl, int startLine, int startCharacter, int endLine, int endCharacter);
+    void insertIndicator(const QUrl &documentUrl, ScintillaIndicator::Value type, const Utf16IndexRange &range, int time);
 
-    void insertIndicator(const QUrl &documentUrl, ScintillaIndicator::Value type, int startLine, int startCharacter, int endLine, int endCharacter, int time);
-
-    void recordNavigation(const QUrl &documentUrl, int line, int character);
+    void recordNavigation(const QUrl &documentUrl, const Utf16Index &index);
 
 private:
     void sizesRefresh();

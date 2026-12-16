@@ -24,14 +24,11 @@ CodeAssistant::CodeAssistant(QWidget *parent)
     connect(m_completionWidget, &CompletionWidget::requestCompletionResolve, this, &CodeAssistant::requestCompletionResolve);
     connect(m_dwellWidget, &DwellWidget::setText, this, &CodeAssistant::setText);
     connect(m_navigationWidget, &NavigationWidget::setIndex, this, &CodeAssistant::setIndex);
-    connect(m_navigationWidget, &NavigationWidget::getText, this, &CodeAssistant::getText);
     connect(m_navigationWidget, &NavigationWidget::insertIndicator, this, &CodeAssistant::insertIndicator);
     connect(m_navigationWidget, &NavigationWidget::recordNavigation, this, &CodeAssistant::recordNavigation);
     connect(m_positionWidget, &PositionWidget::setText, this, &CodeAssistant::setText);
     connect(m_searchWindow, &SearchWindow::setIndex, this, &CodeAssistant::setIndex);
     connect(m_searchWindow, &SearchWindow::addMarker, this, &CodeAssistant::addMarker);
-    connect(m_signatureWidget, &SignatureWidget::addChar, this, &CodeAssistant::addChar);
-    connect(m_signatureWidget, &SignatureWidget::setTextSelected, this, &CodeAssistant::setTextSelected);
 }
 
 void CodeAssistant::propertySet() const {
@@ -49,36 +46,33 @@ void CodeAssistant::fontSet(const QString &family, const qreal pointSize) const 
     m_signatureWidget->fontSet(family, pointSize);
 }
 
-void CodeAssistant::completionShow(const QVariantHash &completionSession, const QJsonArray &items) const {
-    m_completionWidget->completionShow(completionSession, items);
+void CodeAssistant::completionShow(const QUrl &documentUrl, const QPoint &position, const Utf16IndexRange &range,
+                                   const QString &prefix, const QJsonArray &items) const {
+    m_completionWidget->completionShow(documentUrl, position, range, prefix, items);
 }
 
 void CodeAssistant::completionHide() const {
     m_completionWidget->completionHide();
 }
 
-void CodeAssistant::diagnosticShow(const QVariantHash &diagnosticSession, const QString &message) const {
-    m_dwellWidget->diagnosticShow(diagnosticSession, message);
+void CodeAssistant::diagnosticShow(const QUrl &documentUrl, const QPoint &position, const QString &message) const {
+    m_dwellWidget->diagnosticShow(documentUrl, position, message);
 }
 
-void CodeAssistant::hoverShow(const QVariantHash &hoverSession, const QString &message) const {
-    m_dwellWidget->hoverShow(hoverSession, message);
+void CodeAssistant::hoverShow(const QUrl &documentUrl, const QString &message) const {
+    m_dwellWidget->hoverShow(documentUrl, message);
 }
 
 void CodeAssistant::dwellHide() const {
     m_dwellWidget->dwellHide();
 }
 
-void CodeAssistant::navigationShow(const QVariantHash &navigationSession, const QJsonArray &navigations) const {
-    m_navigationWidget->navigationShow(navigationSession, navigations);
+void CodeAssistant::navigationShow(const QPoint &position, const QJsonArray &navigations, const bool prepend) const {
+    m_navigationWidget->navigationShow(position, navigations, prepend);
 }
 
-void CodeAssistant::positionShow(const QVariantMap &positionSession) const {
-    m_positionWidget->positionShow(positionSession);
-}
-
-void CodeAssistant::signatureShow(const QVariantHash &signatureSession, const QJsonObject &result) const {
-    m_signatureWidget->signatureShow(signatureSession, result);
+void CodeAssistant::signatureShow(const QPoint &position, const QJsonObject &result) const {
+    m_signatureWidget->signatureShow(position, result);
 }
 
 bool CodeAssistant::eventFilter(QObject *watched, QEvent *event) {
@@ -132,10 +126,6 @@ bool CodeAssistant::eventFilter(QObject *watched, QEvent *event) {
             case Qt::Key_Tab: {
                 if (m_completionWidget->isVisible()) {
                     m_completionWidget->completionAccept();
-                    return true;
-                }
-                if (m_signatureWidget->isVisible()) {
-                    m_signatureWidget->signatureNext();
                     return true;
                 }
                 return false;

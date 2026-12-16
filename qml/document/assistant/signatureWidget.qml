@@ -24,7 +24,6 @@ ToolTip {
         function onHideSignature() { root.close() }
     }
 
-    onVisibleChanged: signatureWidget.visible = visible
     onAboutToShow: {
         const localPosition = mainOverlay.mapFromGlobal(position)
         x = localPosition.x - 6

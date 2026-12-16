@@ -19,9 +19,9 @@ public:
 
     void propertySet();
 
-    void diagnosticShow(const QVariantHash &diagnosticSession, const QString &message);
+    void diagnosticShow(const QUrl &documentUrl, const QPoint &position, const QString &message);
 
-    void hoverShow(const QVariantHash &hoverSession, const QString &message);
+    void hoverShow(const QUrl &documentUrl, const QString &message);
 
     void dwellHide();
 
@@ -34,7 +34,7 @@ public:
     bool eventFilter(QObject *watched, QEvent *event) override;
 
 signals:
-    void setText(const QUrl &documentUrl, const QString &text, int startLine, int startCharacter, int endLine, int endCharacter);
+    void setText(const QUrl &documentUrl, const Utf16TextEdit &edit);
 
 private:
     struct Target {
@@ -50,7 +50,7 @@ private:
     QObject *m_actionMenu{};
     QObject *m_spellingMenu{};
     Target m_target{};
-    QPoint m_hoverPosition{};
+    QPoint m_position{};
     QString m_diagnosticHtml{};
     QString m_hoverHtml{};
     QUrl m_documentUrl{};
