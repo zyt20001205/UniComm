@@ -14,8 +14,18 @@ struct Utf8Index {
 };
 
 struct Utf16Index {
+    Q_GADGET
+
+    QML_VALUE_TYPE(utf16Index)
+    QML_STRUCTURED_VALUE
+    Q_PROPERTY(int line MEMBER line)
+    Q_PROPERTY(int character MEMBER character)
+
+public:
     int line{};
     int character{};
+
+    bool operator==(const Utf16Index &) const = default;
 };
 
 struct Utf32Index {
@@ -33,6 +43,17 @@ using PositionRange = Range<Scintilla::Position>;
 using Utf8IndexRange = Range<Utf8Index>;
 using Utf16IndexRange = Range<Utf16Index>;
 using Utf32IndexRange = Range<Utf32Index>;
+
+struct Utf16IndexRangeValueType : private Utf16IndexRange {
+    Q_GADGET
+
+    QML_FOREIGN(Utf16IndexRange)
+    QML_EXTENDED(Utf16IndexRangeValueType)
+    QML_VALUE_TYPE(utf16IndexRange)
+    QML_STRUCTURED_VALUE
+    Q_PROPERTY(Utf16Index start MEMBER start)
+    Q_PROPERTY(Utf16Index end MEMBER end)
+};
 
 struct ViewportPoint {
     QPoint value{};
