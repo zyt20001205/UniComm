@@ -1664,8 +1664,8 @@ void DocumentModule::documentClose(const QUrl &documentUrl) {
     emit appendLog(LogType::Info, "document closed", QString("<a href='%1'>%2</a>").arg(documentUrl.toString(), documentUrl.toString()));
 }
 
-void DocumentModule::snippetInsert(const QUrl &documentUrl, const Utf16TextEdit &edit) const {
-    if (auto *handler = handlerGet(documentUrl)) handler->snippetInsert(edit);
+void DocumentModule::snippetInsert(const QUrl &documentUrl, const Utf16TextEdit &snippetEdit, const QList<Utf16TextEdit> &additionalEdits) const {
+    if (auto *handler = handlerGet(documentUrl)) handler->snippetInsert(snippetEdit, additionalEdits);
 }
 
 void DocumentModule::navigationRecord(const QUrl &documentUrl, const Utf16Index &index) {

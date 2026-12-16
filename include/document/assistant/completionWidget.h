@@ -81,7 +81,7 @@ signals:
 
     void sizesChanged();
 
-    void insertSnippet(const QUrl &documentUrl, const Utf16TextEdit &edit);
+    void insertSnippet(const QUrl &documentUrl, const Utf16TextEdit &snippetEdit, const QList<Utf16TextEdit> &additionalEdits);
 
     void hideSignature();
 
@@ -91,6 +91,8 @@ signals:
 
 private:
     static void candidateAppend(QVariantList &model, const QJsonObject &item, const QString &prefix, bool resolve = true);
+
+    void snippetInsert(const Utf16TextEdit &snippetEdit, const QJsonArray &additionalEdits);
 
     void sizesRefresh();
 

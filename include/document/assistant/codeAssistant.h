@@ -47,7 +47,7 @@ signals:
 
     void setText(const QUrl &documentUrl, const Utf16TextEdit &edit);
 
-    void insertSnippet(const QUrl &documentUrl, const Utf16TextEdit &edit);
+    void insertSnippet(const QUrl &documentUrl, const Utf16TextEdit &snippetEdit, const QList<Utf16TextEdit> &additionalEdits);
 
     void addMarker(const QUrl &documentUrl, ScintillaMarker::Value type, int line, int time);
 

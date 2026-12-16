@@ -49,7 +49,12 @@ void LspService::initialize() {
     static const QJsonObject clientCapabilities{
         {"textDocument", QJsonObject{
             {"completion", QJsonObject{
-                {"completionItem", QJsonObject{{"snippetSupport", true}}}
+                {"completionItem", QJsonObject{
+                    {"snippetSupport", true},
+                    {"resolveSupport", QJsonObject{
+                        {"properties", QJsonArray{"documentation", "detail", "additionalTextEdits"}}
+                    }}
+                }}
             }},
             {"diagnostic", QJsonObject{}},
             {"documentSymbol", QJsonObject{{"hierarchicalDocumentSymbolSupport", true}}},

@@ -79,15 +79,7 @@ void ScintillaWidget::textSet(const QList<Utf16TextEdit> &edits) const {
     QList<PositionTextEdit> changes;
     changes.reserve(edits.size());
     for (const auto &edit: edits) changes.append({editRangeGet(edit.range), edit.text});
-
-    // Applying the stable order backwards preserves the order of inserts at the same position.
-    std::ranges::stable_sort(changes, {}, [](const PositionTextEdit &edit) { return edit.range.start; });
-    undoBegin();
-    for (auto it = changes.crbegin(); it != changes.crend(); ++it) {
-        targetSet(it->range);
-        targetReplace(it->text);
-    }
-    undoEnd();
+    textSet(changes);
 }
 
 // private: text
@@ -97,4 +89,15 @@ PositionRange ScintillaWidget::editRangeGet(const Utf16IndexRange &range) const 
         positionGet(range.start),
         positionGet(range.end)
     };
+}
+
+void ScintillaWidget::textSet(QList<PositionTextEdit> &changes) const {
+    // Applying the stable order backwards preserves the order of inserts at the same position.
+    std::ranges::stable_sort(changes, {}, [](const PositionTextEdit &edit) { return edit.range.start; });
+    undoBegin();
+    for (auto it = changes.crbegin(); it != changes.crend(); ++it) {
+        targetSet(it->range);
+        targetReplace(it->text);
+    }
+    undoEnd();
 }

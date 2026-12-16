@@ -46,6 +46,7 @@ void CompletionWidget::fontSet(const QString &family, const qreal pointSize) {
 
 void CompletionWidget::completionShow(const QUrl &documentUrl, const QPoint &position, const Utf16IndexRange &range,
                                       const QString &prefix, const QJsonArray &items) {
+    previewHide();
     m_documentUrl = documentUrl;
     m_range = range;
     QVariantList model{};
@@ -103,16 +104,21 @@ void CompletionWidget::previewHide() {
 
 void CompletionWidget::completionResolveRequest(const int index, const QPointF &position) {
     if (index < 0 || index >= m_model.size()) return;
-    const auto item = m_model[index].toHash()["item"].toJsonObject();
+    const auto &candidate = get<QVariantHash>(m_model.at(index));
+    const auto item = candidate.value("item").toJsonObject();
     if (item.isEmpty()) return;
+    if (candidate.contains("resolved")) return completionResolveResponse(candidate.value("resolved").toJsonObject(), position);
     completionResolveResponse(item, position);
-    if (item.contains("documentation")) return;
+    if (item.contains("documentation") && item.contains("additionalTextEdits")) return;
 
     const auto id = m_resolveId;
     auto future = emit requestCompletionResolve(m_documentUrl, item);
-    future.then(this, [this, id, position](const QJsonObject &response) {
-        if (!m_visible || id != m_resolveId || response.contains("error")) return;
-        completionResolveResponse(response["result"].toObject(), position);
+    if (!future.isValid()) return;
+    future.then(this, [this, id, index, position](const QJsonObject &response) {
+        if (!m_visible || id != m_resolveId || !response["result"].isObject()) return;
+        const auto result = response["result"].toObject();
+        get<QVariantHash>(m_model[index]).insert("resolved", result);
+        completionResolveResponse(result, position);
     });
 }
 
@@ -162,8 +168,23 @@ void CompletionWidget::textReplace(const int index) {
         {start["line"].toInt(m_range.start.line), start["character"].toInt(m_range.start.character)},
         {end["line"].toInt(m_range.end.line), end["character"].toInt(m_range.end.character)}
     };
-    emit insertSnippet(m_documentUrl, {editRange, text});
-    completionHide();
+    const Utf16TextEdit snippetEdit{editRange, text};
+    const auto original = item["item"].toJsonObject();
+    if (original.isEmpty() || original["additionalTextEdits"].isArray())
+        return snippetInsert(snippetEdit, original["additionalTextEdits"].toArray());
+    if (item.contains("resolved"))
+        return snippetInsert(snippetEdit, item["resolved"].toJsonObject()["additionalTextEdits"].toArray());
+
+    // Accepting a candidate must not wait for the preview debounce.
+    const auto id = ++m_resolveId;
+    auto future = emit requestCompletionResolve(m_documentUrl, original);
+    if (!future.isValid()) return snippetInsert(snippetEdit, {});
+    future.then(this, [this, id, snippetEdit](const QJsonObject &response) {
+        if (id != m_resolveId) return;
+        snippetInsert(snippetEdit, response["result"]["additionalTextEdits"].toArray());
+    }).onCanceled(this, [this, id, snippetEdit] {
+        if (id == m_resolveId) snippetInsert(snippetEdit, {});
+    });
 }
 
 bool CompletionWidget::eventFilter(QObject *watched, QEvent *event) {
@@ -197,6 +218,28 @@ void CompletionWidget::candidateAppend(QVariantList &model, const QJsonObject &i
         {"kind", item["kind"].toInt()},
         {"label", label}
     });
+}
+
+void CompletionWidget::snippetInsert(const Utf16TextEdit &snippetEdit, const QJsonArray &additionalEdits) {
+    QList<Utf16TextEdit> edits;
+    edits.reserve(additionalEdits.size());
+    for (const auto &value: additionalEdits) {
+        const auto edit = value.toObject();
+        const auto start = edit["range"]["start"];
+        const auto end = edit["range"]["end"];
+        const Utf16IndexRange range{
+            {start["line"].toInt(-1), start["character"].toInt(-1)},
+            {end["line"].toInt(-1), end["character"].toInt(-1)}
+        };
+        if (!edit["newText"].isString() || range.start.line < 0 || range.start.character < 0 ||
+            range.end.character < 0 || range.end < range.start) {
+            edits.clear();
+            break;
+        }
+        edits.append({range, edit["newText"].toString()});
+    }
+    emit insertSnippet(m_documentUrl, snippetEdit, edits);
+    completionHide();
 }
 
 void CompletionWidget::sizesRefresh() {

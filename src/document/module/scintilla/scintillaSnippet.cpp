@@ -2,6 +2,7 @@
 
 #include "document/module/scintilla/scintillaWidget.h"
 
+#include <algorithm>
 #include <QMap>
 
 // public: snippet
@@ -9,10 +10,10 @@ bool ScintillaWidget::snippetActive() const {
     return !m_snippet.stops.isEmpty();
 }
 
-void ScintillaWidget::snippetInsert(const Utf16TextEdit &edit) {
+void ScintillaWidget::snippetInsert(const Utf16TextEdit &snippetEdit, const QList<Utf16TextEdit> &additionalEdits) {
     if (readonlyGet()) return;
     snippetCancel();
-    const auto &[range, text] = edit;
+    const auto &[range, text] = snippetEdit;
     auto source = text;
     if (text.contains('\n') || text.contains('\r')) {
         const auto prefix = textGet({{range.start.line, 0}, range.start});
@@ -38,8 +39,29 @@ void ScintillaWidget::snippetInsert(const Utf16TextEdit &edit) {
     }
     Snippet snippet{};
     const auto replacement = snippetParse(source, snippet);
-    textSet({range, replacement});
-    const auto start = targetGet().start;
+    auto mainRange = editRangeGet(range);
+    if (mainRange.start > mainRange.end) std::swap(mainRange.start, mainRange.end);
+    auto start = mainRange.start;
+    QList<PositionTextEdit> changes;
+    changes.reserve(additionalEdits.size() + 1);
+    for (const auto &edit: additionalEdits) {
+        const auto extra = editRangeGet(edit.range);
+        const bool before = extra.end <= mainRange.start;
+        const bool after = extra.start >= mainRange.end && extra.start != mainRange.start;
+        const auto overlaps = [extra](const PositionTextEdit &other) {
+            return extra.start == other.range.start || (extra.start < other.range.end && extra.end > other.range.start);
+        };
+        if ((!before && !after) || cast<Utf16Index>(extra) != edit.range || std::ranges::any_of(changes, overlaps)) {
+            changes.clear();
+            start = mainRange.start;
+            break;
+        }
+        if (before) start += edit.text.toUtf8().size() - (extra.end - extra.start);
+        changes.append({extra, edit.text});
+    }
+    // An import at the start of the word must precede the snippet in the final text.
+    changes.append({mainRange, replacement});
+    textSet(changes);
 
     for (auto &stop : snippet.stops) {
         for (auto &stopRange : stop.ranges) {

@@ -183,7 +183,7 @@ public:
     // scintillaSnippet
     [[nodiscard]] bool snippetActive() const;
 
-    void snippetInsert(const Utf16TextEdit &edit);
+    void snippetInsert(const Utf16TextEdit &snippetEdit, const QList<Utf16TextEdit> &additionalEdits);
 
     [[nodiscard]] bool snippetNext();
 
@@ -324,6 +324,8 @@ private:
 
     // scintillaText
     [[nodiscard]] PositionRange editRangeGet(const Utf16IndexRange &range) const;
+
+    void textSet(QList<PositionTextEdit> &changes) const;
 
     QHash<int, QList<MarginColor>> m_marginColors;
     QMap<int, MarginPainter> m_marginPainters;

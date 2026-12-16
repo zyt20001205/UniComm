@@ -329,7 +329,7 @@ private:
 
     void documentClose(const QUrl &documentUrl);
 
-    void snippetInsert(const QUrl &documentUrl, const Utf16TextEdit &edit) const;
+    void snippetInsert(const QUrl &documentUrl, const Utf16TextEdit &snippetEdit, const QList<Utf16TextEdit> &additionalEdits) const;
 
     void navigationRecord(const QUrl &documentUrl, const Utf16Index &index);
 
