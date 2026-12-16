@@ -4,6 +4,7 @@
 #include <QColor>
 #include <QMetaObject>
 #include <QPoint>
+#include <QString>
 #include <QtQmlIntegration/qqmlintegration.h>
 #include <ScintillaTypes.h>
 #include <Scintilla.h>
@@ -44,6 +45,8 @@ using Utf8IndexRange = Range<Utf8Index>;
 using Utf16IndexRange = Range<Utf16Index>;
 using Utf32IndexRange = Range<Utf32Index>;
 
+inline constexpr Utf16IndexRange FullRange{{-1, -1}, {-1, -1}};
+
 struct Utf16IndexRangeValueType : private Utf16IndexRange {
     Q_GADGET
 
@@ -54,6 +57,17 @@ struct Utf16IndexRangeValueType : private Utf16IndexRange {
     Q_PROPERTY(Utf16Index start MEMBER start)
     Q_PROPERTY(Utf16Index end MEMBER end)
 };
+
+template<typename T>
+struct TextEdit {
+    Range<T> range{};
+    QString text{};
+};
+
+using PositionTextEdit = TextEdit<Scintilla::Position>;
+using Utf8TextEdit = TextEdit<Utf8Index>;
+using Utf16TextEdit = TextEdit<Utf16Index>;
+using Utf32TextEdit = TextEdit<Utf32Index>;
 
 struct ViewportPoint {
     QPoint value{};

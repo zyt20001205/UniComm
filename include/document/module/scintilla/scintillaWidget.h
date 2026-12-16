@@ -75,9 +75,9 @@ public:
 
     void indicatorDefine(ScintillaIndicator::Value type, const QVariantHash &session) const;
 
-    void indicatorFill(ScintillaIndicator::Value type, int startLine, int startCharacter, int endLine, int endCharacter, int time = -1) const;
+    void indicatorFill(ScintillaIndicator::Value type, const Utf16IndexRange &range, int time = -1) const;
 
-    void indicatorClear(ScintillaIndicator::Value type, int startLine = -1, int startCharacter = -1, int endLine = -1, int endCharacter = -1) const;
+    void indicatorClear(ScintillaIndicator::Value type, const Utf16IndexRange &range = FullRange) const;
 
     [[nodiscard]] int indicatorGet(Scintilla::Position position) const;
 
@@ -168,7 +168,7 @@ public:
     // scintillaSelection
     [[nodiscard]] QHash<QString, int> selectionGet() const;
 
-    void selectionSet(int startLine, int startCharacter, int endLine, int endCharacter) const;
+    void selectionSet(const Utf16IndexRange &range) const;
 
     void selectionSet(const QList<PositionRange> &ranges) const;
 
@@ -183,7 +183,7 @@ public:
     // scintillaSnippet
     [[nodiscard]] bool snippetActive() const;
 
-    void snippetInsert(const QString &text, int startLine, int startCharacter, int endLine, int endCharacter);
+    void snippetInsert(const Utf16TextEdit &edit);
 
     [[nodiscard]] bool snippetNext();
 
@@ -221,9 +221,11 @@ public:
 
     void textClear() const;
 
-    [[nodiscard]] QString textGet(int startLine = -1, int startCharacter = -1, int endLine = -1, int endCharacter = -1) const;
+    [[nodiscard]] QString textGet(const Utf16IndexRange &range = FullRange) const;
 
-    void textSet(const QString &text, int startLine = -1, int startCharacter = -1, int endLine = -1, int endCharacter = -1) const;
+    void textSet(const Utf16TextEdit &edit) const;
+
+    void textSet(const QList<Utf16TextEdit> &edits) const;
 
     // scintillaView
     [[nodiscard]] bool eolViewGet() const;
@@ -319,6 +321,9 @@ private:
     [[nodiscard]] static int colorGet(const QString &color);
 
     [[nodiscard]] static int colorAlphaGet(const QString &color);
+
+    // scintillaText
+    [[nodiscard]] PositionRange editRangeGet(const Utf16IndexRange &range) const;
 
     QHash<int, QList<MarginColor>> m_marginColors;
     QMap<int, MarginPainter> m_marginPainters;
