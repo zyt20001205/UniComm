@@ -11,7 +11,7 @@ ToolTip {
     id: root
     parent: mainOverlay
     popupType: Popup.Item
-    closePolicy: Popup.CloseOnPressOutside | Popup.CloseOnReleaseOutside
+    closePolicy: Popup.NoAutoClose
     padding: 6
     font: completionWidget.font
     required property QtObject completionWidget
@@ -118,16 +118,21 @@ ToolTip {
 
         onModelChanged: positionViewAtBeginning()
         onCurrentIndexChanged: {
-            if (root.visible) resolveTimer.restart()
+            if (root.visible && currentIndex >= 0) resolveTimer.restart()
         }
 
         Timer {
             id: resolveTimer
             interval: 150
 
+            onRunningChanged: {
+                if (running) root.completionWidget.previewHide()
+            }
+
             onTriggered: {
                 if (!root.visible) return
-                root.completionWidget.completionResolveRequest(listView.currentIndex)
+                const position = listView.mapToGlobal(root.width - root.leftPadding, -root.topPadding)
+                root.completionWidget.completionResolveRequest(listView.currentIndex, position)
             }
         }
     }

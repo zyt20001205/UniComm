@@ -1,13 +1,18 @@
 #include "document/assistant/completionWidget.h"
 
+#include <QApplication>
 #include <QJsonArray>
+#include <QMouseEvent>
 #include <QQmlComponent>
+#include <QQuickItem>
 #include <QtMath>
 
 #include "globals.h"
 #include "core/globalManager.h"
+#include "document/module/previewWidget.h"
 #include "port/portModule.h"
 #include "types/lspTypes.h"
+#include "util/uniCast.h"
 
 // public
 CompletionWidget::CompletionWidget(QObject *parent)
@@ -24,6 +29,11 @@ void CompletionWidget::propertySet() {
     if (m_popup) m_popup->setParent(this);
     else
         qWarning().noquote() << component.errorString();
+
+    m_preview = new PreviewWidget(qobject_cast<QWidget *>(parent()));
+    m_preview->propertySet();
+    connect(m_preview, &PreviewWidget::hideRequested, this, &CompletionWidget::completionHide);
+    qApp->installEventFilter(this);
 }
 
 void CompletionWidget::fontSet(const QString &family, const qreal pointSize) {
@@ -77,6 +87,7 @@ void CompletionWidget::completionShow(const QVariantHash &completionSession, con
 
 void CompletionWidget::completionHide() {
     if (!m_model.isEmpty()) {
+        previewHide();
         m_model.clear();
         sizesRefresh();
         emit modelChanged();
@@ -84,27 +95,45 @@ void CompletionWidget::completionHide() {
     if (m_visible) emit hideCompletion();
 }
 
-void CompletionWidget::completionResolveRequest(const int index) {
+void CompletionWidget::previewHide() {
+    ++m_resolveId;
+    m_preview->hide();
+}
+
+void CompletionWidget::completionResolveRequest(const int index, const QPointF &position) {
     if (index < 0 || index >= m_model.size()) return;
-    const auto id = ++m_resolveId;
     const auto item = m_model[index].toHash()["item"].toJsonObject();
     if (item.isEmpty()) return;
-    if (item.contains("documentation")) {
-        completionResolveResponse(item);
-        return;
-    }
+    completionResolveResponse(item, position);
+    if (item.contains("documentation")) return;
 
+    const auto id = m_resolveId;
     const auto documentUrl = m_completionSession["documentUrl"].toUrl();
     auto future = emit requestCompletionResolve(documentUrl, item);
-    future.then(this, [this, id](const QJsonObject &response) {
+    future.then(this, [this, id, position](const QJsonObject &response) {
         if (!m_visible || id != m_resolveId || response.contains("error")) return;
-        completionResolveResponse(response["result"].toObject());
+        completionResolveResponse(response["result"].toObject(), position);
     });
 }
 
-void CompletionWidget::completionResolveResponse(const QJsonObject &result) const {
-    qDebug() << result["detail"];
-    qDebug() << result["documentation"];
+void CompletionWidget::completionResolveResponse(const QJsonObject &result, const QPointF &position) const {
+    if (m_preview->isMenuActive()) return;
+    const auto detail = result["detail"].toString();
+    const auto documentation = result["documentation"];
+    const auto text = documentation.toString(documentation["value"].toString());
+    QString content;
+    if (!detail.isEmpty())
+        content += QStringLiteral("<pre><code>%1</code></pre>").arg(detail.toHtmlEscaped());
+    if (!text.isEmpty()) {
+        if (documentation["kind"].toString() == "markdown")
+            content += uni_cast<QHtmlFragment>(text);
+        else
+            content += QStringLiteral("<p>%1</p>").arg(text.toHtmlEscaped().replace('\n', "<br>"));
+    }
+    if (content.isEmpty()) return;
+    m_preview->move(position.toPoint());
+    m_preview->contentSet(QStringLiteral("<section class=\"hover\">%1</section>").arg(content));
+    m_preview->show();
 }
 
 void CompletionWidget::textReplace(const int index) {
@@ -140,6 +169,18 @@ void CompletionWidget::textReplace(const int index) {
                        end["line"].toInt(m_completionSession["endLine"].toInt()),
                        end["character"].toInt(m_completionSession["endCharacter"].toInt()));
     completionHide();
+}
+
+bool CompletionWidget::eventFilter(QObject *watched, QEvent *event) {
+    if (g_terminating || !m_visible || event->type() != QEvent::MouseButtonPress || m_preview->isMenuActive())
+        return QObject::eventFilter(watched, event);
+
+    const auto position = static_cast<QMouseEvent *>(event)->globalPosition();
+    if (m_preview->isVisible() && m_preview->frameGeometry().contains(position.toPoint())) return false;
+    const auto *content = m_popup->property("contentItem").value<QQuickItem *>();
+    const auto *popup = content ? content->parentItem() : nullptr;
+    if (!popup || !popup->contains(popup->mapFromGlobal(position))) completionHide();
+    return QObject::eventFilter(watched, event);
 }
 
 // private

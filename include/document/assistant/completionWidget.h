@@ -5,8 +5,11 @@
 #include <QFuture>
 #include <QJsonObject>
 #include <QObject>
+#include <QPointF>
 #include <QSizeF>
 #include <QVariant>
+
+class PreviewWidget;
 
 class CompletionWidget final : public QObject {
     Q_OBJECT
@@ -43,9 +46,11 @@ public:
 
     Q_INVOKABLE void completionHide();
 
-    Q_INVOKABLE void completionResolveRequest(int index);
+    Q_INVOKABLE void previewHide();
 
-    void completionResolveResponse(const QJsonObject &result) const;
+    Q_INVOKABLE void completionResolveRequest(int index, const QPointF &position);
+
+    void completionResolveResponse(const QJsonObject &result, const QPointF &position) const;
 
     void completionPrev() { emit selectPrevious(); }
 
@@ -54,6 +59,8 @@ public:
     void completionAccept() { emit acceptSelection(); }
 
     Q_INVOKABLE void textReplace(int index);
+
+    bool eventFilter(QObject *watched, QEvent *event) override;
 
 signals:
     void fontChanged();
@@ -86,6 +93,7 @@ private:
     void sizesRefresh();
 
     QObject *m_popup{};
+    PreviewWidget *m_preview{};
     bool m_visible{};
     QVariantHash m_completionSession{};
     quint64 m_resolveId{};
