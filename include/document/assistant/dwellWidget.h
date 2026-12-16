@@ -6,7 +6,7 @@
 
 #include "document/module/scintilla/scintillaWidget.h"
 
-class WebviewWidget;
+class PreviewWidget;
 
 class DwellWidget final : public QObject {
     Q_OBJECT
@@ -43,10 +43,11 @@ private:
 
     void previewUpdate() const;
 
-    void templateLoad() const;
+    void linkActivate(const QUrl &url);
 
-    WebviewWidget *m_preview{};
-    QMetaObject::Connection m_hold{};
+    PreviewWidget *m_preview{};
+    QObject *m_actionMenu{};
+    QObject *m_spellingMenu{};
     Target m_target{};
     QPoint m_hoverPosition{};
     QString m_diagnosticHtml{};

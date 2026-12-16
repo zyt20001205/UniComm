@@ -113,8 +113,8 @@ qt_add_resources(UniComm "html_resources"
         PREFIX "/html"
         BASE "resources/html"
         FILES
-        "resources/html/dwell.html"
         "resources/html/markup.html"
+        "resources/html/preview.html"
 )
 
 set(UNICOMM_INCLUDE "${CMAKE_SOURCE_DIR}/include")
