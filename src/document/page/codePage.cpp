@@ -56,25 +56,9 @@ void CodePage::diagnosticsNotification(const QJsonArray &diagnostics) const {
     m_codeWidget->diagnosticsNotification(diagnostics);
 }
 
-void CodePage::documentColorResponse(const QJsonArray &result) const {
-    m_codeWidget->documentColorResponse(result);
-}
-
-void CodePage::documentHighlightResponse(const QJsonArray &result) const {
-    m_codeWidget->documentHighlightResponse(result);
-}
-
 void CodePage::documentSymbolResponse(const QJsonArray &result) const {
     if (!m_documentUrl.toString().endsWith(".lua")) return;
     m_symbolWidget->documentSymbolSet(result);
-}
-
-void CodePage::foldingRangeResponse(const QJsonArray &result) const {
-    m_codeWidget->foldingRangeResponse(result);
-}
-
-void CodePage::semanticTokensResponse(const QJsonArray &data) const {
-    m_codeWidget->semanticTokensResponse(data);
 }
 
 void CodePage::textEditsApply(const QJsonArray &edits) const {

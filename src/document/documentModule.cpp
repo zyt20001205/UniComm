@@ -711,7 +711,6 @@ void DocumentModule::codeActionRequest(const QUrl &documentUrl, const int startL
             diagnosticArray.append(diagnostic);
         }
     }
-    // code action request to lua language server
     const QJsonObject codeActionParams{
         {
             "textDocument", QJsonObject{
@@ -755,7 +754,6 @@ void DocumentModule::codeActionResponse(const QUrl &documentUrl, const QJsonObje
 }
 
 void DocumentModule::completionRequest(const QUrl &documentUrl, int line, int character) {
-    // completion request to lua language server
     const QJsonObject completionParams{
         {
             "textDocument", QJsonObject{
@@ -813,7 +811,6 @@ QFuture<QJsonObject> DocumentModule::completionResolveRequest(const QUrl &docume
 }
 
 void DocumentModule::definitionRequest(const QUrl &documentUrl, const int line, const int character) {
-    // definition request to lua language server
     const QJsonObject definitionParams{
         {
             "textDocument", QJsonObject{
@@ -876,27 +873,14 @@ void DocumentModule::diagnosticResponse(const QUrl &documentUrl, const QJsonObje
     if (result["kind"].toString() == "full") diagnosticsNotification(documentUrl, result["items"].toArray());
 }
 
-void DocumentModule::documentColorRequest(const QUrl &documentUrl) {
+QFuture<QJsonObject> DocumentModule::documentColorRequest(const QUrl &documentUrl) {
     const QJsonObject documentColorParams{
         {"textDocument", QJsonObject{{"uri", documentUrl.toString()}}}
     };
-    auto *page = m_pageHash.value(documentUrl);
-    if (!page) return;
-
-    auto future = emit requestJson(documentUrl, "textDocument/documentColor", documentColorParams);
-    future.then(page, [this, documentUrl](const QJsonObject &response) {
-        if (response.contains("error")) return;
-        documentColorResponse(documentUrl, response);
-    });
+    return emit requestJson(documentUrl, "textDocument/documentColor", documentColorParams);
 }
 
-void DocumentModule::documentColorResponse(const QUrl &documentUrl, const QJsonObject &response) const {
-    const auto result = response["result"].toArray();
-    if (const auto *codePage = qobject_cast<CodePage *>(m_pageHash.value(documentUrl))) codePage->documentColorResponse(result);
-}
-
-void DocumentModule::documentHighlightRequest(const QUrl &documentUrl, const int line, const int character) {
-    // document highlight request to lua language server
+QFuture<QJsonObject> DocumentModule::documentHighlightRequest(const QUrl &documentUrl, const int line, const int character) {
     const QJsonObject documentHighlightParams{
         {
             "textDocument", QJsonObject{
@@ -910,23 +894,10 @@ void DocumentModule::documentHighlightRequest(const QUrl &documentUrl, const int
             }
         }
     };
-    auto *page = m_pageHash.value(documentUrl);
-    if (!page) return;
-
-    auto future = emit requestJson(documentUrl, "textDocument/documentHighlight", documentHighlightParams);
-    future.then(page, [this, documentUrl](const QJsonObject &response) {
-        if (response.contains("error")) return;
-        documentHighlightResponse(documentUrl, response);
-    });
-}
-
-void DocumentModule::documentHighlightResponse(const QUrl &documentUrl, const QJsonObject &response) const {
-    const auto result = response["result"].toArray();
-    if (const auto *codePage = qobject_cast<CodePage *>(m_pageHash.value(documentUrl))) codePage->documentHighlightResponse(result);
+    return emit requestJson(documentUrl, "textDocument/documentHighlight", documentHighlightParams);
 }
 
 void DocumentModule::documentSymbolRequest(const QUrl &documentUrl) {
-    // document symbol request to lua language server
     const QJsonObject documentSymbolParams{
         {
             "textDocument", QJsonObject{
@@ -951,8 +922,7 @@ void DocumentModule::documentSymbolResponse(const QUrl &documentUrl, const QJson
     emit responseDocumentSymbol(documentUrl, result);
 }
 
-void DocumentModule::foldingRangeRequest(const QUrl &documentUrl) {
-    // folding range request to lua language server
+QFuture<QJsonObject> DocumentModule::foldingRangeRequest(const QUrl &documentUrl) {
     const QJsonObject foldingRangeParams{
         {
             "textDocument", QJsonObject{
@@ -960,24 +930,10 @@ void DocumentModule::foldingRangeRequest(const QUrl &documentUrl) {
             }
         }
     };
-    auto *page = m_pageHash.value(documentUrl);
-    if (!page) return;
-
-    auto future = emit requestJson(documentUrl, "textDocument/foldingRange", foldingRangeParams);
-    future.then(page, [this, documentUrl](const QJsonObject &response) {
-        if (response.contains("error")) return;
-        foldingRangeResponse(documentUrl, response);
-    });
-}
-
-void DocumentModule::foldingRangeResponse(const QUrl &documentUrl, const QJsonObject &response) const {
-    if (!response["result"].isArray()) return;
-    const auto result = response["result"].toArray();
-    if (const auto *codePage = qobject_cast<CodePage *>(m_pageHash.value(documentUrl))) codePage->foldingRangeResponse(result);
+    return emit requestJson(documentUrl, "textDocument/foldingRange", foldingRangeParams);
 }
 
 void DocumentModule::formattingRequest(const QUrl &documentUrl) {
-    // formatting request to lua language server
     const QJsonObject formattingParams{
         {
             "textDocument", QJsonObject{
@@ -1010,7 +966,6 @@ void DocumentModule::formattingResponse(const QUrl &documentUrl, const QJsonObje
 }
 
 void DocumentModule::hoverRequest(const QUrl &documentUrl, int line, int character) {
-    // hover request to lua language server
     const QJsonObject hoverParams{
         {
             "textDocument", QJsonObject{
@@ -1045,7 +1000,6 @@ void DocumentModule::hoverResponse(const QUrl &documentUrl, const QJsonObject &r
 }
 
 void DocumentModule::implementationRequest(const QUrl &documentUrl, const int line, const int character) {
-    // implementation request to lua language server
     const QJsonObject implementationParams{
         {
             "textDocument", QJsonObject{
@@ -1090,7 +1044,6 @@ void DocumentModule::implementationResponse(const QUrl &documentUrl, const QJson
 }
 
 void DocumentModule::onTypeFormattingRequest(const QUrl &documentUrl, int line, int character, const QChar ch) {
-    // on type formatting request to lua language server
     const QJsonObject onTypeFormattingParams{
         {
             "textDocument", QJsonObject{
@@ -1161,7 +1114,6 @@ void DocumentModule::prepareRenameResponse(const QUrl &documentUrl, const QJsonO
 }
 
 void DocumentModule::rangeFormattingRequest(const QUrl &documentUrl, const int startLine, const int startCharacter, const int endLine, const int endCharacter) {
-    // rangeFormatting request to lua language server
     const QJsonObject rangeFormattingParams{
         {
             "textDocument", QJsonObject{
@@ -1210,7 +1162,6 @@ void DocumentModule::rangeFormattingResponse(const QUrl &documentUrl, const QJso
 }
 
 void DocumentModule::referencesRequest(const QUrl &documentUrl, int line, int character) {
-    // references request to lua language server
     const QJsonObject referencesParams{
         {
             "textDocument", QJsonObject{
@@ -1332,7 +1283,7 @@ void DocumentModule::renameResponse(const QUrl &documentUrl, const QJsonObject &
     }
 }
 
-void DocumentModule::semanticTokensRequest(const QUrl &documentUrl) {
+QFuture<QJsonObject> DocumentModule::semanticTokensRequest(const QUrl &documentUrl) {
     const QJsonObject semanticTokensParams{
         {
             "textDocument", QJsonObject{
@@ -1340,26 +1291,10 @@ void DocumentModule::semanticTokensRequest(const QUrl &documentUrl) {
             }
         }
     };
-    auto *page = m_pageHash.value(documentUrl);
-    if (!page) return;
-
-    auto future = emit requestJson(documentUrl, "textDocument/semanticTokens/full", semanticTokensParams);
-    future.then(page, [this, documentUrl](const QJsonObject &response) {
-        if (response.contains("error")) return;
-        semanticTokensResponse(documentUrl, response);
-    });
-}
-
-void DocumentModule::semanticTokensResponse(const QUrl &documentUrl, const QJsonObject &response) const {
-    const auto data = response["result"]["data"];
-    if (!data.isArray()) return;
-    const auto *session = g_globalManager->serviceModuleGet()->lspManagerGet()->sessionGet(documentUrl);
-    const auto *codePage = qobject_cast<CodePage *>(m_pageHash.value(documentUrl));
-    if (session && codePage) codePage->semanticTokensResponse(session->semanticTokensMap(data.toArray()));
+    return emit requestJson(documentUrl, "textDocument/semanticTokens/full", semanticTokensParams);
 }
 
 void DocumentModule::signatureHelpRequest(const QUrl &documentUrl, int line, int character) {
-    // signature help request to lua language server
     const QJsonObject signatureHelpParams{
         {
             "textDocument", QJsonObject{
@@ -1402,7 +1337,6 @@ void DocumentModule::signatureHelpResponse(const QUrl &documentUrl, const QJsonO
 }
 
 void DocumentModule::typeDefinitionRequest(const QUrl &documentUrl, const int line, const int character) {
-    // type definition request to lua language server
     const QJsonObject typeDefinitionParams{
         {
             "textDocument", QJsonObject{

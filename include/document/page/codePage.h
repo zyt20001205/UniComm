@@ -23,15 +23,7 @@ public:
     // public: lsp
     void diagnosticsNotification(const QJsonArray &diagnostics) const;
 
-    void documentColorResponse(const QJsonArray &result) const;
-
-    void documentHighlightResponse(const QJsonArray &result) const;
-
     void documentSymbolResponse(const QJsonArray &result) const;
-
-    void foldingRangeResponse(const QJsonArray &result) const;
-
-    void semanticTokensResponse(const QJsonArray &data) const;
 
     void textEditsApply(const QJsonArray &edits) const;
 
@@ -48,13 +40,13 @@ signals:
 
     void requestDiagnostic(const QUrl &documentUrl);
 
-    void requestDocumentColor(const QUrl &documentUrl);
+    QFuture<QJsonObject> requestDocumentColor(const QUrl &documentUrl);
 
-    void requestDocumentHighlight(const QUrl &documentUrl, int line, int character);
+    QFuture<QJsonObject> requestDocumentHighlight(const QUrl &documentUrl, int line, int character);
 
     void requestDocumentSymbol(const QUrl &documentUrl);
 
-    void requestFoldingRange(const QUrl &documentUrl);
+    QFuture<QJsonObject> requestFoldingRange(const QUrl &documentUrl);
 
     void requestFormatting(const QUrl &documentUrl);
 
@@ -68,7 +60,7 @@ signals:
 
     void requestReferences(const QUrl &documentUrl, int line, int character);
 
-    void requestSemanticTokens(const QUrl &documentUrl);
+    QFuture<QJsonObject> requestSemanticTokens(const QUrl &documentUrl);
 
     void requestSignatureHelp(const QUrl &documentUrl, int line, int character);
 

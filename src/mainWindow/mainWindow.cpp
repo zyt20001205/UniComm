@@ -162,7 +162,7 @@ void MainWindow::quit() {
     m_quitDialog->setProperty("primaryProgress", static_cast<float>(current) / total);
     m_threadpoolModule->quit();
     current++;
-    m_quitDialog->setProperty("primaryLog", tr("Waiting for lua language server module..."));
+    m_quitDialog->setProperty("primaryLog", tr("Waiting for language servers..."));
     m_quitDialog->setProperty("primaryProgress", static_cast<float>(current) / total);
     m_serviceModule->lspManagerGet()->shutdown();
 

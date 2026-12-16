@@ -172,21 +172,15 @@ public:
 
     void diagnosticResponse(const QUrl &documentUrl, const QJsonObject &response);
 
-    void documentColorRequest(const QUrl &documentUrl);
+    [[nodiscard]] QFuture<QJsonObject> documentColorRequest(const QUrl &documentUrl);
 
-    void documentColorResponse(const QUrl &documentUrl, const QJsonObject &response) const;
-
-    void documentHighlightRequest(const QUrl &documentUrl, int line, int character);
-
-    void documentHighlightResponse(const QUrl &documentUrl, const QJsonObject &response) const;
+    [[nodiscard]] QFuture<QJsonObject> documentHighlightRequest(const QUrl &documentUrl, int line, int character);
 
     void documentSymbolRequest(const QUrl &documentUrl);
 
     void documentSymbolResponse(const QUrl &documentUrl, const QJsonObject &response);
 
-    void foldingRangeRequest(const QUrl &documentUrl);
-
-    void foldingRangeResponse(const QUrl &documentUrl, const QJsonObject &response) const;
+    [[nodiscard]] QFuture<QJsonObject> foldingRangeRequest(const QUrl &documentUrl);
 
     Q_INVOKABLE void formattingRequest(const QUrl &documentUrl);
 
@@ -220,9 +214,7 @@ public:
 
     void renameResponse(const QUrl &documentUrl, const QJsonObject &response);
 
-    void semanticTokensRequest(const QUrl &documentUrl);
-
-    void semanticTokensResponse(const QUrl &documentUrl, const QJsonObject &response) const;
+    [[nodiscard]] QFuture<QJsonObject> semanticTokensRequest(const QUrl &documentUrl);
 
     void signatureHelpRequest(const QUrl &documentUrl, int line, int character);
 

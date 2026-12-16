@@ -155,171 +155,6 @@ void CodeWidget::diagnosticsNotification(const QJsonArray &diagnostics) {
     }
 }
 
-void CodeWidget::documentColorResponse(const QJsonArray &result) const {
-    QList<ScintillaWidget::MarginColor> colors;
-    colors.reserve(result.size());
-    for (const auto &value: result) {
-        const auto item = value.toObject();
-        const auto range = item["range"];
-        const auto start = range["start"];
-        const auto end = range["end"];
-        const auto color = item["color"];
-        colors.append(ScintillaWidget::MarginColor{
-            {
-                {start["line"].toInt(), start["character"].toInt()},
-                {end["line"].toInt(), end["character"].toInt()}
-            },
-            QColor::fromRgbF(color["red"].toDouble(), color["green"].toDouble(), color["blue"].toDouble(), color["alpha"].toDouble())
-        });
-    }
-    m_scintillaWidget->marginColorSet(colors);
-}
-
-void CodeWidget::documentHighlightResponse(const QJsonArray &result) const {
-    // clear previous highlight
-    m_scintillaWidget->indicatorClear(ScintillaIndicator::Highlight);
-    m_scintillaWidget->indicatorClear(ScintillaIndicator::Read);
-    m_scintillaWidget->indicatorClear(ScintillaIndicator::Write);
-    // highlight
-    for (const auto &highlight: result) {
-        const QJsonObject highlightObject = highlight.toObject();
-        const int kind = highlightObject["kind"].toInt();
-        const QJsonObject highlightRange = highlightObject["range"].toObject();
-        const QJsonObject highlightStartPos = highlightRange["start"].toObject();
-        const QJsonObject highlightEndPos = highlightRange["end"].toObject();
-        const int startLine = highlightStartPos["line"].toInt();
-        const int startCharacter = highlightStartPos["character"].toInt();
-        const int endLine = highlightEndPos["line"].toInt();
-        const int endCharacter = highlightEndPos["character"].toInt();
-        m_scintillaWidget->indicatorFill(ScintillaIndicator::Highlight, startLine, startCharacter, endLine, endCharacter);
-        if (kind == 2) m_scintillaWidget->indicatorFill(ScintillaIndicator::Read, startLine, startCharacter, endLine, endCharacter);
-        else if (kind == 3) m_scintillaWidget->indicatorFill(ScintillaIndicator::Write, startLine, startCharacter, endLine, endCharacter);
-    }
-}
-
-void CodeWidget::foldingRangeResponse(const QJsonArray &result) const {
-    const int lineCount = m_scintillaWidget->lineCountGet();
-    QVector<int> deltaDepth(lineCount, 0);
-    for (const auto &value: result) {
-        const auto range = value.toObject();
-        const int start = range["startLine"].toInt(-1);
-        const int end = range["endLine"].toInt(-1);
-        if (start < 0 || start >= end || end >= lineCount) continue;
-        ++deltaDepth[start];
-        --deltaDepth[end];
-    }
-
-    int depth = 0;
-    for (int line = 0; line < lineCount; ++line) {
-        const int delta = deltaDepth[line];
-        int level = SC_FOLDLEVELBASE + depth;
-        if (delta > 0) level |= SC_FOLDLEVELHEADERFLAG;
-        m_scintillaWidget->foldLevelSet(line, level);
-        depth += delta;
-    }
-}
-
-void CodeWidget::semanticTokensResponse(const QJsonArray &data) const {
-    const bool hasLexer = m_scintillaWidget->send(SCI_GETLEXER) != SCLEX_CONTAINER;
-    if (hasLexer) m_scintillaWidget->lexerColourise();
-    else m_scintillaWidget->styleSet(ScintillaStyle::Unused);
-    // publish
-    int line = 0;
-    int character = 0;
-    for (int i = 0; i < data.size(); i += 5) {
-        const int deltaLine = data[i].toInt();
-        const int deltaCharacter = data[i + 1].toInt();
-        const int length = data[i + 2].toInt();
-        const int tokenType = data[i + 3].toInt();
-        const int tokenModifiers = data[i + 4].toInt();
-        line += deltaLine;
-        character = deltaLine > 0 ? deltaCharacter : character + deltaCharacter;
-        int type;
-        switch (tokenType) {
-            case LspTokenType::Namespace:
-                type = ScintillaStyle::Namespace;
-                break;
-            case LspTokenType::Type:
-                type = ScintillaStyle::Type;
-                break;
-            case LspTokenType::Class:
-                type = ScintillaStyle::Class;
-                break;
-            case LspTokenType::Enum:
-                type = ScintillaStyle::Enum;
-                break;
-            case LspTokenType::Interface:
-                type = ScintillaStyle::Interface;
-                break;
-            case LspTokenType::Struct:
-                type = ScintillaStyle::Struct;
-                break;
-            case LspTokenType::TypeParameter:
-                type = ScintillaStyle::TypeParameter;
-                break;
-            case LspTokenType::Parameter:
-                type = ScintillaStyle::Parameter;
-                break;
-            case LspTokenType::Variable:
-                type = ScintillaStyle::Variable;
-                break;
-            case LspTokenType::Property:
-                type = ScintillaStyle::Property;
-                break;
-            case LspTokenType::EnumMember:
-                type = ScintillaStyle::EnumMember;
-                break;
-            case LspTokenType::Event:
-                type = ScintillaStyle::Event;
-                break;
-            case LspTokenType::Function:
-                if (tokenModifiers & (LspTokenModifiers::Declaration | LspTokenModifiers::Global)) type = ScintillaStyle::FunctionDeclaration;
-                else type = ScintillaStyle::FunctionCall;
-                break;
-            case LspTokenType::Method:
-                type = ScintillaStyle::Method;
-                break;
-            case LspTokenType::Macro:
-                type = ScintillaStyle::Macro;
-                break;
-            case LspTokenType::Keyword:
-                type = ScintillaStyle::Keyword;
-                break;
-            case LspTokenType::Modifier:
-                type = ScintillaStyle::Modifier;
-                break;
-            case LspTokenType::Comment:
-                type = ScintillaStyle::Comment;
-                break;
-            case LspTokenType::String:
-                type = ScintillaStyle::String;
-                break;
-            case LspTokenType::Number:
-                type = ScintillaStyle::Number;
-                break;
-            case LspTokenType::Regexp:
-                type = ScintillaStyle::Regexp;
-                break;
-            case LspTokenType::Operator:
-                type = ScintillaStyle::Operator;
-                break;
-            case LspTokenType::Decorator:
-                type = ScintillaStyle::Decorator;
-                break;
-            case LspTokenType::Label:
-                type = ScintillaStyle::Label;
-                break;
-            default:
-                if (tokenType >= 0)
-                    qDebug() << "no semantic style for" << static_cast<LspTokenType::Value>(tokenType);
-                continue;
-        }
-        m_scintillaWidget->styleSet(type, line, character, length);
-    }
-    // keep Lexilla from restyling the last token's line on repaint
-    if (hasLexer) m_scintillaWidget->send(SCI_STARTSTYLING, m_scintillaWidget->lengthGet()); // NOLINT
-}
-
 void CodeWidget::textEditsApply(const QJsonArray &edits) const {
     if (edits.isEmpty()) return;
     struct TextEdit {
@@ -739,12 +574,10 @@ void CodeWidget::didCloseNotification() {
 }
 
 void CodeWidget::completionRequest() {
-    // completion request to script module
     emit requestCompletion(m_documentUrl, m_selection["line"], m_selection["character"]);
 }
 
 void CodeWidget::definitionRequest() {
-    // definition request to script module
     emit requestDefinition(m_documentUrl, m_selection["line"], m_selection["character"]);
 }
 
@@ -753,26 +586,102 @@ void CodeWidget::diagnosticRequest() {
 }
 
 void CodeWidget::documentColorRequest() {
-    emit requestDocumentColor(m_documentUrl);
+    auto future = emit requestDocumentColor(m_documentUrl);
+    future.then(this, [this](const QJsonObject &response) {
+        if (response.contains("error")) return;
+        documentColorResponse(response);
+    });
+}
+
+void CodeWidget::documentColorResponse(const QJsonObject &response) const {
+    const auto result = response["result"].toArray();
+    QList<ScintillaWidget::MarginColor> colors;
+    colors.reserve(result.size());
+    for (const auto &value: result) {
+        const auto item = value.toObject();
+        const auto range = item["range"];
+        const auto start = range["start"];
+        const auto end = range["end"];
+        const auto color = item["color"];
+        colors.append(ScintillaWidget::MarginColor{
+            {
+                {start["line"].toInt(), start["character"].toInt()},
+                {end["line"].toInt(), end["character"].toInt()}
+            },
+            QColor::fromRgbF(color["red"].toDouble(), color["green"].toDouble(), color["blue"].toDouble(), color["alpha"].toDouble())
+        });
+    }
+    m_scintillaWidget->marginColorSet(colors);
 }
 
 void CodeWidget::documentHighlightRequest() {
-    // document highlight request to script module
-    emit requestDocumentHighlight(m_documentUrl, m_selection["line"], m_selection["character"]);
+    auto future = emit requestDocumentHighlight(m_documentUrl, m_selection["line"], m_selection["character"]);
+    future.then(this, [this](const QJsonObject &response) {
+        if (response.contains("error")) return;
+        documentHighlightResponse(response);
+    });
+}
+
+void CodeWidget::documentHighlightResponse(const QJsonObject &response) const {
+    const auto result = response["result"].toArray();
+    // clear previous highlight
+    m_scintillaWidget->indicatorClear(ScintillaIndicator::Highlight);
+    m_scintillaWidget->indicatorClear(ScintillaIndicator::Read);
+    m_scintillaWidget->indicatorClear(ScintillaIndicator::Write);
+    // highlight
+    for (const auto &highlight: result) {
+        const QJsonObject highlightObject = highlight.toObject();
+        const int kind = highlightObject["kind"].toInt();
+        const QJsonObject highlightRange = highlightObject["range"].toObject();
+        const QJsonObject highlightStartPos = highlightRange["start"].toObject();
+        const QJsonObject highlightEndPos = highlightRange["end"].toObject();
+        const int startLine = highlightStartPos["line"].toInt();
+        const int startCharacter = highlightStartPos["character"].toInt();
+        const int endLine = highlightEndPos["line"].toInt();
+        const int endCharacter = highlightEndPos["character"].toInt();
+        m_scintillaWidget->indicatorFill(ScintillaIndicator::Highlight, startLine, startCharacter, endLine, endCharacter);
+        if (kind == 2) m_scintillaWidget->indicatorFill(ScintillaIndicator::Read, startLine, startCharacter, endLine, endCharacter);
+        else if (kind == 3) m_scintillaWidget->indicatorFill(ScintillaIndicator::Write, startLine, startCharacter, endLine, endCharacter);
+    }
 }
 
 void CodeWidget::documentSymbolRequest() {
-    // document symbol request to script module
     emit requestDocumentSymbol(m_documentUrl);
 }
 
 void CodeWidget::foldingRangeRequest() {
-    // folding range request to script module
-    emit requestFoldingRange(m_documentUrl);
+    auto future = emit requestFoldingRange(m_documentUrl);
+    future.then(this, [this](const QJsonObject &response) {
+        if (response.contains("error")) return;
+        foldingRangeResponse(response);
+    });
+}
+
+void CodeWidget::foldingRangeResponse(const QJsonObject &response) const {
+    if (!response["result"].isArray()) return;
+    const auto result = response["result"].toArray();
+    const int lineCount = m_scintillaWidget->lineCountGet();
+    QVector<int> deltaDepth(lineCount, 0);
+    for (const auto &value: result) {
+        const auto range = value.toObject();
+        const int start = range["startLine"].toInt(-1);
+        const int end = range["endLine"].toInt(-1);
+        if (start < 0 || start >= end || end >= lineCount) continue;
+        ++deltaDepth[start];
+        --deltaDepth[end];
+    }
+
+    int depth = 0;
+    for (int line = 0; line < lineCount; ++line) {
+        const int delta = deltaDepth[line];
+        int level = SC_FOLDLEVELBASE + depth;
+        if (delta > 0) level |= SC_FOLDLEVELHEADERFLAG;
+        m_scintillaWidget->foldLevelSet(line, level);
+        depth += delta;
+    }
 }
 
 void CodeWidget::formattingRequest() {
-    // formatting request to script module
     emit requestFormatting(m_documentUrl);
 }
 
@@ -857,12 +766,10 @@ void CodeWidget::hoverRequest() {
         diagnosticText += "</table>";
         emit showDiagnostic(diagnosticSession, diagnosticText);
     }
-    // hover request to script module
     emit requestHover(m_documentUrl, line, character);
 }
 
 void CodeWidget::implementationRequest() {
-    // implementation request to script module
     emit requestImplementation(m_documentUrl, m_selection["line"], m_selection["character"]);
 }
 
@@ -871,27 +778,132 @@ void CodeWidget::prepareRenameRequest() {
 }
 
 void CodeWidget::referencesRequest() {
-    // references request to script module
     emit requestReferences(m_documentUrl, m_selection["line"], m_selection["character"]);
 }
 
 void CodeWidget::onTypeFormattingRequest(const QChar ch) {
-    // on type formatting request to script module
     emit requestOnTypeFormatting(m_documentUrl, m_selection["line"], m_selection["character"], ch);
 }
 
 void CodeWidget::semanticTokensRequest() {
-    // semantic tokens request to script module
-    emit requestSemanticTokens(m_documentUrl);
+    auto future = emit requestSemanticTokens(m_documentUrl);
+    future.then(this, [this](const QJsonObject &response) {
+        if (response.contains("error")) return;
+        semanticTokensResponse(response);
+    });
+}
+
+void CodeWidget::semanticTokensResponse(const QJsonObject &response) const {
+    const auto tokens = response["result"]["data"];
+    if (!tokens.isArray()) return;
+    const auto *session = g_globalManager->serviceModuleGet()->lspManagerGet()->sessionGet(m_languageId);
+    if (!session) return;
+    const auto data = session->semanticTokensMap(tokens.toArray());
+    const bool hasLexer = m_scintillaWidget->send(SCI_GETLEXER) != SCLEX_CONTAINER;
+    if (hasLexer) m_scintillaWidget->lexerColourise();
+    else m_scintillaWidget->styleSet(ScintillaStyle::Unused);
+    // publish
+    int line = 0;
+    int character = 0;
+    for (int i = 0; i < data.size(); i += 5) {
+        const int deltaLine = data[i].toInt();
+        const int deltaCharacter = data[i + 1].toInt();
+        const int length = data[i + 2].toInt();
+        const int tokenType = data[i + 3].toInt();
+        const int tokenModifiers = data[i + 4].toInt();
+        line += deltaLine;
+        character = deltaLine > 0 ? deltaCharacter : character + deltaCharacter;
+        int type;
+        switch (tokenType) {
+            case LspTokenType::Namespace:
+                type = ScintillaStyle::Namespace;
+                break;
+            case LspTokenType::Type:
+                type = ScintillaStyle::Type;
+                break;
+            case LspTokenType::Class:
+                type = ScintillaStyle::Class;
+                break;
+            case LspTokenType::Enum:
+                type = ScintillaStyle::Enum;
+                break;
+            case LspTokenType::Interface:
+                type = ScintillaStyle::Interface;
+                break;
+            case LspTokenType::Struct:
+                type = ScintillaStyle::Struct;
+                break;
+            case LspTokenType::TypeParameter:
+                type = ScintillaStyle::TypeParameter;
+                break;
+            case LspTokenType::Parameter:
+                type = ScintillaStyle::Parameter;
+                break;
+            case LspTokenType::Variable:
+                type = ScintillaStyle::Variable;
+                break;
+            case LspTokenType::Property:
+                type = ScintillaStyle::Property;
+                break;
+            case LspTokenType::EnumMember:
+                type = ScintillaStyle::EnumMember;
+                break;
+            case LspTokenType::Event:
+                type = ScintillaStyle::Event;
+                break;
+            case LspTokenType::Function:
+                if (tokenModifiers & (LspTokenModifiers::Declaration | LspTokenModifiers::Global)) type = ScintillaStyle::FunctionDeclaration;
+                else type = ScintillaStyle::FunctionCall;
+                break;
+            case LspTokenType::Method:
+                type = ScintillaStyle::Method;
+                break;
+            case LspTokenType::Macro:
+                type = ScintillaStyle::Macro;
+                break;
+            case LspTokenType::Keyword:
+                type = ScintillaStyle::Keyword;
+                break;
+            case LspTokenType::Modifier:
+                type = ScintillaStyle::Modifier;
+                break;
+            case LspTokenType::Comment:
+                type = ScintillaStyle::Comment;
+                break;
+            case LspTokenType::String:
+                type = ScintillaStyle::String;
+                break;
+            case LspTokenType::Number:
+                type = ScintillaStyle::Number;
+                break;
+            case LspTokenType::Regexp:
+                type = ScintillaStyle::Regexp;
+                break;
+            case LspTokenType::Operator:
+                type = ScintillaStyle::Operator;
+                break;
+            case LspTokenType::Decorator:
+                type = ScintillaStyle::Decorator;
+                break;
+            case LspTokenType::Label:
+                type = ScintillaStyle::Label;
+                break;
+            default:
+                if (tokenType >= 0)
+                    qDebug() << "no semantic style for" << static_cast<LspTokenType::Value>(tokenType);
+                continue;
+        }
+        m_scintillaWidget->styleSet(type, line, character, length);
+    }
+    // keep Lexilla from restyling the last token's line on repaint
+    if (hasLexer) m_scintillaWidget->send(SCI_STARTSTYLING, m_scintillaWidget->lengthGet()); // NOLINT
 }
 
 void CodeWidget::signatureHelpRequest() {
-    // signature help request to script module
     emit requestSignatureHelp(m_documentUrl, m_selection["line"], m_selection["character"]);
 }
 
 void CodeWidget::typeDefinitionRequest() {
-    // type definition request to script module
     emit requestTypeDefinition(m_documentUrl, m_selection["line"], m_selection["character"]);
 }
 

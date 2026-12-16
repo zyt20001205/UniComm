@@ -1,6 +1,7 @@
 #ifndef UNICOMM_CODEWIDGET_H
 #define UNICOMM_CODEWIDGET_H
 
+#include <QFuture>
 #include <QJsonArray>
 
 #include "editorWidget.h"
@@ -27,14 +28,6 @@ public:
 
     void diagnosticsNotification(const QJsonArray &diagnostics);
 
-    void documentColorResponse(const QJsonArray &result) const;
-
-    void documentHighlightResponse(const QJsonArray &result) const;
-
-    void foldingRangeResponse(const QJsonArray &result) const;
-
-    void semanticTokensResponse(const QJsonArray &data) const;
-
     void textEditsApply(const QJsonArray &edits) const;
 
     bool eventFilter(QObject *watched, QEvent *event) override;
@@ -52,13 +45,13 @@ signals:
 
     void requestDiagnostic(const QUrl &documentUrl);
 
-    void requestDocumentColor(const QUrl &documentUrl);
+    QFuture<QJsonObject> requestDocumentColor(const QUrl &documentUrl);
 
-    void requestDocumentHighlight(const QUrl &documentUrl, int line, int character);
+    QFuture<QJsonObject> requestDocumentHighlight(const QUrl &documentUrl, int line, int character);
 
     void requestDocumentSymbol(const QUrl &documentUrl);
 
-    void requestFoldingRange(const QUrl &documentUrl);
+    QFuture<QJsonObject> requestFoldingRange(const QUrl &documentUrl);
 
     void requestFormatting(const QUrl &documentUrl);
 
@@ -72,7 +65,7 @@ signals:
 
     void requestReferences(const QUrl &documentUrl, int line, int character);
 
-    void requestSemanticTokens(const QUrl &documentUrl);
+    QFuture<QJsonObject> requestSemanticTokens(const QUrl &documentUrl);
 
     void requestSignatureHelp(const QUrl &documentUrl, int line, int character);
 
@@ -120,11 +113,17 @@ private:
 
     void documentColorRequest();
 
+    void documentColorResponse(const QJsonObject &response) const;
+
     void documentHighlightRequest();
+
+    void documentHighlightResponse(const QJsonObject &response) const;
 
     void documentSymbolRequest();
 
     void foldingRangeRequest();
+
+    void foldingRangeResponse(const QJsonObject &response) const;
 
     void formattingRequest();
 
@@ -139,6 +138,8 @@ private:
     void onTypeFormattingRequest(QChar ch);
 
     void semanticTokensRequest();
+
+    void semanticTokensResponse(const QJsonObject &response) const;
 
     void signatureHelpRequest();
 
