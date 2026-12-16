@@ -91,7 +91,7 @@ void LspManager::jsonNotification(const QString &method, const QJsonObject &para
 
 QFuture<QJsonObject> LspManager::jsonRequest(const QUrl &documentUrl, const QString &method, const QJsonObject &params) const {
     if (auto *server = serverGet(languageIdGet(documentUrl))) return server->jsonRequest(method, params);
-    return QtFuture::makeReadyValueFuture(QJsonObject{{"error", QJsonObject{{"message", tr("No language server for this document.")}}}});
+    return {};
 }
 
 // private

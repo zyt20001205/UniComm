@@ -21,15 +21,18 @@ LspService::LspService(const Session &session, QObject *parent)
         if (statusGet() == Status::Error || error == QProcess::Crashed) return;
         detailSet(m_process->errorString().toHtmlEscaped());
         statusSet(Status::Error);
+        m_requests.clear();
     });
     connect(m_process, &QProcess::finished, this, [this](const int exitCode, const QProcess::ExitStatus exitStatus) {
-        if (statusGet() == Status::Error) return;
-        if (exitStatus == QProcess::NormalExit && exitCode == 0 && statusGet() == Status::Running) {
-            statusSet(Status::Stopped);
-            return;
+        if (statusGet() != Status::Error) {
+            if (exitStatus == QProcess::NormalExit && exitCode == 0 && statusGet() == Status::Running) {
+                statusSet(Status::Stopped);
+            } else {
+                detailSet(errorHandler(*m_process).toHtmlEscaped().replace('\n', "<br>"));
+                statusSet(Status::Error);
+            }
         }
-        detailSet(errorHandler(*m_process).toHtmlEscaped().replace('\n', "<br>"));
-        statusSet(Status::Error);
+        m_requests.clear();
     });
 }
 
@@ -60,23 +63,22 @@ void LspService::initialize() {
 
     statusSet(Status::Stopped);
     QEventLoop loop;
-    connect(m_process, &QProcess::started, &loop, [this] {
+    connect(m_process, &QProcess::started, &loop, [this, &loop] {
         QJsonObject initializeParams{
             {"processId", QCoreApplication::applicationPid()},
             {"rootUri", g_workspaceUrl.toString()},
             {"capabilities", clientCapabilities}
         };
         if (!m_session.initializationOptions.isEmpty()) initializeParams.insert("initializationOptions", m_session.initializationOptions);
-        jsonRequest("initialize", initializeParams);
-    });
-    connect(this, &LspService::initialized, &loop, [this] {
-        jsonNotification("initialized", QJsonObject{});
-        statusSet(Status::Running);
+        jsonRequest("initialize", initializeParams).then(&loop, [this](const QJsonObject &response) {
+            initializeResponse(response);
+        });
     });
     connect(this, &BaseService::changeStatus, &loop, &QEventLoop::quit);
     QTimer::singleShot(3000, &loop, [this] {
         detailSet(tr("Initialization timed out"));
         statusSet(Status::Error);
+        m_requests.clear();
     });
     m_process->start();
     if (statusGet() == Status::Stopped) loop.exec();
@@ -86,42 +88,21 @@ void LspService::initialize() {
 void LspService::shutdown() {
     if (m_process->state() == QProcess::NotRunning) return;
     QEventLoop loop;
-    connect(this, &LspService::shutdowned, &loop, [this] {
-        jsonNotification("exit");
-    });
     connect(m_process, &QProcess::finished, &loop, &QEventLoop::quit);
     connect(m_process, &QProcess::errorOccurred, &loop, &QEventLoop::quit);
     QTimer::singleShot(3000, &loop, [this, &loop] {
         detailSet(tr("Shutdown timed out"));
         statusSet(Status::Error);
+        m_requests.clear();
         loop.quit();
     });
-    jsonRequest("shutdown");
+    jsonRequest("shutdown").then(&loop, [this](const QJsonObject &response) {
+        if (m_process->state() != QProcess::Running) return;
+        if (response.contains("error")) statusSet(Status::Error);
+        jsonNotification("exit");
+    });
     loop.exec();
     if (m_process->state() != QProcess::NotRunning) m_process->kill();
-}
-
-void LspService::jsonRequest(const QString &method, const QJsonValue &params) {
-    if (method != "initialize" && method != "shutdown") {
-        if (statusGet() != Status::Running || !m_session.supportedRequests.contains(method)) return;
-    }
-    const QJsonObject textDocument = params["textDocument"].toObject();
-    const auto url = QUrl(textDocument["uri"].toString());
-    m_methods.insert(m_id, method);
-    m_urls.insert(m_id, url);
-    QJsonObject msg = {
-        {"jsonrpc", "2.0"},
-        {"id", m_id},
-        {"method", method}
-    };
-    if (!params.isUndefined()) msg.insert("params", params);
-    // qDebug() << m_methods;
-    m_id++;
-    const QByteArray data = QJsonDocument(msg).toJson(QJsonDocument::Compact);
-    const QByteArray header = "Content-Length: " + QByteArray::number(data.size()) + "\r\n\r\n";
-    m_process->write(header);
-    m_process->write(data);
-    // qDebug() << msg;
 }
 
 void LspService::jsonNotification(const QString &method, const QJsonValue &params) const {
@@ -138,7 +119,87 @@ void LspService::jsonNotification(const QString &method, const QJsonValue &param
     // qDebug() << msg;
 }
 
+QFuture<QJsonObject> LspService::jsonRequest(const QString &method, const QJsonValue &params) {
+    const bool lifecycle = method == "initialize" || method == "shutdown";
+    if (m_process->state() != QProcess::Running) return {};
+    if (!lifecycle && statusGet() != Status::Running) return {};
+    if (!lifecycle && !m_session.supportedRequests.contains(method)) return {};
+
+    const auto id = m_id++;
+    auto &request = m_requests[id];
+    request.method = method;
+    request.promise.start();
+    auto future = request.promise.future();
+    QJsonObject msg = {
+        {"jsonrpc", "2.0"},
+        {"id", id},
+        {"method", method}
+    };
+    if (!params.isUndefined()) msg.insert("params", params);
+    const QByteArray data = QJsonDocument(msg).toJson(QJsonDocument::Compact);
+    const QByteArray header = "Content-Length: " + QByteArray::number(data.size()) + "\r\n\r\n";
+    if (m_process->write(header + data) < 0) m_requests.clear();
+    return future;
+}
+
+QJsonArray LspService::Session::semanticTokensMap(QJsonArray data) const {
+    if (data.size() % 5 != 0) data = {};
+    for (qsizetype i = 0; i < data.size(); i += 5) {
+        data[i + 3] = tokenTypes.value(data.at(i + 3).toInt(-1), -1);
+        int modifiers = 0;
+        auto bits = static_cast<unsigned int>(data.at(i + 4).toInt());
+        for (int bit = 0; bits != 0; ++bit, bits >>= 1) {
+            if (bits & 1U) modifiers |= tokenModifiers.value(bit);
+        }
+        data[i + 4] = modifiers;
+    }
+    return data;
+}
+
 // private
+void LspService::initializeResponse(const QJsonObject &response) {
+    if (statusGet() != Status::Stopped) return;
+    if (response.contains("error")) {
+        detailSet(response["error"].toObject()["message"].toString().toHtmlEscaped());
+        statusSet(Status::Error);
+        return;
+    }
+    const auto result = response["result"].toObject();
+    const auto serverInfo = result["serverInfo"].toObject();
+    QString detail{};
+    if (const auto name = serverInfo.value("name").toString(); !name.isEmpty()) {
+        detail = QString("<b>%1</b><br>%2").arg(tr("Server:"), name.toHtmlEscaped());
+        if (const auto version = serverInfo.value("version").toString(); !version.isEmpty())
+            detail += QString("<br><b>%1</b><br>%2").arg(tr("Version:"), version.toHtmlEscaped());
+    }
+    const auto capabilities = result["capabilities"].toObject();
+    capabilitiesSet(capabilities);
+    QStringList providers{};
+    for (const auto &[keyView, provider] : capabilities.asKeyValueRange()) {
+        const auto key = keyView.toString();
+        if (!key.endsWith("Provider") || key == "workspaceSymbolProvider" || key == "executeCommandProvider") continue;
+        if (!provider.isObject() && !provider.toBool()) continue;
+        const auto options = provider.toObject();
+        auto triggers = options["triggerCharacters"].toArray();
+        if (key == "documentOnTypeFormattingProvider") {
+            triggers = options["moreTriggerCharacter"].toArray();
+            if (const auto first = options["firstTriggerCharacter"]; first.isString()) triggers.prepend(first);
+        }
+        auto line = key;
+        if (!triggers.isEmpty()) line += " " + QString::fromUtf8(QJsonDocument(triggers).toJson(QJsonDocument::Compact));
+        if (const auto retriggers = options["retriggerCharacters"].toArray(); !retriggers.isEmpty())
+            line += " retriggerCharacters " + QString::fromUtf8(QJsonDocument(retriggers).toJson(QJsonDocument::Compact));
+        providers.append(line.toHtmlEscaped());
+    }
+    if (!providers.isEmpty()) {
+        if (!detail.isEmpty()) detail += "<br><br>";
+        detail += QString("<b>%1</b><br>%2").arg(tr("Document capabilities"), providers.join("<br>"));
+    }
+    detailSet(detail);
+    jsonNotification("initialized", QJsonObject{});
+    statusSet(Status::Running);
+}
+
 void LspService::jsonResponse(const QJsonValue &id, const QJsonValue &result) const {
     const QJsonObject msg = {
         {"jsonrpc", "2.0"},
@@ -234,156 +295,12 @@ void LspService::parser() {
             }
         } else if (json.contains("id")) {
             // lsp response
-            const auto id = json["id"].toInt();
-            const auto method = m_methods[id];
-            const auto documentUrl = m_urls[id];
-            m_methods.remove(id);
-            m_urls.remove(id);
-            const bool success = !json.contains("error");
-            eventAppend(method, success, json);
-            if (method == "initialize") {
-                if (statusGet() != Status::Stopped) continue;
-                if (!success) {
-                    detailSet(json["error"].toObject()["message"].toString().toHtmlEscaped());
-                    statusSet(Status::Error);
-                    continue;
-                }
-                const auto result = json["result"].toObject();
-                const auto serverInfo = result["serverInfo"].toObject();
-                QString detail{};
-                if (const auto name = serverInfo.value("name").toString(); !name.isEmpty()) {
-                    detail = QString("<b>%1</b><br>%2").arg(tr("Server:"), name.toHtmlEscaped());
-                    if (const auto version = serverInfo.value("version").toString(); !version.isEmpty())
-                        detail += QString("<br><b>%1</b><br>%2").arg(tr("Version:"), version.toHtmlEscaped());
-                }
-                const auto capabilities = result["capabilities"].toObject();
-                capabilitiesSet(capabilities);
-                QStringList providers{};
-                for (const auto &[keyView, provider] : capabilities.asKeyValueRange()) {
-                    const auto key = keyView.toString();
-                    if (!key.endsWith("Provider") || key == "workspaceSymbolProvider" || key == "executeCommandProvider") continue;
-                    if (!provider.isObject() && !provider.toBool()) continue;
-                    const auto options = provider.toObject();
-                    auto triggers = options["triggerCharacters"].toArray();
-                    if (key == "documentOnTypeFormattingProvider") {
-                        triggers = options["moreTriggerCharacter"].toArray();
-                        if (const auto first = options["firstTriggerCharacter"]; first.isString()) triggers.prepend(first);
-                    }
-                    auto line = key;
-                    if (!triggers.isEmpty()) line += " " + QString::fromUtf8(QJsonDocument(triggers).toJson(QJsonDocument::Compact));
-                    if (const auto retriggers = options["retriggerCharacters"].toArray(); !retriggers.isEmpty())
-                        line += " retriggerCharacters " + QString::fromUtf8(QJsonDocument(retriggers).toJson(QJsonDocument::Compact));
-                    providers.append(line.toHtmlEscaped());
-                }
-                if (!providers.isEmpty()) {
-                    if (!detail.isEmpty()) detail += "<br><br>";
-                    detail += QString("<b>%1</b><br>%2").arg(tr("Document capabilities"), providers.join("<br>"));
-                }
-                detailSet(detail);
-                emit initialized(json);
-            } else if (method == "shutdown") {
-                if (!success) statusSet(Status::Error);
-                emit shutdowned();
-            } else if (method == "textDocument/codeAction") {
-                // code action response
-                // if (!json["result"].isArray()) return; // null result
-                const auto result = json["result"].toArray();
-                emit responseCodeAction(documentUrl, result);
-            } else if (method == "textDocument/completion") {
-                // completion response
-                if (!success) continue;
-                const auto result = json["result"];
-                const auto items = result.isObject() ? result.toObject()["items"].toArray() : result.toArray();
-                emit responseCompletion(documentUrl, items);
-            } else if (method == "textDocument/definition") {
-                // definition response
-                if (!json["result"].isArray()) continue; // null result
-                const auto result = json["result"].toArray();
-                emit responseDefinition(documentUrl, result);
-            } else if (method == "textDocument/diagnostic") {
-                if (!success) continue;
-                const auto result = json["result"].toObject();
-                if (result["kind"].toString() == "full") emit notificationDiagnostics(documentUrl, result["items"].toArray());
-            } else if (method == "textDocument/documentColor") {
-                if (!success) continue;
-                emit responseDocumentColor(documentUrl, json["result"].toArray());
-            } else if (method == "textDocument/documentHighlight") {
-                // document highlight response
-                // if (!json["result"].isArray()) return; // null result
-                const auto result = json["result"].toArray();
-                emit responseDocumentHighlight(documentUrl, result);
-            } else if (method == "textDocument/documentSymbol") {
-                // document symbol response
-                // if (!json["result"].isArray()) return; // null result
-                const auto result = json["result"].toArray();
-                emit responseDocumentSymbol(documentUrl, result);
-            } else if (method == "textDocument/foldingRange") {
-                // folding range response
-                if (!json["result"].isArray()) continue; // null result
-                const auto result = json["result"].toArray();
-                emit responseFoldingRange(documentUrl, result);
-            } else if (method == "textDocument/formatting") {
-                // formatting response
-                if (!success) continue;
-                emit responseFormatting(documentUrl, json["result"].toArray());
-            } else if (method == "textDocument/hover") {
-                // hover response
-                if (!json["result"].isObject()) {
-                    // null result
-                    emit responseHover(documentUrl, QString());
-                } else {
-                    const auto result = json["result"].toObject();
-                    const auto contents = result["contents"].toObject();
-                    const auto value = contents["value"].toString();
-                    emit responseHover(documentUrl, value);
-                }
-            } else if (method == "textDocument/implementation") {
-                // implementation response
-                if (!json["result"].isArray()) continue; // null result
-                const auto result = json["result"].toArray();
-                emit responseImplementation(documentUrl, result);
-            } else if (method == "textDocument/onTypeFormatting") {
-                // on type formatting response
-                if (!json["result"].isArray()) continue; // null result
-                emit responseOnTypeFormatting(documentUrl, json["result"].toArray());
-            } else if (method == "textDocument/prepareRename") {
-                if (!json["result"].isObject()) continue; // null result
-                const auto result = json["result"].toObject();
-                const auto oldName = result["placeholder"].toString();
-                emit responsePrepareRename(documentUrl, oldName);
-            } else if (method == "textDocument/rangeFormatting") {
-                // range formatting response
-                if (!json["result"].isArray()) continue; // null result
-                emit responseRangeFormatting(documentUrl, json["result"].toArray());
-            } else if (method == "textDocument/references") {
-                // references response
-                if (!json["result"].isArray()) continue; // null result
-                const auto result = json["result"].toArray();
-                emit responseReferences(documentUrl, result);
-            } else if (method == "textDocument/rename") {
-                // rename response
-                if (!json["result"].isObject()) continue; // null result
-                const auto workspaceEdit = json["result"].toObject();
-                emit responseRename(documentUrl, workspaceEdit);
-            } else if (method == "textDocument/semanticTokens/full") {
-                // semanticTokens response
-                const auto data = json["result"].toObject().value("data");
-                if (data.isArray()) semanticTokensForward(documentUrl, data.toArray());
-            } else if (method == "textDocument/signatureHelp") {
-                // signatureHelp response
-                if (!json["result"].isObject()) continue; // null result
-                const auto result = json["result"].toObject();
-                const auto signatures = result["signatures"].toArray();
-                emit responseSignatureHelp(documentUrl, signatures);
-            } else if (method == "textDocument/typeDefinition") {
-                // typeDefinition response
-                if (!json["result"].isArray()) continue; // null result
-                const auto result = json["result"].toArray();
-                emit responseTypeDefinition(documentUrl, result);
-            } else {
-                qDebug() << "unknown lsp pack";
-                qDebug() << json;
-            }
+            auto node = m_requests.extract(json["id"].toInt(-1));
+            if (node.empty()) continue;
+            auto &request = node.mapped();
+            eventAppend(request.method, !json.contains("error"), json);
+            request.promise.addResult(json);
+            request.promise.finish();
         } else {
             qDebug() << "unknown lsp pack";
             qDebug() << json;
@@ -475,18 +392,4 @@ QList<int> LspService::semanticTokensMap(const QJsonArray &names, const QMetaEnu
         values.append(mapped);
     }
     return values;
-}
-
-void LspService::semanticTokensForward(const QUrl &documentUrl, QJsonArray data) {
-    if (data.size() % 5 != 0) data = {};
-    for (qsizetype i = 0; i < data.size(); i += 5) {
-        data[i + 3] = m_session.tokenTypes.value(data.at(i + 3).toInt(-1), -1);
-        int modifiers = 0;
-        auto bits = static_cast<unsigned int>(data.at(i + 4).toInt());
-        for (int bit = 0; bits != 0; ++bit, bits >>= 1) {
-            if (bits & 1U) modifiers |= m_session.tokenModifiers.value(bit);
-        }
-        data[i + 4] = modifiers;
-    }
-    emit responseSemanticTokens(documentUrl, data);
 }
