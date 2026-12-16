@@ -40,7 +40,7 @@ public:
 
     void positionShow(const QVariantMap &positionSession) const;
 
-    void signatureShow(const QVariantHash &signatureSession, const QJsonArray &signatures) const;
+    void signatureShow(const QVariantHash &signatureSession, const QJsonObject &result) const;
 
     bool eventFilter(QObject *watched, QEvent *event) override;
 

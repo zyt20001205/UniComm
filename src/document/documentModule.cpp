@@ -1320,7 +1320,6 @@ void DocumentModule::signatureHelpRequest(const QUrl &documentUrl, int line, int
 
 void DocumentModule::signatureHelpResponse(const QUrl &documentUrl, const QJsonObject &response) const {
     if (!response["result"].isObject()) return;
-    const auto signatures = response["result"]["signatures"].toArray();
     if (const auto *scintilla = handlerGet(documentUrl)) {
         if (scintilla->snippetActive()) return;
         const auto wordRange = scintilla->wordIndexGet();
@@ -1332,7 +1331,7 @@ void DocumentModule::signatureHelpResponse(const QUrl &documentUrl, const QJsonO
             {"documentUrl", documentUrl},
             {"position", position}
         };
-        m_codeAssistant->signatureShow(signatureSession, signatures);
+        m_codeAssistant->signatureShow(signatureSession, response["result"].toObject());
     }
 }
 

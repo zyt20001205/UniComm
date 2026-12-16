@@ -28,36 +28,44 @@ void SignatureWidget::fontSet(const QString &family, const qreal pointSize) {
     emit fontChanged();
 }
 
-void SignatureWidget::signatureShow(const QVariantHash &signatureSession, const QJsonArray &signatures) {
+void SignatureWidget::signatureShow(const QVariantHash &signatureSession, const QJsonObject &result) {
+    const auto signatures = result["signatures"].toArray();
     if (signatures.isEmpty()) {
         signatureHide();
         return;
     }
     m_documentUrl = signatureSession["documentUrl"].toUrl();
     const auto general = g_globalManager->themeGet()["general"].toObject();
+    int activeSignature = result["activeSignature"].toInt();
+    if (activeSignature < 0 || activeSignature >= signatures.size()) activeSignature = 0;
     QString helpText{};
-    for (const auto &value: signatures) {
-        const auto signature = value.toObject();
-        if (!helpText.isEmpty()) helpText += "<br>";
-        helpText += "(";
-        int index = 0;
-        const int activeParameter = signature["activeParameter"].toInt();
+    for (int i = 0; i < signatures.size(); ++i) {
+        const auto signature = signatures[i].toObject();
         const auto label = signature["label"].toString();
         const auto parameters = signature["parameters"].toArray();
-        for (const auto &_value: parameters) {
-            const auto parameter = _value.toObject();
-            const auto range = parameter["label"].toArray();
-            const auto startIndex = range[0].toInt();
-            const auto endIndex = range[1].toInt();
-            auto param = label.mid(startIndex, endIndex - startIndex).toHtmlEscaped();
-            if (index == activeParameter) {
+        int activeParameter = signature["activeParameter"].toInt(result["activeParameter"].toInt());
+        if (activeParameter < 0 || activeParameter >= parameters.size()) activeParameter = 0;
+        QStringList labels;
+        for (int index = 0; index < parameters.size(); ++index) {
+            const auto parameterLabel = parameters[index]["label"];
+            auto param = parameterLabel.toString();
+            if (parameterLabel.isArray()) {
+                const auto range = parameterLabel.toArray();
+                if (range.size() != 2) continue;
+                const int start = range[0].toInt(-1);
+                const int end = range[1].toInt(-1);
+                if (start < 0 || end < start || end > label.size()) continue;
+                param = label.mid(start, end - start);
+            }
+            if (param.isEmpty()) continue;
+            param = param.toHtmlEscaped();
+            if (i == activeSignature && index == activeParameter) {
                 param = QString("<span style='color: %1; font-weight: 600;'>%2</span>").arg(general["warningFore3"].toString(), param);
             }
-            if (index > 0) helpText += ", ";
-            helpText += param;
-            index++;
+            labels.append(param);
         }
-        helpText += ")";
+        if (!helpText.isEmpty()) helpText += "<br>";
+        helpText += QString("(%1)").arg(labels.join(", "));
     }
     if (m_text != helpText) {
         m_text = helpText;

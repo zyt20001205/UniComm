@@ -77,8 +77,8 @@ void CodeAssistant::positionShow(const QVariantMap &positionSession) const {
     m_positionWidget->positionShow(positionSession);
 }
 
-void CodeAssistant::signatureShow(const QVariantHash &signatureSession, const QJsonArray &signatures) const {
-    m_signatureWidget->signatureShow(signatureSession, signatures);
+void CodeAssistant::signatureShow(const QVariantHash &signatureSession, const QJsonObject &result) const {
+    m_signatureWidget->signatureShow(signatureSession, result);
 }
 
 bool CodeAssistant::eventFilter(QObject *watched, QEvent *event) {

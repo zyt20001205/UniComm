@@ -58,6 +58,12 @@ void LspService::initialize() {
                 {"tokenTypes", tokenNames(QMetaEnum::fromType<LspTokenType::Value>())},
                 {"tokenModifiers", tokenNames(QMetaEnum::fromType<LspTokenModifiers::Value>())},
                 {"formats", QJsonArray{"relative"}}
+            }},
+            {"signatureHelp", QJsonObject{
+                {"signatureInformation", QJsonObject{
+                    {"activeParameterSupport", true},
+                    {"parameterInformation", QJsonObject{{"labelOffsetSupport", true}}}
+                }}
             }}
         }}
     };

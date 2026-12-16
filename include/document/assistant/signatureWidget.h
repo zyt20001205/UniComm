@@ -2,6 +2,7 @@
 #define UNICOMM_SIGNATUREWIDGET_H
 
 #include <QFont>
+#include <QJsonObject>
 #include <QUrl>
 #include <QVariantHash>
 
@@ -28,7 +29,7 @@ public:
         return m_visible;
     }
 
-    void signatureShow(const QVariantHash &signatureSession, const QJsonArray &signatures);
+    void signatureShow(const QVariantHash &signatureSession, const QJsonObject &result);
 
     void signatureHide();
 
