@@ -1,6 +1,7 @@
 #ifndef UNICOMM_DOCUMENTMODULE_H
 #define UNICOMM_DOCUMENTMODULE_H
 
+#include <QFuture>
 #include <QJsonObject>
 #include <QSharedPointer>
 #include <QtQmlIntegration/qqmlintegration.h>
@@ -155,73 +156,79 @@ public:
 
     void codeActionRequest(const QUrl &documentUrl, int startLine, int startCharacter, int endLine, int endCharacter);
 
+    void codeActionResponse(const QUrl &documentUrl, const QJsonObject &response);
+
     Q_INVOKABLE void completionRequest(const QUrl &documentUrl, int line, int character);
 
-    void completionResponse(const QUrl &documentUrl, const QJsonArray &items) const;
+    void completionResponse(const QUrl &documentUrl, const QJsonObject &response) const;
 
     Q_INVOKABLE void definitionRequest(const QUrl &documentUrl, int line, int character);
 
-    void definitionResponse(const QUrl &documentUrl, const QJsonArray &definitions) const;
+    void definitionResponse(const QUrl &documentUrl, const QJsonObject &response) const;
 
     void diagnosticRequest(const QUrl &documentUrl);
 
+    void diagnosticResponse(const QUrl &documentUrl, const QJsonObject &response);
+
     void documentColorRequest(const QUrl &documentUrl);
 
-    void documentColorResponse(const QUrl &documentUrl, const QJsonArray &result) const;
-
-    void documentSymbolRequest(const QUrl &documentUrl);
-
-    void documentSymbolResponse(const QUrl &documentUrl, const QJsonArray &result);
+    void documentColorResponse(const QUrl &documentUrl, const QJsonObject &response) const;
 
     void documentHighlightRequest(const QUrl &documentUrl, int line, int character);
 
-    void documentHighlightResponse(const QUrl &documentUrl, const QJsonArray &result) const;
+    void documentHighlightResponse(const QUrl &documentUrl, const QJsonObject &response) const;
+
+    void documentSymbolRequest(const QUrl &documentUrl);
+
+    void documentSymbolResponse(const QUrl &documentUrl, const QJsonObject &response);
 
     void foldingRangeRequest(const QUrl &documentUrl);
 
-    void foldingRangeResponse(const QUrl &documentUrl, const QJsonArray &result) const;
+    void foldingRangeResponse(const QUrl &documentUrl, const QJsonObject &response) const;
 
     Q_INVOKABLE void formattingRequest(const QUrl &documentUrl);
 
-    void formattingResponse(const QUrl &documentUrl, const QJsonArray &edits) const;
+    void formattingResponse(const QUrl &documentUrl, const QJsonObject &response) const;
 
     void hoverRequest(const QUrl &documentUrl, int line, int character);
 
-    void hoverResponse(const QUrl &, const QString &message) const;
+    void hoverResponse(const QUrl &documentUrl, const QJsonObject &response) const;
 
     Q_INVOKABLE void implementationRequest(const QUrl &documentUrl, int line, int character);
 
-    void implementationResponse(const QUrl &documentUrl, const QJsonArray &implementations) const;
+    void implementationResponse(const QUrl &documentUrl, const QJsonObject &response) const;
 
     void onTypeFormattingRequest(const QUrl &documentUrl, int line, int character, QChar ch);
 
-    void onTypeFormattingResponse(const QUrl &documentUrl, const QJsonArray &edits) const;
+    void onTypeFormattingResponse(const QUrl &documentUrl, const QJsonObject &response) const;
 
     Q_INVOKABLE void prepareRenameRequest(const QUrl &documentUrl, int line, int character);
 
+    void prepareRenameResponse(const QUrl &documentUrl, const QJsonObject &response);
+
     Q_INVOKABLE void rangeFormattingRequest(const QUrl &documentUrl, int startLine, int startCharacter, int endLine, int endCharacter);
 
-    void rangeFormattingResponse(const QUrl &documentUrl, const QJsonArray &edits) const;
+    void rangeFormattingResponse(const QUrl &documentUrl, const QJsonObject &response) const;
 
     Q_INVOKABLE void referencesRequest(const QUrl &documentUrl, int line, int character);
 
-    void referencesResponse(const QUrl &documentUrl, const QJsonArray &references) const;
+    void referencesResponse(const QUrl &documentUrl, const QJsonObject &response) const;
 
     Q_INVOKABLE void renameRequest(const QUrl &documentUrl, int line, int character, const QString &newName);
 
-    void renameResponse(const QUrl &documentUrl, const QJsonObject &workspaceEdit);
+    void renameResponse(const QUrl &documentUrl, const QJsonObject &response);
 
     void semanticTokensRequest(const QUrl &documentUrl);
 
-    void semanticTokensResponse(const QUrl &documentUrl, const QJsonArray &data) const;
+    void semanticTokensResponse(const QUrl &documentUrl, const QJsonObject &response) const;
 
     void signatureHelpRequest(const QUrl &documentUrl, int line, int character);
 
-    void signatureHelpResponse(const QUrl &documentUrl, const QJsonArray &signatures) const;
+    void signatureHelpResponse(const QUrl &documentUrl, const QJsonObject &response) const;
 
     Q_INVOKABLE void typeDefinitionRequest(const QUrl &documentUrl, int line, int character);
 
-    void typeDefinitionResponse(const QUrl &documentUrl, const QJsonArray &typeDefinitions) const;
+    void typeDefinitionResponse(const QUrl &documentUrl, const QJsonObject &response) const;
 
 signals:
     void showGotoDialog(const QUrl &documentUrl, int line, int character) const;
@@ -252,11 +259,15 @@ signals:
 
     void toggleBreakpoint(const QUrl &documentUrl, int line);
 
-    void requestJson(const QString &method, const QJsonObject &params);
-
     void notificationJson(const QString &method, const QJsonObject &params);
 
+    void notificationDiagnostics(const QUrl &documentUrl, const QJsonArray &diagnostics);
+
+    QFuture<QJsonObject> requestJson(const QUrl &documentUrl, const QString &method, const QJsonObject &params);
+
     void responseCodeAction(const QUrl &documentUrl, const QJsonArray &result);
+
+    void responseDocumentSymbol(const QUrl &documentUrl, const QJsonArray &symbols);
 
 private:
     struct DocumentTextState {

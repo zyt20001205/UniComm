@@ -696,6 +696,7 @@ QJsonArray DocumentModule::diagnosticsGet(const QUrl &documentUrl) const {
 void DocumentModule::diagnosticsNotification(const QUrl &documentUrl, const QJsonArray &diagnostics) {
     m_diagnosticsHash.insert(documentUrl, diagnostics);
     if (const auto *codePage = qobject_cast<CodePage *>(m_pageHash.value(documentUrl))) codePage->diagnosticsNotification(diagnostics);
+    emit notificationDiagnostics(documentUrl, diagnostics);
 }
 
 void DocumentModule::codeActionRequest(const QUrl &documentUrl, const int startLine, const int startCharacter, const int endLine, const int endCharacter) {
@@ -738,10 +739,19 @@ void DocumentModule::codeActionRequest(const QUrl &documentUrl, const int startL
             }
         }
     };
-    emit requestJson("textDocument/codeAction", codeActionParams);
+    auto *page = m_pageHash.value(documentUrl);
+    if (!page) return;
+
+    auto future = emit requestJson(documentUrl, "textDocument/codeAction", codeActionParams);
+    future.then(page, [this, documentUrl](const QJsonObject &response) {
+        if (response.contains("error")) return;
+        codeActionResponse(documentUrl, response);
+    });
 }
 
-// codeActionResponse is sent to codeAssistant module
+void DocumentModule::codeActionResponse(const QUrl &documentUrl, const QJsonObject &response) {
+    emit responseCodeAction(documentUrl, response["result"].toArray());
+}
 
 void DocumentModule::completionRequest(const QUrl &documentUrl, int line, int character) {
     // completion request to lua language server
@@ -758,10 +768,19 @@ void DocumentModule::completionRequest(const QUrl &documentUrl, int line, int ch
             }
         }
     };
-    emit requestJson("textDocument/completion", completionParams);
+    auto *page = m_pageHash.value(documentUrl);
+    if (!page) return;
+
+    auto future = emit requestJson(documentUrl, "textDocument/completion", completionParams);
+    future.then(page, [this, documentUrl](const QJsonObject &response) {
+        if (response.contains("error")) return;
+        completionResponse(documentUrl, response);
+    });
 }
 
-void DocumentModule::completionResponse(const QUrl &documentUrl, const QJsonArray &items) const {
+void DocumentModule::completionResponse(const QUrl &documentUrl, const QJsonObject &response) const {
+    const auto result = response["result"];
+    const auto items = result.isObject() ? result["items"].toArray() : result.toArray();
     if (const auto *scintilla = handlerGet(documentUrl)) {
         if (scintilla->snippetActive()) return;
         const auto wordRange = scintilla->wordIndexGet();
@@ -803,10 +822,19 @@ void DocumentModule::definitionRequest(const QUrl &documentUrl, const int line, 
             }
         }
     };
-    emit requestJson("textDocument/definition", definitionParams);
+    auto *page = m_pageHash.value(documentUrl);
+    if (!page) return;
+
+    auto future = emit requestJson(documentUrl, "textDocument/definition", definitionParams);
+    future.then(page, [this, documentUrl](const QJsonObject &response) {
+        if (response.contains("error")) return;
+        definitionResponse(documentUrl, response);
+    });
 }
 
-void DocumentModule::definitionResponse(const QUrl &documentUrl, const QJsonArray &definitions) const {
+void DocumentModule::definitionResponse(const QUrl &documentUrl, const QJsonObject &response) const {
+    if (!response["result"].isArray()) return;
+    const auto definitions = response["result"].toArray();
     if (const auto *scintilla = handlerGet(documentUrl)) {
         const auto wordRange = scintilla->wordIndexGet();
         const auto startLine = wordRange.start.line;
@@ -828,35 +856,38 @@ void DocumentModule::diagnosticRequest(const QUrl &documentUrl) {
     const QJsonObject diagnosticParams{
         {"textDocument", QJsonObject{{"uri", documentUrl.toString()}}}
     };
-    emit requestJson("textDocument/diagnostic", diagnosticParams);
+    auto *page = m_pageHash.value(documentUrl);
+    if (!page) return;
+
+    auto future = emit requestJson(documentUrl, "textDocument/diagnostic", diagnosticParams);
+    future.then(page, [this, documentUrl](const QJsonObject &response) {
+        if (response.contains("error")) return;
+        diagnosticResponse(documentUrl, response);
+    });
+}
+
+void DocumentModule::diagnosticResponse(const QUrl &documentUrl, const QJsonObject &response) {
+    const auto result = response["result"].toObject();
+    if (result["kind"].toString() == "full") diagnosticsNotification(documentUrl, result["items"].toArray());
 }
 
 void DocumentModule::documentColorRequest(const QUrl &documentUrl) {
     const QJsonObject documentColorParams{
         {"textDocument", QJsonObject{{"uri", documentUrl.toString()}}}
     };
-    emit requestJson("textDocument/documentColor", documentColorParams);
+    auto *page = m_pageHash.value(documentUrl);
+    if (!page) return;
+
+    auto future = emit requestJson(documentUrl, "textDocument/documentColor", documentColorParams);
+    future.then(page, [this, documentUrl](const QJsonObject &response) {
+        if (response.contains("error")) return;
+        documentColorResponse(documentUrl, response);
+    });
 }
 
-void DocumentModule::documentColorResponse(const QUrl &documentUrl, const QJsonArray &result) const {
+void DocumentModule::documentColorResponse(const QUrl &documentUrl, const QJsonObject &response) const {
+    const auto result = response["result"].toArray();
     if (const auto *codePage = qobject_cast<CodePage *>(m_pageHash.value(documentUrl))) codePage->documentColorResponse(result);
-}
-
-void DocumentModule::documentSymbolRequest(const QUrl &documentUrl) {
-    // document symbol request to lua language server
-    const QJsonObject documentSymbolParams{
-        {
-            "textDocument", QJsonObject{
-                {"uri", documentUrl.toString()}
-            }
-        }
-    };
-    emit requestJson("textDocument/documentSymbol", documentSymbolParams);
-}
-
-void DocumentModule::documentSymbolResponse(const QUrl &documentUrl, const QJsonArray &result) {
-    m_symbolHash.insert(documentUrl, result);
-    if (auto *codePage = qobject_cast<CodePage *>(m_pageHash.value(documentUrl))) codePage->documentSymbolResponse(result);
 }
 
 void DocumentModule::documentHighlightRequest(const QUrl &documentUrl, const int line, const int character) {
@@ -874,11 +905,45 @@ void DocumentModule::documentHighlightRequest(const QUrl &documentUrl, const int
             }
         }
     };
-    emit requestJson("textDocument/documentHighlight", documentHighlightParams);
+    auto *page = m_pageHash.value(documentUrl);
+    if (!page) return;
+
+    auto future = emit requestJson(documentUrl, "textDocument/documentHighlight", documentHighlightParams);
+    future.then(page, [this, documentUrl](const QJsonObject &response) {
+        if (response.contains("error")) return;
+        documentHighlightResponse(documentUrl, response);
+    });
 }
 
-void DocumentModule::documentHighlightResponse(const QUrl &documentUrl, const QJsonArray &result) const {
+void DocumentModule::documentHighlightResponse(const QUrl &documentUrl, const QJsonObject &response) const {
+    const auto result = response["result"].toArray();
     if (const auto *codePage = qobject_cast<CodePage *>(m_pageHash.value(documentUrl))) codePage->documentHighlightResponse(result);
+}
+
+void DocumentModule::documentSymbolRequest(const QUrl &documentUrl) {
+    // document symbol request to lua language server
+    const QJsonObject documentSymbolParams{
+        {
+            "textDocument", QJsonObject{
+                {"uri", documentUrl.toString()}
+            }
+        }
+    };
+    auto *page = m_pageHash.value(documentUrl);
+    if (!page) return;
+
+    auto future = emit requestJson(documentUrl, "textDocument/documentSymbol", documentSymbolParams);
+    future.then(page, [this, documentUrl](const QJsonObject &response) {
+        if (response.contains("error")) return;
+        documentSymbolResponse(documentUrl, response);
+    });
+}
+
+void DocumentModule::documentSymbolResponse(const QUrl &documentUrl, const QJsonObject &response) {
+    const auto result = response["result"].toArray();
+    m_symbolHash.insert(documentUrl, result);
+    if (auto *codePage = qobject_cast<CodePage *>(m_pageHash.value(documentUrl))) codePage->documentSymbolResponse(result);
+    emit responseDocumentSymbol(documentUrl, result);
 }
 
 void DocumentModule::foldingRangeRequest(const QUrl &documentUrl) {
@@ -890,10 +955,19 @@ void DocumentModule::foldingRangeRequest(const QUrl &documentUrl) {
             }
         }
     };
-    emit requestJson("textDocument/foldingRange", foldingRangeParams);
+    auto *page = m_pageHash.value(documentUrl);
+    if (!page) return;
+
+    auto future = emit requestJson(documentUrl, "textDocument/foldingRange", foldingRangeParams);
+    future.then(page, [this, documentUrl](const QJsonObject &response) {
+        if (response.contains("error")) return;
+        foldingRangeResponse(documentUrl, response);
+    });
 }
 
-void DocumentModule::foldingRangeResponse(const QUrl &documentUrl, const QJsonArray &result) const {
+void DocumentModule::foldingRangeResponse(const QUrl &documentUrl, const QJsonObject &response) const {
+    if (!response["result"].isArray()) return;
+    const auto result = response["result"].toArray();
     if (const auto *codePage = qobject_cast<CodePage *>(m_pageHash.value(documentUrl))) codePage->foldingRangeResponse(result);
 }
 
@@ -914,10 +988,18 @@ void DocumentModule::formattingRequest(const QUrl &documentUrl) {
             }
         }
     };
-    emit requestJson("textDocument/formatting", formattingParams);
+    auto *page = m_pageHash.value(documentUrl);
+    if (!page) return;
+
+    auto future = emit requestJson(documentUrl, "textDocument/formatting", formattingParams);
+    future.then(page, [this, documentUrl](const QJsonObject &response) {
+        if (response.contains("error")) return;
+        formattingResponse(documentUrl, response);
+    });
 }
 
-void DocumentModule::formattingResponse(const QUrl &documentUrl, const QJsonArray &edits) const {
+void DocumentModule::formattingResponse(const QUrl &documentUrl, const QJsonObject &response) const {
+    const auto edits = response["result"].toArray();
     if (edits.isEmpty()) g_globalManager->toastModuleGet()->show(ToastLevel::Info, tr("Format"), tr("File is already formatted."));
     else if (const auto *codePage = qobject_cast<CodePage *>(m_pageHash.value(documentUrl))) codePage->textEditsApply(edits);
 }
@@ -937,10 +1019,18 @@ void DocumentModule::hoverRequest(const QUrl &documentUrl, int line, int charact
             }
         }
     };
-    emit requestJson("textDocument/hover", hoverParams);
+    auto *page = m_pageHash.value(documentUrl);
+    if (!page) return;
+
+    auto future = emit requestJson(documentUrl, "textDocument/hover", hoverParams);
+    future.then(page, [this, documentUrl](const QJsonObject &response) {
+        if (response.contains("error")) return;
+        hoverResponse(documentUrl, response);
+    });
 }
 
-void DocumentModule::hoverResponse(const QUrl &documentUrl, const QString &message) const {
+void DocumentModule::hoverResponse(const QUrl &documentUrl, const QJsonObject &response) const {
+    const auto message = response["result"]["contents"]["value"].toString();
     // call hover show
     const QVariantHash hoverSession = {
         {"documentUrl", documentUrl},
@@ -964,10 +1054,19 @@ void DocumentModule::implementationRequest(const QUrl &documentUrl, const int li
             }
         }
     };
-    emit requestJson("textDocument/implementation", implementationParams);
+    auto *page = m_pageHash.value(documentUrl);
+    if (!page) return;
+
+    auto future = emit requestJson(documentUrl, "textDocument/implementation", implementationParams);
+    future.then(page, [this, documentUrl](const QJsonObject &response) {
+        if (response.contains("error")) return;
+        implementationResponse(documentUrl, response);
+    });
 }
 
-void DocumentModule::implementationResponse(const QUrl &documentUrl, const QJsonArray &implementations) const {
+void DocumentModule::implementationResponse(const QUrl &documentUrl, const QJsonObject &response) const {
+    if (!response["result"].isArray()) return;
+    const auto implementations = response["result"].toArray();
     if (const auto *scintilla = handlerGet(documentUrl)) {
         const auto wordRange = scintilla->wordIndexGet();
         const auto startLine = wordRange.start.line;
@@ -1009,10 +1108,19 @@ void DocumentModule::onTypeFormattingRequest(const QUrl &documentUrl, int line, 
             }
         }
     };
-    emit requestJson("textDocument/onTypeFormatting", onTypeFormattingParams);
+    auto *page = m_pageHash.value(documentUrl);
+    if (!page) return;
+
+    auto future = emit requestJson(documentUrl, "textDocument/onTypeFormatting", onTypeFormattingParams);
+    future.then(page, [this, documentUrl](const QJsonObject &response) {
+        if (response.contains("error")) return;
+        onTypeFormattingResponse(documentUrl, response);
+    });
 }
 
-void DocumentModule::onTypeFormattingResponse(const QUrl &documentUrl, const QJsonArray &edits) const {
+void DocumentModule::onTypeFormattingResponse(const QUrl &documentUrl, const QJsonObject &response) const {
+    if (!response["result"].isArray()) return;
+    const auto edits = response["result"].toArray();
     const auto *codePage = qobject_cast<CodePage *>(m_pageHash.value(documentUrl));
     if (codePage && !codePage->handler()->snippetActive()) codePage->textEditsApply(edits);
 }
@@ -1032,7 +1140,19 @@ void DocumentModule::prepareRenameRequest(const QUrl &documentUrl, const int lin
             }
         }
     };
-    emit requestJson("textDocument/prepareRename", prepareRenameParams);
+    auto *page = m_pageHash.value(documentUrl);
+    if (!page) return;
+
+    auto future = emit requestJson(documentUrl, "textDocument/prepareRename", prepareRenameParams);
+    future.then(page, [this, documentUrl](const QJsonObject &response) {
+        if (response.contains("error")) return;
+        prepareRenameResponse(documentUrl, response);
+    });
+}
+
+void DocumentModule::prepareRenameResponse(const QUrl &documentUrl, const QJsonObject &response) {
+    if (!response["result"].isObject()) return;
+    emit showRenameDialog(documentUrl, response["result"]["placeholder"].toString());
 }
 
 void DocumentModule::rangeFormattingRequest(const QUrl &documentUrl, const int startLine, const int startCharacter, const int endLine, const int endCharacter) {
@@ -1068,10 +1188,19 @@ void DocumentModule::rangeFormattingRequest(const QUrl &documentUrl, const int s
             }
         }
     };
-    emit requestJson("textDocument/rangeFormatting", rangeFormattingParams);
+    auto *page = m_pageHash.value(documentUrl);
+    if (!page) return;
+
+    auto future = emit requestJson(documentUrl, "textDocument/rangeFormatting", rangeFormattingParams);
+    future.then(page, [this, documentUrl](const QJsonObject &response) {
+        if (response.contains("error")) return;
+        rangeFormattingResponse(documentUrl, response);
+    });
 }
 
-void DocumentModule::rangeFormattingResponse(const QUrl &documentUrl, const QJsonArray &edits) const {
+void DocumentModule::rangeFormattingResponse(const QUrl &documentUrl, const QJsonObject &response) const {
+    if (!response["result"].isArray()) return;
+    const auto edits = response["result"].toArray();
     if (const auto *codePage = qobject_cast<CodePage *>(m_pageHash.value(documentUrl))) codePage->textEditsApply(edits);
 }
 
@@ -1095,10 +1224,19 @@ void DocumentModule::referencesRequest(const QUrl &documentUrl, int line, int ch
             }
         }
     };
-    emit requestJson("textDocument/references", referencesParams);
+    auto *page = m_pageHash.value(documentUrl);
+    if (!page) return;
+
+    auto future = emit requestJson(documentUrl, "textDocument/references", referencesParams);
+    future.then(page, [this, documentUrl](const QJsonObject &response) {
+        if (response.contains("error")) return;
+        referencesResponse(documentUrl, response);
+    });
 }
 
-void DocumentModule::referencesResponse(const QUrl &documentUrl, const QJsonArray &references) const {
+void DocumentModule::referencesResponse(const QUrl &documentUrl, const QJsonObject &response) const {
+    if (!response["result"].isArray()) return;
+    const auto references = response["result"].toArray();
     if (const auto *scintilla = handlerGet(documentUrl)) {
         const auto wordRange = scintilla->wordIndexGet();
         const auto startLine = wordRange.start.line;
@@ -1131,10 +1269,19 @@ void DocumentModule::renameRequest(const QUrl &documentUrl, const int line, cons
         },
         {"newName", newName}
     };
-    emit requestJson("textDocument/rename", renameParams);
+    auto *page = m_pageHash.value(documentUrl);
+    if (!page) return;
+
+    auto future = emit requestJson(documentUrl, "textDocument/rename", renameParams);
+    future.then(page, [this, documentUrl](const QJsonObject &response) {
+        if (response.contains("error")) return;
+        renameResponse(documentUrl, response);
+    });
 }
 
-void DocumentModule::renameResponse(const QUrl &documentUrl, const QJsonObject &workspaceEdit) {
+void DocumentModule::renameResponse(const QUrl &documentUrl, const QJsonObject &response) {
+    if (!response["result"].isObject()) return;
+    const auto workspaceEdit = response["result"].toObject();
     // TODO: document changes not supported yet
     for (const auto &value: workspaceEdit["documentChanges"].toArray()) {
         const auto change = value.toObject();
@@ -1188,11 +1335,22 @@ void DocumentModule::semanticTokensRequest(const QUrl &documentUrl) {
             }
         }
     };
-    emit requestJson("textDocument/semanticTokens/full", semanticTokensParams);
+    auto *page = m_pageHash.value(documentUrl);
+    if (!page) return;
+
+    auto future = emit requestJson(documentUrl, "textDocument/semanticTokens/full", semanticTokensParams);
+    future.then(page, [this, documentUrl](const QJsonObject &response) {
+        if (response.contains("error")) return;
+        semanticTokensResponse(documentUrl, response);
+    });
 }
 
-void DocumentModule::semanticTokensResponse(const QUrl &documentUrl, const QJsonArray &data) const {
-    if (const auto *codePage = qobject_cast<CodePage *>(m_pageHash.value(documentUrl))) codePage->semanticTokensResponse(data);
+void DocumentModule::semanticTokensResponse(const QUrl &documentUrl, const QJsonObject &response) const {
+    const auto data = response["result"]["data"];
+    if (!data.isArray()) return;
+    const auto *session = g_globalManager->serviceModuleGet()->lspManagerGet()->sessionGet(documentUrl);
+    const auto *codePage = qobject_cast<CodePage *>(m_pageHash.value(documentUrl));
+    if (session && codePage) codePage->semanticTokensResponse(session->semanticTokensMap(data.toArray()));
 }
 
 void DocumentModule::signatureHelpRequest(const QUrl &documentUrl, int line, int character) {
@@ -1210,10 +1368,19 @@ void DocumentModule::signatureHelpRequest(const QUrl &documentUrl, int line, int
             }
         }
     };
-    emit requestJson("textDocument/signatureHelp", signatureHelpParams);
+    auto *page = m_pageHash.value(documentUrl);
+    if (!page) return;
+
+    auto future = emit requestJson(documentUrl, "textDocument/signatureHelp", signatureHelpParams);
+    future.then(page, [this, documentUrl](const QJsonObject &response) {
+        if (response.contains("error")) return;
+        signatureHelpResponse(documentUrl, response);
+    });
 }
 
-void DocumentModule::signatureHelpResponse(const QUrl &documentUrl, const QJsonArray &signatures) const {
+void DocumentModule::signatureHelpResponse(const QUrl &documentUrl, const QJsonObject &response) const {
+    if (!response["result"].isObject()) return;
+    const auto signatures = response["result"]["signatures"].toArray();
     if (const auto *scintilla = handlerGet(documentUrl)) {
         if (scintilla->snippetActive()) return;
         const auto wordRange = scintilla->wordIndexGet();
@@ -1244,10 +1411,19 @@ void DocumentModule::typeDefinitionRequest(const QUrl &documentUrl, const int li
             }
         }
     };
-    emit requestJson("textDocument/typeDefinition", typeDefinitionParams);
+    auto *page = m_pageHash.value(documentUrl);
+    if (!page) return;
+
+    auto future = emit requestJson(documentUrl, "textDocument/typeDefinition", typeDefinitionParams);
+    future.then(page, [this, documentUrl](const QJsonObject &response) {
+        if (response.contains("error")) return;
+        typeDefinitionResponse(documentUrl, response);
+    });
 }
 
-void DocumentModule::typeDefinitionResponse(const QUrl &documentUrl, const QJsonArray &typeDefinitions) const {
+void DocumentModule::typeDefinitionResponse(const QUrl &documentUrl, const QJsonObject &response) const {
+    if (!response["result"].isArray()) return;
+    const auto typeDefinitions = response["result"].toArray();
     if (const auto *scintilla = handlerGet(documentUrl)) {
         const auto wordRange = scintilla->wordIndexGet();
         const auto startLine = wordRange.start.line;

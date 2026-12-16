@@ -40,6 +40,8 @@ signals:
 
     void toggleBreakpoint(const QUrl &documentUrl, int line);
 
+    void notificationJson(const QString &method, const QJsonObject &params);
+
     void requestCompletion(const QUrl &documentUrl, int line, int character);
 
     void requestDefinition(const QUrl &documentUrl, int line, int character);
@@ -71,8 +73,6 @@ signals:
     void requestSignatureHelp(const QUrl &documentUrl, int line, int character);
 
     void requestTypeDefinition(const QUrl &documentUrl, int line, int character);
-
-    void notificationJson(const QString &method, const QJsonObject &params);
 
     void showDiagnostic(const QVariantHash &diagnosticSession, const QString &message);
 

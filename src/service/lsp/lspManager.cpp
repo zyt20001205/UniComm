@@ -78,11 +78,6 @@ const LspService::Session *LspManager::sessionGet(const QUrl &documentUrl, const
     return sessionGet(languageIdGet(documentUrl), fallback);
 }
 
-void LspManager::jsonRequest(const QString &method, const QJsonObject &params) const {
-    const QUrl documentUrl(params["textDocument"]["uri"].toString());
-    if (auto *server = serverGet(languageIdGet(documentUrl))) server->jsonRequest(method, params);
-}
-
 void LspManager::jsonNotification(const QString &method, const QJsonObject &params) const {
     // workspace notification
     if (method.startsWith("workspace/")) {
@@ -94,29 +89,16 @@ void LspManager::jsonNotification(const QString &method, const QJsonObject &para
     if (const auto *server = serverGet(languageIdGet(documentUrl))) server->jsonNotification(method, params);
 }
 
+QFuture<QJsonObject> LspManager::jsonRequest(const QUrl &documentUrl, const QString &method, const QJsonObject &params) const {
+    if (auto *server = serverGet(languageIdGet(documentUrl))) return server->jsonRequest(method, params);
+    return QtFuture::makeReadyValueFuture(QJsonObject{{"error", QJsonObject{{"message", tr("No language server for this document.")}}}});
+}
+
 // private
 void LspManager::serverAdd(const LspService::Session &session) {
     auto *server = new LspService(session, this);
     m_servers.insert(session.languageId, server);
     connect(server, &LspService::notificationDiagnostics, this, &LspManager::notificationDiagnostics);
-    connect(server, &LspService::responseCodeAction, this, &LspManager::responseCodeAction);
-    connect(server, &LspService::responseCompletion, this, &LspManager::responseCompletion);
-    connect(server, &LspService::responseDefinition, this, &LspManager::responseDefinition);
-    connect(server, &LspService::responseDocumentColor, this, &LspManager::responseDocumentColor);
-    connect(server, &LspService::responseDocumentHighlight, this, &LspManager::responseDocumentHighlight);
-    connect(server, &LspService::responseDocumentSymbol, this, &LspManager::responseDocumentSymbol);
-    connect(server, &LspService::responseFoldingRange, this, &LspManager::responseFoldingRange);
-    connect(server, &LspService::responseFormatting, this, &LspManager::responseFormatting);
-    connect(server, &LspService::responseHover, this, &LspManager::responseHover);
-    connect(server, &LspService::responseImplementation, this, &LspManager::responseImplementation);
-    connect(server, &LspService::responseOnTypeFormatting, this, &LspManager::responseOnTypeFormatting);
-    connect(server, &LspService::responsePrepareRename, this, &LspManager::responsePrepareRename);
-    connect(server, &LspService::responseRangeFormatting, this, &LspManager::responseRangeFormatting);
-    connect(server, &LspService::responseReferences, this, &LspManager::responseReferences);
-    connect(server, &LspService::responseRename, this, &LspManager::responseRename);
-    connect(server, &LspService::responseSemanticTokens, this, &LspManager::responseSemanticTokens);
-    connect(server, &LspService::responseSignatureHelp, this, &LspManager::responseSignatureHelp);
-    connect(server, &LspService::responseTypeDefinition, this, &LspManager::responseTypeDefinition);
     server->initialize();
 }
 

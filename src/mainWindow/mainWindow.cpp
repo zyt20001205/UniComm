@@ -347,26 +347,6 @@ void MainWindow::moduleInit() {
 
     auto *lspManager = m_serviceModule->lspManagerGet();
     connect(lspManager, &LspManager::notificationDiagnostics, m_documentModule, &DocumentModule::diagnosticsNotification);
-    connect(lspManager, &LspManager::notificationDiagnostics, m_diagnosticsModule, &DiagnosticsModule::diagnosticsNotification);
-    connect(lspManager, &LspManager::responseCodeAction, m_documentModule, &DocumentModule::responseCodeAction);
-    connect(lspManager, &LspManager::responseCompletion, m_documentModule, &DocumentModule::completionResponse);
-    connect(lspManager, &LspManager::responseDefinition, m_documentModule, &DocumentModule::definitionResponse);
-    connect(lspManager, &LspManager::responseDocumentColor, m_documentModule, &DocumentModule::documentColorResponse);
-    connect(lspManager, &LspManager::responseDocumentHighlight, m_documentModule, &DocumentModule::documentHighlightResponse);
-    connect(lspManager, &LspManager::responseDocumentSymbol, m_documentModule, &DocumentModule::documentSymbolResponse);
-    connect(lspManager, &LspManager::responseDocumentSymbol, m_structureModule, &StructureModule::documentSymbolResponse);
-    connect(lspManager, &LspManager::responseFoldingRange, m_documentModule, &DocumentModule::foldingRangeResponse);
-    connect(lspManager, &LspManager::responseFormatting, m_documentModule, &DocumentModule::formattingResponse);
-    connect(lspManager, &LspManager::responseHover, m_documentModule, &DocumentModule::hoverResponse);
-    connect(lspManager, &LspManager::responseImplementation, m_documentModule, &DocumentModule::implementationResponse);
-    connect(lspManager, &LspManager::responseOnTypeFormatting, m_documentModule, &DocumentModule::onTypeFormattingResponse);
-    connect(lspManager, &LspManager::responsePrepareRename, m_documentModule, &DocumentModule::showRenameDialog);
-    connect(lspManager, &LspManager::responseRangeFormatting, m_documentModule, &DocumentModule::rangeFormattingResponse);
-    connect(lspManager, &LspManager::responseReferences, m_documentModule, &DocumentModule::referencesResponse);
-    connect(lspManager, &LspManager::responseRename, m_documentModule, &DocumentModule::renameResponse);
-    connect(lspManager, &LspManager::responseSemanticTokens, m_documentModule, &DocumentModule::semanticTokensResponse);
-    connect(lspManager, &LspManager::responseSignatureHelp, m_documentModule, &DocumentModule::signatureHelpResponse);
-    connect(lspManager, &LspManager::responseTypeDefinition, m_documentModule, &DocumentModule::typeDefinitionResponse);
 
     connect(m_breakpointModule, &BreakpointModule::setIndex, m_documentModule, &DocumentModule::indexSet);
     connect(m_breakpointModule, &BreakpointModule::addMarker, m_documentModule, &DocumentModule::markerAdd);
@@ -384,13 +364,15 @@ void MainWindow::moduleInit() {
     connect(m_diagnosticsModule, &DiagnosticsModule::setIndex, m_documentModule, &DocumentModule::indexSet);
     connect(m_diagnosticsModule, &DiagnosticsModule::fillIndicator, m_documentModule, &DocumentModule::indicatorFill);
 
-    connect(m_documentModule, &DocumentModule::requestJson, lspManager, &LspManager::jsonRequest);
-    connect(m_documentModule, &DocumentModule::notificationJson, lspManager, &LspManager::jsonNotification);
     connect(m_documentModule, &DocumentModule::appendLog, m_logModule, &LogModule::logAppend);
     connect(m_documentModule, &DocumentModule::updateDiff, m_agentModule, &AgentModule::diffUpdate);
     connect(m_documentModule, &DocumentModule::openWorkspace, this, &MainWindow::workspaceOpen);
     connect(m_documentModule, &DocumentModule::showPermissionDialog, m_fileModule, &FileModule::showPermissionDialog);
     connect(m_documentModule, &DocumentModule::toggleBreakpoint, m_breakpointModule, &BreakpointModule::breakpointToggle);
+    connect(m_documentModule, &DocumentModule::notificationJson, lspManager, &LspManager::jsonNotification);
+    connect(m_documentModule, &DocumentModule::notificationDiagnostics, m_diagnosticsModule, &DiagnosticsModule::diagnosticsNotification);
+    connect(m_documentModule, &DocumentModule::requestJson, lspManager, &LspManager::jsonRequest);
+    connect(m_documentModule, &DocumentModule::responseDocumentSymbol, m_structureModule, &StructureModule::documentSymbolResponse);
 
     connect(m_explorerModule, &ExplorerModule::appendLog, m_logModule, &LogModule::logAppend);
 
