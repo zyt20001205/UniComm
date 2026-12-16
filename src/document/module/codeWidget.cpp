@@ -4,7 +4,6 @@
 #include <QTimer>
 #include <QVector>
 #include <SciLexer.h>
-#include <algorithm>
 #include <utility>
 
 #include "globals.h"
@@ -60,37 +59,21 @@ QVariantHash CodeWidget::menuLoad(const QString &name) const {
     } else if (name == "nav") {
         menuSession = {
             {"documentUrl", m_documentUrl},
-            {"line", m_selection["line"]},
-            {"character", m_selection["character"]},
+            {"index", QVariant::fromValue(selectionIndexGet())},
             {"navigation", navigable(m_scintillaWidget->currentPos())}
         };
-    } else if (name == "code") {
+    } else if (name == "code" || name == "editor") {
         menuSession = {
             {"documentUrl", m_documentUrl},
-            {"line", m_selection["line"]},
-            {"character", m_selection["character"]},
-            {"startLine", m_selection["startLine"]},
-            {"startCharacter", m_selection["startCharacter"]},
-            {"endLine", m_selection["endLine"]},
-            {"endCharacter", m_selection["endCharacter"]},
+            {"index", QVariant::fromValue(selectionIndexGet())},
+            {"range", m_selection.value("range")},
             {"text", m_scintillaWidget->textGetSelected()}
         };
+        if (name == "editor") menuSession.insert("navigation", navigable(m_scintillaWidget->currentPos()));
     } else if (name == "exec") {
         menuSession = {
             {"documentUrl", m_documentUrl},
             {"documentName", m_documentUrl.fileName()}
-        };
-    } else if (name == "editor") {
-        menuSession = {
-            {"documentUrl", m_documentUrl},
-            {"line", m_selection["line"]},
-            {"character", m_selection["character"]},
-            {"startLine", m_selection["startLine"]},
-            {"startCharacter", m_selection["startCharacter"]},
-            {"endLine", m_selection["endLine"]},
-            {"endCharacter", m_selection["endCharacter"]},
-            {"text", m_scintillaWidget->textGetSelected()},
-            {"navigation", navigable(m_scintillaWidget->currentPos())}
         };
     }
     return menuSession;
@@ -133,10 +116,6 @@ void CodeWidget::diagnosticsNotification(const QJsonArray &diagnostics) {
         const QJsonObject range = diagnostic["range"].toObject();
         const QJsonObject start = range["start"].toObject();
         const QJsonObject end = range["end"].toObject();
-        const int startLine = start["line"].toInt();
-        const int startCharacter = start["character"].toInt();
-        const int endLine = end["line"].toInt();
-        const int endCharacter = end["character"].toInt();
         ScintillaIndicator::Value type{};
         switch (severity) {
             case 0: type = ScintillaIndicator::Password;
@@ -151,17 +130,15 @@ void CodeWidget::diagnosticsNotification(const QJsonArray &diagnostics) {
                 break;
             default: continue;
         }
-        m_scintillaWidget->indicatorFill(type, startLine, startCharacter, endLine, endCharacter);
+        m_scintillaWidget->indicatorFill(type, {
+            {start["line"].toInt(), start["character"].toInt()},
+            {end["line"].toInt(), end["character"].toInt()}
+        });
     }
 }
 
 void CodeWidget::textEditsApply(const QJsonArray &edits) const {
-    if (edits.isEmpty()) return;
-    struct TextEdit {
-        PositionRange range;
-        QString text;
-    };
-    QList<TextEdit> changes;
+    QList<Utf16TextEdit> changes;
     changes.reserve(edits.size());
     for (const auto &value: edits) {
         const auto edit = value.toObject();
@@ -173,16 +150,9 @@ void CodeWidget::textEditsApply(const QJsonArray &edits) const {
         };
         if (!edit["newText"].isString() || range.start.line < 0 || range.start.character < 0 ||
             range.end.line < 0 || range.end.character < 0) return;
-        changes.append({m_scintillaWidget->cast<Scintilla::Position>(range), edit["newText"].toString()});
+        changes.append({range, edit["newText"].toString()});
     }
-    // Applying the stable order backwards preserves the order of inserts at the same position.
-    std::ranges::stable_sort(changes, {}, [](const TextEdit &edit) { return edit.range.start; });
-    m_scintillaWidget->undoBegin();
-    for (auto it = changes.crbegin(); it != changes.crend(); ++it) {
-        m_scintillaWidget->targetSet(it->range);
-        m_scintillaWidget->targetReplace(it->text);
-    }
-    m_scintillaWidget->undoEnd();
+    m_scintillaWidget->textSet(changes);
 }
 
 bool CodeWidget::eventFilter(QObject *watched, QEvent *event) {
@@ -202,8 +172,8 @@ bool CodeWidget::eventFilter(QObject *watched, QEvent *event) {
                 if (modifiers == Qt::ControlModifier) {
                     m_scintillaWidget->positionSet(position);
                     if (m_scintillaWidget->indicatorGet(position) & 1 << ScintillaIndicator::Hyperlink) {
-                        emit requestDefinition(m_documentUrl, index.line, index.character);
-                        emit requestReferences(m_documentUrl, index.line, index.character);
+                        emit requestDefinition(m_documentUrl, index);
+                        emit requestReferences(m_documentUrl, index);
                     }
                     return false;
                 }
@@ -244,7 +214,7 @@ void CodeWidget::selectionChange() {
     if (session) m_scintillaWidget->braceHighlight(session->braces);
     if (m_scintillaWidget->selectionEmpty()) {
         documentHighlightRequest();
-        emit showDocumentSymbol(m_selection["line"], m_selection["character"]);
+        emit showDocumentSymbol(selectionIndexGet());
     }
 }
 
@@ -574,11 +544,11 @@ void CodeWidget::didCloseNotification() {
 }
 
 void CodeWidget::completionRequest() {
-    emit requestCompletion(m_documentUrl, m_selection["line"], m_selection["character"]);
+    emit requestCompletion(m_documentUrl, selectionIndexGet());
 }
 
 void CodeWidget::definitionRequest() {
-    emit requestDefinition(m_documentUrl, m_selection["line"], m_selection["character"]);
+    emit requestDefinition(m_documentUrl, selectionIndexGet());
 }
 
 void CodeWidget::diagnosticRequest() {
@@ -615,7 +585,7 @@ void CodeWidget::documentColorResponse(const QJsonObject &response) const {
 }
 
 void CodeWidget::documentHighlightRequest() {
-    auto future = emit requestDocumentHighlight(m_documentUrl, m_selection["line"], m_selection["character"]);
+    auto future = emit requestDocumentHighlight(m_documentUrl, selectionIndexGet());
     future.then(this, [this](const QJsonObject &response) {
         if (response.contains("error")) return;
         documentHighlightResponse(response);
@@ -632,16 +602,15 @@ void CodeWidget::documentHighlightResponse(const QJsonObject &response) const {
     for (const auto &highlight: result) {
         const QJsonObject highlightObject = highlight.toObject();
         const int kind = highlightObject["kind"].toInt();
-        const QJsonObject highlightRange = highlightObject["range"].toObject();
-        const QJsonObject highlightStartPos = highlightRange["start"].toObject();
-        const QJsonObject highlightEndPos = highlightRange["end"].toObject();
-        const int startLine = highlightStartPos["line"].toInt();
-        const int startCharacter = highlightStartPos["character"].toInt();
-        const int endLine = highlightEndPos["line"].toInt();
-        const int endCharacter = highlightEndPos["character"].toInt();
-        m_scintillaWidget->indicatorFill(ScintillaIndicator::Highlight, startLine, startCharacter, endLine, endCharacter);
-        if (kind == 2) m_scintillaWidget->indicatorFill(ScintillaIndicator::Read, startLine, startCharacter, endLine, endCharacter);
-        else if (kind == 3) m_scintillaWidget->indicatorFill(ScintillaIndicator::Write, startLine, startCharacter, endLine, endCharacter);
+        const auto start = highlightObject["range"]["start"];
+        const auto end = highlightObject["range"]["end"];
+        const Utf16IndexRange range{
+            {start["line"].toInt(), start["character"].toInt()},
+            {end["line"].toInt(), end["character"].toInt()}
+        };
+        m_scintillaWidget->indicatorFill(ScintillaIndicator::Highlight, range);
+        if (kind == 2) m_scintillaWidget->indicatorFill(ScintillaIndicator::Read, range);
+        else if (kind == 3) m_scintillaWidget->indicatorFill(ScintillaIndicator::Write, range);
     }
 }
 
@@ -691,23 +660,18 @@ void CodeWidget::hoverRequest() {
     const auto closePosition = m_scintillaWidget->closePositionGet(point);
     if (closePosition == -1) return;
     const auto index = m_scintillaWidget->cast<Utf16Index>(closePosition);
-    const auto line = index.line;
-    const auto character = index.character;
-    if (line == 0 && character == 0) return;
+    if (index == Utf16Index{}) return;
     // show diagnostic if exists
     QString diagnosticText = "<table width='100%'>";
     for (const auto &value: m_diagnostic) {
         const QJsonObject diagnostic = value.toObject();
-        const QJsonObject range = diagnostic["range"].toObject();
-        const QJsonObject start = range["start"].toObject();
-        const QJsonObject end = range["end"].toObject();
-        const int startLine = start["line"].toInt();
-        const int startCharacter = start["character"].toInt();
-        const int endLine = end["line"].toInt();
-        const int endCharacter = end["character"].toInt();
-        if (line < startLine || line > endLine) continue;
-        if (line == startLine && character < startCharacter) continue;
-        if (line == endLine && character > endCharacter) continue;
+        const auto start = diagnostic["range"]["start"];
+        const auto end = diagnostic["range"]["end"];
+        const Utf16IndexRange range{
+            {start["line"].toInt(), start["character"].toInt()},
+            {end["line"].toInt(), end["character"].toInt()}
+        };
+        if (!range.contains(index)) continue;
         const int severity = diagnostic["severity"].toInt();
         QString severityString{};
         switch (severity) {
@@ -732,7 +696,7 @@ void CodeWidget::hoverRequest() {
         const QString message = diagnostic["message"].toString();
         // qDebug() << message << parsed;
         const QString customUrl = QString("request.code.action:/%1/%2/%3/%4").arg(
-            QString::number(startLine), QString::number(startCharacter), QString::number(endLine), QString::number(endCharacter));
+            QString::number(range.start.line), QString::number(range.start.character), QString::number(range.end.line), QString::number(range.end.character));
         auto html = uni_cast<QHtmlFragment>(message).value;
         if (html.startsWith("<p>") && html.endsWith("</p>\n")) {
             html = html.mid(3, html.size() - 8);
@@ -740,49 +704,35 @@ void CodeWidget::hoverRequest() {
         diagnosticText += QString("<tr><td><b>%1</b>: %2</td><td align='right'><a href='%3'>Code Action</a></td></tr>").arg(severityString, html, customUrl);
     }
     // show typo if exists
-    for (const auto &value: m_typo) {
-        auto typo = value.toMap();
-        const int startLine = typo["line"].toInt();
-        const int endLine = typo["line"].toInt();
-        const int startCharacter = typo["startCharacter"].toInt();
-        const int endCharacter = typo["endCharacter"].toInt();
-        if (line < startLine || line > endLine) continue;
-        if (line == startLine && character < startCharacter) continue;
-        if (line == endLine && character > endCharacter) continue;
-        const QString word = m_scintillaWidget->textGet(startLine, startCharacter, endLine, endCharacter);
+    for (const auto &range: std::as_const(m_typos)) {
+        if (!range.contains(index)) continue;
+        const QString word = m_scintillaWidget->textGet(range);
         const QString customUrl = QString("request.spell.suggestion:/%1/%2/%3/%4").arg(
-            QString::number(startLine), QString::number(startCharacter), QString::number(endLine), QString::number(endCharacter));
+            QString::number(range.start.line), QString::number(range.start.character), QString::number(range.end.line), QString::number(range.end.character));
         diagnosticText += QString("<tr><td><b>Typo</b>: In word <code>%1</code></td><td align='right'><a href=\"%2\">Show Suggestions</a></td></tr>").arg(
             word.toHtmlEscaped(), customUrl.toHtmlEscaped());
     }
     // call diagnostic show
-    const QVariantHash diagnosticSession = {
-        {"documentUrl", m_documentUrl},
-        {"position", QCursor::pos()}
-    };
-    if (diagnosticText == "<table width='100%'>") {
-        emit showDiagnostic(diagnosticSession, "");
-    } else {
-        diagnosticText += "</table>";
-        emit showDiagnostic(diagnosticSession, diagnosticText);
-    }
-    emit requestHover(m_documentUrl, line, character);
+    if (diagnosticText == "<table width='100%'>") diagnosticText.clear();
+    else diagnosticText += "</table>";
+    emit showDiagnostic(m_documentUrl, QCursor::pos(), diagnosticText);
+    emit requestHover(m_documentUrl, index);
 }
 
 void CodeWidget::implementationRequest() {
-    emit requestImplementation(m_documentUrl, m_selection["line"], m_selection["character"]);
+    emit requestImplementation(m_documentUrl, selectionIndexGet());
 }
 
 void CodeWidget::prepareRenameRequest() {
-    emit requestPrepareRename(m_documentUrl, m_selection["line"], m_selection["character"]);
+    emit requestPrepareRename(m_documentUrl, selectionIndexGet());
 }
 
 void CodeWidget::referencesRequest() {
-    emit requestReferences(m_documentUrl, m_selection["line"], m_selection["character"]);
+    emit requestReferences(m_documentUrl, selectionIndexGet());
 }
 
 void CodeWidget::onTypeFormattingRequest(const QChar ch) {
-    emit requestOnTypeFormatting(m_documentUrl, m_selection["line"], m_selection["character"], ch);
+    emit requestOnTypeFormatting(m_documentUrl, selectionIndexGet(), ch);
 }
 
 void CodeWidget::semanticTokensRequest() {
@@ -803,16 +753,15 @@ void CodeWidget::semanticTokensResponse(const QJsonObject &response) const {
     if (hasLexer) m_scintillaWidget->lexerColourise();
     else m_scintillaWidget->styleSet(ScintillaStyle::Unused);
     // publish
-    int line = 0;
-    int character = 0;
+    Utf16Index index{};
     for (int i = 0; i < data.size(); i += 5) {
         const int deltaLine = data[i].toInt();
         const int deltaCharacter = data[i + 1].toInt();
         const int length = data[i + 2].toInt();
         const int tokenType = data[i + 3].toInt();
         const int tokenModifiers = data[i + 4].toInt();
-        line += deltaLine;
-        character = deltaLine > 0 ? deltaCharacter : character + deltaCharacter;
+        index.line += deltaLine;
+        index.character = deltaLine > 0 ? deltaCharacter : index.character + deltaCharacter;
         int type;
         switch (tokenType) {
             case LspTokenType::Namespace:
@@ -893,29 +842,25 @@ void CodeWidget::semanticTokensResponse(const QJsonObject &response) const {
                     qDebug() << "no semantic style for" << static_cast<LspTokenType::Value>(tokenType);
                 continue;
         }
-        m_scintillaWidget->styleSet(type, line, character, length);
+        m_scintillaWidget->styleSet(type, index, length);
     }
     // keep Lexilla from restyling the last token's line on repaint
     if (hasLexer) m_scintillaWidget->send(SCI_STARTSTYLING, m_scintillaWidget->lengthGet()); // NOLINT
 }
 
 void CodeWidget::signatureHelpRequest() {
-    emit requestSignatureHelp(m_documentUrl, m_selection["line"], m_selection["character"]);
+    emit requestSignatureHelp(m_documentUrl, selectionIndexGet());
 }
 
 void CodeWidget::typeDefinitionRequest() {
-    emit requestTypeDefinition(m_documentUrl, m_selection["line"], m_selection["character"]);
+    emit requestTypeDefinition(m_documentUrl, selectionIndexGet());
 }
 
 // private: typo
 void CodeWidget::spellCheck() {
-    m_typo = g_globalManager->nuspellModuleGet()->check(m_scintillaWidget->textGet());
+    m_typos = g_globalManager->nuspellModuleGet()->check(m_scintillaWidget->textGet());
     m_scintillaWidget->indicatorClear(ScintillaIndicator::Typo);
-    for (const auto &value: std::as_const(m_typo)) {
-        const auto typo = value.toMap();
-        const int line = typo["line"].toInt();
-        m_scintillaWidget->indicatorFill(ScintillaIndicator::Typo, line, typo["startCharacter"].toInt(), line, typo["endCharacter"].toInt());
-    }
+    for (const auto &range: std::as_const(m_typos)) m_scintillaWidget->indicatorFill(ScintillaIndicator::Typo, range);
 }
 
 // private: misc
@@ -924,14 +869,15 @@ void CodeWidget::commentToggle() {
     if (!session) return;
     auto text = m_scintillaWidget->textGetSelected();
     if (text.isEmpty()) {
-        const auto index = m_scintillaWidget->indexGet();
-        text = m_scintillaWidget->textGet(index.line, 0, index.line, -1);
+        const auto line = m_scintillaWidget->indexGet().line;
+        const Utf16IndexRange range{{line, 0}, {line, -1}};
+        text = m_scintillaWidget->textGet(range);
         const auto &prefix = session->lineComment;
         qsizetype offset = 0;
         while (offset < text.size() && text.at(offset).isSpace()) ++offset;
         if (QStringView{text}.sliced(offset).startsWith(prefix)) text.remove(offset, prefix.size());
         else text.insert(offset, prefix);
-        m_scintillaWidget->textSet(text, index.line, 0, index.line, -1);
+        m_scintillaWidget->textSet({range, text});
     } else {
         const auto &start = session->blockCommentStart;
         const auto &end = session->blockCommentEnd;
@@ -974,7 +920,7 @@ void CodeWidget::navigationToggle(const Scintilla::Position position) const {
     } else {
         if (navigable(position)) {
             const auto wordRange = m_scintillaWidget->wordIndexGet(position);
-            m_scintillaWidget->indicatorFill(ScintillaIndicator::Hyperlink, wordRange.start.line, wordRange.start.character, wordRange.end.line, wordRange.end.character);
+            m_scintillaWidget->indicatorFill(ScintillaIndicator::Hyperlink, wordRange);
             g_globalManager->mainWindowGet()->tooltipSet(tr("Click to navigate"));
         } else {
             m_scintillaWidget->indicatorClear(ScintillaIndicator::Hyperlink);

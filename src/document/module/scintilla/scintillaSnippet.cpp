@@ -9,12 +9,13 @@ bool ScintillaWidget::snippetActive() const {
     return !m_snippet.stops.isEmpty();
 }
 
-void ScintillaWidget::snippetInsert(const QString &text, const int startLine, const int startCharacter, const int endLine, const int endCharacter) {
+void ScintillaWidget::snippetInsert(const Utf16TextEdit &edit) {
     if (readonlyGet()) return;
     snippetCancel();
+    const auto &[range, text] = edit;
     auto source = text;
     if (text.contains('\n') || text.contains('\r')) {
-        const auto prefix = textGet(startLine, 0, startLine, startCharacter);
+        const auto prefix = textGet({{range.start.line, 0}, range.start});
         qsizetype length = 0;
         while (length < prefix.size() && (prefix.at(length) == ' ' || prefix.at(length) == '\t')) ++length;
         const auto indent = prefix.left(length);
@@ -37,13 +38,13 @@ void ScintillaWidget::snippetInsert(const QString &text, const int startLine, co
     }
     Snippet snippet{};
     const auto replacement = snippetParse(source, snippet);
-    textSet(replacement, startLine, startCharacter, endLine, endCharacter);
+    textSet({range, replacement});
     const auto start = targetGet().start;
 
     for (auto &stop : snippet.stops) {
-        for (auto &range : stop.ranges) {
-            range.start += start;
-            range.end += start;
+        for (auto &stopRange : stop.ranges) {
+            stopRange.start += start;
+            stopRange.end += start;
         }
     }
     selectionSet(snippet.stops.first().ranges);

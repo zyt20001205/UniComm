@@ -841,7 +841,7 @@ Item {
                 }
             }
 
-            onTriggered: global.documentModule.definitionRequest(navMenu.menuSession.documentUrl, navMenu.menuSession.line, navMenu.menuSession.character)
+            onTriggered: global.documentModule.definitionRequest(navMenu.menuSession.documentUrl, navMenu.menuSession.index)
         }
 
         MenuItem {
@@ -864,7 +864,7 @@ Item {
                 }
             }
 
-            onTriggered: global.documentModule.referencesRequest(navMenu.menuSession.documentUrl, navMenu.menuSession.line, navMenu.menuSession.character)
+            onTriggered: global.documentModule.referencesRequest(navMenu.menuSession.documentUrl, navMenu.menuSession.index)
         }
 
         MenuItem {
@@ -887,7 +887,7 @@ Item {
                 }
             }
 
-            onTriggered: global.documentModule.implementationRequest(navMenu.menuSession.documentUrl, navMenu.menuSession.line, navMenu.menuSession.character)
+            onTriggered: global.documentModule.implementationRequest(navMenu.menuSession.documentUrl, navMenu.menuSession.index)
         }
 
         MenuItem {
@@ -910,7 +910,7 @@ Item {
                 }
             }
 
-            onTriggered: global.documentModule.typeDefinitionRequest(navMenu.menuSession.documentUrl, navMenu.menuSession.line, navMenu.menuSession.character)
+            onTriggered: global.documentModule.typeDefinitionRequest(navMenu.menuSession.documentUrl, navMenu.menuSession.index)
         }
     }
 
@@ -955,7 +955,7 @@ Item {
                 }
             }
 
-            onTriggered: global.documentModule.completionRequest(codeMenu.menuSession.documentUrl, codeMenu.menuSession.line, codeMenu.menuSession.character)
+            onTriggered: global.documentModule.completionRequest(codeMenu.menuSession.documentUrl, codeMenu.menuSession.index)
         }
 
         MenuItem {
@@ -987,7 +987,7 @@ Item {
 
             onTriggered: {
                 if (codeMenu.menuSession.text) {
-                    global.documentModule.rangeFormattingRequest(codeMenu.menuSession.documentUrl, codeMenu.menuSession.startLine, codeMenu.menuSession.startCharacter, codeMenu.menuSession.endLine, codeMenu.menuSession.endCharacter)
+                    global.documentModule.rangeFormattingRequest(codeMenu.menuSession.documentUrl, codeMenu.menuSession.range)
                 } else {
                     global.documentModule.formattingRequest(codeMenu.menuSession.documentUrl)
                 }

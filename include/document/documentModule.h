@@ -2,7 +2,9 @@
 #define UNICOMM_DOCUMENTMODULE_H
 
 #include <QFuture>
+#include <QJsonArray>
 #include <QJsonObject>
+#include <QList>
 #include <QSharedPointer>
 #include <QtQmlIntegration/qqmlintegration.h>
 #include <kddockwidgets/qtwidgets/views/DockWidget.h>
@@ -121,7 +123,7 @@ public:
 
     void focusSet(const QUrl &documentUrl, bool status);
 
-    Q_INVOKABLE void indexSet(const QUrl &documentUrl, int line, int character);
+    Q_INVOKABLE void indexSet(const QUrl &documentUrl, const Utf16Index &index);
 
     void transactionBegin(const QString &undoGroupId);
 
@@ -134,13 +136,13 @@ public:
     [[nodiscard]] QString linesSet(const QUrl &documentUrl, const QStringList &texts, const QList<int> &startLines, const QList<int> &lineCounts,
                                    const QString &undoGroupId = {});
 
-    [[nodiscard]] QString textGet(const QUrl &documentUrl, int startLine = -1, int startCharacter = -1, int endLine = -1, int endCharacter = -1) const;
+    [[nodiscard]] QString textGet(const QUrl &documentUrl, const Utf16IndexRange &range = FullRange) const;
 
-    void textSet(const QUrl &documentUrl, const QString &text, int startLine, int startCharacter, int endLine, int endCharacter);
+    void textSet(const QUrl &documentUrl, const Utf16TextEdit &edit);
 
-    void indicatorFill(const QUrl &documentUrl, ScintillaIndicator::Value type, int startLine, int startCharacter, int endLine, int endCharacter, int time = -1);
+    void indicatorFill(const QUrl &documentUrl, ScintillaIndicator::Value type, const Utf16IndexRange &range, int time = -1);
 
-    void indicatorClear(const QUrl &documentUrl, ScintillaIndicator::Value type, int startLine = -1, int startCharacter = -1, int endLine = -1, int endCharacter = -1) const;
+    void indicatorClear(const QUrl &documentUrl, ScintillaIndicator::Value type, const Utf16IndexRange &range = FullRange) const;
 
     void markerAdd(const QUrl &documentUrl, ScintillaMarker::Value type, int line, int time = -1);
 
@@ -154,17 +156,17 @@ public:
 
     void diagnosticsNotification(const QUrl &documentUrl, const QJsonArray &diagnostics);
 
-    void codeActionRequest(const QUrl &documentUrl, int startLine, int startCharacter, int endLine, int endCharacter);
+    void codeActionRequest(const QUrl &documentUrl, const Utf16IndexRange &range);
 
     void codeActionResponse(const QUrl &documentUrl, const QJsonObject &response);
 
-    Q_INVOKABLE void completionRequest(const QUrl &documentUrl, int line, int character);
+    Q_INVOKABLE void completionRequest(const QUrl &documentUrl, const Utf16Index &index);
 
     void completionResponse(const QUrl &documentUrl, const QJsonObject &response) const;
 
     [[nodiscard]] QFuture<QJsonObject> completionResolveRequest(const QUrl &documentUrl, const QJsonObject &item);
 
-    Q_INVOKABLE void definitionRequest(const QUrl &documentUrl, int line, int character);
+    Q_INVOKABLE void definitionRequest(const QUrl &documentUrl, const Utf16Index &index);
 
     void definitionResponse(const QUrl &documentUrl, const QJsonObject &response) const;
 
@@ -174,7 +176,7 @@ public:
 
     [[nodiscard]] QFuture<QJsonObject> documentColorRequest(const QUrl &documentUrl);
 
-    [[nodiscard]] QFuture<QJsonObject> documentHighlightRequest(const QUrl &documentUrl, int line, int character);
+    [[nodiscard]] QFuture<QJsonObject> documentHighlightRequest(const QUrl &documentUrl, const Utf16Index &index);
 
     void documentSymbolRequest(const QUrl &documentUrl);
 
@@ -186,48 +188,48 @@ public:
 
     void formattingResponse(const QUrl &documentUrl, const QJsonObject &response) const;
 
-    void hoverRequest(const QUrl &documentUrl, int line, int character);
+    void hoverRequest(const QUrl &documentUrl, const Utf16Index &index);
 
     void hoverResponse(const QUrl &documentUrl, const QJsonObject &response) const;
 
-    Q_INVOKABLE void implementationRequest(const QUrl &documentUrl, int line, int character);
+    Q_INVOKABLE void implementationRequest(const QUrl &documentUrl, const Utf16Index &index);
 
     void implementationResponse(const QUrl &documentUrl, const QJsonObject &response) const;
 
-    void onTypeFormattingRequest(const QUrl &documentUrl, int line, int character, QChar ch);
+    void onTypeFormattingRequest(const QUrl &documentUrl, const Utf16Index &index, QChar ch);
 
     void onTypeFormattingResponse(const QUrl &documentUrl, const QJsonObject &response) const;
 
-    Q_INVOKABLE void prepareRenameRequest(const QUrl &documentUrl, int line, int character);
+    Q_INVOKABLE void prepareRenameRequest(const QUrl &documentUrl, const Utf16Index &index);
 
     void prepareRenameResponse(const QUrl &documentUrl, const QJsonObject &response);
 
-    Q_INVOKABLE void rangeFormattingRequest(const QUrl &documentUrl, int startLine, int startCharacter, int endLine, int endCharacter);
+    Q_INVOKABLE void rangeFormattingRequest(const QUrl &documentUrl, const Utf16IndexRange &range);
 
     void rangeFormattingResponse(const QUrl &documentUrl, const QJsonObject &response) const;
 
-    Q_INVOKABLE void referencesRequest(const QUrl &documentUrl, int line, int character);
+    Q_INVOKABLE void referencesRequest(const QUrl &documentUrl, const Utf16Index &index);
 
     void referencesResponse(const QUrl &documentUrl, const QJsonObject &response) const;
 
-    Q_INVOKABLE void renameRequest(const QUrl &documentUrl, int line, int character, const QString &newName);
+    Q_INVOKABLE void renameRequest(const QUrl &documentUrl, const Utf16Index &index, const QString &newName);
 
     void renameResponse(const QUrl &documentUrl, const QJsonObject &response);
 
     [[nodiscard]] QFuture<QJsonObject> semanticTokensRequest(const QUrl &documentUrl);
 
-    void signatureHelpRequest(const QUrl &documentUrl, int line, int character);
+    void signatureHelpRequest(const QUrl &documentUrl, const Utf16Index &index);
 
     void signatureHelpResponse(const QUrl &documentUrl, const QJsonObject &response) const;
 
-    Q_INVOKABLE void typeDefinitionRequest(const QUrl &documentUrl, int line, int character);
+    Q_INVOKABLE void typeDefinitionRequest(const QUrl &documentUrl, const Utf16Index &index);
 
     void typeDefinitionResponse(const QUrl &documentUrl, const QJsonObject &response) const;
 
 signals:
-    void showGotoDialog(const QUrl &documentUrl, int line, int character) const;
+    void showGotoDialog(const QUrl &documentUrl, const Utf16Index &index) const;
 
-    void prepareRenameDialog(const QUrl &documentUrl, int line, int character);
+    void prepareRenameDialog(const QUrl &documentUrl, const Utf16Index &index);
 
     void showRenameDialog(const QUrl &documentUrl, const QString &oldName);
 
@@ -264,6 +266,11 @@ signals:
     void responseDocumentSymbol(const QUrl &documentUrl, const QJsonArray &symbols);
 
 private:
+    struct NavigationEntry {
+        QUrl documentUrl{};
+        Utf16Index index{};
+    };
+
     struct DocumentTextState {
         QString before{};
         QString after{};
@@ -318,17 +325,13 @@ private:
 
     void focusedUrlSet(const QUrl &documentUrl);
 
-    void selectionSet(const QHash<QString, int> &selection);
+    void selectionSet(const QVariantHash &selection);
 
     void documentClose(const QUrl &documentUrl);
 
-    void charAdd(const QUrl &documentUrl, QChar character) const;
+    void snippetInsert(const QUrl &documentUrl, const Utf16TextEdit &edit) const;
 
-    void snippetInsert(const QUrl &documentUrl, const QString &text, int startLine, int startCharacter, int endLine, int endCharacter) const;
-
-    void textSetSelected(const QUrl &documentUrl, const QString &text);
-
-    void navigationRecord(const QUrl &documentUrl, int line, int character);
+    void navigationRecord(const QUrl &documentUrl, const Utf16Index &index);
 
     void didCreateFilesNotification(const QUrl &documentUrl);
 
@@ -346,7 +349,8 @@ private:
     QHash<QString, QSharedPointer<DocumentTransaction> > m_transactions{};
     QHash<QUrl, QJsonArray> m_diagnosticsHash{};
     QHash<QUrl, QJsonArray> m_symbolHash{};
-    QVariantHash m_navigationHistory{};
+    QList<NavigationEntry> m_navigationHistory{};
+    qsizetype m_navigationIndex{-1};
 };
 
 #endif //UNICOMM_DOCUMENTMODULE_H

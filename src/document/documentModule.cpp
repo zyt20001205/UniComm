@@ -41,20 +41,13 @@ DocumentModule::DocumentModule(QWidget *parent)
       m_watcher(new QFileSystemWatcher(this)),
       m_welcomePage(new WelcomePage()),
       m_codeAssistant(new CodeAssistant(parent)) {
-    m_navigationHistory = QVariantHash{
-        {"index", -1},
-        {"list", QVariantList{}}
-    };
     connect(m_watcher, &QFileSystemWatcher::fileChanged, this, &DocumentModule::documentReload);
     qApp->installEventFilter(m_codeAssistant);
     connect(m_welcomePage, &WelcomePage::openWorkspace, this, &DocumentModule::openWorkspace);
     connect(m_welcomePage, &WelcomePage::openDocument, this, &DocumentModule::documentOpen, Qt::QueuedConnection);
-    connect(m_codeAssistant, &CodeAssistant::addChar, this, &DocumentModule::charAdd);
     connect(m_codeAssistant, &CodeAssistant::setIndex, this, &DocumentModule::indexSet);
-    connect(m_codeAssistant, &CodeAssistant::getText, this, &DocumentModule::textGet);
     connect(m_codeAssistant, &CodeAssistant::setText, this, &DocumentModule::textSet);
     connect(m_codeAssistant, &CodeAssistant::insertSnippet, this, &DocumentModule::snippetInsert);
-    connect(m_codeAssistant, &CodeAssistant::setTextSelected, this, &DocumentModule::textSetSelected);
     connect(m_codeAssistant, &CodeAssistant::addMarker, this, &DocumentModule::markerAdd);
     connect(m_codeAssistant, &CodeAssistant::insertIndicator, this, &DocumentModule::indicatorFill);
     connect(m_codeAssistant, &CodeAssistant::recordNavigation, this, &DocumentModule::navigationRecord);
@@ -396,7 +389,7 @@ void DocumentModule::documentGoto() const {
     const auto *handler = handlerGet(m_focusedUrl);
     if (handler == nullptr) return;
     const auto index = handler->indexGet();
-    emit showGotoDialog(m_focusedUrl, index.line, index.character);
+    emit showGotoDialog(m_focusedUrl, index);
 }
 
 QString DocumentModule::documentSave(const QUrl &documentUrl) const {
@@ -446,9 +439,9 @@ QVariantHash DocumentModule::menuLoad(const QString &name) {
     if (const auto *codePage = qobject_cast<CodePage *>(m_pageHash.value(m_focusedUrl))) {
         if (name == "nav") {
             auto menuSession = codePage->menuLoad(name);
-            menuSession.insert("prev", m_navigationHistory["index"].toInt() > 0);
-            menuSession.insert("next", m_navigationHistory["index"].toInt() < m_navigationHistory["list"].toList().size() - 1);
-            // qDebug() << menuSession["documentUrl"] << menuSession["line"] << menuSession["character"] << menuSession["navigation"];
+            menuSession.insert("prev", m_navigationIndex > 0);
+            menuSession.insert("next", m_navigationIndex + 1 < m_navigationHistory.size());
+            // qDebug() << menuSession["documentUrl"] << menuSession["index"] << menuSession["navigation"];
             return menuSession;
         }
         return codePage->menuLoad(name);
@@ -515,19 +508,15 @@ void DocumentModule::foldExpandRecursively(const QUrl &documentUrl) {
 }
 
 void DocumentModule::navigationPrev() {
-    const auto index = m_navigationHistory["index"].toInt() - 1;
-    if (index < 0) return;
-    m_navigationHistory["index"] = index;
-    const QVariantHash navigationSession = m_navigationHistory["list"].toList()[index].toHash();
-    indexSet(navigationSession["documentUrl"].toUrl(), navigationSession["line"].toInt(), navigationSession["character"].toInt());
+    if (m_navigationIndex <= 0) return;
+    const auto entry = m_navigationHistory.at(--m_navigationIndex);
+    indexSet(entry.documentUrl, entry.index);
 }
 
 void DocumentModule::navigationNext() {
-    const auto index = m_navigationHistory["index"].toInt() + 1;
-    if (index >= m_navigationHistory["list"].toList().size()) return;
-    m_navigationHistory["index"] = index;
-    const QVariantHash navigationSession = m_navigationHistory["list"].toList()[index].toHash();
-    indexSet(navigationSession["documentUrl"].toUrl(), navigationSession["line"].toInt(), navigationSession["character"].toInt());
+    if (m_navigationIndex + 1 >= m_navigationHistory.size()) return;
+    const auto entry = m_navigationHistory.at(++m_navigationIndex);
+    indexSet(entry.documentUrl, entry.index);
 }
 
 void DocumentModule::focusSet(const QUrl &documentUrl, const bool status) {
@@ -535,9 +524,9 @@ void DocumentModule::focusSet(const QUrl &documentUrl, const bool status) {
     if (const auto *handler = handlerGet(documentUrl)) handler->focusSet(status);
 }
 
-void DocumentModule::indexSet(const QUrl &documentUrl, const int line, const int character) {
+void DocumentModule::indexSet(const QUrl &documentUrl, const Utf16Index &index) {
     if (!m_pageHash.contains(documentUrl) || documentUrl != m_focusedUrl) documentOpen(documentUrl);
-    if (const auto *handler = handlerGet(documentUrl)) handler->indexSet(line, character);
+    if (const auto *handler = handlerGet(documentUrl)) handler->indexSet(index);
 }
 
 void DocumentModule::transactionBegin(const QString &undoGroupId) {
@@ -623,7 +612,7 @@ QString DocumentModule::linesSet(const QUrl &documentUrl, const QStringList &tex
 
     const auto saveError = documentSave(documentUrl);
     if (!saveError.isEmpty()) {
-        handler->textSet(state->after);
+        handler->textSet({FullRange, state->after});
         handler->savepointSet();
         return saveError;
     }
@@ -649,26 +638,25 @@ QString DocumentModule::linesSet(const QUrl &documentUrl, const QStringList &tex
     return {};
 }
 
-QString DocumentModule::textGet(const QUrl &documentUrl, const int startLine, const int startCharacter, const int endLine, const int endCharacter) const {
-    if (const auto *handler = handlerGet(documentUrl)) return handler->textGet(startLine, startCharacter, endLine, endCharacter);
-    if (const auto *pdfPage = qobject_cast<PdfPage *>(m_pageHash.value(documentUrl))) return pdfPage->textGet(startLine);
-    return FileModule::textGet(documentUrl, startLine, startCharacter, endLine, endCharacter);
+QString DocumentModule::textGet(const QUrl &documentUrl, const Utf16IndexRange &range) const {
+    if (const auto *handler = handlerGet(documentUrl)) return handler->textGet(range);
+    if (const auto *pdfPage = qobject_cast<PdfPage *>(m_pageHash.value(documentUrl))) return pdfPage->textGet(range.start.line);
+    return FileModule::textGet(documentUrl, range);
 }
 
-void DocumentModule::textSet(const QUrl &documentUrl, const QString &text, const int startLine, const int startCharacter, const int endLine, const int endCharacter) {
+void DocumentModule::textSet(const QUrl &documentUrl, const Utf16TextEdit &edit) {
     if (!m_pageHash.contains(documentUrl)) documentOpen(documentUrl);
-    if (const auto *handler = handlerGet(documentUrl)) handler->textSet(text, startLine, startCharacter, endLine, endCharacter);
+    if (const auto *handler = handlerGet(documentUrl)) handler->textSet(edit);
 }
 
-void DocumentModule::indicatorFill(const QUrl &documentUrl, const ScintillaIndicator::Value type, const int startLine, const int startCharacter, const int endLine, const int endCharacter,
-                                   const int time) {
+void DocumentModule::indicatorFill(const QUrl &documentUrl, const ScintillaIndicator::Value type, const Utf16IndexRange &range, const int time) {
     if (!m_pageHash.contains(documentUrl)) documentOpen(documentUrl);
-    if (const auto *handler = handlerGet(documentUrl)) handler->indicatorFill(type, startLine, startCharacter, endLine, endCharacter, time);
+    if (const auto *handler = handlerGet(documentUrl)) handler->indicatorFill(type, range, time);
 }
 
-void DocumentModule::indicatorClear(const QUrl &documentUrl, const ScintillaIndicator::Value type, const int startLine, const int startCharacter, const int endLine, const int endCharacter) const {
+void DocumentModule::indicatorClear(const QUrl &documentUrl, const ScintillaIndicator::Value type, const Utf16IndexRange &range) const {
     if (!m_pageHash.contains(documentUrl)) return;
-    if (const auto *handler = handlerGet(documentUrl)) handler->indicatorClear(type, startLine, startCharacter, endLine, endCharacter);
+    if (const auto *handler = handlerGet(documentUrl)) handler->indicatorClear(type, range);
 }
 
 void DocumentModule::markerAdd(const QUrl &documentUrl, const ScintillaMarker::Value type, const int line, const int time) {
@@ -700,14 +688,15 @@ void DocumentModule::diagnosticsNotification(const QUrl &documentUrl, const QJso
     emit notificationDiagnostics(documentUrl, diagnostics);
 }
 
-void DocumentModule::codeActionRequest(const QUrl &documentUrl, const int startLine, const int startCharacter, const int endLine, const int endCharacter) {
+void DocumentModule::codeActionRequest(const QUrl &documentUrl, const Utf16IndexRange &range) {
     QJsonArray diagnosticArray{};
     for (const auto &value: m_diagnosticsHash[documentUrl]) {
         const QJsonObject diagnostic = value.toObject();
-        const QJsonObject range = diagnostic["range"].toObject();
-        const QJsonObject start = range["start"].toObject();
-        const QJsonObject end = range["end"].toObject();
-        if (startLine == start["line"].toInt() && startCharacter == start["character"].toInt() && endLine == end["line"].toInt() && endCharacter == end["character"].toInt()) {
+        const QJsonObject diagnosticRange = diagnostic["range"].toObject();
+        const QJsonObject start = diagnosticRange["start"].toObject();
+        const QJsonObject end = diagnosticRange["end"].toObject();
+        if (range.start == Utf16Index{start["line"].toInt(), start["character"].toInt()} &&
+            range.end == Utf16Index{end["line"].toInt(), end["character"].toInt()}) {
             diagnosticArray.append(diagnostic);
         }
     }
@@ -721,14 +710,14 @@ void DocumentModule::codeActionRequest(const QUrl &documentUrl, const int startL
             "range", QJsonObject{
                 {
                     "start", QJsonObject{
-                        {"line", startLine},
-                        {"character", startCharacter}
+                        {"line", range.start.line},
+                        {"character", range.start.character}
                     }
                 },
                 {
                     "end", QJsonObject{
-                        {"line", endLine},
-                        {"character", endCharacter}
+                        {"line", range.end.line},
+                        {"character", range.end.character}
                     }
                 }
             }
@@ -753,7 +742,7 @@ void DocumentModule::codeActionResponse(const QUrl &documentUrl, const QJsonObje
     emit responseCodeAction(documentUrl, response["result"].toArray());
 }
 
-void DocumentModule::completionRequest(const QUrl &documentUrl, int line, int character) {
+void DocumentModule::completionRequest(const QUrl &documentUrl, const Utf16Index &index) {
     const QJsonObject completionParams{
         {
             "textDocument", QJsonObject{
@@ -762,8 +751,8 @@ void DocumentModule::completionRequest(const QUrl &documentUrl, int line, int ch
         },
         {
             "position", QJsonObject{
-                {"line", line},
-                {"character", character}
+                {"line", index.line},
+                {"character", index.character}
             }
         }
     };
@@ -783,26 +772,13 @@ void DocumentModule::completionResponse(const QUrl &documentUrl, const QJsonObje
     if (const auto *scintilla = handlerGet(documentUrl)) {
         if (scintilla->snippetActive()) return;
         const auto wordRange = scintilla->wordIndexGet();
-        const auto startLine = wordRange.start.line;
-        const auto startCharacter = wordRange.start.character;
-        const auto endLine = wordRange.end.line;
-        const auto endCharacter = wordRange.end.character;
         const auto index = scintilla->indexGet();
-        const auto prefix = scintilla->textGet(startLine, startCharacter, index.line, index.character);
+        const auto prefix = scintilla->textGet({wordRange.start, index});
         const auto height = scintilla->lineHeightGet();
-        auto position = scintilla->cast<GlobalPoint>(Utf16Index{startLine, startCharacter}).value;
+        auto position = scintilla->cast<GlobalPoint>(wordRange.start).value;
         position.ry() += height;
         // call completion show
-        const QVariantHash completionSession = {
-            {"documentUrl", documentUrl},
-            {"position", position},
-            {"startLine", startLine},
-            {"startCharacter", startCharacter},
-            {"endLine", endLine},
-            {"endCharacter", endCharacter},
-            {"prefix", prefix}
-        };
-        m_codeAssistant->completionShow(completionSession, items);
+        m_codeAssistant->completionShow(documentUrl, position, wordRange, prefix, items);
     }
 }
 
@@ -810,7 +786,7 @@ QFuture<QJsonObject> DocumentModule::completionResolveRequest(const QUrl &docume
     return emit requestJson(documentUrl, "completionItem/resolve", item);
 }
 
-void DocumentModule::definitionRequest(const QUrl &documentUrl, const int line, const int character) {
+void DocumentModule::definitionRequest(const QUrl &documentUrl, const Utf16Index &index) {
     const QJsonObject definitionParams{
         {
             "textDocument", QJsonObject{
@@ -819,8 +795,8 @@ void DocumentModule::definitionRequest(const QUrl &documentUrl, const int line, 
         },
         {
             "position", QJsonObject{
-                {"line", line},
-                {"character", character}
+                {"line", index.line},
+                {"character", index.character}
             }
         }
     };
@@ -839,18 +815,10 @@ void DocumentModule::definitionResponse(const QUrl &documentUrl, const QJsonObje
     const auto definitions = response["result"].toArray();
     if (const auto *scintilla = handlerGet(documentUrl)) {
         const auto wordRange = scintilla->wordIndexGet();
-        const auto startLine = wordRange.start.line;
-        const auto startCharacter = wordRange.start.character;
-        const auto height = scintilla->lineHeightGet();
-        auto position = scintilla->cast<GlobalPoint>(Utf16Index{startLine, startCharacter}).value;
-        position.ry() += height;
+        auto position = scintilla->cast<GlobalPoint>(wordRange.start).value;
+        position.ry() += scintilla->lineHeightGet();
         // call navigation show
-        const QVariantHash navigationSession = {
-            {"type", "definition"},
-            {"documentUrl", documentUrl},
-            {"position", position}
-        };
-        m_codeAssistant->navigationShow(navigationSession, definitions);
+        m_codeAssistant->navigationShow(position, definitions, true);
     }
 }
 
@@ -880,7 +848,7 @@ QFuture<QJsonObject> DocumentModule::documentColorRequest(const QUrl &documentUr
     return emit requestJson(documentUrl, "textDocument/documentColor", documentColorParams);
 }
 
-QFuture<QJsonObject> DocumentModule::documentHighlightRequest(const QUrl &documentUrl, const int line, const int character) {
+QFuture<QJsonObject> DocumentModule::documentHighlightRequest(const QUrl &documentUrl, const Utf16Index &index) {
     const QJsonObject documentHighlightParams{
         {
             "textDocument", QJsonObject{
@@ -889,8 +857,8 @@ QFuture<QJsonObject> DocumentModule::documentHighlightRequest(const QUrl &docume
         },
         {
             "position", QJsonObject{
-                {"line", line},
-                {"character", character}
+                {"line", index.line},
+                {"character", index.character}
             }
         }
     };
@@ -965,7 +933,7 @@ void DocumentModule::formattingResponse(const QUrl &documentUrl, const QJsonObje
     else if (const auto *codePage = qobject_cast<CodePage *>(m_pageHash.value(documentUrl))) codePage->textEditsApply(edits);
 }
 
-void DocumentModule::hoverRequest(const QUrl &documentUrl, int line, int character) {
+void DocumentModule::hoverRequest(const QUrl &documentUrl, const Utf16Index &index) {
     const QJsonObject hoverParams{
         {
             "textDocument", QJsonObject{
@@ -974,8 +942,8 @@ void DocumentModule::hoverRequest(const QUrl &documentUrl, int line, int charact
         },
         {
             "position", QJsonObject{
-                {"line", line},
-                {"character", character}
+                {"line", index.line},
+                {"character", index.character}
             }
         }
     };
@@ -992,14 +960,10 @@ void DocumentModule::hoverRequest(const QUrl &documentUrl, int line, int charact
 void DocumentModule::hoverResponse(const QUrl &documentUrl, const QJsonObject &response) const {
     const auto message = response["result"]["contents"]["value"].toString();
     // call hover show
-    const QVariantHash hoverSession = {
-        {"documentUrl", documentUrl},
-        {"position", QCursor::pos()}
-    };
-    m_codeAssistant->hoverShow(hoverSession, message);
+    m_codeAssistant->hoverShow(documentUrl, message);
 }
 
-void DocumentModule::implementationRequest(const QUrl &documentUrl, const int line, const int character) {
+void DocumentModule::implementationRequest(const QUrl &documentUrl, const Utf16Index &index) {
     const QJsonObject implementationParams{
         {
             "textDocument", QJsonObject{
@@ -1008,8 +972,8 @@ void DocumentModule::implementationRequest(const QUrl &documentUrl, const int li
         },
         {
             "position", QJsonObject{
-                {"line", line},
-                {"character", character}
+                {"line", index.line},
+                {"character", index.character}
             }
         }
     };
@@ -1028,22 +992,14 @@ void DocumentModule::implementationResponse(const QUrl &documentUrl, const QJson
     const auto implementations = response["result"].toArray();
     if (const auto *scintilla = handlerGet(documentUrl)) {
         const auto wordRange = scintilla->wordIndexGet();
-        const auto startLine = wordRange.start.line;
-        const auto startCharacter = wordRange.start.character;
-        const auto height = scintilla->lineHeightGet();
-        auto position = scintilla->cast<GlobalPoint>(Utf16Index{startLine, startCharacter}).value;
-        position.ry() += height;
+        auto position = scintilla->cast<GlobalPoint>(wordRange.start).value;
+        position.ry() += scintilla->lineHeightGet();
         // call navigation show
-        const QVariantHash navigationSession = {
-            {"type", "implementation"},
-            {"documentUrl", documentUrl},
-            {"position", position}
-        };
-        m_codeAssistant->navigationShow(navigationSession, implementations);
+        m_codeAssistant->navigationShow(position, implementations, false);
     }
 }
 
-void DocumentModule::onTypeFormattingRequest(const QUrl &documentUrl, int line, int character, const QChar ch) {
+void DocumentModule::onTypeFormattingRequest(const QUrl &documentUrl, const Utf16Index &index, const QChar ch) {
     const QJsonObject onTypeFormattingParams{
         {
             "textDocument", QJsonObject{
@@ -1052,8 +1008,8 @@ void DocumentModule::onTypeFormattingRequest(const QUrl &documentUrl, int line, 
         },
         {
             "position", QJsonObject{
-                {"line", line},
-                {"character", character}
+                {"line", index.line},
+                {"character", index.character}
             }
         },
         {"ch", QString(ch)},
@@ -1083,8 +1039,8 @@ void DocumentModule::onTypeFormattingResponse(const QUrl &documentUrl, const QJs
     if (codePage && !codePage->handler()->snippetActive()) codePage->textEditsApply(edits);
 }
 
-void DocumentModule::prepareRenameRequest(const QUrl &documentUrl, const int line, const int character) {
-    emit prepareRenameDialog(documentUrl, line, character);
+void DocumentModule::prepareRenameRequest(const QUrl &documentUrl, const Utf16Index &index) {
+    emit prepareRenameDialog(documentUrl, index);
     const QJsonObject prepareRenameParams{
         {
             "textDocument", QJsonObject{
@@ -1093,8 +1049,8 @@ void DocumentModule::prepareRenameRequest(const QUrl &documentUrl, const int lin
         },
         {
             "position", QJsonObject{
-                {"line", line},
-                {"character", character}
+                {"line", index.line},
+                {"character", index.character}
             }
         }
     };
@@ -1113,7 +1069,7 @@ void DocumentModule::prepareRenameResponse(const QUrl &documentUrl, const QJsonO
     emit showRenameDialog(documentUrl, response["result"]["placeholder"].toString());
 }
 
-void DocumentModule::rangeFormattingRequest(const QUrl &documentUrl, const int startLine, const int startCharacter, const int endLine, const int endCharacter) {
+void DocumentModule::rangeFormattingRequest(const QUrl &documentUrl, const Utf16IndexRange &range) {
     const QJsonObject rangeFormattingParams{
         {
             "textDocument", QJsonObject{
@@ -1124,14 +1080,14 @@ void DocumentModule::rangeFormattingRequest(const QUrl &documentUrl, const int s
             "range", QJsonObject{
                 {
                     "start", QJsonObject{
-                        {"line", startLine},
-                        {"character", startCharacter}
+                        {"line", range.start.line},
+                        {"character", range.start.character}
                     }
                 },
                 {
                     "end", QJsonObject{
-                        {"line", endLine},
-                        {"character", endCharacter}
+                        {"line", range.end.line},
+                        {"character", range.end.character}
                     }
                 }
             }
@@ -1161,7 +1117,7 @@ void DocumentModule::rangeFormattingResponse(const QUrl &documentUrl, const QJso
     if (const auto *codePage = qobject_cast<CodePage *>(m_pageHash.value(documentUrl))) codePage->textEditsApply(edits);
 }
 
-void DocumentModule::referencesRequest(const QUrl &documentUrl, int line, int character) {
+void DocumentModule::referencesRequest(const QUrl &documentUrl, const Utf16Index &index) {
     const QJsonObject referencesParams{
         {
             "textDocument", QJsonObject{
@@ -1170,8 +1126,8 @@ void DocumentModule::referencesRequest(const QUrl &documentUrl, int line, int ch
         },
         {
             "position", QJsonObject{
-                {"line", line},
-                {"character", character}
+                {"line", index.line},
+                {"character", index.character}
             }
         },
         {
@@ -1195,22 +1151,14 @@ void DocumentModule::referencesResponse(const QUrl &documentUrl, const QJsonObje
     const auto references = response["result"].toArray();
     if (const auto *scintilla = handlerGet(documentUrl)) {
         const auto wordRange = scintilla->wordIndexGet();
-        const auto startLine = wordRange.start.line;
-        const auto startCharacter = wordRange.start.character;
-        const auto height = scintilla->lineHeightGet();
-        auto position = scintilla->cast<GlobalPoint>(Utf16Index{startLine, startCharacter}).value;
-        position.ry() += height;
+        auto position = scintilla->cast<GlobalPoint>(wordRange.start).value;
+        position.ry() += scintilla->lineHeightGet();
         // call navigation show
-        const QVariantHash navigationSession = {
-            {"type", "reference"},
-            {"documentUrl", documentUrl},
-            {"position", position}
-        };
-        m_codeAssistant->navigationShow(navigationSession, references);
+        m_codeAssistant->navigationShow(position, references, false);
     }
 }
 
-void DocumentModule::renameRequest(const QUrl &documentUrl, const int line, const int character, const QString &newName) {
+void DocumentModule::renameRequest(const QUrl &documentUrl, const Utf16Index &index, const QString &newName) {
     const QJsonObject renameParams{
         {
             "textDocument", QJsonObject{
@@ -1219,8 +1167,8 @@ void DocumentModule::renameRequest(const QUrl &documentUrl, const int line, cons
         },
         {
             "position", QJsonObject{
-                {"line", line},
-                {"character", character}
+                {"line", index.line},
+                {"character", index.character}
             }
         },
         {"newName", newName}
@@ -1294,7 +1242,7 @@ QFuture<QJsonObject> DocumentModule::semanticTokensRequest(const QUrl &documentU
     return emit requestJson(documentUrl, "textDocument/semanticTokens/full", semanticTokensParams);
 }
 
-void DocumentModule::signatureHelpRequest(const QUrl &documentUrl, int line, int character) {
+void DocumentModule::signatureHelpRequest(const QUrl &documentUrl, const Utf16Index &index) {
     const QJsonObject signatureHelpParams{
         {
             "textDocument", QJsonObject{
@@ -1303,8 +1251,8 @@ void DocumentModule::signatureHelpRequest(const QUrl &documentUrl, int line, int
         },
         {
             "position", QJsonObject{
-                {"line", line},
-                {"character", character}
+                {"line", index.line},
+                {"character", index.character}
             }
         }
     };
@@ -1322,20 +1270,15 @@ void DocumentModule::signatureHelpResponse(const QUrl &documentUrl, const QJsonO
     if (!response["result"].isObject()) return;
     if (const auto *scintilla = handlerGet(documentUrl)) {
         if (scintilla->snippetActive()) return;
-        const auto wordRange = scintilla->wordIndexGet();
-        const auto startLine = wordRange.start.line;
-        const auto startCharacter = wordRange.start.character;
-        const auto position = scintilla->cast<GlobalPoint>(Utf16Index{startLine, startCharacter - 1}).value;
+        auto index = scintilla->wordIndexGet().start;
+        --index.character;
+        const auto position = scintilla->cast<GlobalPoint>(index).value;
         // call signature show
-        const QVariantHash signatureSession = {
-            {"documentUrl", documentUrl},
-            {"position", position}
-        };
-        m_codeAssistant->signatureShow(signatureSession, response["result"].toObject());
+        m_codeAssistant->signatureShow(position, response["result"].toObject());
     }
 }
 
-void DocumentModule::typeDefinitionRequest(const QUrl &documentUrl, const int line, const int character) {
+void DocumentModule::typeDefinitionRequest(const QUrl &documentUrl, const Utf16Index &index) {
     const QJsonObject typeDefinitionParams{
         {
             "textDocument", QJsonObject{
@@ -1344,8 +1287,8 @@ void DocumentModule::typeDefinitionRequest(const QUrl &documentUrl, const int li
         },
         {
             "position", QJsonObject{
-                {"line", line},
-                {"character", character}
+                {"line", index.line},
+                {"character", index.character}
             }
         }
     };
@@ -1364,18 +1307,10 @@ void DocumentModule::typeDefinitionResponse(const QUrl &documentUrl, const QJson
     const auto typeDefinitions = response["result"].toArray();
     if (const auto *scintilla = handlerGet(documentUrl)) {
         const auto wordRange = scintilla->wordIndexGet();
-        const auto startLine = wordRange.start.line;
-        const auto startCharacter = wordRange.start.character;
-        const auto height = scintilla->lineHeightGet();
-        auto position = scintilla->cast<GlobalPoint>(Utf16Index{startLine, startCharacter}).value;
-        position.ry() += height;
+        auto position = scintilla->cast<GlobalPoint>(wordRange.start).value;
+        position.ry() += scintilla->lineHeightGet();
         // call navigation show
-        const QVariantHash navigationSession = {
-            {"type", "typeDefinition"},
-            {"documentUrl", documentUrl},
-            {"position", position}
-        };
-        m_codeAssistant->navigationShow(navigationSession, typeDefinitions);
+        m_codeAssistant->navigationShow(position, typeDefinitions, false);
     }
 }
 
@@ -1498,7 +1433,7 @@ QString DocumentModule::_transactionRedo(const QSharedPointer<const DocumentTran
     if (!atBefore) return tr("Document redo failed: document content has changed.");
 
     for (auto document = transaction->documents.cbegin(); document != transaction->documents.cend(); ++document) {
-        handlers.value(document.key())->textSet(document->after);
+        handlers.value(document.key())->textSet({FullRange, document->after});
         const auto error = documentSave(document.key());
         if (!error.isEmpty()) return error;
     }
@@ -1523,7 +1458,7 @@ QString DocumentModule::_transactionUndo(const QSharedPointer<const DocumentTran
     if (!atAfter) return tr("Document undo failed: document content has changed.");
 
     for (auto document = transaction->documents.cbegin(); document != transaction->documents.cend(); ++document) {
-        handlers.value(document.key())->textSet(document->before);
+        handlers.value(document.key())->textSet({FullRange, document->before});
         const auto error = documentSave(document.key());
         if (!error.isEmpty()) return error;
     }
@@ -1705,15 +1640,14 @@ void DocumentModule::focusedUrlSet(const QUrl &documentUrl) {
     if (m_focusedUrl == documentUrl) return;
     m_focusedUrl = documentUrl;
     const auto *handler = handlerGet(documentUrl);
-    selectionSet(handler ? handler->selectionGet() : QHash<QString, int>{});
+    selectionSet(handler ? handler->selectionGet() : QVariantHash{});
     emit focusedUrlChanged();
     emit eolModeChanged();
 }
 
-void DocumentModule::selectionSet(const QHash<QString, int> &selection) {
-    const QVariantHash values(selection.cbegin(), selection.cend());
-    if (m_selection == values) return;
-    m_selection = values;
+void DocumentModule::selectionSet(const QVariantHash &selection) {
+    if (m_selection == selection) return;
+    m_selection = selection;
     emit selectionChanged();
 }
 
@@ -1730,52 +1664,17 @@ void DocumentModule::documentClose(const QUrl &documentUrl) {
     emit appendLog(LogType::Info, "document closed", QString("<a href='%1'>%2</a>").arg(documentUrl.toString(), documentUrl.toString()));
 }
 
-void DocumentModule::charAdd(const QUrl &documentUrl, const QChar character) const {
-    if (auto *handler = handlerGet(documentUrl)) emit handler->charAdded(character.toLatin1());
+void DocumentModule::snippetInsert(const QUrl &documentUrl, const Utf16TextEdit &edit) const {
+    if (auto *handler = handlerGet(documentUrl)) handler->snippetInsert(edit);
 }
 
-void DocumentModule::snippetInsert(const QUrl &documentUrl, const QString &text, const int startLine, const int startCharacter, const int endLine, const int endCharacter) const {
-    if (auto *handler = handlerGet(documentUrl)) handler->snippetInsert(text, startLine, startCharacter, endLine, endCharacter);
-}
-
-void DocumentModule::textSetSelected(const QUrl &documentUrl, const QString &text) {
-    if (!m_pageHash.contains(documentUrl)) documentOpen(documentUrl);
-    if (const auto *handler = handlerGet(documentUrl)) handler->textSetSelected(text);
-}
-
-void DocumentModule::navigationRecord(const QUrl &documentUrl, const int line, const int character) {
+void DocumentModule::navigationRecord(const QUrl &documentUrl, const Utf16Index &index) {
     const auto *handler = documentUrl.isEmpty() ? handlerGet(m_focusedUrl) : nullptr;
     if (documentUrl.isEmpty() && !handler) return;
-    // not at end, resize
-    if (m_navigationHistory["index"].toInt() < m_navigationHistory["list"].toList().size() - 1) {
-        QVariantList list = m_navigationHistory["list"].toList();
-        list.resize(m_navigationHistory["index"].toInt() + 1);
-        m_navigationHistory["list"] = list;
-    }
-    m_navigationHistory["index"] = m_navigationHistory["index"].toInt() + 1;
-    // src index
-    if (documentUrl.isEmpty()) {
-        const auto index = handler->indexGet();
-        const auto navigationSession = QVariantHash{
-            {"documentUrl", m_focusedUrl},
-            {"line", index.line},
-            {"character", index.character}
-        };
-        QVariantList list = m_navigationHistory["list"].toList();
-        list.append(navigationSession);
-        m_navigationHistory["list"] = list;
-    }
-    // dst index
-    else {
-        const auto navigationSession = QVariantHash{
-            {"documentUrl", documentUrl},
-            {"line", line},
-            {"character", character}
-        };
-        QVariantList list = m_navigationHistory["list"].toList();
-        list.append(navigationSession);
-        m_navigationHistory["list"] = list;
-    }
+    if (m_navigationIndex + 1 < m_navigationHistory.size()) m_navigationHistory.resize(m_navigationIndex + 1);
+    if (handler) m_navigationHistory.append({m_focusedUrl, handler->indexGet()});
+    else m_navigationHistory.append({documentUrl, index});
+    ++m_navigationIndex;
 }
 
 void DocumentModule::didCreateFilesNotification(const QUrl &documentUrl) {

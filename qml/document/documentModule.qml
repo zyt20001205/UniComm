@@ -13,17 +13,15 @@ Item {
 
         function onShowContextMenu() { contextMenu.popup() }
 
-        function onShowGotoDialog(documentUrl, line, character) {
+        function onShowGotoDialog(documentUrl, index) {
             gotoDialog.documentUrl = documentUrl
-            gotoDialog.line = line
-            gotoDialog.character = character
+            gotoDialog.index = index
             gotoDialog.open()
         }
 
-        function onPrepareRenameDialog(documentUrl, line, character) {
+        function onPrepareRenameDialog(documentUrl, index) {
             renameDialog.documentUrl = documentUrl
-            renameDialog.line = line
-            renameDialog.character = character
+            renameDialog.index = index
         }
 
         function onShowRenameDialog(documentUrl, oldName) {
@@ -48,8 +46,7 @@ Item {
         title: qsTr("Goto Line[:Character]")
         standardButtons: Dialog.Ok | Dialog.Cancel
         property url documentUrl
-        property int line
-        property int character
+        property utf16Index index
 
         onOpened: {
             global.mainWindow.overlayFlagSet(false, true)
@@ -57,7 +54,7 @@ Item {
         }
         onClosed: mainOverlay.widgetCount -= 1
         onAboutToShow: {
-            gotoField.text = (gotoDialog.line + 1) + ":" + gotoDialog.character
+            gotoField.text = (gotoDialog.index.line + 1) + ":" + gotoDialog.index.character
             gotoField.forceActiveFocus()
             gotoField.selectAll()
         }
@@ -65,7 +62,7 @@ Item {
             const parts = gotoField.text.split(":")
             const line = parseInt(parts[0]) - 1
             const character = parts.length > 1 ? parseInt(parts[1]) : 0
-            global.documentModule.indexSet(gotoDialog.documentUrl, line, character)
+            global.documentModule.indexSet(gotoDialog.documentUrl, { line: line, character: character })
         }
 
         TextField {
@@ -87,8 +84,7 @@ Item {
         title: qsTr("Rename Symbol")
         standardButtons: Dialog.Ok | Dialog.Cancel
         property url documentUrl
-        property int line
-        property int character
+        property utf16Index index
         property string oldName
 
         onOpened: {
@@ -104,7 +100,7 @@ Item {
         onAccepted: {
             const newName = renameField.text
             if (newName !== "" && newName !== renameDialog.oldName) {
-                global.documentModule.renameRequest(renameDialog.documentUrl, renameDialog.line, renameDialog.character, newName)
+                global.documentModule.renameRequest(renameDialog.documentUrl, renameDialog.index, newName)
             }
         }
 
@@ -284,7 +280,7 @@ Item {
 
             onTriggered: {
                 if (contextMenu.menuSession.text) {
-                    global.documentModule.rangeFormattingRequest(contextMenu.menuSession.documentUrl, contextMenu.menuSession.startLine, contextMenu.menuSession.startCharacter, contextMenu.menuSession.endLine, contextMenu.menuSession.endCharacter)
+                    global.documentModule.rangeFormattingRequest(contextMenu.menuSession.documentUrl, contextMenu.menuSession.range)
                 } else {
                     global.documentModule.formattingRequest(contextMenu.menuSession.documentUrl)
                 }
@@ -296,7 +292,7 @@ Item {
             icon.source: "qrc:/icon/rename.svg"
             icon.width: 16; icon.height: 16
 
-            onTriggered: global.documentModule.prepareRenameRequest(contextMenu.menuSession.documentUrl, contextMenu.menuSession.line, contextMenu.menuSession.character)
+            onTriggered: global.documentModule.prepareRenameRequest(contextMenu.menuSession.documentUrl, contextMenu.menuSession.index)
         }
 
         Menu {
@@ -308,25 +304,25 @@ Item {
             MenuItem {
                 text: qsTr("Definition(s)")
 
-                onTriggered: global.documentModule.definitionRequest(contextMenu.menuSession.documentUrl, contextMenu.menuSession.line, contextMenu.menuSession.character)
+                onTriggered: global.documentModule.definitionRequest(contextMenu.menuSession.documentUrl, contextMenu.menuSession.index)
             }
 
             MenuItem {
                 text: qsTr("References(s)")
 
-                onTriggered: global.documentModule.referencesRequest(contextMenu.menuSession.documentUrl, contextMenu.menuSession.line, contextMenu.menuSession.character)
+                onTriggered: global.documentModule.referencesRequest(contextMenu.menuSession.documentUrl, contextMenu.menuSession.index)
             }
 
             MenuItem {
                 text: qsTr("Implementation(s)")
 
-                onTriggered: global.documentModule.implementationRequest(contextMenu.menuSession.documentUrl, contextMenu.menuSession.line, contextMenu.menuSession.character)
+                onTriggered: global.documentModule.implementationRequest(contextMenu.menuSession.documentUrl, contextMenu.menuSession.index)
             }
 
             MenuItem {
                 text: qsTr("Type Definition(s)")
 
-                onTriggered: global.documentModule.typeDefinitionRequest(contextMenu.menuSession.documentUrl, contextMenu.menuSession.line, contextMenu.menuSession.character)
+                onTriggered: global.documentModule.typeDefinitionRequest(contextMenu.menuSession.documentUrl, contextMenu.menuSession.index)
             }
         }
 
