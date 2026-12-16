@@ -238,11 +238,11 @@ public:
 
     void foldLevelSet(int line, int level) const;
 
-    void foldContractTop() const;
+    void foldCurrent(ScintillaFoldAction::Value action) const;
 
-    void foldContractRecursively() const;
+    void foldRecursively(ScintillaFoldAction::Value action) const;
 
-    void foldExpandRecursively() const;
+    void foldAll(ScintillaFoldAction::Value action) const;
 
     [[nodiscard]] int lineHeightGet() const;
 
@@ -326,6 +326,9 @@ private:
     [[nodiscard]] PositionRange editRangeGet(const Utf16IndexRange &range) const;
 
     void textSet(QList<PositionTextEdit> &changes) const;
+
+    // scintillaView
+    [[nodiscard]] int foldHeaderGet() const;
 
     QHash<int, QList<MarginColor>> m_marginColors;
     QMap<int, MarginPainter> m_marginPainters;

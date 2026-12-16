@@ -492,19 +492,16 @@ int DocumentModule::indentWidthGet() const {
 }
 
 // public: document
-void DocumentModule::foldContractTop(const QUrl &documentUrl) {
-    if (!m_pageHash.contains(documentUrl)) documentOpen(documentUrl);
-    if (const auto *handler = handlerGet(documentUrl)) handler->foldContractTop();
+void DocumentModule::foldCurrent(const QUrl &documentUrl, const ScintillaFoldAction::Value action) const {
+    if (const auto *handler = handlerGet(documentUrl)) handler->foldCurrent(action);
 }
 
-void DocumentModule::foldContractRecursively(const QUrl &documentUrl) {
-    if (!m_pageHash.contains(documentUrl)) documentOpen(documentUrl);
-    if (const auto *handler = handlerGet(documentUrl)) handler->foldContractRecursively();
+void DocumentModule::foldRecursively(const QUrl &documentUrl, const ScintillaFoldAction::Value action) const {
+    if (const auto *handler = handlerGet(documentUrl)) handler->foldRecursively(action);
 }
 
-void DocumentModule::foldExpandRecursively(const QUrl &documentUrl) {
-    if (!m_pageHash.contains(documentUrl)) documentOpen(documentUrl);
-    if (const auto *handler = handlerGet(documentUrl)) handler->foldExpandRecursively();
+void DocumentModule::foldAll(const QUrl &documentUrl, const ScintillaFoldAction::Value action) const {
+    if (const auto *handler = handlerGet(documentUrl)) handler->foldAll(action);
 }
 
 void DocumentModule::navigationPrev() {

@@ -131,6 +131,36 @@ Item {
                     codeReformatItem.triggered()
                 }
             }
+
+            Shortcut {
+                sequence: "Ctrl+Num++"
+                onActivated: global.documentModule.foldCurrent(global.documentModule.focusedUrl, ScintillaFoldAction.Expand)
+            }
+
+            Shortcut {
+                sequence: "Ctrl+Alt+Num++"
+                onActivated: global.documentModule.foldRecursively(global.documentModule.focusedUrl, ScintillaFoldAction.Expand)
+            }
+
+            Shortcut {
+                sequence: "Ctrl+Shift+Num++"
+                onActivated: global.documentModule.foldAll(global.documentModule.focusedUrl, ScintillaFoldAction.Expand)
+            }
+
+            Shortcut {
+                sequence: "Ctrl+Num+-"
+                onActivated: global.documentModule.foldCurrent(global.documentModule.focusedUrl, ScintillaFoldAction.Contract)
+            }
+
+            Shortcut {
+                sequence: "Ctrl+Alt+Num+-"
+                onActivated: global.documentModule.foldRecursively(global.documentModule.focusedUrl, ScintillaFoldAction.Contract)
+            }
+
+            Shortcut {
+                sequence: "Ctrl+Shift+Num+-"
+                onActivated: global.documentModule.foldAll(global.documentModule.focusedUrl, ScintillaFoldAction.Contract)
+            }
         }
 
         Button {
@@ -994,34 +1024,8 @@ Item {
             }
         }
 
-        Menu {
-            title: qsTr("Folding")
-            icon.source: "qrc:/icon/fold.svg"
-            icon.width: 16; icon.height: 16
-
-            MenuItem {
-                text: qsTr("Contract Top")
-                icon.source: "qrc:/icon/chevronDownUp.svg"
-                icon.width: 16; icon.height: 16
-
-                onTriggered: global.documentModule.foldContractTop(codeMenu.menuSession.documentUrl)
-            }
-
-            MenuItem {
-                text: qsTr("Contract Recursively")
-                icon.source: "qrc:/icon/chevronDownUp.svg"
-                icon.width: 16; icon.height: 16
-
-                onTriggered: global.documentModule.foldContractRecursively(codeMenu.menuSession.documentUrl)
-            }
-
-            MenuItem {
-                text: qsTr("Expand Recursively")
-                icon.source: "qrc:/icon/chevronUpDown.svg"
-                icon.width: 16; icon.height: 16
-
-                onTriggered: global.documentModule.foldExpandRecursively(codeMenu.menuSession.documentUrl)
-            }
+        FoldingMenu {
+            menuSession: codeMenu.menuSession
         }
     }
 

@@ -223,34 +223,8 @@ Item {
         MenuSeparator {
         }
 
-        Menu {
-            title: qsTr("Folding")
-            icon.source: "qrc:/icon/fold.svg"
-            icon.width: 16; icon.height: 16
-
-            MenuItem {
-                text: qsTr("Contract Top")
-                icon.source: "qrc:/icon/chevronDownUp.svg"
-                icon.width: 16; icon.height: 16
-
-                onTriggered: global.documentModule.foldContractTop(contextMenu.menuSession.documentUrl)
-            }
-
-            MenuItem {
-                text: qsTr("Contract Recursively")
-                icon.source: "qrc:/icon/chevronDownUp.svg"
-                icon.width: 16; icon.height: 16
-
-                onTriggered: global.documentModule.foldContractRecursively(contextMenu.menuSession.documentUrl)
-            }
-
-            MenuItem {
-                text: qsTr("Expand Recursively")
-                icon.source: "qrc:/icon/chevronUpDown.svg"
-                icon.width: 16; icon.height: 16
-
-                onTriggered: global.documentModule.foldExpandRecursively(contextMenu.menuSession.documentUrl)
-            }
+        FoldingMenu {
+            menuSession: contextMenu.menuSession
         }
 
         MenuItem {

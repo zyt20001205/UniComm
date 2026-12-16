@@ -111,11 +111,11 @@ public:
 
     [[nodiscard]] int indentWidthGet() const;
 
-    Q_INVOKABLE void foldContractTop(const QUrl &documentUrl);
+    Q_INVOKABLE void foldCurrent(const QUrl &documentUrl, ScintillaFoldAction::Value action) const;
 
-    Q_INVOKABLE void foldContractRecursively(const QUrl &documentUrl);
+    Q_INVOKABLE void foldRecursively(const QUrl &documentUrl, ScintillaFoldAction::Value action) const;
 
-    Q_INVOKABLE void foldExpandRecursively(const QUrl &documentUrl);
+    Q_INVOKABLE void foldAll(const QUrl &documentUrl, ScintillaFoldAction::Value action) const;
 
     Q_INVOKABLE void navigationPrev();
 

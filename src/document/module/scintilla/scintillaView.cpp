@@ -29,19 +29,26 @@ void ScintillaWidget::foldLevelSet(const int line, const int level) const {
     send(SCI_SETFOLDLEVEL, line, level); // NOLINT
 }
 
-void ScintillaWidget::foldContractTop() const {
-    send(SCI_FOLDALL, SC_FOLDACTION_CONTRACT); // NOLINT
+void ScintillaWidget::foldCurrent(const ScintillaFoldAction::Value action) const {
+    if (const int line = foldHeaderGet(); line >= 0) send(SCI_FOLDLINE, line, action); // NOLINT
 }
 
-void ScintillaWidget::foldContractRecursively() const {
-    send(SCI_FOLDALL, SC_FOLDACTION_CONTRACT | SC_FOLDACTION_CONTRACT_EVERY_LEVEL); // NOLINT
+void ScintillaWidget::foldRecursively(const ScintillaFoldAction::Value action) const {
+    if (const int line = foldHeaderGet(); line >= 0) send(SCI_FOLDCHILDREN, line, action); // NOLINT
 }
 
-void ScintillaWidget::foldExpandRecursively() const {
-    send(SCI_FOLDALL, SC_FOLDACTION_EXPAND); // NOLINT
+void ScintillaWidget::foldAll(const ScintillaFoldAction::Value action) const {
+    send(SCI_FOLDALL, action | SC_FOLDACTION_CONTRACT_EVERY_LEVEL); // NOLINT
 }
 
 // public: line height
 int ScintillaWidget::lineHeightGet() const {
     return static_cast<int>(send(SCI_TEXTHEIGHT, 0));
+}
+
+// private: fold
+int ScintillaWidget::foldHeaderGet() const {
+    const int line = lineGet(positionGet());
+    if (send(SCI_GETFOLDLEVEL, line) & SC_FOLDLEVELHEADERFLAG) return line;
+    return static_cast<int>(send(SCI_GETFOLDPARENT, line));
 }

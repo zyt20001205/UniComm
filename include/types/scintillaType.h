@@ -123,6 +123,20 @@ namespace ScintillaEolMode {
     Q_ENUM_NS(Value)
 }
 
+namespace ScintillaFoldAction {
+    Q_NAMESPACE
+
+    QML_ELEMENT
+
+    enum Value {
+        Contract = SC_FOLDACTION_CONTRACT,
+        Expand = SC_FOLDACTION_EXPAND,
+        Toggle = SC_FOLDACTION_TOGGLE
+    };
+
+    Q_ENUM_NS(Value)
+}
+
 namespace ScintillaIndicator {
     Q_NAMESPACE
 
