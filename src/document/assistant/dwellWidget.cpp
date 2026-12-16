@@ -42,9 +42,13 @@ void DwellWidget::diagnosticShow(const QUrl &documentUrl, const QPoint &position
     previewUpdate();
 }
 
-void DwellWidget::hoverShow(const QUrl &documentUrl, const QString &message) {
+void DwellWidget::hoverShow(const QUrl &documentUrl, const QJsonValue &contents) {
     if (m_preview->isMenuActive() || m_documentUrl.isEmpty() || documentUrl != m_documentUrl || QCursor::pos() != m_position) return;
-    m_hoverHtml = message;
+    const auto text = contents.toString(contents["value"].toString());
+    if (contents["kind"].toString() == "plaintext")
+        m_hoverHtml = text.toHtmlEscaped().replace('\n', "<br>");
+    else
+        m_hoverHtml = uni_cast<QHtmlFragment>(text);
     previewUpdate();
 }
 

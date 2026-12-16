@@ -32,7 +32,7 @@ public:
 
     void diagnosticShow(const QUrl &documentUrl, const QPoint &position, const QString &message) const;
 
-    void hoverShow(const QUrl &documentUrl, const QString &message) const;
+    void hoverShow(const QUrl &documentUrl, const QJsonValue &contents) const;
 
     void dwellHide() const;
 

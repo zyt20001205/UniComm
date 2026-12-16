@@ -59,8 +59,8 @@ void CodeAssistant::diagnosticShow(const QUrl &documentUrl, const QPoint &positi
     m_dwellWidget->diagnosticShow(documentUrl, position, message);
 }
 
-void CodeAssistant::hoverShow(const QUrl &documentUrl, const QString &message) const {
-    m_dwellWidget->hoverShow(documentUrl, message);
+void CodeAssistant::hoverShow(const QUrl &documentUrl, const QJsonValue &contents) const {
+    m_dwellWidget->hoverShow(documentUrl, contents);
 }
 
 void CodeAssistant::dwellHide() const {
