@@ -14,15 +14,17 @@ json = {}
 ---@type lightuserdata
 json.null = nil
 
----Encode a Lua table as compact JSON. Keys must be strings or numbers.
+---Encode a JSON value. Use json.null for explicit null, not nil.
+---Unsupported values and non-finite numbers raise an error, even inside tables.
+---Table keys must be strings or numbers.
 ---A non-empty table with exactly the integer keys 1 through n becomes an array.
 ---Other tables become objects with numeric keys converted to strings.
 ---These rules also apply to nested tables.
----@param value table Value to encode.
+---@param value table|string|number|boolean|lightuserdata Only json.null is accepted as lightuserdata.
 ---@return string json Compact JSON text.
 function json.encode(value) end
 
----Parse a JSON object or array into a Lua table.
----@param string string JSON document to parse.
----@return table value Parsed object or array.
+---Parse a JSON value, including a top-level scalar.
+---@param string string JSON text to parse.
+---@return table|string|number|boolean|lightuserdata value JSON null returns json.null.
 function json.decode(string) end

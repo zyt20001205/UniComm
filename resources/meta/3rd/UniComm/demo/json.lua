@@ -7,7 +7,10 @@ local document = json.decode([[
 }
 ]])
 
-print(document.name)
+-- A single value can also be sent as a JSON message.
+local name = json.encode(document.name)
+print(name)
+print(json.decode(name))
 print(document.enabled)
 if document.description == json.null then
     print("No description")

@@ -12,9 +12,9 @@ public:
 
     [[nodiscard]] static sol::lightuserdata_value null();
 
-    [[nodiscard]] static std::string encode(const sol::table &value);
+    [[nodiscard]] static std::string encode(const sol::object &value);
 
-    [[nodiscard]] static sol::table decode(sol::this_state ts, const std::string &str);
+    [[nodiscard]] static sol::object decode(sol::this_state ts, const std::string &str);
 };
 
 #endif //UNICOMM_JSON_H

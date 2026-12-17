@@ -88,19 +88,14 @@ QVariant uni_cast<QVariant, sol::object>(const sol::object &s, const int depth) 
         }
         case sol::type::number: {
             if (sol::utility::is_integer(s)) return s.as<lua_Integer>();
-            return s.as<double>();
+            const auto number = s.as<double>();
+            if (!qIsFinite(number)) throw sol::error("number must be finite");
+            return number;
         }
         case sol::type::string: {
-            const std::string str = s.as<std::string>();
-            QString string{};
-            // try utf-8
-            string = QString::fromUtf8(str.data(), static_cast<qsizetype>(str.size()));
-            if (!string.contains(QChar::ReplacementCharacter)) {
-                return string;
-            }
-            // try ascii
-            string = QString::fromLatin1(str.data(), static_cast<qsizetype>(str.size()));
-            return string;
+            const QByteArrayView str(s.as<std::string_view>());
+            if (!str.isValidUtf8()) throw sol::error("string must be valid UTF-8");
+            return QString::fromUtf8(str);
         }
         case sol::type::table: {
             const auto table = s.as<sol::table>();
@@ -135,10 +130,8 @@ QVariant uni_cast<QVariant, sol::object>(const sol::object &s, const int depth) 
         case sol::type::lightuserdata:
             if (s.as<void *>() == Json::null()) return QVariant::fromValue(nullptr);
             [[fallthrough]];
-        default: {
-            qDebug() << "Unsupported Lua Type" << static_cast<int>(s.get_type());;
-            return "?";
-        }
+        default:
+            throw sol::error(std::string("cannot convert Lua ") + lua_typename(s.lua_state(), static_cast<int>(s.get_type())) + " to QVariant");
     }
 }
 
