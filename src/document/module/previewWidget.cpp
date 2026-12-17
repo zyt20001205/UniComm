@@ -46,8 +46,8 @@ PreviewWidget::PreviewWidget(QWidget *parent)
         const auto href = message["url"].toString();
         if (href.isEmpty() || m_hold) return;
         const auto url = href.startsWith("file:") ? uni_cast<QUrl>(LUrl(href)) : QUrl(href);
-        if (url.scheme().startsWith("request.")) {
-            emit linkActivated(url);
+        if (url.scheme() == "unicomm") {
+            emit handleLink(url);
             return;
         }
         auto *menu = g_globalManager->engineGet()->rootContext()->contextProperty("mainLinkMenu").value<QObject *>();

@@ -27,7 +27,7 @@ void DwellWidget::propertySet() {
     m_spellingMenu = root ? root->property("spellingMenu").value<QObject *>() : nullptr;
     m_preview = new PreviewWidget(qobject_cast<QWidget *>(parent()));
     m_preview->propertySet();
-    connect(m_preview, &PreviewWidget::linkActivated, this, &DwellWidget::linkActivate);
+    connect(m_preview, &PreviewWidget::handleLink, this, &DwellWidget::linkHandle);
     connect(m_preview, &PreviewWidget::hideRequested, this, &DwellWidget::dwellHide);
     qApp->installEventFilter(this);
 }
@@ -111,10 +111,10 @@ void DwellWidget::previewUpdate() const {
     m_preview->show();
 }
 
-void DwellWidget::linkActivate(const QUrl &url) {
-    const auto scheme = url.scheme();
-    if (scheme != "request.spell.suggestion" && scheme != "request.code.action") return;
-    auto *menu = scheme == "request.spell.suggestion" ? m_spellingMenu : m_actionMenu;
+void DwellWidget::linkHandle(const QUrl &url) {
+    const auto host = url.host();
+    if (host != "spell.suggestion" && host != "code.action") return;
+    auto *menu = host == "spell.suggestion" ? m_spellingMenu : m_actionMenu;
     if (!menu) return;
 
     const auto parts = url.path().split('/');
@@ -129,7 +129,7 @@ void DwellWidget::linkActivate(const QUrl &url) {
     const Utf16IndexRange range{{startLine, startCharacter}, {endLine, endCharacter}};
     if (range.end < range.start) return;
     auto *documentModule = g_globalManager->documentModuleGet();
-    if (scheme == "request.spell.suggestion") {
+    if (host == "spell.suggestion") {
         const auto word = documentModule->textGet(m_documentUrl, range);
         m_target = {m_documentUrl, range};
         menu->setProperty("word", word);

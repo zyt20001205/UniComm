@@ -43,7 +43,6 @@ void CodeAssistant::propertySet() const {
 void CodeAssistant::fontSet(const QString &family, const qreal pointSize) const {
     m_completionWidget->fontSet(family, pointSize);
     m_navigationWidget->fontSet(family, pointSize);
-    m_signatureWidget->fontSet(family, pointSize);
 }
 
 void CodeAssistant::completionShow(const QUrl &documentUrl, const QPoint &position, const Utf16IndexRange &range,

@@ -20,7 +20,7 @@ public:
     void menuPopup(QObject *menu, const QPoint &position);
 
 signals:
-    void linkActivated(const QUrl &url);
+    void handleLink(const QUrl &url);
 
     void hideRequested();
 

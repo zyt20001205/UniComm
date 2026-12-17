@@ -44,7 +44,7 @@ private:
 
     void previewUpdate() const;
 
-    void linkActivate(const QUrl &url);
+    void linkHandle(const QUrl &url);
 
     PreviewWidget *m_preview{};
     QObject *m_actionMenu{};
