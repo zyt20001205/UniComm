@@ -11,30 +11,6 @@ local hex = string.toHex(source, " ")
 print(hex)
 print(string.fromHex(hex))
 
-local document = string.fromJson([[
-{
-    "name": "UniComm",
-    "enabled": true,
-    "ports": ["Serial", "TCP", "Vision"]
-}
-]])
-
-print(document.name)
-print(document.enabled)
-
--- JSON arrays use Lua's one-based integer keys.
-for index, portType in ipairs(document.ports) do
-    print(index, portType)
-end
-
--- Lua tables are encoded as JSON objects.
-local json = string.toJson({
-    name = document.name,
-    enabled = document.enabled
-})
-
-print(json)
-
 ---
 
 -- Hashes return raw bytes. Convert to hex only when displaying the digest.

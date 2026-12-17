@@ -20,7 +20,7 @@ if message then
     print("Topic:", message.topic)
     print("Payload:", message.payload)
     -- For topics carrying JSON, decode it explicitly:
-    -- local report = string.fromJson(message.payload)
+    -- local report = json.decode(message.payload)
 else
     print("No message received")
 end

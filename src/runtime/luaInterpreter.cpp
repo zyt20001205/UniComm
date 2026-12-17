@@ -12,6 +12,7 @@
 #include "api/http.h"
 #include "api/imap.h"
 #include "api/io.h"
+#include "api/json.h"
 #include "api/key.h"
 #include "api/modbusAscii.h"
 #include "api/modbusRtu.h"
@@ -41,6 +42,7 @@ LuaInterpreter::LuaInterpreter(const QVariantMap &luaSession, QObject *parent)
     Http::bind(this);
     Imap::bind(this);
     m_io = IO::bind(this);
+    Json::bind(this);
     Key::bind(this);
     ModbusAscii::bind(this);
     ModbusRtu::bind(this);

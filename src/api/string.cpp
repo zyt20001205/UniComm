@@ -8,7 +8,6 @@
 #include <memory>
 
 #include "runtime/luaInterpreter.h"
-#include "util/uniCast.h"
 
 void String::bind(LuaInterpreter *interpreter) {
     auto &lua = interpreter->luaGet();
@@ -17,8 +16,6 @@ void String::bind(LuaInterpreter *interpreter) {
     string.set_function("fromBase64", &String::fromBase64);
     string.set_function("toHex", &String::toHex);
     string.set_function("fromHex", &String::fromHex);
-    string.set_function("toJson", &String::toJson);
-    string.set_function("fromJson", &String::fromJson);
     string.set_function("hash", &String::hash);
     string.set_function("encrypt", &String::encrypt);
     string.set_function("decrypt", &String::decrypt);
@@ -47,18 +44,6 @@ std::string String::toHex(const std::string &str, const std::optional<char> sepa
 std::string String::fromHex(const std::string &str) {
     const auto qba = QByteArray::fromHex(QByteArray::fromStdString(str));
     return {qba.data(), static_cast<std::string::size_type>(qba.size())};
-}
-
-std::string String::toJson(const sol::table &value) {
-    const auto json = QJsonDocument::fromVariant(uni_cast<QVariant>(sol::object(value))).toJson(QJsonDocument::Compact);
-    return {json.constData(), static_cast<std::string::size_type>(json.size())};
-}
-
-sol::table String::fromJson(const sol::this_state ts, const std::string &str) {
-    QJsonParseError error{};
-    const auto document = QJsonDocument::fromJson(QByteArray::fromStdString(str), &error);
-    if (error.error != QJsonParseError::NoError) throw sol::error(QString("invalid JSON at offset %1: %2").arg(error.offset).arg(error.errorString()).toStdString());
-    return uni_cast<sol::object>(ts, document.toVariant()).as<sol::table>();
 }
 
 std::string String::hash(const std::string &data, const std::string &algorithm) {

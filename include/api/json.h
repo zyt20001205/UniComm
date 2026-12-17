@@ -1,0 +1,18 @@
+#ifndef UNICOMM_JSON_H
+#define UNICOMM_JSON_H
+
+#include <sol/forward.hpp>
+#include <string>
+
+class LuaInterpreter;
+
+class Json final {
+public:
+    static void bind(LuaInterpreter *interpreter);
+
+    [[nodiscard]] static std::string encode(const sol::table &value);
+
+    [[nodiscard]] static sol::table decode(sol::this_state ts, const std::string &str);
+};
+
+#endif //UNICOMM_JSON_H
