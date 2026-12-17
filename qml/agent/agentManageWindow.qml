@@ -5,7 +5,7 @@ import QtQuick.Dialogs
 import QtQuick.Layouts
 
 import UniComm
-import "../util"
+import "../quick"
 
 Item {
     id: root

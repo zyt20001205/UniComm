@@ -4,7 +4,7 @@ import QtQuick.Controls.impl
 import QtQuick.Layouts
 import QtQml.Models
 
-import "../../util"
+import "../../quick"
 
 import UniComm
 

@@ -6,7 +6,7 @@ import QtQuick.Controls.impl
 import QtQuick.Layouts
 import QtQuick.Shapes
 import UniComm
-import "../util"
+import "../quick"
 
 Item {
     id: root

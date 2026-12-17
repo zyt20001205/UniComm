@@ -66,10 +66,10 @@ file(GLOB_RECURSE UNICOMM_QML CONFIGURE_DEPENDS
 )
 
 set_source_files_properties(
-        qml/util/CompletionKindStyle.qml
-        qml/util/DiffStyle.qml
-        qml/util/GitStyle.qml
-        qml/util/SymbolKindStyle.qml
+        qml/style/CompletionKindStyle.qml
+        qml/style/DiffStyle.qml
+        qml/style/GitStyle.qml
+        qml/style/SymbolKindStyle.qml
         PROPERTIES QT_QML_SINGLETON_TYPE TRUE
 )
 
@@ -220,7 +220,7 @@ target_include_directories(UniComm PRIVATE
         ${UNICOMM_INCLUDE}/document/page
         ${UNICOMM_INCLUDE}/mainWindow
         ${UNICOMM_INCLUDE}/port
-        ${UNICOMM_INCLUDE}/qml
+        ${UNICOMM_INCLUDE}/quick
         ${UNICOMM_INCLUDE}/runtime
         ${UNICOMM_INCLUDE}/service
         ${UNICOMM_INCLUDE}/service/git

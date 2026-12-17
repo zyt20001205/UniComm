@@ -1,4 +1,4 @@
-#include "qml/markdownModel.h"
+#include "quick/markdownModel.h"
 
 MarkdownTableModel::MarkdownTableModel(const MarkdownTable &table, QObject *parent)
     : QAbstractTableModel(parent), m_table(table) {
