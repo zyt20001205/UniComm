@@ -3,6 +3,7 @@
 
 #include <QJsonObject>
 #include <QPointer>
+#include <QSharedPointer>
 #include <QUrl>
 #include <QWidget>
 #include <QtQmlIntegration/qqmlintegration.h>
@@ -76,12 +77,15 @@ private:
 
     void ensureCreated();
 
+    void controllerAttach() const;
+
     void consoleWrite(const QJsonObject &message);
 
     void _resize() const;
 
     QWidget *m_host{};
     QPointer<WebviewService> m_service;
+    QSharedPointer<QWindow> m_parkingWindow;
     ControllerHandler *const m_handler;
     bool m_controllerPending{};
     ICoreWebView2Controller *m_controller{};

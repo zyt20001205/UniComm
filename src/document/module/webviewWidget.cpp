@@ -4,7 +4,6 @@
 #include <QDebug>
 #include <QJsonArray>
 #include <QJsonDocument>
-#include <QMetaMethod>
 #include <QTimer>
 #include <QVBoxLayout>
 
@@ -151,7 +150,7 @@ private:
 
         m_widget->virtualHostSet("unicomm", QCoreApplication::applicationDirPath() + "/web");
 
-        m_widget->_resize();
+        m_widget->controllerAttach();
         QTimer::singleShot(0, m_widget, [widget = m_widget] {
             for (auto *ancestor = widget->parentWidget(); ancestor; ancestor = ancestor->parentWidget()) ancestor->update();
         });
@@ -249,6 +248,7 @@ WebviewWidget::WebviewWidget(QWidget *parent)
     : QWidget(parent),
       m_host(new QWidget(this)),
       m_service(g_globalManager->serviceModuleGet()->webviewServiceGet()),
+      m_parkingWindow(m_service->parkingWindowGet()),
       m_handler(new ControllerHandler(this)) {
     // Isolate the native HWND so Qt does not make the surrounding splitter's children native.
     m_host->setAttribute(Qt::WA_DontCreateNativeAncestors);
@@ -356,7 +356,10 @@ void WebviewWidget::postWebMessageAsString(const QString &webMessageAsString) co
 }
 
 bool WebviewWidget::eventFilter(QObject *watched, QEvent *event) {
-    if (watched == m_host && event->type() == QEvent::Resize) _resize();
+    if (watched == m_host && m_controller) {
+        if (event->type() == QEvent::WinIdChange) controllerAttach();
+        else if (event->type() == QEvent::Resize) _resize();
+    }
     return QWidget::eventFilter(watched, event);
 }
 
@@ -372,10 +375,23 @@ void WebviewWidget::ensureCreated() {
     if (m_service->statusGet() != WebviewService::Status::Running) return;
 
     m_controllerPending = true;
-    const auto hr = m_service->environmentGet()->CreateCoreWebView2Controller(reinterpret_cast<HWND>(m_host->winId()), m_handler);
+    const auto hr = m_service->environmentGet()->CreateCoreWebView2Controller(reinterpret_cast<HWND>(m_parkingWindow->winId()), m_handler);
     if (FAILED(hr)) {
         m_controllerPending = false;
         qWarning("WebView2 CreateCoreWebView2Controller failed (HRESULT 0x%08lx)", static_cast<unsigned long>(hr));
+    }
+}
+
+void WebviewWidget::controllerAttach() const {
+    const auto host = m_host->internalWinId();
+    const auto hr = m_controller->put_ParentWindow(reinterpret_cast<HWND>(host ? host : m_parkingWindow->winId()));
+    if (FAILED(hr)) {
+        qWarning("WebView2 put_ParentWindow failed (HRESULT 0x%08lx)", static_cast<unsigned long>(hr));
+        return;
+    }
+    if (host) {
+        _resize();
+        m_controller->put_IsVisible(TRUE);
     }
 }
 
@@ -408,8 +424,6 @@ void WebviewWidget::consoleWrite(const QJsonObject &message) {
 }
 
 void WebviewWidget::_resize() const {
-    if (!m_controller) return;
-
     RECT bounds{};
-    if (GetClientRect(reinterpret_cast<HWND>(m_host->winId()), &bounds)) m_controller->put_Bounds(bounds);
+    if (GetClientRect(reinterpret_cast<HWND>(m_host->internalWinId()), &bounds)) m_controller->put_Bounds(bounds);
 }

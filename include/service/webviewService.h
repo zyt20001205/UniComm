@@ -1,6 +1,8 @@
 #ifndef UNICOMM_WEBVIEWSERVICE_H
 #define UNICOMM_WEBVIEWSERVICE_H
 
+#include <QWindow>
+
 #include "service/baseService.h"
 
 struct ICoreWebView2Environment;
@@ -17,6 +19,10 @@ public:
         return m_environment;
     }
 
+    [[nodiscard]] QSharedPointer<QWindow> parkingWindowGet() const {
+        return m_parkingWindow;
+    }
+
 private:
     class EnvironmentHandler;
 
@@ -25,6 +31,7 @@ private:
     bool m_oleInitialized{};
     EnvironmentHandler *m_handler{};
     ICoreWebView2Environment *m_environment{};
+    QSharedPointer<QWindow> m_parkingWindow = QSharedPointer<QWindow>::create();
 };
 
 #endif //UNICOMM_WEBVIEWSERVICE_H
