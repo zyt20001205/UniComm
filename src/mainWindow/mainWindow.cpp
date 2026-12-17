@@ -39,6 +39,7 @@
 #include "mainWindow/statusModule.h"
 #include "mainWindow/toastModule.h"
 #include "port/portModule.h"
+#include "runtime/luaExporter.h"
 #include "runtime/luaInterpreter.h"
 #include "runtime/threadpoolModule.h"
 #include "service/audio.h"
@@ -365,6 +366,7 @@ void MainWindow::moduleInit() {
     connect(m_diagnosticsModule, &DiagnosticsModule::fillIndicator, m_documentModule, &DocumentModule::indicatorFill);
 
     connect(m_documentModule, &DocumentModule::appendLog, m_logModule, &LogModule::logAppend);
+    connect(m_documentModule, &DocumentModule::documentSaved, this, &LuaExporter::declarations);
     connect(m_documentModule, &DocumentModule::updateDiff, m_agentModule, &AgentModule::diffUpdate);
     connect(m_documentModule, &DocumentModule::openWorkspace, this, &MainWindow::workspaceOpen);
     connect(m_documentModule, &DocumentModule::showPermissionDialog, m_fileModule, &FileModule::showPermissionDialog);

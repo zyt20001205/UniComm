@@ -1,0 +1,12 @@
+{
+  "runtime": {
+    "version": "Lua 5.5"
+  },
+  "docScriptPath": "/export.lua",
+  "workspace": {
+    "library": [
+      "${3rd}/UniComm/library",
+      "$UNICOMM_WORKSPACE"
+    ]
+  }
+}
