@@ -6,7 +6,8 @@
 ---to close a page at scope exit instead.
 ---
 ---The page calls named Lua functions through `handlers`. Each call returns a
----JavaScript Promise. Pass booleans, numbers, strings or null as arguments.
+---JavaScript Promise. Pass JSON values as arguments. Objects become Lua tables
+---with string keys, and arrays become tables with one-based integer keys.
 ---Explicit null and undefined arguments become json.null. Omitted parameters remain nil.
 ---Return at most one value: a boolean, number, string, table, nil or task.
 ---A task resolves the Promise when it finishes. Errors reject the Promise.

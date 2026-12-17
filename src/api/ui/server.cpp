@@ -85,8 +85,6 @@ QHttpServerResponse UiServer::resourceGet(const QString &path) const {
             globalThis.handlers = Object.create(null)
             for (const name of __NAMES__) {
                 handlers[name] = async (...args) => {
-                    if (args.some(arg => arg != null && !["boolean", "number", "string"].includes(typeof arg)))
-                        throw new TypeError(name + " expects scalar arguments")
                     const response = await fetch("/invoke", {
                         method: "POST",
                         mode: "same-origin",
@@ -124,12 +122,8 @@ void UiServer::invokeHandle(const QHttpServerRequest &httpRequest, QHttpServerRe
     if (!message["name"].isString() || !message["args"].isArray()) return responder.write(StatusCode::BadRequest);
     const auto name = message["name"].toString();
     if (!m_names.contains(name)) return responder.write(StatusCode::NotFound);
-    const auto args = message["args"].toArray();
-    for (const auto &arg: args) {
-        if (arg.isObject() || arg.isArray()) return responder.write(StatusCode::BadRequest);
-    }
 
     const int id = ++m_nextId;
     m_pending.emplace(id, std::move(responder));
-    emit request(id, name, args.toVariantList());
+    emit request(id, name, message["args"].toArray().toVariantList());
 }
