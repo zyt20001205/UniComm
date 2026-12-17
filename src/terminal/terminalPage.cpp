@@ -35,8 +35,7 @@ TerminalPage::TerminalPage(const QString &uniqueName, const QVariantHash &sessio
 
 TerminalPage::~TerminalPage() {
     stop();
-    const auto timestamp = QDateTime::currentDateTime().toString("HH:mm:ss.zzz");
-    qDebug() << QString("[%1] %2 destructed").arg(timestamp, uniqueName());
+    m_widget->setSource(QUrl());
 }
 
 void TerminalPage::propertySet() {
