@@ -53,8 +53,14 @@ ThemeManager::ThemeManager(QObject *parent)
     if (!valid) return;
 
     const QString closeIcon = mode == Theme::Light ? ":/icon/dismissLight.svg" : ":/icon/dismissDark.svg";
+    // Match the QML SplitView handles: a centered 1px stroke in a 5px drag area.
+    const QString splitterStops = QString("stop: 0.399 %1, stop: 0.4 %2, stop: 0.6 %2, stop: 0.601 %1")
+                                      .arg(general["back"].toString(), general["stroke"].toString());
     qApp->setStyleSheet(
         "QMainWindow { background-color: " + general["back"].toString() + "; }"
+        + "QSplitter::handle:horizontal { width: 5px; background: qlineargradient(x1: 0, y1: 0, x2: 1, y2: 0, " + splitterStops + "); }"
+        + "QSplitter::handle:vertical { height: 5px; background: qlineargradient(x1: 0, y1: 0, x2: 0, y2: 1, " + splitterStops + "); }"
+
         + "QScrollBar:horizontal { background-color: transparent; height: 10px; margin: 0px; border: none; }"
         + "QScrollBar::add-line:horizontal, QScrollBar::sub-line:horizontal { width: 0px; background: none; }"
         + "QScrollBar:vertical { background-color: transparent; width: 10px; margin: 0px; border: none; }"
