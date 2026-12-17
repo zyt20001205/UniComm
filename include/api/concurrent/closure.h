@@ -17,6 +17,8 @@ public:
     [[nodiscard]] static sol::object restore(sol::state_view lua, const QVariant &value);
 
 private:
+    struct Environment {};
+
     using Table = QList<QPair<QVariant, QVariant> >;
 
     static constexpr int MAX_DEPTH = 100;

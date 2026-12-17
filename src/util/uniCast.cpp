@@ -2,6 +2,7 @@
 
 #include <QDir>
 #include <QHash>
+#include <QMap>
 #include <QMovie>
 #include <QUuid>
 #include <cmark-gfm.h>
@@ -13,6 +14,7 @@
 #include <sol/variadic_args.hpp>
 #include <sol/userdata.hpp>
 
+#include "api/json.h"
 #include "globals.h"
 #include "core/globalManager.h"
 #include "types/terminalTypes.h"
@@ -102,6 +104,7 @@ QVariant uni_cast<QVariant, sol::object>(const sol::object &s, const int depth) 
         }
         case sol::type::table: {
             const auto table = s.as<sol::table>();
+            QMap<lua_Integer, QVariant> indexed{};
             QVariantMap map{};
             sol::state_view lua(table.lua_state());
             const auto pairs = lua["pairs"](table);
@@ -114,20 +117,24 @@ QVariant uni_cast<QVariant, sol::object>(const sol::object &s, const int depth) 
                 if (key.get_type() == sol::type::nil) break;
                 auto value = pair.get<sol::object>(1);
                 currentKey = key;
-                QString key_str{};
-                if (key.is<std::string>()) key_str = QString::fromStdString(key.as<std::string>());
-                else if (key.is<int>()) key_str = QString::number(key.as<int>());
-                else if (key.is<double>()) key_str = QString::number(key.as<double>());
-                else continue;
-                map[key_str] = uni_cast<QVariant>(value, depth + 1);
+                if (sol::utility::is_integer(key)) indexed[key.as<lua_Integer>()] = uni_cast<QVariant>(value, depth + 1);
+                else if (key.get_type() == sol::type::string) map[QString::fromStdString(key.as<std::string>())] = uni_cast<QVariant>(value, depth + 1);
+                else if (key.get_type() == sol::type::number) map[QString::number(key.as<double>())] = uni_cast<QVariant>(value, depth + 1);
+                else throw sol::error("table keys must be strings or numbers");
             }
-            return QVariant::fromValue(map);
+            // only 1..n is an array; sparse keys stay in the object
+            if (map.isEmpty() && !indexed.isEmpty() && indexed.firstKey() == 1 && indexed.lastKey() == indexed.size()) return indexed.values();
+            for (const auto &[index, value]: indexed.asKeyValueRange()) map[QString::number(index)] = value;
+            return map;
         }
         case sol::type::userdata: {
             if (!s.is<QVariantMap *>()) throw sol::error("cannot convert Lua userdata to QVariant");
             const auto mapPtr = s.as<sol::userdata>().as<QVariantMap *>();
             return QVariant::fromValue(*mapPtr);
         }
+        case sol::type::lightuserdata:
+            if (s.as<void *>() == Json::null()) return QVariant::fromValue(nullptr);
+            [[fallthrough]];
         default: {
             qDebug() << "Unsupported Lua Type" << static_cast<int>(s.get_type());;
             return "?";
@@ -165,6 +172,8 @@ sol::object uni_cast<sol::object, QVariant>(const sol::this_state ts, const QVar
     }
     if (!s.isValid()) return sol::nil;
     switch (s.typeId()) {
+        case QMetaType::Nullptr:
+            return sol::make_object(lua, Json::null());
         case QMetaType::Bool:
             return sol::make_object(lua, s.toBool());
         case QMetaType::Int:

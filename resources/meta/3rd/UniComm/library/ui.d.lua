@@ -7,9 +7,11 @@
 ---
 ---The page calls named Lua functions through `handlers`. Each call returns a
 ---JavaScript Promise. Pass booleans, numbers, strings or null as arguments.
+---Explicit null and undefined arguments become json.null. Omitted parameters remain nil.
 ---Return at most one value: a boolean, number, string, table, nil or task.
 ---A task resolves the Promise when it finishes. Errors reject the Promise.
----Tables become objects with string keys, not arrays. Nil becomes undefined.
+---Tables follow json.encode rules, including arrays and nested json.null values.
+---Nil becomes undefined.
 ---
 ui = {}
 

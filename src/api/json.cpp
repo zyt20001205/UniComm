@@ -7,9 +7,15 @@
 void Json::bind(LuaInterpreter *interpreter) {
     auto &lua = interpreter->luaGet();
     auto json = lua.create_table();
+    json["null"] = null();
     json.set_function("encode", &Json::encode);
     json.set_function("decode", &Json::decode);
     lua["json"] = json;
+}
+
+sol::lightuserdata_value Json::null() {
+    static char marker{};
+    return sol::lightuserdata_value(&marker);
 }
 
 std::string Json::encode(const sol::table &value) {

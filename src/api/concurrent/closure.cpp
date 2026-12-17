@@ -1,10 +1,12 @@
 #include "api/concurrent/closure.h"
 
+#include <cstddef>
 #include <memory>
 #include <sol/sol.hpp>
 #include <sol/utility/is_integer.hpp>
 
 #include "api/concurrent/channel.h"
+#include "api/json.h"
 
 Closure::Closure(const sol::object &fn, const sol::variadic_args &args, const std::string &label)
     : Closure(fn, label, 0) {
@@ -29,8 +31,7 @@ Closure::Closure(const sol::object &fn, const std::string &label, const int dept
             const auto globalFrame = sol::stack::push_pop(globals);
             const auto captureFrame = sol::stack::push_pop(value);
             if (!lua_rawequal(L, -1, -2)) throw sol::error(label + " cannot copy a custom environment");
-            // nullptr marks _ENV; an invalid QVariant represents Lua nil
-            m_captures.append(QVariant::fromValue(nullptr));
+            m_captures.append(QVariant::fromValue(Environment{}));
             continue;
         }
         m_captures.append(snapshot(value, name, depth));
@@ -46,7 +47,7 @@ sol::protected_function Closure::load(sol::state_view lua, const std::string &ch
     // loading sets the first upvalue to globals even when it is not _ENV
     int slot = 0;
     for (const auto &value: m_captures) {
-        if (value.typeId() == QMetaType::Nullptr) lua.globals().push(); // NOLINT
+        if (get_if<Environment>(&value)) lua.globals().push(); // NOLINT
         else restore(lua, value).push(); // NOLINT
         lua_setupvalue(L, loaded.stack_index(), ++slot);
     }
@@ -76,6 +77,9 @@ QVariant Closure::snapshot(const sol::object &value, const std::string &label, c
     switch (type) {
         case sol::type::nil:
             return {};
+        case sol::type::lightuserdata:
+            if (value.as<void *>() == Json::null()) return QVariant::fromValue(nullptr);
+            break;
         case sol::type::boolean:
             return value.as<bool>();
         case sol::type::number:
@@ -108,6 +112,7 @@ QVariant Closure::snapshot(const sol::object &value, const std::string &label, c
 
 sol::object Closure::restore(sol::state_view lua, const QVariant &value) {
     if (!value.isValid()) return sol::make_object(lua, sol::nil);
+    if (get_if<std::nullptr_t>(&value)) return sol::make_object(lua, Json::null());
     if (const auto *v = get_if<bool>(&value)) return sol::make_object(lua, *v);
     if (const auto *v = get_if<qint64>(&value)) return sol::make_object(lua, *v);
     if (const auto *v = get_if<double>(&value)) return sol::make_object(lua, *v);
