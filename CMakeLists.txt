@@ -34,7 +34,7 @@ find_package(Qt6 REQUIRED COMPONENTS
 find_package(ICU REQUIRED COMPONENTS i18n uc)
 find_package(KDDockWidgets-qt6 CONFIG REQUIRED)
 find_package(Nuspell CONFIG REQUIRED)
-find_package(OpenCV 5 CONFIG REQUIRED COMPONENTS core dnn features geometry imgproc)
+find_package(OpenCV 5 CONFIG REQUIRED COMPONENTS core dnn features geometry imgproc objdetect)
 find_package(OpenSSL 3 REQUIRED COMPONENTS Crypto)
 find_package(PkgConfig REQUIRED)
 find_package(Qt6Keychain CONFIG REQUIRED)
@@ -271,6 +271,7 @@ target_link_libraries(UniComm PRIVATE
         opencv_features
         opencv_geometry
         opencv_imgproc
+        opencv_objdetect
         Qt6Keychain::Qt6Keychain
         ScintillaEdit
         simpleble::simpleble
@@ -306,6 +307,7 @@ set(UNICOMM_RUNTIME_DLLS
         "$<TARGET_FILE:opencv_features>"
         "$<TARGET_FILE:opencv_geometry>"
         "$<TARGET_FILE:opencv_imgproc>"
+        "$<TARGET_FILE:opencv_objdetect>"
         "${QTKEYCHAIN_DLL}"
         "${WEBVIEW2_DLL}"
         "$<TARGET_FILE:yaml-cpp::yaml-cpp>"
