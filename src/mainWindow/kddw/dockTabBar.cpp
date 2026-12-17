@@ -36,6 +36,11 @@ void DockTabBar::insertDockWidget(int index, KDDockWidgets::Core::DockWidget *do
 bool DockTabBar::event(QEvent *event) {
     if (g_terminating) return TabBar::event(event);
     const auto type = event->type();
+    // KDDW floats tabs on any double-click. Leave middle-button releases to Qt.
+    if (type == QEvent::MouseButtonDblClick && static_cast<QMouseEvent *>(event)->button() != Qt::LeftButton) {
+        event->accept();
+        return true;
+    }
     if (type == QEvent::ContextMenu) {
         const auto *menuEvent = static_cast<QContextMenuEvent *>(event);
         const int index = tabAt(menuEvent->pos());
