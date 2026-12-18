@@ -408,12 +408,21 @@ void DocumentModule::documentReload(const QString &documentPath) {
     if (!QFileInfo::exists(documentPath)) return page->closeApprove();
 
     const bool focused = page->isFocused();
+    if (const auto *handler = handlerGet(documentUrl)) {
+        document->selection = handler->selectionGet();
+        document->firstVisibleLine = handler->firstVisibleLineGet();
+    }
+
     // Destroy the old editor before frontendInit() sends didOpen for the same URL.
     document->widget = nullptr;
     page->widgetSet(nullptr);
     document->widget = widgetConstruct(documentUrl);
     page->widgetSet(document->widget);
     if (focused) documentFocus(page, true);
+    if (const auto *handler = handlerGet(documentUrl)) {
+        handler->selectionSet(document->selection);
+        handler->firstVisibleLineSet(document->firstVisibleLine);
+    }
     if (!m_watcher->files().contains(documentPath)) m_watcher->addPath(documentPath);
 }
 
@@ -426,17 +435,7 @@ void DocumentModule::contextMenuShow() const {
 }
 
 QVariantHash DocumentModule::menuLoad(const QString &name) const {
-    // TODO: text page
-    if (const auto *codeWidget = widgetGet<CodeWidget>(m_focusedUrl)) {
-        if (name == "nav") {
-            auto menuSession = codeWidget->menuLoad(name);
-            menuSession.insert("prev", m_navigationIndex > 0);
-            menuSession.insert("next", m_navigationIndex + 1 < m_navigationHistory.size());
-            // qDebug() << menuSession["documentUrl"] << menuSession["index"] << menuSession["navigation"];
-            return menuSession;
-        }
-        return codeWidget->menuLoad(name);
-    }
+    if (const auto *codeWidget = widgetGet<CodeWidget>(m_focusedUrl)) return codeWidget->menuLoad(name);
     return {};
 }
 
@@ -496,15 +495,17 @@ void DocumentModule::foldAll(const QUrl &documentUrl, const ScintillaFoldAction:
 }
 
 void DocumentModule::navigationPrev() {
-    if (m_navigationIndex <= 0) return;
+    if (!canGoBack()) return;
     const auto entry = m_navigationHistory.at(--m_navigationIndex);
     indexSet(entry.documentUrl, entry.index);
+    emit historyChanged();
 }
 
 void DocumentModule::navigationNext() {
-    if (m_navigationIndex + 1 >= m_navigationHistory.size()) return;
+    if (!canGoForward()) return;
     const auto entry = m_navigationHistory.at(++m_navigationIndex);
     indexSet(entry.documentUrl, entry.index);
+    emit historyChanged();
 }
 
 void DocumentModule::focusSet(const QUrl &documentUrl, const bool status) {
@@ -1635,7 +1636,7 @@ void DocumentModule::focusedUrlSet(const QUrl &documentUrl) {
     if (m_focusedUrl == documentUrl) return;
     m_focusedUrl = documentUrl;
     const auto *handler = handlerGet(documentUrl);
-    selectionSet(handler ? handler->selectionGet() : QVariantHash{});
+    selectionSet(handler ? handler->selectionInfoGet() : QVariantHash{});
     emit focusedUrlChanged();
     emit eolModeChanged();
 }
@@ -1666,10 +1667,11 @@ void DocumentModule::snippetInsert(const QUrl &documentUrl, const Utf16TextEdit 
 void DocumentModule::navigationRecord(const QUrl &documentUrl, const Utf16Index &index) {
     const auto *handler = documentUrl.isEmpty() ? handlerGet(m_focusedUrl) : nullptr;
     if (documentUrl.isEmpty() && !handler) return;
-    if (m_navigationIndex + 1 < m_navigationHistory.size()) m_navigationHistory.resize(m_navigationIndex + 1);
+    if (canGoForward()) m_navigationHistory.resize(m_navigationIndex + 1);
     if (handler) m_navigationHistory.append({m_focusedUrl, handler->indexGet()});
     else m_navigationHistory.append({documentUrl, index});
     ++m_navigationIndex;
+    emit historyChanged();
 }
 
 void DocumentModule::didCreateFilesNotification(const QUrl &documentUrl) {

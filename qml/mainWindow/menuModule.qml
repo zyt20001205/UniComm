@@ -788,7 +788,7 @@ Item {
 
         MenuItem {
             id: navPrevItem
-            enabled: navMenu.menuSession ? navMenu.menuSession.prev : false
+            enabled: global.documentModule.canGoBack
 
             contentItem: RowLayout {
                 anchors.fill: parent
@@ -819,7 +819,7 @@ Item {
 
         MenuItem {
             id: navNextItem
-            enabled: navMenu.menuSession ? navMenu.menuSession.next : false
+            enabled: global.documentModule.canGoForward
 
             contentItem: RowLayout {
                 anchors.fill: parent

@@ -188,7 +188,9 @@ public:
     [[nodiscard]] Scintilla::Position targetSearch(const QString &text) const;
 
     // scintillaSelection
-    [[nodiscard]] QVariantHash selectionGet() const;
+    [[nodiscard]] QVariantHash selectionInfoGet() const;
+
+    [[nodiscard]] Utf16IndexRange selectionGet() const;
 
     void selectionSet(const Utf16IndexRange &range) const;
 

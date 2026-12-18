@@ -1,7 +1,7 @@
 #include "document/module/scintilla/scintillaWidget.h"
 
 // public: selection
-QVariantHash ScintillaWidget::selectionGet() const {
+QVariantHash ScintillaWidget::selectionInfoGet() const {
     const auto position = positionGet();
     const Scintilla::Position startPosition{send(SCI_GETSELECTIONSTART)};
     const Scintilla::Position endPosition{send(SCI_GETSELECTIONEND)};
@@ -20,6 +20,10 @@ QVariantHash ScintillaWidget::selectionGet() const {
         {"lines", endIndex.line - startIndex.line},
         {"characters", characters}
     };
+}
+
+Utf16IndexRange ScintillaWidget::selectionGet() const {
+    return cast<Utf16Index>(PositionRange{send(SCI_GETANCHOR), positionGet()});
 }
 
 void ScintillaWidget::selectionSet(const Utf16IndexRange &range) const {

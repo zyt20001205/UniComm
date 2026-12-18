@@ -30,6 +30,8 @@ class DocumentModule : public QObject {
     Q_PROPERTY(ScintillaEolMode::Value eolMode READ eolModeGet NOTIFY eolModeChanged)
     Q_PROPERTY(bool useTabs READ useTabsGet NOTIFY focusedUrlChanged)
     Q_PROPERTY(int indentWidth READ indentWidthGet NOTIFY focusedUrlChanged)
+    Q_PROPERTY(bool canGoBack READ canGoBack NOTIFY historyChanged)
+    Q_PROPERTY(bool canGoForward READ canGoForward NOTIFY historyChanged)
 
 public:
     explicit DocumentModule(QWidget *parent = nullptr);
@@ -115,6 +117,14 @@ public:
     Q_INVOKABLE void foldRecursively(const QUrl &documentUrl, ScintillaFoldAction::Value action) const;
 
     Q_INVOKABLE void foldAll(const QUrl &documentUrl, ScintillaFoldAction::Value action) const;
+
+    [[nodiscard]] bool canGoBack() const {
+        return m_navigationIndex > 0;
+    }
+
+    [[nodiscard]] bool canGoForward() const {
+        return m_navigationIndex + 1 < m_navigationHistory.size();
+    }
 
     Q_INVOKABLE void navigationPrev();
 
@@ -234,6 +244,8 @@ signals:
 
     void eolModeChanged();
 
+    void historyChanged();
+
     void appendLog(LogType::Value type, const QString &prefix, const QString &message);
 
     void updateDiff(const QString &undoGroupId, const QVariantMap &fileDiffs, int additions, int deletions);
@@ -254,6 +266,8 @@ private:
     struct Document {
         DocumentWidget *widget{};
         DocumentPage *page{};
+        Utf16IndexRange selection{};
+        int firstVisibleLine{};
     };
 
     struct NavigationEntry {

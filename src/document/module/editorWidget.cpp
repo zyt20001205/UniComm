@@ -174,7 +174,7 @@ void EditorWidget::shortcutInit() {
 }
 
 void EditorWidget::selectionChange() {
-    m_selection = m_scintillaWidget->selectionGet();
+    m_selection = m_scintillaWidget->selectionInfoGet();
     emit changeSelection(m_selection);
 }
 
