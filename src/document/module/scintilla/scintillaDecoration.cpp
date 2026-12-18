@@ -46,6 +46,7 @@ void ScintillaWidget::braceHighlight(const QSet<QChar> &braces) const {
 
 // public: indicator
 void ScintillaWidget::indicatorDefine(const ScintillaIndicator::Value type, const QVariantHash &session) {
+    m_documentStyle.indicators[type].insert(session);
     const auto end = session.cend();
     if (const auto it = session.constFind("style"); it != end) send(SCI_INDICSETSTYLE, type, it->toInt()); // NOLINT
     if (const auto it = session.constFind("fore"); it != end) send(SCI_INDICSETFORE, type, colorGet(it->toString())); // NOLINT
@@ -56,8 +57,10 @@ void ScintillaWidget::indicatorDefine(const ScintillaIndicator::Value type, cons
     if (const auto it = session.constFind("hoverStyle"); it != end) send(SCI_INDICSETHOVERSTYLE, type, it->toInt()); // NOLINT
     // if (const auto it = session.constFind("hoverFore"); it != end) send(SCI_INDICSETHOVERFORE, type, colorGet(it->toString())); // NOLINT
     // if (const auto it = session.constFind("flags"); it != end) send(SCI_INDICSETFLAGS, type, it->toInt()); // NOLINT
-    m_stripes.removeOne(type);
-    if (session.value("stripe").toBool()) m_stripes.append(type);
+    if (const auto it = session.constFind("stripe"); it != end) {
+        m_stripes.removeOne(type);
+        if (it->toBool()) m_stripes.append(type);
+    }
     verticalScrollBar()->update();
 }
 

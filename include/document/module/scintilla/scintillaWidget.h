@@ -158,7 +158,7 @@ public:
 
     [[nodiscard]] int marginWidthGet(int col = -1) const;
 
-    void markerDefine(ScintillaMarker::Value type, const QVariantHash &session) const;
+    void markerDefine(ScintillaMarker::Value type, const QVariantHash &session);
 
     void markerAdd(ScintillaMarker::Value type, int line, int time = -1) const;
 
@@ -216,7 +216,7 @@ public:
     void snippetCancel();
 
     // scintillaStyle
-    void elementDefine(const QVariantHash &session) const;
+    void elementDefine(const QVariantHash &session);
 
     void lexerCreate(const QString &name) const;
 
@@ -226,7 +226,7 @@ public:
 
     void lexerColourise() const;
 
-    void styleDefine(int type, const QVariantHash &session) const;
+    void styleDefine(int type, const QVariantHash &session);
 
     [[nodiscard]] int styleGet(Scintilla::Position position) const;
 
@@ -262,7 +262,7 @@ public:
 
     void focusSet(bool status) const;
 
-    void foldDefine(const QVariantHash &session) const;
+    void foldDefine(const QVariantHash &session);
 
     void foldLevelSet(int line, int level) const;
 
@@ -332,6 +332,18 @@ private:
 
     // scintillaDecoration
     QList<ScintillaIndicator::Value> m_stripes;
+
+    // scintillaDocument
+    struct DocumentStyle {
+        QVariantHash elements{};
+        QVariantHash fold{};
+        QMap<ScintillaIndicator::Value, QVariantHash> indicators{};
+        QMap<int, QVariantHash> margins{};
+        QMap<ScintillaMarker::Value, QVariantHash> markers{};
+        QMap<int, QVariantHash> styles{};
+    };
+
+    DocumentStyle m_documentStyle{};
 
     // scintillaMargin
     using MarginPainter = std::function<void(QPainter &painter, const QRect &cell, int line)>;

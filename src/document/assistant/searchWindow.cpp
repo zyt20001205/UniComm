@@ -16,6 +16,7 @@ SearchWindow::SearchWindow(QWidget *parent)
     : QWidget(parent, Qt::Window),
       m_splitter(new QSplitter(Qt::Vertical, this)),
       m_widget(new QQuickWidget(g_globalManager->engineGet(), this)) {
+    setAttribute(Qt::WA_StyledBackground);
     setWindowTitle(tr("Search"));
     setWindowModality(Qt::WindowModal);
     resize(900, 720);

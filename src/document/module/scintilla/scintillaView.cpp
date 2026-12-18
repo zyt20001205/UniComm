@@ -76,32 +76,30 @@ private:
     void previewShow() {
         if (!m_preview) {
             m_preview = new ScintillaWidget(m_editor);
+            m_preview->setObjectName("scrollPreview");
             m_preview->setFocusPolicy(Qt::NoFocus);
             m_preview->setAttribute(Qt::WA_TransparentForMouseEvents);
-            m_preview->setFrameShape(QFrame::StyledPanel);
+            m_preview->setFrameShape(StyledPanel);
             m_preview->setHScrollBar(false);
             m_preview->setVScrollBar(false);
             m_preview->setWrapMode(SC_WRAP_NONE);
             m_preview->annotationSetVisible(ANNOTATION_HIDDEN);
-            m_preview->setMargins(1);
-            m_preview->setMarginTypeN(0, SC_MARGIN_NUMBER);
             m_editor->documentShare(m_preview);
+            m_preview->ensurePolished();
+        } else if (!m_preview->isVisible()) {
+            m_preview->setZoom(m_editor->zoom());
+            m_preview->m_marginColors = m_editor->m_marginColors;
         }
 
         const int lines = m_preview->lineCountGet();
-        if (!m_preview->isVisible()) {
-            m_preview->setZoom(m_editor->zoom());
-            const int width = static_cast<int>(m_preview->textWidth(STYLE_LINENUMBER, QByteArray::number(lines).constData()));
-            m_preview->setMarginWidthN(0, qMax(m_editor->marginWidthGet(0), width + 8));
-        }
-
         // Map the scrollbar to display lines before resolving folds and wrapped lines.
         const qint64 last = maximum() + pageStep() - 1;
         const auto visible = last * m_hoverY / qMax(1, height() - 1);
         const int line = static_cast<int>(m_editor->docLineFromVisible(visible));
         const auto area = m_editor->viewport()->geometry();
         const int lineHeight = m_preview->lineHeightGet();
-        const int border = 2 * m_preview->frameWidth();
+        const auto margins = m_preview->contentsMargins();
+        const int border = margins.top() + margins.bottom();
         const int rows = qBound(1, (area.height() - border) / lineHeight, qMin(11, lines));
         const int h = qMin(area.height(), rows * lineHeight + border);
         const int y = qBound(area.top(), mapTo(m_editor, QPoint(0, m_hoverY)).y() - h / 2, area.bottom() - h + 1);
@@ -148,7 +146,8 @@ void ScintillaWidget::focusSet(const bool status) const {
 }
 
 // public: fold
-void ScintillaWidget::foldDefine(const QVariantHash &session) const {
+void ScintillaWidget::foldDefine(const QVariantHash &session) {
+    m_documentStyle.fold.insert(session);
     const auto end = session.cend();
     if (const auto it = session.constFind("automatic"); it != end) send(SCI_SETAUTOMATICFOLD, it->toInt()); // NOLINT
     // if (const auto it = session.constFind("flags"); it != end) send(SCI_SETFOLDFLAGS, it->toInt()); // NOLINT

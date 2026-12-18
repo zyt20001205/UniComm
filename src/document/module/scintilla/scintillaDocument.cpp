@@ -19,25 +19,25 @@ void ScintillaWidget::documentShare(ScintillaWidget *target) const {
     const auto document = docPointer();
     if (target->docPointer() != document) target->setDocPointer(document);
 
-    // The document shares style indices, but each view owns its style definitions.
-    for (int type = 0; type <= STYLE_MAX; ++type) {
-        target->styleSetFont(type, styleFont(type).constData());
-        target->styleSetSizeFractional(type, styleSizeFractional(type));
-        target->styleSetWeight(type, styleWeight(type));
-        target->styleSetStretch(type, styleStretch(type));
-        target->styleSetItalic(type, styleItalic(type));
-        target->styleSetUnderline(type, styleUnderline(type));
-        target->styleSetFore(type, styleFore(type));
-        target->styleSetBack(type, styleBack(type));
-        target->styleSetEOLFilled(type, styleEOLFilled(type));
-        target->styleSetCharacterSet(type, styleCharacterSet(type));
-        target->styleSetCase(type, styleCase(type));
-        target->styleSetVisible(type, styleVisible(type));
-        target->styleSetChangeable(type, styleChangeable(type));
-        target->styleSetHotSpot(type, styleHotSpot(type));
-        target->styleSetCheckMonospaced(type, styleCheckMonospaced(type));
-        target->styleSetInvisibleRepresentation(type, styleInvisibleRepresentation(type).constData());
+    // Apply the default before the lexer and semantic style overrides.
+    target->styleDefine(ScintillaStyle::Default, m_documentStyle.styles.value(ScintillaStyle::Default));
+    target->styleClearAll();
+    for (const auto &[type, session]: m_documentStyle.styles.asKeyValueRange()) {
+        if (type != ScintillaStyle::Default) target->styleDefine(type, session);
     }
+    target->elementDefine(m_documentStyle.elements);
+    target->foldDefine(m_documentStyle.fold);
+    target->setMargins(marginCountGet());
+    for (const auto &[col, session]: m_documentStyle.margins.asKeyValueRange()) target->marginDefine(col, session);
+    for (const auto &[type, session]: m_documentStyle.markers.asKeyValueRange()) target->markerDefine(type, session);
+
+    // Overlapping stripes are painted in registration order, not enum order.
+    for (const auto &[type, session]: m_documentStyle.indicators.asKeyValueRange()) {
+        if (!m_stripes.contains(type)) target->indicatorDefine(type, session);
+    }
+    for (const auto type: m_stripes) target->indicatorDefine(type, m_documentStyle.indicators.value(type));
+    if (const auto history = changeHistory()) target->setChangeHistory(history);
+    target->m_marginColors = m_marginColors;
     target->setZoom(zoom());
 }
 

@@ -8,6 +8,7 @@
 // public: margin
 void ScintillaWidget::marginDefine(const int col, const QVariantHash &session) {
     if (col < 0 || col >= marginCountGet()) return;
+    m_documentStyle.margins[col].insert(session);
     const auto end = session.cend();
     if (const auto it = session.constFind("type"); it != end) {
         int type = it->toInt();
@@ -64,7 +65,8 @@ int ScintillaWidget::marginWidthGet(const int col) const {
 }
 
 // public: marker
-void ScintillaWidget::markerDefine(const ScintillaMarker::Value type, const QVariantHash &session) const {
+void ScintillaWidget::markerDefine(const ScintillaMarker::Value type, const QVariantHash &session) {
+    m_documentStyle.markers[type].insert(session);
     const auto end = session.cend();
     if (const auto it = session.constFind("symbol"); it != end) send(SCI_MARKERDEFINE, type, it->toInt()); // NOLINT
     if (const auto it = session.constFind("fore"); it != end) send(SCI_MARKERSETFORE, type, colorGet(it->toString())); // NOLINT

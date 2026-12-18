@@ -57,7 +57,7 @@ ThemeManager::ThemeManager(QObject *parent)
     const QString splitterStops = QString("stop: 0.399 %1, stop: 0.4 %2, stop: 0.6 %2, stop: 0.601 %1")
                                       .arg(general["back"].toString(), general["stroke"].toString());
     qApp->setStyleSheet(
-        "QMainWindow { background-color: " + general["back"].toString() + "; }"
+        "QMainWindow, SearchWindow { background-color: " + general["back"].toString() + "; }"
         + "QSplitter::handle:horizontal { width: 5px; background: qlineargradient(x1: 0, y1: 0, x2: 1, y2: 0, " + splitterStops + "); }"
         + "QSplitter::handle:vertical { height: 5px; background: qlineargradient(x1: 0, y1: 0, x2: 0, y2: 1, " + splitterStops + "); }"
 
@@ -70,6 +70,7 @@ ThemeManager::ThemeManager(QObject *parent)
         + "QScrollBar::handle:vertical { min-height: 20px; }"
         + "QScrollBar::handle:horizontal:pressed, QScrollBar::handle:vertical:pressed { background-color: " + general["strokePressed"].toString() + "; }"
         + "QAbstractScrollArea::corner { background-color: " + general["back"].toString() + "; }"
+        + "ScintillaWidget#scrollPreview { border-style: solid; border-width: 1px 0px; border-color: " + general["stroke"].toString() + "; }"
 
         + "QTabBar { font-family: 'Segoe UI'; font-size: 14px; }"
         + "QTabBar::tab { background: transparent; border: none; color: " + general["fore"].toString() +

@@ -4,7 +4,8 @@
 #include <Lexilla.h>
 
 // public: element
-void ScintillaWidget::elementDefine(const QVariantHash &session) const {
+void ScintillaWidget::elementDefine(const QVariantHash &session) {
+    m_documentStyle.elements.insert(session);
     const auto end = session.cend();
     // if (const auto it = session.constFind("list"); it != end) send(SCI_SETELEMENTCOLOUR, SC_ELEMENT_LIST, colorAlphaGet(it->toString())); // NOLINT
     // if (const auto it = session.constFind("listBack"); it != end) send(SCI_SETELEMENTCOLOUR, SC_ELEMENT_LIST_BACK, colorAlphaGet(it->toString())); // NOLINT
@@ -51,7 +52,8 @@ void ScintillaWidget::lexerColourise() const {
 }
 
 // public: style
-void ScintillaWidget::styleDefine(const int type, const QVariantHash &session) const {
+void ScintillaWidget::styleDefine(const int type, const QVariantHash &session) {
+    m_documentStyle.styles[type].insert(session);
     const auto end = session.cend();
     if (const auto it = session.constFind("font"); it != end) send(SCI_STYLESETFONT, type, reinterpret_cast<sptr_t>(it->toString().toUtf8().constData())); // NOLINT
     if (const auto it = session.constFind("size"); it != end) send(SCI_STYLESETSIZEFRACTIONAL, type, qRound(it->toDouble() * SC_FONT_SIZE_MULTIPLIER)); // NOLINT
