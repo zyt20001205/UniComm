@@ -16,7 +16,7 @@ public:
 
     ~StatusModule() override;
 
-    void propertySet();
+    void frontendInit();
 
     [[nodiscard]] const QVariantList &tasksGet() const { return m_tasks; }
 

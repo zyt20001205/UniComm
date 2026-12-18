@@ -23,7 +23,7 @@ public:
 
     ~PortModule() override;
 
-    void propertySet();
+    void frontendInit();
 
     [[nodiscard]] const QVariantList &portsGet() const {
         return m_ports;

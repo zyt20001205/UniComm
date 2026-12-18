@@ -34,7 +34,7 @@ ConflictPage::ConflictPage(const QJsonObject &documentConfig, const QUrl &docume
     for (int i = 0; i < 3; ++i)
         connect(m_editors[i]->verticalScrollBar(), &QScrollBar::valueChanged, this, [this, i] { scrollSync(i); });
     for (auto *editor : {ours, theirs}) {
-        editor->propertySet();
+        editor->frontendInit();
         editor->handler()->readonlySet(true);
     }
     handler()->readonlySet(true);
@@ -90,9 +90,9 @@ ConflictPage::ConflictPage(const QJsonObject &documentConfig, const QUrl &docume
     });
 }
 
-void ConflictPage::propertySet() const {
-    m_baseEditor->propertySet();
-    m_resolveWidget->propertySet();
+void ConflictPage::frontendInit() const {
+    m_baseEditor->frontendInit();
+    m_resolveWidget->frontendInit();
 }
 
 QString ConflictPage::documentSave() {

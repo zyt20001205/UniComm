@@ -64,7 +64,7 @@ public:
 
     ~AgentModule() override;
 
-    void propertySet();
+    void frontendInit();
 
     [[nodiscard]] EvalModel *evalGet() const;
 

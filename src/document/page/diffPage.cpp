@@ -32,7 +32,7 @@ DiffPage::DiffPage(const QJsonObject &config, const QString &leftTitle, const QB
         auto *editor = new EditorWidget(config, {}, widget);
         layout->addWidget(editor, 1, column);
         layout->setColumnStretch(column, 1);
-        editor->propertySet();
+        editor->frontendInit();
         auto *handler = editor->handler();
         auto text = QTextStream(column == 0 ? leftContent : rightContent).readAll();
         text.replace("\r\n", "\n").replace('\r', '\n');

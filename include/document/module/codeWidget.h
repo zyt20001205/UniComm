@@ -15,7 +15,7 @@ public:
 
     ~CodeWidget() override = default;
 
-    void propertySet() override;
+    void frontendInit() override;
 
     [[nodiscard]] QString documentSave() override;
 

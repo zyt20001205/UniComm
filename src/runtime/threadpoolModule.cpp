@@ -28,7 +28,7 @@ ThreadpoolModule::~ThreadpoolModule() {
     qDebug() << QString("[%1] %2 module destructed").arg(timestamp, uniqueName());
 }
 
-void ThreadpoolModule::propertySet() {
+void ThreadpoolModule::frontendInit() {
     m_widget->setInitialProperties({{"threadpoolModule", QVariant::fromValue(this)}});
     m_widget->setResizeMode(QQuickWidget::SizeRootObjectToView);
     m_widget->setSource(QUrl("qrc:/qml/runtime/threadpoolModule.qml"));

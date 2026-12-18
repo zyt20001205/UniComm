@@ -39,7 +39,7 @@ LogModule::~LogModule() {
     qDebug() << QString("[%1] %2 module destructed").arg(timestamp, uniqueName());
 }
 
-void LogModule::propertySet() {
+void LogModule::frontendInit() {
     m_widget->setInitialProperties({{"logModule", QVariant::fromValue(this)}});
     m_widget->setResizeMode(QQuickWidget::SizeRootObjectToView);
     m_widget->setSource(QUrl("qrc:/qml/core/logModule.qml"));

@@ -31,13 +31,13 @@ CodeAssistant::CodeAssistant(QWidget *parent)
     connect(m_searchWindow, &SearchWindow::addMarker, this, &CodeAssistant::addMarker);
 }
 
-void CodeAssistant::propertySet() const {
-    m_completionWidget->propertySet();
-    m_dwellWidget->propertySet();
-    m_navigationWidget->propertySet();
-    m_positionWidget->propertySet();
-    m_searchWindow->propertySet();
-    m_signatureWidget->propertySet();
+void CodeAssistant::frontendInit() const {
+    m_completionWidget->frontendInit();
+    m_dwellWidget->frontendInit();
+    m_navigationWidget->frontendInit();
+    m_positionWidget->frontendInit();
+    m_searchWindow->frontendInit();
+    m_signatureWidget->frontendInit();
 }
 
 void CodeAssistant::fontSet(const QString &family, const qreal pointSize) const {

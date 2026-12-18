@@ -14,7 +14,7 @@ public:
 
     ~TextPage() override = default;
 
-    virtual void propertySet() const;
+    virtual void frontendInit() const;
 
     [[nodiscard]] ScintillaWidget *handler() const { return m_editorWidget->handler(); }
 

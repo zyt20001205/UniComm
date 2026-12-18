@@ -10,7 +10,7 @@ class ResolveWidget final : public QQuickWidget {
 public:
     explicit ResolveWidget(QWidget *parent = nullptr);
 
-    void propertySet();
+    void frontendInit();
 
     [[nodiscard]] int conflictsGet() const { return m_conflicts; }
 

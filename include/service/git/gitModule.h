@@ -51,11 +51,11 @@ public:
         emit gitStatusChanged();
     }
 
-    void propertySet();
+    void frontendInit();
 
-    void saveState() const;
+    void layoutSave() const;
 
-    void restoreState() const;
+    void layoutRestore() const;
 
     // public: operation
     Q_INVOKABLE void operationContinue(const QString &message);
@@ -155,6 +155,7 @@ private:
     GitOperationState::Value m_gitStatus{};
     QJsonObject m_config{};
     QQuickWidget *m_widget{};
+    QObject *m_splitView{};
     std::unique_ptr<GitPushWindow> m_pushWindow{};
     int m_taskId{-1};
 

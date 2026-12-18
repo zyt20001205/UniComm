@@ -18,7 +18,7 @@ FileModule::FileModule(QObject *parent)
     : QObject(parent) {
 }
 
-void FileModule::propertySet() {
+void FileModule::frontendInit() {
     QQmlComponent component(g_globalManager->engineGet(), QUrl("qrc:/qml/core/fileModule.qml"));
     if (auto *dialog = component.create()) dialog->setParent(this);
     else qWarning().noquote() << component.errorString();

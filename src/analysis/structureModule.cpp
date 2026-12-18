@@ -19,7 +19,7 @@ StructureModule::~StructureModule() {
     qDebug() << QString("[%1] %2 module destructed").arg(timestamp, uniqueName());
 }
 
-void StructureModule::propertySet() {
+void StructureModule::frontendInit() {
     m_widget->setInitialProperties({{"structureModule", QVariant::fromValue(this)}});
     m_widget->setResizeMode(QQuickWidget::SizeRootObjectToView);
     m_widget->setSource(QUrl("qrc:/qml/analysis/structureModule.qml"));

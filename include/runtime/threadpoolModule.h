@@ -41,7 +41,7 @@ public:
 
     ~ThreadpoolModule() override;
 
-    void propertySet();
+    void frontendInit();
 
     [[nodiscard]] QVariantHash threadsGet() const { return m_threads; }
 

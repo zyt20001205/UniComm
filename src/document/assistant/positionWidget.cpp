@@ -23,7 +23,7 @@ PositionWidget::~PositionWidget() {
     delete m_popup;
 }
 
-void PositionWidget::propertySet() {
+void PositionWidget::frontendInit() {
     QQmlComponent component(g_globalManager->engineGet(), QUrl("qrc:/qml/document/assistant/positionWidget.qml"));
     m_popup = component.createWithInitialProperties({{"positionWidget", QVariant::fromValue(this)}});
     if (m_popup) m_popup->setParent(this);

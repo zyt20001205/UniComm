@@ -11,7 +11,7 @@ MediaPage::MediaPage(const QUrl &documentUrl)
     setWidget(m_mediaWidget);
 }
 
-void MediaPage::propertySet() {
+void MediaPage::frontendInit() {
     m_mediaWidget->setInitialProperties({{"source", m_documentUrl}});
     m_mediaWidget->setResizeMode(QQuickWidget::SizeRootObjectToView);
     m_mediaWidget->setSource(QUrl("qrc:/qml/quick/MediaViewer.qml"));

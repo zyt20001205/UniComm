@@ -70,7 +70,7 @@ AgentModule::~AgentModule() {
     qDebug() << QString("[%1] %2 module destructed").arg(timestamp, uniqueName());
 }
 
-void AgentModule::propertySet() {
+void AgentModule::frontendInit() {
     m_evalWindow->setTitle(tr("Agent Evaluation"));
     m_evalWindow->setTransientParent(g_globalManager->mainWindowGet()->windowHandle());
     m_evalWindow->setInitialProperties({{"agentModule", QVariant::fromValue(this)}});

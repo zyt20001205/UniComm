@@ -21,7 +21,7 @@ public:
 
     ~ConflictPage() override = default;
 
-    void propertySet() const;
+    void frontendInit() const;
 
     [[nodiscard]] ScintillaWidget *handler() const { return m_baseEditor->handler(); }
 

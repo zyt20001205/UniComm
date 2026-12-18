@@ -22,7 +22,7 @@ public:
 
     ~CodeAssistant() override = default;
 
-    void propertySet() const;
+    void frontendInit() const;
 
     void fontSet(const QString &family, qreal pointSize) const;
 

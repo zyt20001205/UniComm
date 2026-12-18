@@ -14,7 +14,7 @@ PdfPage::PdfPage(const QJsonObject &, const QUrl &documentUrl)
     m_doc->load(m_documentUrl.toLocalFile());
 }
 
-void PdfPage::propertySet() {
+void PdfPage::frontendInit() {
     m_pdfWidget->setInitialProperties({{"source", m_documentUrl}});
     m_pdfWidget->setResizeMode(QQuickWidget::SizeRootObjectToView);
     m_pdfWidget->setSource(QUrl("qrc:/qml/document/module/pdfWidget.qml"));

@@ -2,6 +2,7 @@
 
 #include <kddockwidgets/core/DockWidget.h>
 #include <QDir>
+#include <QQmlContext>
 #include <QQuickItem>
 #include <QQuickWidget>
 
@@ -37,12 +38,13 @@ GitModule::~GitModule() {
     qDebug() << QString("[%1] %2 module destructed").arg(timestamp, uniqueName());
 }
 
-void GitModule::propertySet() {
+void GitModule::frontendInit() {
     m_widget->setInitialProperties({{"gitModule", QVariant::fromValue(this)}});
     m_widget->setResizeMode(QQuickWidget::SizeRootObjectToView);
     m_widget->setSource(QUrl("qrc:/qml/service/git/gitModule.qml"));
+    if (auto *root = m_widget->rootObject()) m_splitView = qmlContext(root)->objectForName("splitView");
 
-    m_pushWindow->propertySet();
+    m_pushWindow->frontendInit();
 
     connect(m_gitService, &GitService::gitDirChanged, this, &GitModule::gitRepo);
     connect(m_gitService, &GitService::refsChanged, this, &GitModule::refsGet);
@@ -52,18 +54,18 @@ void GitModule::propertySet() {
     }
 }
 
-void GitModule::saveState() const {
+void GitModule::layoutSave() const {
     QVariant state{};
-    if (!QMetaObject::invokeMethod(m_widget->rootObject(), "saveState", qReturnArg(state))) return;
+    if (!QMetaObject::invokeMethod(m_splitView, "saveState", qReturnArg(state))) return;
     auto data = dockWidget()->userData();
     data.insert("splitView", QString::fromLatin1(state.toByteArray().toBase64()));
     dockWidget()->setUserData(data);
 }
 
-void GitModule::restoreState() const {
+void GitModule::layoutRestore() const {
     const auto encoded = dockWidget()->userData().value("splitView").toString();
     if (!encoded.isEmpty())
-        QMetaObject::invokeMethod(m_widget->rootObject(), "restoreState", Q_ARG(QVariant, QByteArray::fromBase64(encoded.toLatin1())));
+        QMetaObject::invokeMethod(m_splitView, "restoreState", Q_ARG(QVariant, QByteArray::fromBase64(encoded.toLatin1())));
 }
 
 // public: operation

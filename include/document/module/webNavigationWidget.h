@@ -11,7 +11,7 @@ class WebNavigationWidget final : public QQuickWidget {
 public:
     explicit WebNavigationWidget(QWidget *parent = nullptr);
 
-    void propertySet(WebviewWidget *webviewWidget);
+    void frontendInit(WebviewWidget *webviewWidget);
 };
 
 #endif //UNICOMM_WEBNAVIGATIONWIDGET_H

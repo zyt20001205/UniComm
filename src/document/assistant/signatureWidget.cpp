@@ -13,9 +13,9 @@ SignatureWidget::SignatureWidget(QObject *parent)
     : QObject(parent) {
 }
 
-void SignatureWidget::propertySet() {
+void SignatureWidget::frontendInit() {
     m_preview = new PreviewWidget(qobject_cast<QWidget *>(parent()));
-    m_preview->propertySet();
+    m_preview->frontendInit();
     connect(m_preview, &PreviewWidget::handleLink, this, &SignatureWidget::linkHandle);
     connect(m_preview, &PreviewWidget::hideRequested, this, &SignatureWidget::signatureHide);
     qApp->installEventFilter(this);

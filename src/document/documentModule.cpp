@@ -59,7 +59,7 @@ DocumentModule::~DocumentModule() {
     qDebug() << QString("[%1] Document module destructed").arg(timestamp);
 }
 
-void DocumentModule::propertySet() {
+void DocumentModule::frontendInit() {
     QQmlComponent component(g_globalManager->engineGet(), QUrl("qrc:/qml/document/documentModule.qml"));
     if (auto *root = component.create()) root->setParent(this);
     else qWarning().noquote() << component.errorString();
@@ -71,8 +71,8 @@ void DocumentModule::propertySet() {
     //     });
     // }
 
-    m_welcomePage->propertySet();
-    m_codeAssistant->propertySet();
+    m_welcomePage->frontendInit();
+    m_codeAssistant->frontendInit();
     m_codeAssistant->fontSet(m_config["fontFamily"].toString(), m_config["fontSize"].toDouble());
 }
 
@@ -245,7 +245,7 @@ DocumentPage *DocumentModule::documentConstruct(const QUrl &documentUrl) {
     if (scheme == "http" || scheme == "https") {
         documentPage = new WebPage(m_config, documentUrl);
         auto *webPage = qobject_cast<WebPage *>(documentPage);
-        webPage->propertySet();
+        webPage->frontendInit();
     }
     // conflict page
     else if (g_globalManager->serviceModuleGet()->gitServiceGet()->hasRepoGet()) {
@@ -256,7 +256,7 @@ DocumentPage *DocumentModule::documentConstruct(const QUrl &documentUrl) {
         if (process.exitCode() == 0 && !process.readAllStandardOutput().isEmpty()) {
             documentPage = new ConflictPage(m_config, documentUrl);
             auto *conflictPage = qobject_cast<ConflictPage *>(documentPage);
-            conflictPage->propertySet();
+            conflictPage->frontendInit();
             connect(conflictPage, &ConflictPage::appendLog, this, &DocumentModule::appendLog);
             connect(conflictPage, &ConflictPage::changeSelection, this, &DocumentModule::selectionSet);
             connect(conflictPage, &ConflictPage::reloadDocument, this, &DocumentModule::documentReload);
@@ -280,7 +280,7 @@ DocumentPage *DocumentModule::documentConstruct(const QUrl &documentUrl) {
         if (QImageReader::supportedImageFormats().contains(suffix)) {
             documentPage = new ImagePage(m_config, documentUrl);
             auto *imagePage = qobject_cast<ImagePage *>(documentPage);
-            imagePage->propertySet();
+            imagePage->frontendInit();
         }
         // code page
         else if (g_globalManager->serviceModuleGet()->lspManagerGet()->sessionGet(documentUrl)) {
@@ -310,14 +310,14 @@ DocumentPage *DocumentModule::documentConstruct(const QUrl &documentUrl) {
         // media page
         else if (mediaSuffixes.contains(suffix)) {
             auto *mediaPage = new MediaPage(documentUrl);
-            mediaPage->propertySet();
+            mediaPage->frontendInit();
             documentPage = mediaPage;
         }
         // pdf page
         else if (suffix == "pdf") {
             documentPage = new PdfPage(m_config, documentUrl);
             auto *pdfPage = qobject_cast<PdfPage *>(documentPage);
-            pdfPage->propertySet();
+            pdfPage->frontendInit();
         }
         // text page
         else {
@@ -326,7 +326,7 @@ DocumentPage *DocumentModule::documentConstruct(const QUrl &documentUrl) {
         if (auto *textPage = qobject_cast<TextPage *>(documentPage)) {
             connect(textPage, &TextPage::appendLog, this, &DocumentModule::appendLog);
             connect(textPage, &TextPage::changeSelection, this, &DocumentModule::selectionSet);
-            textPage->propertySet();
+            textPage->frontendInit();
             if (const auto *codePage = qobject_cast<CodePage *>(textPage)) codePage->diagnosticsNotification(m_diagnosticsHash[documentUrl]);
         }
     }

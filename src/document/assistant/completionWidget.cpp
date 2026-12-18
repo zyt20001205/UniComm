@@ -23,7 +23,7 @@ CompletionWidget::~CompletionWidget() {
     delete m_popup;
 }
 
-void CompletionWidget::propertySet() {
+void CompletionWidget::frontendInit() {
     QQmlComponent component(g_globalManager->engineGet(), QUrl("qrc:/qml/document/assistant/completionWidget.qml"));
     m_popup = component.createWithInitialProperties({{"completionWidget", QVariant::fromValue(this)}});
     if (m_popup) m_popup->setParent(this);
@@ -31,7 +31,7 @@ void CompletionWidget::propertySet() {
         qWarning().noquote() << component.errorString();
 
     m_preview = new PreviewWidget(qobject_cast<QWidget *>(parent()));
-    m_preview->propertySet();
+    m_preview->frontendInit();
     connect(m_preview, &PreviewWidget::hideRequested, this, &CompletionWidget::completionHide);
     qApp->installEventFilter(this);
 }

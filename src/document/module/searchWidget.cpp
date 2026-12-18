@@ -12,7 +12,7 @@ SearchWidget::SearchWidget(QWidget *parent)
     hide();
 }
 
-void SearchWidget::propertySet(ScintillaWidget *scintillaWidget) {
+void SearchWidget::frontendInit(ScintillaWidget *scintillaWidget) {
     setInitialProperties({{"scintillaWidget", QVariant::fromValue(scintillaWidget)}});
     setResizeMode(SizeRootObjectToView);
     setSource(QUrl("qrc:/qml/document/module/searchWidget.qml"));

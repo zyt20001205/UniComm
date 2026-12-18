@@ -21,7 +21,7 @@ public:
 
     ~NavigationWidget() override;
 
-    void propertySet();
+    void frontendInit();
 
     [[nodiscard]] QVariantList modelGet() const {
         return m_model;

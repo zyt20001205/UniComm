@@ -38,7 +38,7 @@ TerminalPage::~TerminalPage() {
     m_widget->setSource(QUrl());
 }
 
-void TerminalPage::propertySet() {
+void TerminalPage::frontendInit() {
     m_widget->setInitialProperties({{"terminalPage", QVariant::fromValue(this)}});
     m_widget->setResizeMode(QQuickWidget::SizeRootObjectToView);
     m_widget->setSource(QUrl("qrc:/qml/terminal/terminalPage.qml"));

@@ -19,7 +19,7 @@ NavigationWidget::~NavigationWidget() {
     delete m_popup;
 }
 
-void NavigationWidget::propertySet() {
+void NavigationWidget::frontendInit() {
     QQmlComponent component(g_globalManager->engineGet(), QUrl("qrc:/qml/document/assistant/navigationWidget.qml"));
     m_popup = component.createWithInitialProperties({{"navigationWidget", QVariant::fromValue(this)}});
     if (m_popup) m_popup->setParent(this);

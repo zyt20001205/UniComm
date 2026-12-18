@@ -41,7 +41,7 @@ PortManageWindow::~PortManageWindow() {
     m_bleConnectFuture.waitForFinished();
 }
 
-void PortManageWindow::propertySet() {
+void PortManageWindow::frontendInit() {
     setTitle(tr("Manage Port"));
     setTransientParent(g_globalManager->mainWindowGet()->windowHandle());
     engine()->addImageProvider("capture", m_imageProvider);

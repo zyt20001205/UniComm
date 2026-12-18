@@ -27,7 +27,7 @@ ExplorerModule::~ExplorerModule() {
     qDebug() << QString("[%1] %2 module destructed").arg(timestamp, uniqueName());
 }
 
-void ExplorerModule::propertySet() const {
+void ExplorerModule::frontendInit() const {
     m_model->setFilter(QDir::AllDirs | QDir::Files | QDir::NoDotAndDotDot | QDir::Hidden);
     const auto modelRootIndex = m_model->setRootPath(g_workspaceUrl.toLocalFile());
 

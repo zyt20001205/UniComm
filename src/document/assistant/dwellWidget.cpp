@@ -16,7 +16,7 @@ DwellWidget::DwellWidget(QObject *parent)
     : QObject(parent) {
 }
 
-void DwellWidget::propertySet() {
+void DwellWidget::frontendInit() {
     QQmlComponent component(g_globalManager->engineGet(), QUrl("qrc:/qml/document/assistant/dwellWidget.qml"));
     auto *root = component.createWithInitialProperties({{"dwellWidget", QVariant::fromValue(this)}});
     if (root) root->setParent(this);
@@ -26,7 +26,7 @@ void DwellWidget::propertySet() {
     m_actionMenu = root ? root->property("actionMenu").value<QObject *>() : nullptr;
     m_spellingMenu = root ? root->property("spellingMenu").value<QObject *>() : nullptr;
     m_preview = new PreviewWidget(qobject_cast<QWidget *>(parent()));
-    m_preview->propertySet();
+    m_preview->frontendInit();
     connect(m_preview, &PreviewWidget::handleLink, this, &DwellWidget::linkHandle);
     connect(m_preview, &PreviewWidget::hideRequested, this, &DwellWidget::dwellHide);
     qApp->installEventFilter(this);

@@ -22,7 +22,7 @@ public:
 
     ~DiagnosticsModule() override;
 
-    void propertySet();
+    void frontendInit();
 
     [[nodiscard]] QVariantList diagnosticsGet() const;
 

@@ -11,7 +11,7 @@ class SearchWidget final : public QQuickWidget {
 public:
     explicit SearchWidget(QWidget *parent = nullptr);
 
-    void propertySet(ScintillaWidget *scintillaWidget);
+    void frontendInit(ScintillaWidget *scintillaWidget);
 
     void search();
 

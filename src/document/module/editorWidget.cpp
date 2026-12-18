@@ -55,8 +55,8 @@ EditorWidget::EditorWidget(const QJsonObject &documentConfig, const QUrl &docume
     connect(m_contentTimer, &QTimer::timeout, this, &EditorWidget::contentChange);
 }
 
-void EditorWidget::propertySet() {
-    m_searchWidget->propertySet(m_scintillaWidget);
+void EditorWidget::frontendInit() {
+    m_searchWidget->frontendInit(m_scintillaWidget);
     shortcutInit();
     indicatorInit();
     marginInit();

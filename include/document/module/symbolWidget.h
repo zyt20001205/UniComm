@@ -16,7 +16,7 @@ class SymbolWidget : public QQuickWidget {
 public:
     explicit SymbolWidget(QWidget *parent = nullptr);
 
-    void propertySet();
+    void frontendInit();
 
     [[nodiscard]] QVariantList modelGet() const {
         return m_model;

@@ -14,7 +14,7 @@ public:
 
     ~CodePage() override = default;
 
-    void propertySet() const override;
+    void frontendInit() const override;
 
     [[nodiscard]] QVariantHash menuLoad(const QString &name) const;
 

@@ -15,7 +15,7 @@ StatusModule::~StatusModule() {
     qDebug() << QString("[%1] Status module destructed").arg(timestamp);
 }
 
-void StatusModule::propertySet() {
+void StatusModule::frontendInit() {
     setInitialProperties({{"statusModule", QVariant::fromValue(this)}, {"workspaceName", g_workspaceUrl.fileName()}});
     setResizeMode(SizeRootObjectToView);
     setSource(QUrl("qrc:/qml/mainWindow/statusModule.qml"));

@@ -17,7 +17,7 @@ public:
 
     ~DwellWidget() override = default;
 
-    void propertySet();
+    void frontendInit();
 
     void diagnosticShow(const QUrl &documentUrl, const QPoint &position, const QString &message);
 

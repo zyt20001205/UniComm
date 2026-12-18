@@ -15,7 +15,7 @@ public:
 
     ~MenuModule() override;
 
-    void propertySet();
+    void frontendInit();
 
     Q_INVOKABLE [[nodiscard]] QAction *toggleActionGet(KDDockWidgets::QtWidgets::DockWidget *dock) const;
 };

@@ -39,9 +39,9 @@ CodePage::CodePage(const QJsonObject &documentConfig, const QUrl &documentUrl)
     connect(m_symbolWidget, &SymbolWidget::fillIndicator, handler(), &ScintillaWidget::indicatorFill);
 }
 
-void CodePage::propertySet() const {
-    TextPage::propertySet();
-    m_symbolWidget->propertySet();
+void CodePage::frontendInit() const {
+    TextPage::frontendInit();
+    m_symbolWidget->frontendInit();
 }
 
 QVariantHash CodePage::menuLoad(const QString &name) const {

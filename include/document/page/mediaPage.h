@@ -11,7 +11,7 @@ class MediaPage final : public DocumentPage {
 public:
     explicit MediaPage(const QUrl &documentUrl);
 
-    void propertySet();
+    void frontendInit();
 
 private:
     QQuickWidget *m_mediaWidget{};

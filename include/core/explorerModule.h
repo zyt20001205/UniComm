@@ -22,7 +22,7 @@ public:
 
     ~ExplorerModule() override;
 
-    void propertySet() const;
+    void frontendInit() const;
 
     void indexUpdate();
 

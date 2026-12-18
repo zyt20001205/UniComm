@@ -18,7 +18,7 @@ public:
 
     ~WatchModule() override;
 
-    void propertySet();
+    void frontendInit();
 
     void watchConfigSave() const;
 

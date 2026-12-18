@@ -17,7 +17,7 @@ public:
 
     ~SearchWindow() override;
 
-    void propertySet();
+    void frontendInit();
 
     Q_INVOKABLE void propertyGet(const QVariantMap &objects);
 

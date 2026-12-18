@@ -12,7 +12,7 @@ ImagePage::ImagePage(const QJsonObject &, const QUrl &documentUrl)
     setWidget(m_imageWidget);
 }
 
-void ImagePage::propertySet() {
+void ImagePage::frontendInit() {
     m_imageWidget->setInitialProperties({{"source", m_documentUrl}});
     m_imageWidget->setResizeMode(QQuickWidget::SizeRootObjectToView);
     m_imageWidget->setSource(QUrl("qrc:/qml/quick/ImageViewer.qml"));

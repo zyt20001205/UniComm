@@ -35,7 +35,7 @@ public:
 
     ~PortManageWindow() override;
 
-    void propertySet();
+    void frontendInit();
 
     void open(const QJsonObject &portConfig = QJsonObject());
 

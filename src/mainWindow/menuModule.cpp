@@ -18,7 +18,7 @@ MenuModule::~MenuModule() {
     qDebug() << QString("[%1] Menu module destructed").arg(timestamp);
 }
 
-void MenuModule::propertySet() {
+void MenuModule::frontendInit() {
     setInitialProperties({{"menuModule", QVariant::fromValue(this)}});
     setResizeMode(SizeRootObjectToView);
     setSource(QUrl("qrc:/qml/mainWindow/menuModule.qml"));

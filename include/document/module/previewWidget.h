@@ -11,7 +11,7 @@ class PreviewWidget final : public QWidget {
 public:
     explicit PreviewWidget(QWidget *parent = nullptr);
 
-    void propertySet();
+    void frontendInit();
 
     void contentSet(const QString &html);
 

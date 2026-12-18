@@ -11,7 +11,7 @@ SymbolWidget::SymbolWidget(QWidget *parent)
     setFixedHeight(24);
 }
 
-void SymbolWidget::propertySet() {
+void SymbolWidget::frontendInit() {
     setInitialProperties({
         {"symbolWidget", QVariant::fromValue(this)}
     });

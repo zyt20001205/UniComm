@@ -13,7 +13,7 @@ ResolveWidget::ResolveWidget(QWidget *parent)
     setAttribute(Qt::WA_AlwaysStackOnTop);
 }
 
-void ResolveWidget::propertySet() {
+void ResolveWidget::frontendInit() {
     setInitialProperties({{"resolveWidget", QVariant::fromValue(this)}});
     setResizeMode(SizeRootObjectToView);
     setSource(QUrl("qrc:/qml/document/module/resolveWidget.qml"));

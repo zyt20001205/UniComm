@@ -24,6 +24,6 @@ WebPage::WebPage(const QJsonObject &documentConfig, const QUrl &documentUrl)
     setWidget(widget);
 }
 
-void WebPage::propertySet() {
-    m_webNavigationWidget->propertySet(m_webviewWidget);
+void WebPage::frontendInit() const {
+    m_webNavigationWidget->frontendInit(m_webviewWidget);
 }

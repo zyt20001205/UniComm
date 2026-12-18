@@ -11,7 +11,7 @@ WelcomePage::WelcomePage()
     setWidget(m_welcomeWidget);
 }
 
-void WelcomePage::propertySet() {
+void WelcomePage::frontendInit() {
     m_welcomeWidget->setInitialProperties({{"welcomePage", QVariant::fromValue(this)}});
     m_welcomeWidget->setResizeMode(QQuickWidget::SizeRootObjectToView);
     m_welcomeWidget->setSource(QUrl("qrc:/qml/document/page/welcomePage.qml"));

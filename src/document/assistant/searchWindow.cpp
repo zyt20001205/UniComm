@@ -25,7 +25,7 @@ SearchWindow::~SearchWindow() {
     delete m_searchWindow;
 }
 
-void SearchWindow::propertySet() {
+void SearchWindow::frontendInit() {
     m_searchWindow->setTransientParent(g_globalManager->mainWindowGet()->windowHandle());
     m_searchWindow->setInitialProperties({
         {"searchWindow", QVariant::fromValue(this)},

@@ -22,7 +22,7 @@ public:
 
     GitPushWindow();
 
-    void propertySet();
+    void frontendInit();
 
     void open(const QString &source, const QString &target);
 

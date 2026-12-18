@@ -27,7 +27,7 @@ public:
 
     ~DebugModule() override;
 
-    void propertySet();
+    void frontendInit();
 
     [[nodiscard]] QJsonArray threadsGet() const;
 

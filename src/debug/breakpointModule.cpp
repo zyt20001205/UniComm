@@ -27,7 +27,7 @@ BreakpointModule::~BreakpointModule() {
     qDebug() << QString("[%1] %2 module destructed").arg(timestamp, uniqueName());
 }
 
-void BreakpointModule::propertySet() {
+void BreakpointModule::frontendInit() {
     m_widget->setInitialProperties({{"breakpointModule", QVariant::fromValue(this)}});
     m_widget->setResizeMode(QQuickWidget::SizeRootObjectToView);
     m_widget->setSource(QUrl("qrc:/qml/debug/breakpointModule.qml"));

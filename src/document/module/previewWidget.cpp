@@ -57,7 +57,7 @@ PreviewWidget::PreviewWidget(QWidget *parent)
     });
 }
 
-void PreviewWidget::propertySet() {
+void PreviewWidget::frontendInit() {
     auto *tooltip = g_globalManager->engineGet()->rootContext()->contextProperty("mainTooltip").value<QObject *>();
     const bool light = g_globalManager->themeGet()["mode"].toInt() == Theme::Light;
     m_background = QQmlProperty::read(tooltip, "palette.toolTipBase").value<QColor>().name();

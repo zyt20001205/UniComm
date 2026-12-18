@@ -9,7 +9,7 @@ WebNavigationWidget::WebNavigationWidget(QWidget *parent)
     setFixedHeight(40);
 }
 
-void WebNavigationWidget::propertySet(WebviewWidget *webviewWidget) {
+void WebNavigationWidget::frontendInit(WebviewWidget *webviewWidget) {
     setInitialProperties({{"webviewWidget", QVariant::fromValue(webviewWidget)}});
     setResizeMode(SizeRootObjectToView);
     setSource(QUrl("qrc:/qml/document/module/webNavigationWidget.qml"));

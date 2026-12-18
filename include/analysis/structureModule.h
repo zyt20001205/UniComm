@@ -22,7 +22,7 @@ public:
 
     ~StructureModule() override;
 
-    void propertySet();
+    void frontendInit();
 
     [[nodiscard]] QVariantHash modelsGet() const;
 

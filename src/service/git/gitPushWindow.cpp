@@ -19,7 +19,7 @@ GitPushWindow::GitPushWindow()
     m_log->setColumnCount(1);
 }
 
-void GitPushWindow::propertySet() {
+void GitPushWindow::frontendInit() {
     setTitle(tr("Git Push"));
     setTransientParent(g_globalManager->mainWindowGet()->windowHandle());
     setResizeMode(SizeRootObjectToView);

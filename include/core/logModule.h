@@ -26,7 +26,7 @@ public:
 
     ~LogModule() override;
 
-    void propertySet();
+    void frontendInit();
 
     void logConfigSave() const;
 

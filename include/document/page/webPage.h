@@ -14,7 +14,7 @@ public:
 
     ~WebPage() override = default;
 
-    void propertySet();
+    void frontendInit() const;
 
     [[nodiscard]] WebviewWidget *handler() const { return m_webviewWidget; }
 

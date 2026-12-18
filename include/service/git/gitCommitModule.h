@@ -19,7 +19,7 @@ class GitCommitModule : public KDDockWidgets::QtWidgets::DockWidget {
 public:
     explicit GitCommitModule();
 
-    void propertySet();
+    void frontendInit();
 
     Q_INVOKABLE void commitShow();
 

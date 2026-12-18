@@ -21,7 +21,7 @@ DebugModule::~DebugModule() {
     qDebug() << QString("[%1] %2 module destructed").arg(timestamp, uniqueName());
 }
 
-void DebugModule::propertySet() {
+void DebugModule::frontendInit() {
     m_widget->setInitialProperties({{"debugModule", QVariant::fromValue(this)}});
     m_widget->setResizeMode(QQuickWidget::SizeRootObjectToView);
     m_widget->setSource(QUrl("qrc:/qml/debug/debugModule.qml"));

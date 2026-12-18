@@ -24,7 +24,7 @@ class ServiceModule : public KDDockWidgets::QtWidgets::DockWidget {
 public:
     explicit ServiceModule();
 
-    void propertySet();
+    void frontendInit();
 
     [[nodiscard]] GitService *gitServiceGet() const {
         return m_gitService;

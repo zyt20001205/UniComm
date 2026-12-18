@@ -17,7 +17,7 @@ public:
 
     ~PositionWidget() override;
 
-    void propertySet();
+    void frontendInit();
 
     [[nodiscard]] bool isVisible() const { return m_visible; }
 

@@ -26,7 +26,7 @@ public:
 
     ~TerminalPage() override;
 
-    void propertySet();
+    void frontendInit();
 
     Q_INVOKABLE void terminalWidgetSet(TerminalWidget *widget);
 

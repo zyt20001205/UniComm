@@ -14,7 +14,7 @@ public:
 
     ~PdfPage() override = default;
 
-    void propertySet();
+    void frontendInit();
 
     [[nodiscard]] QString textGet(int page) const;
 

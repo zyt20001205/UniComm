@@ -49,12 +49,12 @@ PortModule::~PortModule() {
     qDebug() << QString("[%1] %2 module destructed").arg(timestamp, uniqueName());
 }
 
-void PortModule::propertySet() {
+void PortModule::frontendInit() {
     m_widget->setInitialProperties({{"portModule", QVariant::fromValue(this)}});
     m_widget->setResizeMode(QQuickWidget::SizeRootObjectToView);
     m_widget->setSource(QUrl("qrc:/qml/port/portModule.qml"));
 
-    m_portManageWindow->propertySet();
+    m_portManageWindow->frontendInit();
 }
 
 void PortModule::portConfigSave() {

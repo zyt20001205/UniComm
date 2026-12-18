@@ -23,7 +23,7 @@ ServiceModule::ServiceModule()
     setWidget(m_widget);
 }
 
-void ServiceModule::propertySet() {
+void ServiceModule::frontendInit() {
     m_widget->setInitialProperties({{"serviceModule", QVariant::fromValue(this)}});
     m_widget->setResizeMode(QQuickWidget::SizeRootObjectToView);
     m_widget->setSource(QUrl("qrc:/qml/service/serviceModule.qml"));

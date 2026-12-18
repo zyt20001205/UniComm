@@ -13,7 +13,7 @@ public:
 
     ~ImagePage() override = default;
 
-    void propertySet();
+    void frontendInit();
 
 private:
     QQuickWidget *m_imageWidget{};

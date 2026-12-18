@@ -37,8 +37,8 @@ CodeWidget::CodeWidget(const QJsonObject &documentConfig, const QUrl &documentUr
     connect(m_dwellTimer, &QTimer::timeout, this, &CodeWidget::dwellChange);
 }
 
-void CodeWidget::propertySet() {
-    EditorWidget::propertySet();
+void CodeWidget::frontendInit() {
+    EditorWidget::frontendInit();
     didOpenNotification();
     QTimer::singleShot(0, this, &CodeWidget::contentChange);
 }

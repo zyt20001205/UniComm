@@ -20,7 +20,7 @@ DiagnosticsModule::~DiagnosticsModule() {
     qDebug() << QString("[%1] %2 module destructed").arg(timestamp, uniqueName());
 }
 
-void DiagnosticsModule::propertySet() {
+void DiagnosticsModule::frontendInit() {
     m_widget->setInitialProperties({{"diagnosticsModule", QVariant::fromValue(this)}});
     m_widget->setResizeMode(QQuickWidget::SizeRootObjectToView);
     m_widget->setSource(QUrl("qrc:/qml/analysis/diagnosticsModule.qml"));

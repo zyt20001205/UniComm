@@ -28,7 +28,7 @@ WatchModule::~WatchModule() {
     qDebug() << QString("[%1] %2 module destructed").arg(timestamp, uniqueName());
 }
 
-void WatchModule::propertySet() {
+void WatchModule::frontendInit() {
     const auto watches = g_workspaceConfig["watchConfig"].toArray();
     for (const auto &watch: watches) {
         const auto pair = watch.toArray();

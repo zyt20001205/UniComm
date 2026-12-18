@@ -13,7 +13,7 @@ public:
 
     ~WelcomePage() override = default;
 
-    void propertySet();
+    void frontendInit();
 
     Q_INVOKABLE void workspaceOpen();
 

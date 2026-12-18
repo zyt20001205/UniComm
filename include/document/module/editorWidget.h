@@ -19,7 +19,7 @@ public:
 
     ~EditorWidget() override = default;
 
-    virtual void propertySet();
+    virtual void frontendInit();
 
     [[nodiscard]] ScintillaWidget *handler() const { return m_scintillaWidget; }
 

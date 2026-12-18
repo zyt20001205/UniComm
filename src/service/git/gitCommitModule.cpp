@@ -31,7 +31,7 @@ GitCommitModule::GitCommitModule()
     }
 }
 
-void GitCommitModule::propertySet() {
+void GitCommitModule::frontendInit() {
     m_widget->setInitialProperties({{"gitCommitModule", QVariant::fromValue(this)}});
     m_widget->setResizeMode(QQuickWidget::SizeRootObjectToView);
     m_widget->setSource(QUrl("qrc:/qml/service/git/gitCommitModule.qml"));

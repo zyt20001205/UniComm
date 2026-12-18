@@ -14,7 +14,7 @@ public:
 
     ~FileModule() override = default;
 
-    void propertySet();
+    void frontendInit();
 
     Q_INVOKABLE void fileOpenInExplorer(const QUrl &fileUrl);
 

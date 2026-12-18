@@ -23,7 +23,7 @@ TerminalModule::~TerminalModule() {
     qDebug() << QString("[%1] Terminal module destructed").arg(timestamp);
 }
 
-void TerminalModule::propertySet() const {
+void TerminalModule::frontendInit() const {
     // manage window
     m_manageWindow->setTitle(tr("Manage Terminal"));
     m_manageWindow->setTransientParent(g_globalManager->mainWindowGet()->windowHandle());
@@ -92,7 +92,7 @@ TerminalPage *TerminalModule::terminalConstruct(const QUrl &terminalUrl, const T
         connect(terminalPage, &TerminalPage::readTerminal, this, [id](const QByteArray &data) { g_globalManager->threadpoolModuleGet()->inputWrite(id, data); });
     }
     terminalPage->setTitle(terminalTitle);
-    terminalPage->propertySet();
+    terminalPage->frontendInit();
 
     m_terminalPageHash.insert(uniqueName, terminalPage);
     connect(terminalPage, &TerminalPage::destroyed, this, [this, uniqueName] { m_terminalPageHash.remove(uniqueName); });

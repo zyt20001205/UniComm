@@ -28,7 +28,7 @@ public:
 
     ~TerminalModule() override;
 
-    void propertySet() const;
+    void frontendInit() const;
 
     void terminalConfigSave() const;
 

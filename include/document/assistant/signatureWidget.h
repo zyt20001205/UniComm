@@ -15,7 +15,7 @@ class SignatureWidget final : public QObject {
 public:
     explicit SignatureWidget(QObject *parent = nullptr);
 
-    void propertySet();
+    void frontendInit();
 
     void signatureShow(const QPoint &position, const QJsonObject &result);
 

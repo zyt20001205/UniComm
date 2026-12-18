@@ -16,8 +16,8 @@
 TextPage::TextPage(const QJsonObject &documentConfig, const QUrl &documentUrl)
     : TextPage(documentUrl, new EditorWidget(documentConfig, documentUrl)) {}
 
-void TextPage::propertySet() const {
-    m_editorWidget->propertySet();
+void TextPage::frontendInit() const {
+    m_editorWidget->frontendInit();
 }
 
 QString TextPage::documentSave() {

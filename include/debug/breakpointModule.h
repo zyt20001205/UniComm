@@ -22,7 +22,7 @@ public:
 
     ~BreakpointModule() override;
 
-    void propertySet();
+    void frontendInit();
 
     void breakpointConfigSave() const;
 
