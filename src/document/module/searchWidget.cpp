@@ -26,14 +26,14 @@ void SearchWidget::propertySet(ScintillaWidget *scintillaWidget) {
 }
 
 void SearchWidget::search() {
-    setFixedHeight(36);
+    setFixedHeight(44);
     show();
     setFocus();
     QMetaObject::invokeMethod(rootObject(), "search");
 }
 
 void SearchWidget::replace() {
-    setFixedHeight(64);
+    setFixedHeight(80);
     show();
     setFocus();
     QMetaObject::invokeMethod(rootObject(), "replace");

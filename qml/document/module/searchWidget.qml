@@ -34,10 +34,11 @@ Item {
     ColumnLayout {
         anchors.fill: parent
         anchors.margins: 6
+        spacing: 4
 
         RowLayout {
             Item {
-                Layout.preferredWidth: 600; Layout.preferredHeight: 24
+                Layout.preferredWidth: 600; Layout.preferredHeight: 32
 
                 TextField {
                     id: searchTextField
@@ -50,6 +51,7 @@ Item {
 
                 RowLayout {
                     anchors.right: parent.right
+                    anchors.verticalCenter: parent.verticalCenter
                     spacing: 0
 
                     Button {
@@ -224,7 +226,7 @@ Item {
             visible: false
 
             Item {
-                Layout.preferredWidth: 600; Layout.preferredHeight: 24
+                Layout.preferredWidth: 600; Layout.preferredHeight: 32
 
                 TextField {
                     id: replaceTextField
@@ -236,6 +238,7 @@ Item {
 
                 RowLayout {
                     anchors.right: parent.right
+                    anchors.verticalCenter: parent.verticalCenter
                     spacing: 0
 
                     Button {
