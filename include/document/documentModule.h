@@ -64,6 +64,10 @@ public:
 
     [[nodiscard]] DocumentPage *pageConstruct(const QUrl &documentUrl);
 
+    [[nodiscard]] QWidget *documentPreview(const QUrl &documentUrl);
+
+    void documentRelease(QWidget *preview);
+
     Q_INVOKABLE DocumentPage *documentOpen(const QUrl &documentUrl);
 
     void diffOpen(const QString &leftTitle, const QByteArray &leftContent, const QString &rightTitle, const QByteArray &rightContent);

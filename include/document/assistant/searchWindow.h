@@ -1,12 +1,14 @@
 #ifndef UNICOMM_SEARCHWINDOW_H
 #define UNICOMM_SEARCHWINDOW_H
 
+#include <QUrl>
 #include <QWidget>
 #include <QtQmlIntegration/qqmlintegration.h>
 
 #include "types/scintillaType.h"
 
 class QQuickWidget;
+class QSplitter;
 
 class SearchWindow final : public QWidget {
     Q_OBJECT
@@ -32,6 +34,8 @@ public:
 
     Q_INVOKABLE void search();
 
+    Q_INVOKABLE void searchPreview(const QUrl &documentUrl);
+
     Q_INVOKABLE void searchNavigate(int index);
 
 signals:
@@ -43,8 +47,14 @@ signals:
 
     void addMarker(const QUrl &documentUrl, ScintillaMarker::Value type, int line, int time);
 
+protected:
+    void hideEvent(QHideEvent *event) override;
+
 private:
+    QSplitter *m_splitter{};
     QQuickWidget *m_widget{};
+    QWidget *m_preview{};
+    QUrl m_previewUrl{};
     QString m_pattern;
     bool m_matchCase{};
     bool m_wholeWord{};

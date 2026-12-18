@@ -28,6 +28,7 @@ void DocumentPage::widgetSet(DocumentWidget *documentWidget) {
 
     widget()->layout()->addWidget(m_documentWidget);
     iconUpdate();
+    if (m_documentWidget->documentModified()) setTitle(title() + "*");
     connect(m_documentWidget, &DocumentWidget::changeSavepoint, this, [this](bool modified) {
         setTitle(modified ? title() + "*" : title().chopped(1));
     });

@@ -1,26 +1,29 @@
 #include "document/assistant/searchWindow.h"
 
 #include <QDir>
-#include <QJsonArray>
 #include <QQuickWidget>
-#include <QRegularExpression>
-#include <QUrl>
+#include <QSplitter>
 #include <QVBoxLayout>
 
 #include "globals.h"
 #include "core/globalManager.h"
+#include "document/documentModule.h"
 #include "service/grepService.h"
 #include "service/serviceModule.h"
 
 // public
 SearchWindow::SearchWindow(QWidget *parent)
     : QWidget(parent, Qt::Window),
+      m_splitter(new QSplitter(Qt::Vertical, this)),
       m_widget(new QQuickWidget(g_globalManager->engineGet(), this)) {
     setWindowTitle(tr("Search"));
-    resize(600, 600);
+    setWindowModality(Qt::WindowModal);
+    resize(900, 720);
     auto *layout = new QVBoxLayout(this); // NOLINT
     layout->setContentsMargins(0, 0, 0, 0);
-    layout->addWidget(m_widget);
+    layout->addWidget(m_splitter);
+    m_splitter->setChildrenCollapsible(false);
+    m_splitter->addWidget(m_widget);
 
     connect(this, &SearchWindow::searchChanged, this, [this] {
         ++m_id;
@@ -41,6 +44,7 @@ void SearchWindow::open() {
     raise();
     activateWindow();
     m_widget->setFocus();
+    searchPreview(m_previewUrl);
 }
 
 void SearchWindow::search() {
@@ -111,12 +115,35 @@ void SearchWindow::search() {
     });
 }
 
+void SearchWindow::searchPreview(const QUrl &documentUrl) {
+    if (m_preview && documentUrl == m_previewUrl) return;
+    m_previewUrl = documentUrl;
+    if (!isVisible()) return;
+
+    auto *module = g_globalManager->documentModuleGet();
+    const auto sizes = m_splitter->sizes();
+    if (m_preview) module->documentRelease(m_preview);
+    m_preview = documentUrl.isEmpty() ? nullptr : module->documentPreview(documentUrl);
+    if (!m_preview) return;
+    m_splitter->addWidget(m_preview);
+    m_splitter->setSizes(sizes.size() == 2 ? sizes : QList{360, 360});
+}
+
 void SearchWindow::searchNavigate(const int index) {
     if (index < 0 || index >= m_model.size()) return;
     const auto item = m_model.at(index).toHash();
     const auto documentUrl = item["documentUrl"].toUrl();
     const auto range = item["ranges"].toList().first().value<Utf16IndexRange>();
-    hide();
     emit setIndex(documentUrl, range.start);
+    hide();
     emit addMarker(documentUrl, ScintillaMarker::Hint, range.start.line, 1000);
+}
+
+// protected
+void SearchWindow::hideEvent(QHideEvent *event) {
+    if (m_preview) {
+        g_globalManager->documentModuleGet()->documentRelease(m_preview);
+        m_preview = nullptr;
+    }
+    QWidget::hideEvent(event);
 }

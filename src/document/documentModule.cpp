@@ -314,7 +314,9 @@ DocumentWidget *DocumentModule::widgetConstruct(const QUrl &documentUrl) {
     }
 
     connect(widget, &DocumentWidget::appendLog, this, &DocumentModule::appendLog);
-    connect(widget, &DocumentWidget::changeSelection, this, &DocumentModule::selectionSet);
+    connect(widget, &DocumentWidget::changeSelection, this, [this, documentUrl](const QVariantHash &selection) {
+        if (pageGet(documentUrl)) selectionSet(selection);
+    });
     auto *codeWidget = qobject_cast<CodeWidget *>(widget);
     if (codeWidget) {
         connect(codeWidget, &CodeWidget::toggleBreakpoint, this, &DocumentModule::toggleBreakpoint);
@@ -343,7 +345,9 @@ DocumentWidget *DocumentModule::widgetConstruct(const QUrl &documentUrl) {
 }
 
 DocumentPage *DocumentModule::pageConstruct(const QUrl &documentUrl) {
-    auto *page = new DocumentPage(widgetConstruct(documentUrl));
+    const auto document = m_documents.value(documentUrl);
+    if (document.page) return document.page;
+    auto *page = new DocumentPage(document.widget ? document.widget : widgetConstruct(documentUrl));
 
     // path disambiguation
     if (documentUrl.isLocalFile()) {
@@ -359,6 +363,31 @@ DocumentPage *DocumentModule::pageConstruct(const QUrl &documentUrl) {
     }
     documentRegister(page);
     return page;
+}
+
+QWidget *DocumentModule::documentPreview(const QUrl &documentUrl) {
+    auto &document = m_documents[documentUrl];
+    if (!document.widget) {
+        document.widgetSet(widgetConstruct(documentUrl));
+        return document.widget;
+    }
+    if (!document.handler) return nullptr;
+    auto *preview = new ScintillaWidget;
+    document.handler->documentShare(preview);
+    return preview;
+}
+
+void DocumentModule::documentRelease(QWidget *preview) {
+    if (const auto *widget = qobject_cast<DocumentWidget *>(preview)) {
+        const auto url = widget->documentUrl();
+        if (pageGet(url)) return;
+        if (widget->documentModified()) {
+            documentOpen(url);
+            return;
+        }
+        m_documents.remove(url);
+    }
+    delete preview;
 }
 
 // pageConstruct() [calls documentRegister()] -> documentDock()
@@ -1699,11 +1728,11 @@ void DocumentModule::documentClose(const QUrl &documentUrl) {
     if (documentUrl.isLocalFile()) m_watcher->removePath(documentUrl.toLocalFile());
     m_documents.remove(documentUrl);
     if (g_terminating) return;
-    if (m_documents.isEmpty()) {
-        focusedUrlSet({});
-        m_welcomePage->open();
-    } else if (documentUrl == m_focusedUrl) {
-        focusedUrlSet(m_documents.constBegin().key());
+    if (!pageGet(m_focusedUrl)) {
+        auto next = m_documents.cbegin();
+        while (next != m_documents.cend() && !next->page) ++next;
+        focusedUrlSet(next == m_documents.cend() ? QUrl{} : next.key());
+        if (m_focusedUrl.isEmpty()) m_welcomePage->open();
     }
     emit appendLog(LogType::Info, "document closed", QString("<a href='%1'>%2</a>").arg(documentUrl.toString(), documentUrl.toString()));
 }

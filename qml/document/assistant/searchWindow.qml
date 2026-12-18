@@ -181,6 +181,8 @@ Item {
             clip: true
             flickableDirection: Flickable.VerticalFlick
             model: root.searchWindow.model
+            readonly property url previewUrl: currentIndex >= 0 && currentIndex < model.length ? model[currentIndex].documentUrl : ""
+            onPreviewUrlChanged: root.searchWindow.searchPreview(previewUrl)
             onModelChanged: {
                 currentIndex = count ? 0 : -1
                 positionViewAtBeginning()
