@@ -408,10 +408,7 @@ void DocumentModule::documentReload(const QString &documentPath) {
     if (!QFileInfo::exists(documentPath)) return page->closeApprove();
 
     const bool focused = page->isFocused();
-    if (document->handler) {
-        document->selection = document->handler->selectionGet();
-        document->firstVisibleLine = document->handler->firstVisibleLineGet();
-    }
+    document->stateSave();
 
     // Destroy the old editor before frontendInit() sends didOpen for the same URL.
     document->widgetSet(nullptr);
@@ -419,10 +416,7 @@ void DocumentModule::documentReload(const QString &documentPath) {
     document->widgetSet(widgetConstruct(documentUrl));
     page->widgetSet(document->widget);
     if (focused) documentFocus(page, true);
-    if (document->handler) {
-        document->handler->selectionSet(document->selection);
-        document->handler->firstVisibleLineSet(document->firstVisibleLine);
-    }
+    document->stateRestore();
     if (!m_watcher->files().contains(documentPath)) m_watcher->addPath(documentPath);
 }
 
@@ -1304,6 +1298,28 @@ void DocumentModule::Document::widgetSet(DocumentWidget *documentWidget) {
     if (const auto *editor = qobject_cast<EditorWidget *>(widget)) handler = editor->handler();
     else if (const auto *conflict = qobject_cast<ConflictWidget *>(widget)) handler = conflict->handler();
     else handler = nullptr;
+}
+
+void DocumentModule::Document::stateSave() {
+    if (!handler) return;
+    selection = handler->selectionGet();
+    firstVisibleLine = handler->firstVisibleLineGet();
+    foldedLines = handler->foldedLinesGet();
+}
+
+void DocumentModule::Document::stateRestore() const {
+    if (!handler) return;
+    handler->selectionSet(selection);
+    handler->foldedLinesSet(foldedLines);
+    handler->firstVisibleLineSet(firstVisibleLine);
+
+    if (foldedLines.isEmpty()) return;
+    if (auto *code = qobject_cast<CodeWidget *>(widget)) {
+        connect(code, &CodeWidget::responseFoldingRange, handler, [editor = handler, lines = foldedLines, first = firstVisibleLine] {
+            editor->foldedLinesSet(lines);
+            editor->firstVisibleLineSet(first);
+        }, Qt::SingleShotConnection);
+    }
 }
 
 QString DocumentModule::_directoryCreate(const QUrl &directoryUrl) {

@@ -269,8 +269,13 @@ private:
         ScintillaWidget *handler{};
         Utf16IndexRange selection{};
         int firstVisibleLine{};
+        QList<int> foldedLines{};
 
         void widgetSet(DocumentWidget *documentWidget);
+
+        void stateSave();
+
+        void stateRestore() const;
     };
 
     struct NavigationEntry {

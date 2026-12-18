@@ -266,6 +266,10 @@ public:
 
     void foldLevelSet(int line, int level) const;
 
+    [[nodiscard]] QList<int> foldedLinesGet() const;
+
+    void foldedLinesSet(const QList<int> &lines) const;
+
     void foldCurrent(ScintillaFoldAction::Value action) const;
 
     void foldRecursively(ScintillaFoldAction::Value action) const;

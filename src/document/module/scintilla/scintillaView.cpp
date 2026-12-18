@@ -4,6 +4,7 @@
 #include <QPainter>
 #include <QScrollBar>
 #include <QTimer>
+#include <ranges>
 #include <utility>
 
 class ScintillaWidget::ScrollBar final : public QScrollBar {
@@ -159,6 +160,22 @@ void ScintillaWidget::foldDefine(const QVariantHash &session) const {
 
 void ScintillaWidget::foldLevelSet(const int line, const int level) const {
     send(SCI_SETFOLDLEVEL, line, level); // NOLINT
+}
+
+QList<int> ScintillaWidget::foldedLinesGet() const {
+    QList<int> lines;
+    for (auto line = send(SCI_CONTRACTEDFOLDNEXT, 0); line >= 0; line = send(SCI_CONTRACTEDFOLDNEXT, line + 1)) {
+        lines.append(static_cast<int>(line));
+    }
+    return lines;
+}
+
+void ScintillaWidget::foldedLinesSet(const QList<int> &lines) const {
+    // Restore nested folds before hiding them inside their parents.
+    for (const int line: std::views::reverse(lines)) {
+        if (send(SCI_GETFOLDLEVEL, line) & SC_FOLDLEVELHEADERFLAG)
+            send(SCI_FOLDLINE, line, ScintillaFoldAction::Contract); // NOLINT
+    }
 }
 
 void ScintillaWidget::foldCurrent(const ScintillaFoldAction::Value action) const {

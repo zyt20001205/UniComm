@@ -71,6 +71,8 @@ signals:
 
     void requestTypeDefinition(const QUrl &documentUrl, const Utf16Index &index);
 
+    void responseFoldingRange() const;
+
     void showDiagnostic(const QUrl &documentUrl, const QPoint &position, const QString &message);
 
 protected:

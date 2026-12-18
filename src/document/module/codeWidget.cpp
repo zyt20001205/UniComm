@@ -658,6 +658,7 @@ void CodeWidget::foldingRangeResponse(const QJsonObject &response) const {
         m_scintillaWidget->foldLevelSet(line, level);
         depth += delta;
     }
+    emit responseFoldingRange();
 }
 
 void CodeWidget::formattingRequest() {
