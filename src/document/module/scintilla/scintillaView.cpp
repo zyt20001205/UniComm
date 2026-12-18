@@ -86,6 +86,12 @@ private:
             m_preview->annotationSetVisible(ANNOTATION_HIDDEN);
             m_editor->documentShare(m_preview);
             m_preview->ensurePolished();
+            auto *viewport = m_preview->viewport();
+            auto palette = viewport->palette();
+            const auto back = m_preview->styleBack(ScintillaStyle::Default);
+            palette.setColor(viewport->backgroundRole(), QColor(back & 0xff, (back >> 8) & 0xff, (back >> 16) & 0xff));
+            viewport->setPalette(palette);
+            viewport->setAutoFillBackground(true);
         } else if (!m_preview->isVisible()) {
             m_preview->setZoom(m_editor->zoom());
             m_preview->m_marginColors = m_editor->m_marginColors;
