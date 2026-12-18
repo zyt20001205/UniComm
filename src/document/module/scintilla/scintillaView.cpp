@@ -1,5 +1,51 @@
 #include "document/module/scintilla/scintillaWidget.h"
 
+#include <QPainter>
+#include <QScrollBar>
+#include <utility>
+
+class ScintillaWidget::ScrollBar final : public QScrollBar {
+public:
+    explicit ScrollBar(ScintillaWidget *editor)
+        : QScrollBar(Qt::Vertical, editor), m_editor(editor) {
+    }
+
+protected:
+    void paintEvent(QPaintEvent *event) override {
+        QScrollBar::paintEvent(event);
+        if (!m_editor->m_stripes.isEmpty() && maximum() > 0 && height() >= 2) {
+            QPainter painter(this);
+            const auto length = m_editor->lengthGet();
+            const qint64 lines = maximum() + pageStep();
+            for (const auto type: std::as_const(m_editor->m_stripes)) {
+                const auto fore = m_editor->send(SCI_INDICGETFORE, type);
+                const QColor color(fore & 0xff, (fore >> 8) & 0xff, (fore >> 16) & 0xff);
+                for (Scintilla::Position pos = 0; pos < length;) {
+                    const auto end = m_editor->send(SCI_INDICATOREND, type, pos);
+                    if (end <= pos) break;
+                    if (!m_editor->send(SCI_INDICATORVALUEAT, type, pos)) {
+                        pos = end;
+                        continue;
+                    }
+                    const auto line = m_editor->lineGet(pos);
+                    const auto visible = m_editor->send(SCI_VISIBLEFROMDOCLINE, line);
+                    const int y = qMin(height() - 2, static_cast<int>(visible * height() / lines));
+                    painter.fillRect(0, y, width(), 2, color);
+                    if (y == height() - 2) break;
+
+                    // Skip matches that would paint the same pixel row.
+                    const auto nextVisible = ((y + 1) * lines + height() - 1) / height();
+                    const auto nextLine = qMax(line + 1, m_editor->send(SCI_DOCLINEFROMVISIBLE, nextVisible));
+                    pos = qMax(end, m_editor->send(SCI_POSITIONFROMLINE, nextLine));
+                }
+            }
+        }
+    }
+
+private:
+    ScintillaWidget *m_editor;
+};
+
 // public: eol
 bool ScintillaWidget::eolViewGet() const {
     return send(SCI_GETVIEWEOL);
@@ -51,4 +97,16 @@ int ScintillaWidget::foldHeaderGet() const {
     const int line = lineGet(positionGet());
     if (send(SCI_GETFOLDLEVEL, line) & SC_FOLDLEVELHEADERFLAG) return line;
     return static_cast<int>(send(SCI_GETFOLDPARENT, line));
+}
+
+// private: scrollbar
+void ScintillaWidget::scrollBarInit() {
+    auto *bar = new ScrollBar(this);
+    setVerticalScrollBar(bar);
+    connect(bar, &QScrollBar::valueChanged, this, &ScintillaEditBase::scrollVertical);
+    connect(this, &ScintillaEdit::modified, bar, [this, bar](const Scintilla::ModificationFlags type) {
+        using Scintilla::ModificationFlags;
+        if (m_stripes.isEmpty()) return;
+        if (Scintilla::FlagSet(type, ModificationFlags::ChangeIndicator | ModificationFlags::InsertText | ModificationFlags::DeleteText)) bar->update();
+    });
 }

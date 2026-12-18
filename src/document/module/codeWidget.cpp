@@ -273,7 +273,8 @@ void CodeWidget::indicatorInit() const {
             {"strokeWidth", 2},
             {"alpha", 255},
             {"outlineAlpha", 255},
-            {"under", false}
+            {"under", false},
+            {"stripe", true}
         });
     m_scintillaWidget->indicatorDefine(
         ScintillaIndicator::Error,
@@ -283,7 +284,8 @@ void CodeWidget::indicatorInit() const {
             {"strokeWidth", 2},
             {"alpha", 255},
             {"outlineAlpha", 255},
-            {"under", false}
+            {"under", false},
+            {"stripe", true}
         });
     m_scintillaWidget->indicatorDefine(
         ScintillaIndicator::Password,
@@ -302,7 +304,8 @@ void CodeWidget::indicatorInit() const {
             {"fore", general["stroke"].toString()},
             {"alpha", 255},
             {"outlineAlpha", 255},
-            {"under", true}
+            {"under", true},
+            {"stripe", true}
         });
     m_scintillaWidget->indicatorDefine(
         ScintillaIndicator::Read,
@@ -318,25 +321,6 @@ void CodeWidget::indicatorInit() const {
         QVariantHash{
             {"style", INDIC_POINT_TOP},
             {"fore", general["warningFore3"].toString()},
-            {"alpha", 255},
-            {"outlineAlpha", 255},
-            {"under", false}
-        });
-    m_scintillaWidget->indicatorDefine(
-        ScintillaIndicator::Result,
-        QVariantHash{
-            {"style", INDIC_STRAIGHTBOX},
-            {"fore", general["brandBack"].toString()},
-            {"alpha", 128},
-            {"outlineAlpha", 128},
-            {"under", true}
-        });
-    m_scintillaWidget->indicatorDefine(
-        ScintillaIndicator::Current,
-        QVariantHash{
-            {"style", INDIC_BOX},
-            {"fore", general["stroke"].toString()},
-            {"strokeWidth", 2},
             {"alpha", 255},
             {"outlineAlpha", 255},
             {"under", false}

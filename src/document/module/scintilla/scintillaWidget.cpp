@@ -19,6 +19,7 @@ ScintillaWidget::ScintillaWidget(QWidget *parent)
     send(SCI_SETSELECTIONLAYER, SC_LAYER_UNDER_TEXT); // NOLINT
     send(SCI_SETCARETLINELAYER, SC_LAYER_UNDER_TEXT); // NOLINT
     // scrollbar
+    scrollBarInit();
     send(SCI_SETSCROLLWIDTH, 1); // NOLINT
     send(SCI_SETSCROLLWIDTHTRACKING, true); // NOLINT
     // search

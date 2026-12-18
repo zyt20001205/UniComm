@@ -205,7 +205,8 @@ void EditorWidget::indicatorInit() const {
             {"fore", general["brandBack"].toString()},
             {"alpha", 128},
             {"outlineAlpha", 128},
-            {"under", true}
+            {"under", true},
+            {"stripe", true}
         });
     m_scintillaWidget->indicatorDefine(
         ScintillaIndicator::Current,

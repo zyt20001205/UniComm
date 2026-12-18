@@ -83,7 +83,7 @@ public:
 
     void braceHighlight(const QSet<QChar> &braces) const;
 
-    void indicatorDefine(ScintillaIndicator::Value type, const QVariantHash &session) const;
+    void indicatorDefine(ScintillaIndicator::Value type, const QVariantHash &session);
 
     void indicatorFill(ScintillaIndicator::Value type, const Utf16IndexRange &range, int time = -1) const;
 
@@ -318,6 +318,9 @@ private:
 
     [[nodiscard]] ViewportPoint viewportPointFrom(Scintilla::Position position) const;
 
+    // scintillaDecoration
+    QList<ScintillaIndicator::Value> m_stripes;
+
     // scintillaMargin
     using MarginPainter = std::function<void(QPainter &painter, const QRect &cell, int line)>;
 
@@ -325,10 +328,22 @@ private:
 
     [[nodiscard]] MarginPainter colorPainter(const QVariantHash &session) const;
 
+    QHash<int, QList<MarginColor>> m_marginColors;
+    QMap<int, MarginPainter> m_marginPainters;
+
     // scintillaSearch
     void search();
 
     void searchSelect(int index);
+
+    QString m_pattern;
+    bool m_matchCase{};
+    bool m_wholeWord{};
+    bool m_wordStart{};
+    bool m_regExp{};
+
+    QList<PositionRange> m_matches;
+    int m_matchIndex{};
 
     // scintillaSnippet
     struct Snippet {
@@ -347,6 +362,8 @@ private:
 
     void snippetModified(Scintilla::ModificationFlags type, Scintilla::Position position, Scintilla::Position length);
 
+    Snippet m_snippet{};
+
     // scintillaStyle
     [[nodiscard]] static int colorGet(const QString &color);
 
@@ -358,18 +375,11 @@ private:
     void textSet(QList<PositionTextEdit> &changes) const;
 
     // scintillaView
+    class ScrollBar;
+
     [[nodiscard]] int foldHeaderGet() const;
 
-    QHash<int, QList<MarginColor>> m_marginColors;
-    QMap<int, MarginPainter> m_marginPainters;
-    QString m_pattern;
-    bool m_matchCase{};
-    bool m_wholeWord{};
-    bool m_wordStart{};
-    bool m_regExp{};
-    QList<PositionRange> m_matches;
-    int m_matchIndex{};
-    Snippet m_snippet{};
+    void scrollBarInit();
 };
 
 #endif //UNICOMM_SCINTILLAWIDGET_H
