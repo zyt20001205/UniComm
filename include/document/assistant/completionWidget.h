@@ -8,6 +8,7 @@
 #include <QSizeF>
 #include <QUrl>
 #include <QVariant>
+#include <QtQmlIntegration/qqmlintegration.h>
 
 #include "types/scintillaType.h"
 
@@ -15,6 +16,8 @@ class PreviewWidget;
 
 class CompletionWidget final : public QObject {
     Q_OBJECT
+    QML_ELEMENT
+    QML_UNCREATABLE("CompletionWidget is created by C++.")
     Q_PROPERTY(QVariantList model READ modelGet NOTIFY modelChanged)
     Q_PROPERTY(QFont font MEMBER m_font NOTIFY fontChanged)
     Q_PROPERTY(bool visible MEMBER m_visible)
@@ -54,11 +57,11 @@ public:
 
     void completionResolveResponse(const QJsonObject &result, const QPointF &position) const;
 
-    void completionPrev() { emit selectPrevious(); }
+    void completionPrev() const { QMetaObject::invokeMethod(m_popup, "selectPrevious"); }
 
-    void completionNext() { emit selectNext(); }
+    void completionNext() const { QMetaObject::invokeMethod(m_popup, "selectNext"); }
 
-    void completionAccept() { emit acceptSelection(); }
+    void completionAccept() const { QMetaObject::invokeMethod(m_popup, "acceptSelection"); }
 
     Q_INVOKABLE void textReplace(int index);
 
@@ -66,16 +69,6 @@ public:
 
 signals:
     void fontChanged();
-
-    void showCompletion(const QPoint &position);
-
-    void hideCompletion();
-
-    void selectPrevious();
-
-    void selectNext();
-
-    void acceptSelection();
 
     void modelChanged();
 

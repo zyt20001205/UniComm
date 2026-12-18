@@ -10,20 +10,13 @@ ToolTip {
     parent: mainOverlay
     popupType: Popup.Item
     closePolicy: Popup.CloseOnPressOutside | Popup.CloseOnReleaseOutside
-    required property QtObject positionWidget
+    required property PositionWidget positionWidget
 
-    Connections {
-        target: root.positionWidget
-
-        function onSetPosition(position, text) {
-            const localPosition = mainOverlay.mapFromGlobal(position)
-            root.x = localPosition.x + 10
-            root.y = localPosition.y + 10
-            root.text = text
-        }
-
-        function onShowPosition() { root.open() }
-        function onHidePosition() { root.close() }
+    function positionSet(position: point, text: string): void {
+        const localPosition = mainOverlay.mapFromGlobal(position)
+        root.x = localPosition.x + 10
+        root.y = localPosition.y + 10
+        root.text = text
     }
 
     onVisibleChanged: positionWidget.visible = visible

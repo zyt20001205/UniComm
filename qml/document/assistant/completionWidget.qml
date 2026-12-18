@@ -14,27 +14,22 @@ ToolTip {
     closePolicy: Popup.NoAutoClose
     padding: 6
     font: completionWidget.font
-    required property QtObject completionWidget
+    required property CompletionWidget completionWidget
 
-    Connections {
-        target: root.completionWidget
-
-        function onShowCompletion(position) {
-            if (!root.visible) {
-                const localPosition = mainOverlay.mapFromGlobal(position)
-                root.x = localPosition.x - root.leftPadding - 11 - 24
-                root.y = localPosition.y
-            }
-            listView.currentIndex = 0
-            root.open()
-            resolveTimer.restart()
+    function popupShow(position: point): void {
+        if (!root.visible) {
+            const localPosition = mainOverlay.mapFromGlobal(position)
+            root.x = localPosition.x - root.leftPadding - 11 - 24
+            root.y = localPosition.y
         }
-
-        function onHideCompletion() { root.close() }
-        function onSelectPrevious() { listView.decrementCurrentIndex() }
-        function onSelectNext() { listView.incrementCurrentIndex() }
-        function onAcceptSelection() { root.completionWidget.textReplace(listView.currentIndex) }
+        listView.currentIndex = 0
+        root.open()
+        resolveTimer.restart()
     }
+
+    function selectPrevious(): void { listView.decrementCurrentIndex() }
+    function selectNext(): void { listView.incrementCurrentIndex() }
+    function acceptSelection(): void { completionWidget.textReplace(listView.currentIndex) }
 
     onVisibleChanged: {
         completionWidget.visible = visible

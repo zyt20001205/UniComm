@@ -12,26 +12,21 @@ ToolTip {
     closePolicy: Popup.CloseOnPressOutside | Popup.CloseOnReleaseOutside
     padding: 6
     font: navigationWidget.font
-    required property QtObject navigationWidget
+    required property NavigationWidget navigationWidget
 
-    Connections {
-        target: root.navigationWidget
-
-        function onShowNavigation(position) {
-            if (!root.visible) {
-                const localPosition = mainOverlay.mapFromGlobal(position)
-                root.x = localPosition.x - root.leftPadding - 11
-                root.y = localPosition.y
-            }
-            listView.currentIndex = 0
-            root.open()
+    function popupShow(position: point): void {
+        if (!root.visible) {
+            const localPosition = mainOverlay.mapFromGlobal(position)
+            root.x = localPosition.x - root.leftPadding - 11
+            root.y = localPosition.y
         }
-
-        function onHideNavigation() { root.close() }
-        function onSelectPrevious() { listView.decrementCurrentIndex() }
-        function onSelectNext() { listView.incrementCurrentIndex() }
-        function onAcceptSelection() { root.navigationWidget.indicatorInsert(listView.currentIndex) }
+        listView.currentIndex = 0
+        root.open()
     }
+
+    function selectPrevious(): void { listView.decrementCurrentIndex() }
+    function selectNext(): void { listView.incrementCurrentIndex() }
+    function acceptSelection(): void { navigationWidget.indicatorInsert(listView.currentIndex) }
 
     onVisibleChanged: {
         navigationWidget.visible = visible

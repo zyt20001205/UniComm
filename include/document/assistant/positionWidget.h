@@ -3,6 +3,7 @@
 
 #include <QObject>
 #include <QUrl>
+#include <QtQmlIntegration/qqmlintegration.h>
 
 #include "types/scintillaType.h"
 
@@ -10,6 +11,8 @@ class QTimer;
 
 class PositionWidget final : public QObject {
     Q_OBJECT
+    QML_ELEMENT
+    QML_UNCREATABLE("PositionWidget is created by C++.")
     Q_PROPERTY(bool visible MEMBER m_visible NOTIFY visibleChanged)
 
 public:
@@ -23,18 +26,12 @@ public:
 
     void positionShow(const QUrl &documentUrl, const Utf16Index &index);
 
-    void positionHide();
+    void positionHide() const;
 
     void textReplace();
 
 signals:
     void visibleChanged();
-
-    void showPosition();
-
-    void hidePosition();
-
-    void setPosition(const QPoint &position, const QString &text);
 
     void setText(const QUrl &documentUrl, const Utf16TextEdit &edit);
 

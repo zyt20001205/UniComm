@@ -84,7 +84,7 @@ void CompletionWidget::completionShow(const QUrl &documentUrl, const QPoint &pos
     m_model = model;
     sizesRefresh();
     emit modelChanged();
-    emit showCompletion(position);
+    QMetaObject::invokeMethod(m_popup, "popupShow", QPointF(position));
 }
 
 void CompletionWidget::completionHide() {
@@ -94,7 +94,7 @@ void CompletionWidget::completionHide() {
         sizesRefresh();
         emit modelChanged();
     }
-    if (m_visible) emit hideCompletion();
+    if (m_visible) QMetaObject::invokeMethod(m_popup, "close");
 }
 
 void CompletionWidget::previewHide() {

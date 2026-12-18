@@ -58,7 +58,7 @@ void NavigationWidget::navigationShow(const QPoint &position, const QJsonArray &
         sizesRefresh();
         emit modelChanged();
     }
-    if (!m_model.isEmpty()) emit showNavigation(position);
+    if (!m_model.isEmpty()) QMetaObject::invokeMethod(m_popup, "popupShow", QPointF(position));
     else navigationHide();
 }
 
@@ -72,7 +72,7 @@ void NavigationWidget::navigationHide() {
         m_detailText.clear();
         emit detailTextChanged();
     }
-    if (m_visible) emit hideNavigation();
+    if (m_visible) QMetaObject::invokeMethod(m_popup, "close");
 }
 
 void NavigationWidget::detailReload(const int index) {

@@ -34,11 +34,11 @@ void PositionWidget::positionShow(const QUrl &documentUrl, const Utf16Index &ind
     m_documentUrl = documentUrl;
     m_index = index;
     positionUpdate();
-    emit showPosition();
+    QMetaObject::invokeMethod(m_popup, "open");
 }
 
-void PositionWidget::positionHide() {
-    if (m_visible) emit hidePosition();
+void PositionWidget::positionHide() const {
+    if (m_visible) QMetaObject::invokeMethod(m_popup, "close");
 }
 
 void PositionWidget::textReplace() {
@@ -57,5 +57,5 @@ void PositionWidget::positionUpdate() {
     const QString text = QString("%1, %2").arg(physicalPos.x).arg(physicalPos.y);
     if (text == m_text) return;
     m_text = text;
-    emit setPosition(QCursor::pos(), m_text);
+    QMetaObject::invokeMethod(m_popup, "positionSet", QPointF(QCursor::pos()), m_text);
 }

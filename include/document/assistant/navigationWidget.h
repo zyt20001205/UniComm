@@ -4,11 +4,14 @@
 #include <QFont>
 #include <QSizeF>
 #include <QVariant>
+#include <QtQmlIntegration/qqmlintegration.h>
 
 #include "types/scintillaType.h"
 
 class NavigationWidget final : public QObject {
     Q_OBJECT
+    QML_ELEMENT
+    QML_UNCREATABLE("NavigationWidget is created by C++.")
     Q_PROPERTY(QVariantList model READ modelGet NOTIFY modelChanged)
     Q_PROPERTY(QFont font MEMBER m_font NOTIFY fontChanged)
     Q_PROPERTY(bool visible MEMBER m_visible)
@@ -47,11 +50,11 @@ public:
 
     Q_INVOKABLE void navigationHide();
 
-    void navigationPrev() { emit selectPrevious(); }
+    void navigationPrev() const { QMetaObject::invokeMethod(m_popup, "selectPrevious"); }
 
-    void navigationNext() { emit selectNext(); }
+    void navigationNext() const { QMetaObject::invokeMethod(m_popup, "selectNext"); }
 
-    void navigationAccept() { emit acceptSelection(); }
+    void navigationAccept() const { QMetaObject::invokeMethod(m_popup, "acceptSelection"); }
 
     Q_INVOKABLE void detailReload(int index);
 
@@ -59,16 +62,6 @@ public:
 
 signals:
     void fontChanged();
-
-    void showNavigation(const QPoint &position);
-
-    void hideNavigation();
-
-    void selectPrevious();
-
-    void selectNext();
-
-    void acceptSelection();
 
     void modelChanged();
 
