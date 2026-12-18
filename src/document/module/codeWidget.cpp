@@ -28,6 +28,7 @@ constexpr int breakpointMargin = 0;
 CodeWidget::CodeWidget(const QJsonObject &documentConfig, const QUrl &documentUrl, QWidget *parent)
     : EditorWidget(documentConfig, documentUrl, parent),
       m_symbolWidget(new SymbolWidget(this)),
+      m_contentTimer(new QTimer(this)),
       m_dwellTimer(new QTimer(this)) {
     m_editorLayout->addWidget(m_symbolWidget);
     connect(m_symbolWidget, &SymbolWidget::setFocus, m_scintillaWidget, &ScintillaWidget::focusSet);
@@ -35,11 +36,18 @@ CodeWidget::CodeWidget(const QJsonObject &documentConfig, const QUrl &documentUr
     connect(m_symbolWidget, &SymbolWidget::fillIndicator, m_scintillaWidget, &ScintillaWidget::indicatorFill);
 
     connect(m_scintillaWidget, &ScintillaEdit::charAdded, this, &CodeWidget::charAdd);
+    connect(m_scintillaWidget, &ScintillaEdit::updateUi, this, [this](const Scintilla::Update updated) {
+        if (Scintilla::FlagSet(updated, Scintilla::Update::Text)) m_contentTimer->start();
+    });
     connect(m_scintillaWidget, &ScintillaEdit::notify, this, [this](const Scintilla::NotificationData *event) {
         if (event->nmhdr.code == Scintilla::Notification::MarginClick && event->margin == breakpointMargin)
             emit toggleBreakpoint(m_documentUrl, m_scintillaWidget->lineGet(event->position));
     });
     m_scintillaWidget->viewport()->installEventFilter(this);
+    // 500ms debounce for content change
+    m_contentTimer->setSingleShot(true);
+    m_contentTimer->setInterval(500);
+    connect(m_contentTimer, &QTimer::timeout, this, &CodeWidget::contentChange);
     // 1000ms debounce for dwell change
     m_dwellTimer->setSingleShot(true);
     m_dwellTimer->setInterval(1000);
@@ -231,22 +239,6 @@ void CodeWidget::selectionChange() {
         documentHighlightRequest();
         m_symbolWidget->documentSymbolShow(selectionIndexGet());
     }
-}
-
-void CodeWidget::contentChange() {
-    EditorWidget::contentChange();
-    // status refresh
-    breakpointLoad();
-    // lsp request
-    didChangeNotification();
-    diagnosticRequest();
-    documentColorRequest();
-    documentHighlightRequest();
-    documentSymbolRequest();
-    foldingRangeRequest();
-    semanticTokensRequest();
-    // nuspell check
-    spellCheck();
 }
 
 void CodeWidget::indicatorInit() const {
@@ -464,6 +456,21 @@ void CodeWidget::charAdd(const int ch) {
 }
 
 // private: slot
+void CodeWidget::contentChange() {
+    // status refresh
+    breakpointLoad();
+    // lsp request
+    didChangeNotification();
+    diagnosticRequest();
+    documentColorRequest();
+    documentHighlightRequest();
+    documentSymbolRequest();
+    foldingRangeRequest();
+    semanticTokensRequest();
+    // nuspell check
+    spellCheck();
+}
+
 void CodeWidget::dwellChange() {
     hoverRequest();
 }

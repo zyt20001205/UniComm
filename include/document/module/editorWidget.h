@@ -2,16 +2,16 @@
 #define UNICOMM_EDITORWIDGET_H
 
 #include <QJsonObject>
-#include <QUrl>
-#include <QWidget>
 
-#include "types/logTypes.h"
+#include "documentWidget.h"
 #include "types/scintillaType.h"
 
+class QVBoxLayout;
 class ScintillaWidget;
 class SearchWidget;
+class WebviewWidget;
 
-class EditorWidget : public QWidget {
+class EditorWidget : public DocumentWidget {
     Q_OBJECT
 
 public:
@@ -19,29 +19,20 @@ public:
 
     ~EditorWidget() override = default;
 
-    virtual void frontendInit();
+    void frontendInit() override;
 
     [[nodiscard]] ScintillaWidget *handler() const { return m_scintillaWidget; }
 
-    [[nodiscard]] virtual QString documentSave();
+    [[nodiscard]] QString documentSave() override;
+
+    [[nodiscard]] bool documentModified() const override;
 
     bool eventFilter(QObject *watched, QEvent *event) override;
-
-signals:
-    void appendLog(LogType::Value type, const QString &prefix, const QString &message);
-
-    void changeSavepoint(bool status);
-
-    void changeSelection(const QVariantHash &selection);
-
-    void changeContent();
 
 protected:
     virtual void shortcutInit();
 
     virtual void selectionChange();
-
-    virtual void contentChange();
 
     virtual void charAdd(int) {}
 
@@ -57,18 +48,22 @@ protected:
 
     virtual void lexerInit() const;
 
-    QUrl m_documentUrl{};
     const QString m_languageId;
+    QVBoxLayout *m_editorLayout{};
     ScintillaWidget *m_scintillaWidget{};
     SearchWidget *m_searchWidget{};
     QVariantHash m_selection{};
 
     QTimer *m_selectionTimer{};
-    QTimer *m_contentTimer{};
 
 private:
     void documentOpen() const;
 
+    void previewInit();
+
+    void templateLoad() const;
+
+    WebviewWidget *m_webviewWidget{};
     QJsonObject m_config{};
 };
 

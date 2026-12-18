@@ -4,35 +4,40 @@
 #include <QFile>
 #include <QSaveFile>
 #include <QShortcut>
+#include <QSplitter>
 #include <QTimer>
+#include <QUuid>
 #include <QVBoxLayout>
 #include <SciLexer.h>
 
+#include "globals.h"
 #include "core/fileModule.h"
 #include "core/globalManager.h"
 #include "document/documentModule.h"
 #include "document/module/scintilla/scintillaWidget.h"
 #include "document/module/searchWidget.h"
+#include "document/module/webviewWidget.h"
 #include "mainWindow/toastModule.h"
 #include "service/lsp/lspManager.h"
 #include "service/serviceModule.h"
 #include "types/scintillaType.h"
+#include "util/uniCast.h"
 
 // public
 EditorWidget::EditorWidget(const QJsonObject &documentConfig, const QUrl &documentUrl, QWidget *parent)
-    : QWidget(parent),
-      m_documentUrl(documentUrl),
+    : DocumentWidget(documentUrl, parent),
       m_languageId(LspManager::languageIdGet(documentUrl)),
+      m_editorLayout(new QVBoxLayout()),
       m_scintillaWidget(new ScintillaWidget(this)),
       m_searchWidget(new SearchWidget(this)),
       m_selectionTimer(new QTimer(this)),
-      m_contentTimer(new QTimer(this)),
       m_config(documentConfig) {
-    auto *layout = new QVBoxLayout(this); // NOLINT
-    layout->setContentsMargins(0, 0, 0, 0);
-    layout->setSpacing(0);
-    layout->addWidget(m_searchWidget);
-    layout->addWidget(m_scintillaWidget);
+    if (m_languageId == "markdown" || m_languageId == "html") previewInit();
+    else setLayout(m_editorLayout);
+    m_editorLayout->setContentsMargins(0, 0, 0, 0);
+    m_editorLayout->setSpacing(0);
+    m_editorLayout->addWidget(m_searchWidget);
+    m_editorLayout->addWidget(m_scintillaWidget);
 
     if (!documentUrl.isEmpty()) {
         documentOpen();
@@ -43,7 +48,6 @@ EditorWidget::EditorWidget(const QJsonObject &documentConfig, const QUrl &docume
     connect(m_scintillaWidget, &ScintillaEdit::savePointChanged, this, &EditorWidget::changeSavepoint);
     connect(m_scintillaWidget, &ScintillaEdit::updateUi, this, [this](const Scintilla::Update updated) {
         if (Scintilla::FlagSet(updated, Scintilla::Update::Selection | Scintilla::Update::Text)) m_selectionTimer->start();
-        if (Scintilla::FlagSet(updated, Scintilla::Update::Text)) m_contentTimer->start();
     });
     connect(m_scintillaWidget, &ScintillaEdit::focusChanged, this, [this](const bool focused) {
         if (focused) m_selectionTimer->start();
@@ -53,10 +57,6 @@ EditorWidget::EditorWidget(const QJsonObject &documentConfig, const QUrl &docume
     m_selectionTimer->setSingleShot(true);
     m_selectionTimer->setInterval(100);
     connect(m_selectionTimer, &QTimer::timeout, this, &EditorWidget::selectionChange);
-    // 500ms debounce for content change
-    m_contentTimer->setSingleShot(true);
-    m_contentTimer->setInterval(500);
-    connect(m_contentTimer, &QTimer::timeout, this, &EditorWidget::contentChange);
 }
 
 void EditorWidget::frontendInit() {
@@ -98,6 +98,10 @@ QString EditorWidget::documentSave() {
     m_scintillaWidget->savepointSet();
     emit appendLog(LogType::Info, "document saved", QString("<a href='%1'>%2</a>").arg(m_documentUrl.toString(), m_documentUrl.toString()));
     return {};
+}
+
+bool EditorWidget::documentModified() const {
+    return m_scintillaWidget->modifyGet();
 }
 
 bool EditorWidget::eventFilter(QObject *watched, QEvent *event) {
@@ -172,10 +176,6 @@ void EditorWidget::shortcutInit() {
 void EditorWidget::selectionChange() {
     m_selection = m_scintillaWidget->selectionGet();
     emit changeSelection(m_selection);
-}
-
-void EditorWidget::contentChange() {
-    emit changeContent();
 }
 
 bool EditorWidget::symbolPair(const QChar ch) {
@@ -576,4 +576,63 @@ void EditorWidget::documentOpen() const {
     // history set
     m_scintillaWidget->undoClear();
     m_scintillaWidget->send(SCI_SETCHANGEHISTORY,SC_CHANGE_HISTORY_ENABLED | SC_CHANGE_HISTORY_MARKERS); // NOLINT
+}
+
+void EditorWidget::previewInit() {
+    auto *layout = new QVBoxLayout(this); // NOLINT
+    layout->setContentsMargins(0, 0, 0, 0);
+    auto *splitter = new QSplitter(Qt::Horizontal, this);
+    layout->addWidget(splitter);
+    auto *editor = new QWidget();
+    editor->setLayout(m_editorLayout);
+    m_webviewWidget = new WebviewWidget();
+    splitter->addWidget(editor);
+    splitter->addWidget(m_webviewWidget);
+    splitter->setStretchFactor(0, 1);
+    splitter->setStretchFactor(1, 1);
+    splitter->setSizes({600, 600});
+
+    const auto directory = m_documentUrl.adjusted(QUrl::RemoveFilename);
+    if (m_languageId == "markdown") {
+        connect(m_webviewWidget, &WebviewWidget::controllerCreated, this, &EditorWidget::templateLoad);
+        connect(m_webviewWidget, &WebviewWidget::navigationCompleted, this, [this](bool success) {
+            if (success) m_webviewWidget->postWebMessageAsString(uni_cast<QHtmlFragment>(m_scintillaWidget->textGet()));
+        });
+    } else {
+        connect(m_webviewWidget, &WebviewWidget::controllerCreated, this, [this, directory] {
+            const auto host = QUuid::createUuid().toString(QUuid::WithoutBraces) + ".example";
+            m_webviewWidget->virtualHostSet(host, directory.toLocalFile());
+            QUrl url("https://" + host);
+            url.setPath("/" + m_documentUrl.fileName());
+            m_webviewWidget->navigate(url);
+        });
+    }
+    connect(g_globalManager->documentModuleGet(), &DocumentModule::documentSaved, this, [this, directory](const QUrl &url) {
+        if (m_languageId == "markdown") {
+            if (url == m_documentUrl) m_webviewWidget->postWebMessageAsString(uni_cast<QHtmlFragment>(m_scintillaWidget->textGet()));
+        } else if (directory.isParentOf(url)) {
+            m_webviewWidget->reload();
+        }
+    });
+}
+
+void EditorWidget::templateLoad() const {
+    QFile file(":/html/markup.html");
+    if (!file.open(QIODevice::ReadOnly)) {
+        qWarning() << "Cannot open markup template:" << file.errorString();
+        return;
+    }
+    QString html = QString::fromUtf8(file.readAll());
+    const auto theme = g_globalManager->themeGet();
+    const auto colors = theme["general"].toObject();
+    const bool light = theme["mode"].toInt() == Theme::Light;
+    html.replace("@fore", colors["fore"].toString());
+    html.replace("@back", colors["back"].toString());
+    html.replace("@link", colors["brandLink"].toString());
+    html.replace("@hover", colors["backHover"].toString());
+    html.replace("@stroke", colors["stroke"].toString());
+    html.replace("@selected", colors["backSelected"].toString());
+    html.replace("@mermaidTheme", light ? "default" : "dark");
+    html.replace("@highlightTheme", light ? "highlight-light.min.css" : "highlight-dark.min.css");
+    m_webviewWidget->navigateToString(html);
 }

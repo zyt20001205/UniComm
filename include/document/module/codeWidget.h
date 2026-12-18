@@ -80,8 +80,6 @@ protected:
 
     void selectionChange() override;
 
-    void contentChange() override;
-
     void charAdd(int ch) override;
 
     void indicatorInit() const override;
@@ -96,6 +94,8 @@ private:
     [[nodiscard]] Utf16Index selectionIndexGet() const {
         return {m_selection.value("line").toInt(), m_selection.value("character").toInt()};
     }
+
+    void contentChange();
 
     void dwellChange();
 
@@ -160,6 +160,7 @@ private:
     void navigationToggle(Scintilla::Position position = -1) const;
 
     SymbolWidget *m_symbolWidget{};
+    QTimer *m_contentTimer{};
     QTimer *m_dwellTimer{};
 
     int m_version = 1;
