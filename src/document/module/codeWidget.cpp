@@ -2,6 +2,7 @@
 
 #include <QShortcut>
 #include <QTimer>
+#include <QVBoxLayout>
 #include <QVector>
 #include <SciLexer.h>
 #include <utility>
@@ -13,6 +14,7 @@
 #include "document/documentModule.h"
 #include "document/module/scintilla/scintillaWidget.h"
 #include "document/module/searchWidget.h"
+#include "document/module/symbolWidget.h"
 #include "mainWindow/mainWindow.h"
 #include "service/lsp/lspManager.h"
 #include "service/serviceModule.h"
@@ -25,7 +27,13 @@ constexpr int breakpointMargin = 0;
 // public
 CodeWidget::CodeWidget(const QJsonObject &documentConfig, const QUrl &documentUrl, QWidget *parent)
     : EditorWidget(documentConfig, documentUrl, parent),
+      m_symbolWidget(new SymbolWidget(this)),
       m_dwellTimer(new QTimer(this)) {
+    m_editorLayout->addWidget(m_symbolWidget);
+    connect(m_symbolWidget, &SymbolWidget::setFocus, m_scintillaWidget, &ScintillaWidget::focusSet);
+    connect(m_symbolWidget, &SymbolWidget::setIndex, m_scintillaWidget, &ScintillaWidget::indexSet);
+    connect(m_symbolWidget, &SymbolWidget::fillIndicator, m_scintillaWidget, &ScintillaWidget::indicatorFill);
+
     connect(m_scintillaWidget, &ScintillaEdit::charAdded, this, &CodeWidget::charAdd);
     connect(m_scintillaWidget, &ScintillaEdit::notify, this, [this](const Scintilla::NotificationData *event) {
         if (event->nmhdr.code == Scintilla::Notification::MarginClick && event->margin == breakpointMargin)
@@ -40,6 +48,7 @@ CodeWidget::CodeWidget(const QJsonObject &documentConfig, const QUrl &documentUr
 
 void CodeWidget::frontendInit() {
     EditorWidget::frontendInit();
+    m_symbolWidget->frontendInit();
     didOpenNotification();
     QTimer::singleShot(0, this, &CodeWidget::contentChange);
 }
@@ -139,6 +148,10 @@ void CodeWidget::diagnosticsNotification(const QJsonArray &diagnostics) {
     }
 }
 
+void CodeWidget::documentSymbolResponse(const QJsonArray &result) const {
+    m_symbolWidget->documentSymbolSet(result);
+}
+
 void CodeWidget::textEditsApply(const QJsonArray &edits) const {
     QList<Utf16TextEdit> changes;
     changes.reserve(edits.size());
@@ -216,7 +229,7 @@ void CodeWidget::selectionChange() {
     if (session) m_scintillaWidget->braceHighlight(session->braces);
     if (m_scintillaWidget->selectionEmpty()) {
         documentHighlightRequest();
-        emit showDocumentSymbol(selectionIndexGet());
+        m_symbolWidget->documentSymbolShow(selectionIndexGet());
     }
 }
 

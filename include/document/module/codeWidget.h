@@ -7,6 +7,8 @@
 #include "editorWidget.h"
 #include "ScintillaTypes.h"
 
+class SymbolWidget;
+
 class CodeWidget final : public EditorWidget {
     Q_OBJECT
 
@@ -27,6 +29,8 @@ public:
     void didCloseNotification();
 
     void diagnosticsNotification(const QJsonArray &diagnostics);
+
+    void documentSymbolResponse(const QJsonArray &result) const;
 
     void textEditsApply(const QJsonArray &edits) const;
 
@@ -70,8 +74,6 @@ signals:
     void requestTypeDefinition(const QUrl &documentUrl, const Utf16Index &index);
 
     void showDiagnostic(const QUrl &documentUrl, const QPoint &position, const QString &message);
-
-    void showDocumentSymbol(const Utf16Index &index);
 
 protected:
     void shortcutInit() override;
@@ -157,6 +159,7 @@ private:
 
     void navigationToggle(Scintilla::Position position = -1) const;
 
+    SymbolWidget *m_symbolWidget{};
     QTimer *m_dwellTimer{};
 
     int m_version = 1;
