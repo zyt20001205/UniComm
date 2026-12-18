@@ -1,11 +1,10 @@
 #ifndef UNICOMM_GREPSERVICE_H
 #define UNICOMM_GREPSERVICE_H
 
+#include <QFuture>
 #include <QJsonObject>
 
 #include "service/baseService.h"
-
-class QProcess;
 
 class GrepService final : public BaseService {
     Q_OBJECT
@@ -13,10 +12,11 @@ class GrepService final : public BaseService {
 public:
     explicit GrepService(QObject *parent = nullptr);
 
-    [[nodiscard]] QJsonObject grep(const QString &pattern);
+    [[nodiscard]] QFuture<QJsonObject> grep(const QStringList &args, int limit = 0);
 
 private:
-    QProcess *m_process{};
+    const QString m_program;
+    int m_activeCount{};
 };
 
 #endif //UNICOMM_GREPSERVICE_H

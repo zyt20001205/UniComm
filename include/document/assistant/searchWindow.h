@@ -1,76 +1,57 @@
 #ifndef UNICOMM_SEARCHWINDOW_H
 #define UNICOMM_SEARCHWINDOW_H
 
-#include <QStandardItemModel>
+#include <QWidget>
+#include <QtQmlIntegration/qqmlintegration.h>
 
 #include "types/scintillaType.h"
 
-class QQuickView;
+class QQuickWidget;
 
-class SearchModel;
-
-class SearchWindow final : public QObject {
+class SearchWindow final : public QWidget {
     Q_OBJECT
+    QML_ELEMENT
+    QML_UNCREATABLE("SearchWindow is created by C++.")
+    Q_PROPERTY(QString pattern MEMBER m_pattern NOTIFY searchChanged)
+    Q_PROPERTY(bool matchCase MEMBER m_matchCase NOTIFY searchChanged)
+    Q_PROPERTY(bool wholeWord MEMBER m_wholeWord NOTIFY searchChanged)
+    Q_PROPERTY(bool wordStart MEMBER m_wordStart NOTIFY searchChanged)
+    Q_PROPERTY(bool regExp MEMBER m_regExp NOTIFY searchChanged)
+    Q_PROPERTY(QVariantList model READ modelGet NOTIFY modelChanged)
 
 public:
-    explicit SearchWindow(QObject *parent = nullptr);
-
-    ~SearchWindow() override;
+    explicit SearchWindow(QWidget *parent = nullptr);
 
     void frontendInit();
 
-    Q_INVOKABLE void propertyGet(const QVariantMap &objects);
+    [[nodiscard]] QVariantList modelGet() const {
+        return m_model;
+    }
 
-    void open() const;
+    void open();
 
-    Q_INVOKABLE void searchRequest() const;
+    Q_INVOKABLE void search();
 
-    Q_INVOKABLE void searchFlagsSet(bool matchCase, bool wholeWord, bool wordStart, bool regExp);
-
-    Q_INVOKABLE void searchNavigate(const QUrl &documentUrl, int line);
+    Q_INVOKABLE void searchNavigate(int index);
 
 signals:
+    void searchChanged();
+
+    void modelChanged();
+
     void setIndex(const QUrl &documentUrl, const Utf16Index &index);
 
     void addMarker(const QUrl &documentUrl, ScintillaMarker::Value type, int line, int time);
 
 private:
-    struct SearchFlags {
-        bool matchCase;
-        bool wholeWord;
-        bool wordStart;
-        bool regExp;
-    };
-
-    QQuickView *m_searchWindow{};
-    QObject *m_searchBar{};
-    QObject *m_searchTextField{};
-    QObject *m_searchStatLabel{};
-
-    SearchModel *m_searchModel{};
-    SearchFlags m_searchFlags{};
-};
-
-class SearchModel final : public QStandardItemModel {
-    Q_OBJECT
-    Q_PROPERTY(bool empty READ emptyGet NOTIFY emptyChanged)
-
-public:
-    explicit SearchModel(QObject *parent = nullptr);
-
-    enum Role {
-        DocumentUrlRole = Qt::UserRole + 1,
-        LineRole
-    };
-
-    [[nodiscard]] QHash<int, QByteArray> roleNames() const override;
-
-    [[nodiscard]] bool emptyGet() const {
-        return rowCount() == 0;
-    }
-
-    signals:
-        void emptyChanged();
+    QQuickWidget *m_widget{};
+    QString m_pattern;
+    bool m_matchCase{};
+    bool m_wholeWord{};
+    bool m_wordStart{};
+    bool m_regExp{};
+    quint64 m_id{};
+    QVariantList m_model{};
 };
 
 #endif //UNICOMM_SEARCHWINDOW_H

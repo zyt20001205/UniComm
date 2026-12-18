@@ -2,145 +2,121 @@
 
 #include <QDir>
 #include <QJsonArray>
-#include <QJsonDocument>
-#include <QProcess>
-#include <QQuickView>
+#include <QQuickWidget>
 #include <QRegularExpression>
 #include <QUrl>
+#include <QVBoxLayout>
 
 #include "globals.h"
 #include "core/globalManager.h"
-#include "mainWindow/mainWindow.h"
-#include "types/scintillaType.h"
+#include "service/grepService.h"
+#include "service/serviceModule.h"
 
 // public
-SearchWindow::SearchWindow(QObject *parent)
-    : QObject(parent),
-      m_searchWindow(new QQuickView(g_globalManager->engineGet(), nullptr)),
-      m_searchModel(new SearchModel(this)) {
-    m_searchWindow->setTitle("Search");
-}
+SearchWindow::SearchWindow(QWidget *parent)
+    : QWidget(parent, Qt::Window),
+      m_widget(new QQuickWidget(g_globalManager->engineGet(), this)) {
+    setWindowTitle(tr("Search"));
+    resize(600, 600);
+    auto *layout = new QVBoxLayout(this); // NOLINT
+    layout->setContentsMargins(0, 0, 0, 0);
+    layout->addWidget(m_widget);
 
-SearchWindow::~SearchWindow() {
-    delete m_searchWindow;
+    connect(this, &SearchWindow::searchChanged, this, [this] {
+        ++m_id;
+        if (m_model.isEmpty()) return;
+        m_model.clear();
+        emit modelChanged();
+    });
 }
 
 void SearchWindow::frontendInit() {
-    m_searchWindow->setTransientParent(g_globalManager->mainWindowGet()->windowHandle());
-    m_searchWindow->setInitialProperties({
-        {"searchWindow", QVariant::fromValue(this)},
-        {"searchModel", QVariant::fromValue(m_searchModel)}
-    });
-
-    m_searchWindow->setResizeMode(QQuickView::SizeRootObjectToView);
-    m_searchWindow->setSource(QUrl("qrc:/qml/document/assistant/searchWindow.qml"));
+    m_widget->setInitialProperties({{"searchWindow", QVariant::fromValue(this)}});
+    m_widget->setResizeMode(QQuickWidget::SizeRootObjectToView);
+    m_widget->setSource(QUrl("qrc:/qml/document/assistant/searchWindow.qml"));
 }
 
-void SearchWindow::propertyGet(const QVariantMap &objects) {
-    m_searchBar = qvariant_cast<QObject *>(objects["searchBar"]);
-    m_searchTextField = qvariant_cast<QObject *>(objects["searchTextField"]);
-    m_searchStatLabel = qvariant_cast<QObject *>(objects["searchStatLabel"]);
+void SearchWindow::open() {
+    show();
+    raise();
+    activateWindow();
+    m_widget->setFocus();
 }
 
-void SearchWindow::open() const {
-    m_searchWindow->resize(600, 600);
-    m_searchWindow->show();
-    m_searchWindow->raise();
-    m_searchWindow->requestActivate();
-}
-
-void SearchWindow::searchRequest() const {
-    m_searchModel->clear();
-    const auto text = m_searchTextField->property("text").toString();
-    if (text.isEmpty()) return;
-    // fill pattern
-    QString pattern = text;
+void SearchWindow::search() {
+    if (m_pattern.isEmpty()) return;
+    QString pattern = m_pattern;
     QStringList args{};
-    args << "--json";
-    if (!m_searchFlags.matchCase) args << "--ignore-case";
-    if (m_searchFlags.wholeWord) args << "--word-regexp";
-    if (m_searchFlags.wordStart) {
-        if (!m_searchFlags.regExp) pattern = QRegularExpression::escape(pattern);
+    if (!m_matchCase) args << "--ignore-case";
+    if (m_wholeWord) args << "--word-regexp";
+    if (m_wordStart) {
+        if (!m_regExp) pattern = QRegularExpression::escape(pattern);
         pattern = "\\b" + pattern;
-    } else if (!m_searchFlags.regExp) {
+    } else if (!m_regExp) {
         args << "--fixed-strings";
     }
-    args << "--" << pattern << g_workspaceUrl.toLocalFile();
-    // start search
-    QProcess rg{};
-    rg.start(QCoreApplication::applicationDirPath() + "/ripgrep/rg.exe", args);
-    if (!rg.waitForFinished() || (rg.exitCode() != 0 && rg.exitCode() != 1)) return;
-    // parse result
-    int matchCount = 0;
-    const auto out = rg.readAllStandardOutput();
-    for (const auto &line: out.split('\n')) {
-        if (line.isEmpty()) continue;
-        const auto json = QJsonDocument::fromJson(line).object();
-        if (json.value("type").toString() != "match") continue;
+    args << "--" << pattern;
 
-        const auto data = json.value("data").toObject();
-        const auto path = data.value("path").toObject().value("text").toString();
-        const auto relativePath = QDir(g_workspaceUrl.toLocalFile()).relativeFilePath(path);
-        const auto _line = data.value("line_number").toInt();
-        auto _text = data.value("lines").toObject().value("text").toString();
-        _text.remove('\r');
-        _text.remove('\n');
-        const auto submatches = data.value("submatches").toArray();
-        const auto bytes = _text.toUtf8();
-        QString richText{};
-        int offset = 0;
-        for (const auto &value: submatches) {
-            const auto submatch = value.toObject();
-            const int startByte = submatch.value("start").toInt(0);
-            const int endByte = submatch.value("end").toInt(-1);
-            if (startByte < offset || endByte <= startByte || endByte > bytes.size()) continue;
-            richText += QString::fromUtf8(bytes.mid(offset, startByte - offset)).toHtmlEscaped();
-            richText += QString("<span style=\"background-color:%1;\">%2</span>")
-                .arg(g_globalManager->themeGet()["general"].toObject()["warningBack2"].toString(), QString::fromUtf8(bytes.mid(startByte, endByte - startByte)).toHtmlEscaped());
-            offset = endByte;
+    const QDir workspace(g_workspaceUrl.toLocalFile());
+    const auto color = g_globalManager->themeGet()["general"].toObject()["warningBack2"].toString();
+    auto future = g_globalManager->serviceModuleGet()->grepServiceGet()->grep(args);
+    future.then(QtFuture::Launch::Async, [workspace, color](const QJsonObject &response) {
+        const auto results = response["result"].toArray();
+        QVariantList model{};
+        model.reserve(results.size());
+        for (const auto &result: results) {
+            const auto data = result.toObject();
+            const QUrl documentUrl(data["url"].toString());
+            const int line = data["line_number"].toInt() - 1;
+            auto bytes = data["lines"].toObject()["text"].toString().toUtf8();
+            if (bytes.endsWith('\n')) bytes.chop(1);
+            if (bytes.endsWith('\r')) bytes.chop(1);
+
+            // ripgrep offsets are UTF-8 bytes; editor columns are UTF-16 code units.
+            const auto submatches = data["submatches"].toArray();
+            QVariantList ranges{};
+            QString text{};
+            int offset = 0;
+            int character = 0;
+            for (const auto &value: submatches) {
+                const auto submatch = value.toObject();
+                const int start = submatch["start"].toInt();
+                const int end = submatch["end"].toInt();
+                if (start < offset || end < start || end > bytes.size()) continue;
+                const auto before = QString::fromUtf8(bytes.constData() + offset, start - offset);
+                const auto match = QString::fromUtf8(bytes.constData() + start, end - start);
+                character += static_cast<int>(before.size());
+                const int last = character + static_cast<int>(match.size());
+                ranges.append(QVariant::fromValue(Utf16IndexRange{{line, character}, {line, last}}));
+                text += before.toHtmlEscaped();
+                text += QString("<span style=\"background-color:%1;\">%2</span>").arg(color, match.toHtmlEscaped());
+                offset = end;
+                character = last;
+            }
+            if (ranges.isEmpty()) continue;
+            text += QString::fromUtf8(bytes.constData() + offset, bytes.size() - offset).toHtmlEscaped();
+            model.append(QVariantHash{
+                {"documentUrl", documentUrl},
+                {"relativePath", workspace.relativeFilePath(documentUrl.toLocalFile())},
+                {"line", line},
+                {"text", text},
+                {"ranges", ranges}
+            });
         }
-        richText += QString::fromUtf8(bytes.mid(offset)).toHtmlEscaped();
-
-        auto *pathItem = new QStandardItem(relativePath); // NOLINT
-        auto *lineItem = new QStandardItem(QString::number(_line)); // NOLINT
-        auto *textItem = new QStandardItem(richText); // NOLINT
-        const auto documentUrl = QUrl::fromLocalFile(path).toString();
-        pathItem->setData(documentUrl, SearchModel::DocumentUrlRole);
-        lineItem->setData(documentUrl, SearchModel::DocumentUrlRole);
-        textItem->setData(documentUrl, SearchModel::DocumentUrlRole);
-        pathItem->setData(_line - 1, SearchModel::LineRole);
-        lineItem->setData(_line - 1, SearchModel::LineRole);
-        textItem->setData(_line - 1, SearchModel::LineRole);
-
-        m_searchModel->appendRow({pathItem, lineItem, textItem});
-        ++matchCount;
-    }
-    m_searchStatLabel->setProperty("matchCount", matchCount);
+        return model;
+    }).then(this, [this, id = m_id](QVariantList model) {
+        if (id != m_id) return;
+        m_model = std::move(model);
+        emit modelChanged();
+    });
 }
 
-void SearchWindow::searchFlagsSet(const bool matchCase, const bool wholeWord, const bool wordStart, const bool regExp) {
-    m_searchFlags.matchCase = matchCase;
-    m_searchFlags.wholeWord = wholeWord;
-    m_searchFlags.wordStart = wordStart;
-    m_searchFlags.regExp = regExp;
-}
-
-void SearchWindow::searchNavigate(const QUrl &documentUrl, const int line) {
-    emit setIndex(documentUrl, {line, 0});
-    emit addMarker(documentUrl, ScintillaMarker::Hint, line, 1000);
-}
-
-// public
-SearchModel::SearchModel(QObject *parent)
-    : QStandardItemModel(parent) {
-    connect(this, &QAbstractItemModel::rowsInserted, this, &SearchModel::emptyChanged);
-    connect(this, &QAbstractItemModel::rowsRemoved, this, &SearchModel::emptyChanged);
-    connect(this, &QAbstractItemModel::modelReset, this, &SearchModel::emptyChanged);
-}
-
-QHash<int, QByteArray> SearchModel::roleNames() const {
-    auto roles = QStandardItemModel::roleNames();
-    roles[DocumentUrlRole] = "documentUrl";
-    roles[LineRole] = "line";
-    return roles;
+void SearchWindow::searchNavigate(const int index) {
+    if (index < 0 || index >= m_model.size()) return;
+    const auto item = m_model.at(index).toHash();
+    const auto documentUrl = item["documentUrl"].toUrl();
+    const auto range = item["ranges"].toList().first().value<Utf16IndexRange>();
+    hide();
+    emit setIndex(documentUrl, range.start);
+    emit addMarker(documentUrl, ScintillaMarker::Hint, range.start.line, 1000);
 }

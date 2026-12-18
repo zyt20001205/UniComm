@@ -1348,6 +1348,12 @@ QFuture<ToolResult> ToolsModule::toolExecute(const QString &name, const QString 
             };
         });
     }
+    if (name == "grep_search") {
+        const auto pattern = object.value("pattern").toString();
+        return g_globalManager->serviceModuleGet()->grepServiceGet()->grep({"--", pattern}, 50).then(this, [](const QJsonObject &result) {
+            return ToolResult{.content = QString::fromUtf8(QJsonDocument(result).toJson(QJsonDocument::Compact)), .success = !result.contains("error")};
+        });
+    }
     // debug toolset
     const auto debugResult = [](const QJsonObject &result) {
         return ToolResult{
@@ -1555,11 +1561,6 @@ ToolResult ToolsModule::toolExecute(const QString &name, const QJsonObject &obje
         const auto error = g_globalManager->documentModuleGet()->documentRename(sourceUrl, targetUrl, g_globalManager->agentModuleGet()->undoGroupIdGet());
         if (!error.isEmpty()) return {.content = error, .success = false};
         return {.content = QString("Document renamed: %1").arg(targetUrl.toString())};
-    }
-    if (name == "grep_search") {
-        const auto pattern = object.value("pattern").toString();
-        const auto result = g_globalManager->serviceModuleGet()->grepServiceGet()->grep(pattern);
-        return {.content = QString::fromUtf8(QJsonDocument(result).toJson(QJsonDocument::Compact)), .success = !result.contains("error")};
     }
     if (name == "line_get") {
         const auto documentUrl = QUrl(object.value("document_url").toString());

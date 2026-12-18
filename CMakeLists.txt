@@ -216,6 +216,7 @@ target_include_directories(UniComm PRIVATE
         ${UNICOMM_INCLUDE}/core
         ${UNICOMM_INCLUDE}/debug
         ${UNICOMM_INCLUDE}/document
+        ${UNICOMM_INCLUDE}/document/assistant
         ${UNICOMM_INCLUDE}/document/module
         ${UNICOMM_INCLUDE}/document/module/scintilla
         ${UNICOMM_INCLUDE}/document/page
