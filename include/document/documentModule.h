@@ -41,7 +41,7 @@ public:
     void layoutRestore();
 
     [[nodiscard]] QUrl focusedUrlGet() const {
-        return m_pageHash.contains(m_focusedUrl) ? m_focusedUrl : QUrl{};
+        return pageGet(m_focusedUrl) ? m_focusedUrl : QUrl{};
     }
 
     [[nodiscard]] QVariantHash selectionGet() const {
@@ -251,6 +251,11 @@ signals:
     void responseDocumentSymbol(const QUrl &documentUrl, const QJsonArray &symbols);
 
 private:
+    struct Document {
+        DocumentWidget *widget{};
+        DocumentPage *page{};
+    };
+
     struct NavigationEntry {
         QUrl documentUrl{};
         Utf16Index index{};
@@ -307,6 +312,8 @@ private:
         return qobject_cast<T *>(widgetGet(documentUrl));
     }
 
+    [[nodiscard]] DocumentPage *pageGet(const QUrl &documentUrl) const;
+
     [[nodiscard]] ScintillaWidget *handlerGet(const QUrl &documentUrl) const;
 
     void documentRegister(DocumentPage *page);
@@ -338,7 +345,7 @@ private:
     QFileSystemWatcher *m_watcher{};
     KDDockWidgets::QtWidgets::DockWidget *m_welcomePage{};
     CodeAssistant *m_codeAssistant{};
-    QHash<QUrl, DocumentPage *> m_pageHash{};
+    QHash<QUrl, Document> m_documents{};
     QHash<QString, QSharedPointer<DocumentTransaction> > m_transactions{};
     QHash<QUrl, QJsonArray> m_diagnosticsHash{};
     QList<NavigationEntry> m_navigationHistory{};

@@ -75,26 +75,21 @@ void DocumentModule::frontendInit() {
 
 void DocumentModule::layoutRestore() {
     const QUrl focusedUrl(m_config["documentFocused"].toString());
-    if (m_pageHash.contains(focusedUrl)) documentOpen(focusedUrl);
+    if (pageGet(focusedUrl)) documentOpen(focusedUrl);
 }
 
 void DocumentModule::documentConfigSave() {
-    // save config
-    for (const auto &url: m_pageHash.keys()) {
-        (void) documentSave(url);
+    for (const auto &[url, document]: m_documents.asKeyValueRange()) {
+        if (document.page) (void) documentSave(url);
     }
-    if (m_pageHash.isEmpty()) {
-        m_config["documentFocused"] = "";
-    } else {
-        m_config["documentFocused"] = m_focusedUrl.toString();
-    }
+    m_config["documentFocused"] = m_focusedUrl.toString();
     g_workspaceConfig["documentConfig"] = m_config;
 }
 
 void DocumentModule::scriptFontReload(const QJsonObject &fontConfigScript) const {
     // const auto scriptFont = QFont(fontConfigScript["fontFamily"].toString(), fontConfigScript["fontSize"].toInt());
-    // for (const auto &codePage: m_pageHash) {
-    //     codePage->m_editorWidget->setFont(scriptFont);
+    // for (const auto &document: m_documents) {
+    //     if (auto *editor = qobject_cast<EditorWidget *>(document.widget)) editor->setFont(scriptFont);
     // }
 }
 
@@ -324,10 +319,10 @@ DocumentPage *DocumentModule::pageConstruct(const QUrl &documentUrl) {
     // path disambiguation
     if (documentUrl.isLocalFile()) {
         bool conflict = false;
-        for (const auto &[url, other]: m_pageHash.asKeyValueRange()) {
-            if (url.isLocalFile() && url.fileName() == documentUrl.fileName()) {
+        for (const auto &[url, other]: m_documents.asKeyValueRange()) {
+            if (other.page && url.isLocalFile() && url.fileName() == documentUrl.fileName()) {
                 conflict = true;
-                other->pathDisambiguation();
+                other.page->pathDisambiguation();
             }
         }
         if (conflict) page->pathDisambiguation();
@@ -339,7 +334,7 @@ DocumentPage *DocumentModule::pageConstruct(const QUrl &documentUrl) {
 
 // pageConstruct() [calls documentRegister()] -> documentDock()
 DocumentPage *DocumentModule::documentOpen(const QUrl &documentUrl) {
-    auto *page = m_pageHash.value(documentUrl);
+    auto *page = pageGet(documentUrl);
     if (!page) {
         if (documentUrl.scheme() == "diff") return nullptr;
         page = pageConstruct(documentUrl);
@@ -397,7 +392,7 @@ QString DocumentModule::documentSave(const QUrl &documentUrl) const {
 }
 
 void DocumentModule::documentClose(const QUrl &documentUrl, const bool save) const {
-    auto *documentPage = m_pageHash.value(documentUrl);
+    auto *documentPage = pageGet(documentUrl);
     if (save) {
         const auto error = documentSave(documentUrl);
         if (!error.isEmpty()) {
@@ -410,8 +405,7 @@ void DocumentModule::documentClose(const QUrl &documentUrl, const bool save) con
 
 void DocumentModule::documentReload(const QString &documentPath) {
     const auto documentUrl = QUrl::fromLocalFile(documentPath);
-    if (m_pageHash.contains(documentUrl)) {
-        auto *documentPage = m_pageHash.value(documentUrl);
+    if (auto *documentPage = pageGet(documentUrl)) {
         connect(documentPage, &DocumentPage::destroyed, this, [this, documentUrl, documentPath] {
             if (QFileInfo::exists(documentPath)) documentOpen(documentUrl);
         });
@@ -420,7 +414,7 @@ void DocumentModule::documentReload(const QString &documentPath) {
 }
 
 void DocumentModule::iconUpdate(const QUrl &documentUrl) const {
-    if (m_pageHash.contains(documentUrl)) m_pageHash.value(documentUrl)->iconUpdate();
+    if (auto *page = pageGet(documentUrl)) page->iconUpdate();
 }
 
 void DocumentModule::contextMenuShow() const {
@@ -510,26 +504,27 @@ void DocumentModule::navigationNext() {
 }
 
 void DocumentModule::focusSet(const QUrl &documentUrl, const bool status) {
-    if (!m_pageHash.contains(documentUrl)) documentOpen(documentUrl);
+    if (!pageGet(documentUrl)) documentOpen(documentUrl);
     if (const auto *handler = handlerGet(documentUrl)) handler->focusSet(status);
 }
 
 void DocumentModule::indexSet(const QUrl &documentUrl, const Utf16Index &index) {
-    if (!m_pageHash.contains(documentUrl) || documentUrl != m_focusedUrl) documentOpen(documentUrl);
+    if (!pageGet(documentUrl) || documentUrl != m_focusedUrl) documentOpen(documentUrl);
     if (const auto *handler = handlerGet(documentUrl)) handler->indexSet(index);
 }
 
 void DocumentModule::transactionBegin(const QString &undoGroupId) {
     auto transaction = QSharedPointer<DocumentTransaction>::create();
-    for (auto page = m_pageHash.cbegin(); page != m_pageHash.cend(); ++page) {
-        auto *handler = handlerGet(page.key());
+    for (const auto &[url, document]: m_documents.asKeyValueRange()) {
+        if (!document.page) continue;
+        const auto *handler = handlerGet(url);
         if (handler == nullptr) continue;
         const auto text = handler->textGet();
-        transaction->documents.insert(page.key(), DocumentTextState{
-                                          .before = text,
-                                          .after = text,
-                                          .dirty = handler->modifyGet()
-                                      });
+        transaction->documents.insert(url, DocumentTextState{
+            .before = text,
+            .after = text,
+            .dirty = handler->modifyGet()
+        });
     }
     m_transactions.insert(undoGroupId, transaction);
 }
@@ -555,7 +550,7 @@ QString DocumentModule::linesSet(const QUrl &documentUrl, const QStringList &tex
     if (texts.size() != startLines.size() || texts.size() != lineCounts.size()) return tr("Line set failed: edit lists have different sizes.");
     if (texts.isEmpty()) return {};
 
-    if (!m_pageHash.contains(documentUrl)) documentOpen(documentUrl);
+    if (!pageGet(documentUrl)) documentOpen(documentUrl);
     auto *handler = handlerGet(documentUrl);
     if (handler == nullptr) return tr("Line set failed: document is not editable text.");
 
@@ -635,27 +630,27 @@ QString DocumentModule::textGet(const QUrl &documentUrl, const Utf16IndexRange &
 }
 
 void DocumentModule::textSet(const QUrl &documentUrl, const Utf16TextEdit &edit) {
-    if (!m_pageHash.contains(documentUrl)) documentOpen(documentUrl);
+    if (!pageGet(documentUrl)) documentOpen(documentUrl);
     if (const auto *handler = handlerGet(documentUrl)) handler->textSet(edit);
 }
 
 void DocumentModule::indicatorFill(const QUrl &documentUrl, const ScintillaIndicator::Value type, const Utf16IndexRange &range, const int time) {
-    if (!m_pageHash.contains(documentUrl)) documentOpen(documentUrl);
+    if (!pageGet(documentUrl)) documentOpen(documentUrl);
     if (const auto *handler = handlerGet(documentUrl)) handler->indicatorFill(type, range, time);
 }
 
 void DocumentModule::indicatorClear(const QUrl &documentUrl, const ScintillaIndicator::Value type, const Utf16IndexRange &range) const {
-    if (!m_pageHash.contains(documentUrl)) return;
+    if (!pageGet(documentUrl)) return;
     if (const auto *handler = handlerGet(documentUrl)) handler->indicatorClear(type, range);
 }
 
 void DocumentModule::markerAdd(const QUrl &documentUrl, const ScintillaMarker::Value type, const int line, const int time) {
-    if (!m_pageHash.contains(documentUrl)) documentOpen(documentUrl);
+    if (!pageGet(documentUrl)) documentOpen(documentUrl);
     if (const auto *handler = handlerGet(documentUrl)) handler->markerAdd(type, line, time);
 }
 
 void DocumentModule::markerDelete(const QUrl &documentUrl, const ScintillaMarker::Value type, const int line) const {
-    if (!m_pageHash.contains(documentUrl)) return;
+    if (!pageGet(documentUrl)) return;
     if (const auto *handler = handlerGet(documentUrl)) handler->markerDelete(type, line);
 }
 
@@ -1311,8 +1306,8 @@ QString DocumentModule::_directoryCreate(const QUrl &directoryUrl) {
 
 QString DocumentModule::_directoryRename(const QUrl &sourceUrl, const QUrl &targetUrl) {
     const QDir source(sourceUrl.toLocalFile());
-    for (const auto &[url, page]: m_pageHash.asKeyValueRange()) {
-        if (!page->widgetGet()->documentModified()) continue;
+    for (const auto &[url, document]: m_documents.asKeyValueRange()) {
+        if (!document.widget->documentModified()) continue;
         const auto path = source.relativeFilePath(url.toLocalFile());
         if (path != ".." && !path.startsWith("../") && !QDir::isAbsolutePath(path))
             return tr("Save changes to %1 before moving or renaming it.").arg(url.fileName());
@@ -1360,8 +1355,8 @@ QString DocumentModule::_documentCreate(const QUrl &documentUrl) {
 
 QString DocumentModule::_documentRename(const QUrl &sourceUrl, const QUrl &targetUrl) {
     const QFileInfo source(sourceUrl.toLocalFile());
-    for (const auto &[url, page]: m_pageHash.asKeyValueRange()) {
-        if (page->widgetGet()->documentModified() && QFileInfo(url.toLocalFile()) == source)
+    for (const auto &[url, document]: m_documents.asKeyValueRange()) {
+        if (document.widget->documentModified() && QFileInfo(url.toLocalFile()) == source)
             return tr("Save changes to %1 before moving or renaming it.").arg(url.fileName());
     }
     QFile document(sourceUrl.toLocalFile());
@@ -1406,7 +1401,7 @@ QString DocumentModule::_transactionRedo(const QSharedPointer<const DocumentTran
     bool atBefore = true;
     bool atAfter = true;
     for (auto document = transaction->documents.cbegin(); document != transaction->documents.cend(); ++document) {
-        if (!m_pageHash.contains(document.key())) documentOpen(document.key());
+        if (!pageGet(document.key())) documentOpen(document.key());
         auto *handler = handlerGet(document.key());
         if (handler == nullptr) return tr("Document redo failed: document is not editable text.");
 
@@ -1431,7 +1426,7 @@ QString DocumentModule::_transactionUndo(const QSharedPointer<const DocumentTran
     bool atBefore = true;
     bool atAfter = true;
     for (auto document = transaction->documents.cbegin(); document != transaction->documents.cend(); ++document) {
-        if (!m_pageHash.contains(document.key())) documentOpen(document.key());
+        if (!pageGet(document.key())) documentOpen(document.key());
         auto *handler = handlerGet(document.key());
         if (handler == nullptr) return tr("Document undo failed: document is not editable text.");
 
@@ -1581,8 +1576,11 @@ void DocumentModule::_transactionRename(const QString &undoGroupId, const QUrl &
 }
 
 DocumentWidget *DocumentModule::widgetGet(const QUrl &documentUrl) const {
-    const auto *page = m_pageHash.value(documentUrl);
-    return page ? page->widgetGet() : nullptr;
+    return m_documents.value(documentUrl).widget;
+}
+
+DocumentPage *DocumentModule::pageGet(const QUrl &documentUrl) const {
+    return m_documents.value(documentUrl).page;
 }
 
 ScintillaWidget *DocumentModule::handlerGet(const QUrl &documentUrl) const {
@@ -1595,7 +1593,10 @@ ScintillaWidget *DocumentModule::handlerGet(const QUrl &documentUrl) const {
 void DocumentModule::documentRegister(DocumentPage *documentPage) {
     QJSEngine::setObjectOwnership(documentPage, QJSEngine::CppOwnership);
     const auto documentUrl = documentPage->documentUrl();
-    m_pageHash[documentUrl] = documentPage;
+    m_documents.insert(documentUrl, Document{
+        .widget = documentPage->widgetGet(),
+        .page = documentPage
+    });
     connect(documentPage, &DocumentPage::isFocusedChanged, this, [this, documentPage](const bool status) { documentFocus(documentPage, status); });
     connect(documentPage, &DocumentPage::closeRequest, this, [this](const QUrl &url) {
         QMetaObject::invokeMethod(m_root, "saveShow", url, url.fileName());
@@ -1609,12 +1610,12 @@ void DocumentModule::documentDock(DocumentPage *page) const {
         m_welcomePage->addDockWidgetAsTab(page);
         m_welcomePage->close();
     } else {
-        m_pageHash.value(m_focusedUrl)->addDockWidgetAsTab(page);
+        pageGet(m_focusedUrl)->addDockWidgetAsTab(page);
     }
 }
 
 void DocumentModule::documentFocus(DocumentPage *documentPage, const bool status) {
-    if (status && m_pageHash.contains(documentPage->documentUrl())) focusedUrlSet(documentPage->documentUrl());
+    if (status && pageGet(documentPage->documentUrl())) focusedUrlSet(documentPage->documentUrl());
     auto *handler = handlerGet(documentPage->documentUrl());
     if (handler == nullptr) return;
     if (status) {
@@ -1643,13 +1644,13 @@ void DocumentModule::selectionSet(const QVariantHash &selection) {
 
 void DocumentModule::documentClose(const QUrl &documentUrl) {
     if (documentUrl.isLocalFile()) m_watcher->removePath(documentUrl.toLocalFile());
-    m_pageHash.remove(documentUrl);
+    m_documents.remove(documentUrl);
     if (g_terminating) return;
-    if (m_pageHash.isEmpty()) {
+    if (m_documents.isEmpty()) {
         focusedUrlSet({});
         m_welcomePage->open();
     } else if (documentUrl == m_focusedUrl) {
-        focusedUrlSet(m_pageHash.constBegin().key());
+        focusedUrlSet(m_documents.constBegin().key());
     }
     emit appendLog(LogType::Info, "document closed", QString("<a href='%1'>%2</a>").arg(documentUrl.toString(), documentUrl.toString()));
 }
