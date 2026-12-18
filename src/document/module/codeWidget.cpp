@@ -11,6 +11,7 @@
 #include "core/globalManager.h"
 #include "debug/breakpointModule.h"
 #include "document/module/scintilla/scintillaWidget.h"
+#include "document/module/searchWidget.h"
 #include "mainWindow/mainWindow.h"
 #include "service/lsp/lspManager.h"
 #include "service/serviceModule.h"
@@ -88,9 +89,9 @@ void CodeWidget::menuCall(const QString &name) const {
     } else if (name == "paste") {
         m_scintillaWidget->paste();
     } else if (name == "search") {
-        searchShow();
+        m_searchWidget->search();
     } else if (name == "replace") {
-        replaceShow();
+        m_searchWidget->replace();
     }
 }
 

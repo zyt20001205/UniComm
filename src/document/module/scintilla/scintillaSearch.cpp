@@ -39,15 +39,6 @@ void ScintillaWidget::replaceAll(const QString &text) {
     search();
 }
 
-void ScintillaWidget::searchFlagsSet(const bool matchCase, const bool wholeWord, const bool wordStart, const bool regExp) const {
-    auto flags = SCFIND_NONE;
-    if (matchCase) flags |= SCFIND_MATCHCASE;
-    if (wholeWord) flags |= SCFIND_WHOLEWORD;
-    if (wordStart) flags |= SCFIND_WORDSTART;
-    if (regExp) flags |= SCFIND_REGEXP;
-    send(SCI_SETSEARCHFLAGS, flags); // NOLINT
-}
-
 PositionRange ScintillaWidget::targetGet() const {
     return PositionRange{.start = send(SCI_GETTARGETSTART), .end = send(SCI_GETTARGETEND)};
 }
@@ -70,10 +61,16 @@ Scintilla::Position ScintillaWidget::targetSearch(const QString &text) const {
 void ScintillaWidget::search() {
     m_matches.clear();
     indicatorClear(ScintillaIndicator::Result);
-    searchFlagsSet(m_matchCase, m_wholeWord, m_wordStart, m_regExp);
 
     int current = 0;
     if (!m_pattern.isEmpty()) {
+        auto flags = SCFIND_NONE;
+        if (m_matchCase) flags |= SCFIND_MATCHCASE;
+        if (m_wholeWord) flags |= SCFIND_WHOLEWORD;
+        if (m_wordStart) flags |= SCFIND_WORDSTART;
+        if (m_regExp) flags |= SCFIND_REGEXP;
+        send(SCI_SETSEARCHFLAGS, flags); // NOLINT
+
         const auto start = selectionStart();
         const auto length = lengthGet();
         targetSet({0, length});

@@ -177,8 +177,6 @@ public:
 
     Q_INVOKABLE void replaceAll(const QString &text);
 
-    void searchFlagsSet(bool matchCase, bool wholeWord, bool wordStart, bool regExp) const;
-
     [[nodiscard]] PositionRange targetGet() const;
 
     void targetSet(const PositionRange &range) const;
@@ -194,7 +192,7 @@ public:
 
     void selectionSet(const QList<PositionRange> &ranges) const;
 
-    [[nodiscard]] QString textGetSelected() const;
+    Q_INVOKABLE [[nodiscard]] QString textGetSelected() const;
 
     void textSetSelected(const QString &text) const;
 

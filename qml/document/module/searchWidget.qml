@@ -2,9 +2,29 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 
+import UniComm
+
 Item {
     id: rootItem
-    required property QtObject searchWidget
+    required property ScintillaWidget scintillaWidget
+
+    function search(): void {
+        replaceBar.visible = false
+        searchTextField.text = scintillaWidget.textGetSelected()
+        searchTextField.forceActiveFocus()
+        searchTextField.selectAll()
+    }
+
+    function replace(): void {
+        replaceBar.visible = true
+        searchTextField.text = scintillaWidget.textGetSelected()
+        if (searchTextField.length) replaceTextField.forceActiveFocus()
+        else searchTextField.forceActiveFocus()
+    }
+
+    function clear(): void {
+        searchTextField.clear()
+    }
 
     Rectangle {
         anchors.fill: parent
@@ -16,8 +36,6 @@ Item {
         anchors.margins: 6
 
         RowLayout {
-            id: searchBar
-
             Item {
                 Layout.preferredWidth: 600; Layout.preferredHeight: 24
 
@@ -25,9 +43,9 @@ Item {
                     id: searchTextField
                     anchors.fill: parent
                     rightPadding: 120
-                    KeyNavigation.tab: replaceTextField
+                    KeyNavigation.tab: replaceBar.visible ? replaceTextField : matchCaseButton
 
-                    onTextChanged: rootItem.searchWidget.searchRequest()
+                    onTextChanged: rootItem.scintillaWidget.pattern = text
                 }
 
                 RowLayout {
@@ -54,10 +72,8 @@ Item {
                         icon.source: "qrc:/icon/matchCase.svg"
                         icon.width: 16; icon.height: 16
 
-                        onClicked: {
-                            rootItem.searchWidget.searchFlagsSet(matchCaseButton.checked, wholeWordButton.checked, wordStartButton.checked, regExpButton.checked)
-                            rootItem.searchWidget.searchRequest()
-                        }
+                        checked: rootItem.scintillaWidget.matchCase
+                        onClicked: rootItem.scintillaWidget.matchCase = checked
 
                         HoverHandler {
                             onHoveredChanged: {
@@ -73,7 +89,6 @@ Item {
                     }
 
                     Button {
-                        id: wholeWordButton
                         Layout.preferredWidth: 24; Layout.preferredHeight: 24
                         leftPadding: 0; rightPadding: 0; topPadding: 0; bottomPadding: 0
                         checkable: true
@@ -81,10 +96,8 @@ Item {
                         icon.source: "qrc:/icon/wholeWord.svg"
                         icon.width: 16; icon.height: 16
 
-                        onClicked: {
-                            rootItem.searchWidget.searchFlagsSet(matchCaseButton.checked, wholeWordButton.checked, wordStartButton.checked, regExpButton.checked)
-                            rootItem.searchWidget.searchRequest()
-                        }
+                        checked: rootItem.scintillaWidget.wholeWord
+                        onClicked: rootItem.scintillaWidget.wholeWord = checked
 
                         HoverHandler {
                             onHoveredChanged: {
@@ -100,7 +113,6 @@ Item {
                     }
 
                     Button {
-                        id: wordStartButton
                         Layout.preferredWidth: 24; Layout.preferredHeight: 24
                         leftPadding: 0; rightPadding: 0; topPadding: 0; bottomPadding: 0
                         checkable: true
@@ -108,10 +120,8 @@ Item {
                         icon.source: "qrc:/icon/wordStart.svg"
                         icon.width: 16; icon.height: 16
 
-                        onClicked: {
-                            rootItem.searchWidget.searchFlagsSet(matchCaseButton.checked, wholeWordButton.checked, wordStartButton.checked, regExpButton.checked)
-                            rootItem.searchWidget.searchRequest()
-                        }
+                        checked: rootItem.scintillaWidget.wordStart
+                        onClicked: rootItem.scintillaWidget.wordStart = checked
 
                         HoverHandler {
                             onHoveredChanged: {
@@ -127,7 +137,6 @@ Item {
                     }
 
                     Button {
-                        id: regExpButton
                         Layout.preferredWidth: 24; Layout.preferredHeight: 24
                         leftPadding: 0; rightPadding: 0; topPadding: 0; bottomPadding: 0
                         checkable: true
@@ -135,10 +144,8 @@ Item {
                         icon.source: "qrc:/icon/regExp.svg"
                         icon.width: 16; icon.height: 16
 
-                        onClicked: {
-                            rootItem.searchWidget.searchFlagsSet(matchCaseButton.checked, wholeWordButton.checked, wordStartButton.checked, regExpButton.checked)
-                            rootItem.searchWidget.searchRequest()
-                        }
+                        checked: rootItem.scintillaWidget.regExp
+                        onClicked: rootItem.scintillaWidget.regExp = checked
 
                         HoverHandler {
                             onHoveredChanged: {
@@ -156,15 +163,14 @@ Item {
             }
 
             Button {
-                id: searchPrevButton
                 Layout.preferredWidth: 24; Layout.preferredHeight: 24
                 leftPadding: 0; rightPadding: 0; topPadding: 0; bottomPadding: 0
-                enabled: false
+                enabled: rootItem.scintillaWidget.matchCount > 0
                 flat: true
                 icon.source: "qrc:/icon/arrowUp.svg"
                 icon.width: 16; icon.height: 16
 
-                onClicked: rootItem.searchWidget.searchPrev()
+                onClicked: rootItem.scintillaWidget.searchPrev()
 
                 HoverHandler {
                     onHoveredChanged: {
@@ -180,15 +186,14 @@ Item {
             }
 
             Button {
-                id: searchNextButton
                 Layout.preferredWidth: 24; Layout.preferredHeight: 24
                 leftPadding: 0; rightPadding: 0; topPadding: 0; bottomPadding: 0
-                enabled: false
+                enabled: rootItem.scintillaWidget.matchCount > 0
                 flat: true
                 icon.source: "qrc:/icon/arrowDown.svg"
                 icon.width: 16; icon.height: 16
 
-                onClicked: rootItem.searchWidget.searchNext()
+                onClicked: rootItem.scintillaWidget.searchNext()
 
                 HoverHandler {
                     onHoveredChanged: {
@@ -204,9 +209,8 @@ Item {
             }
 
             Label {
-                id: searchStatLabel
                 horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter
-                text: "0/0"
+                text: rootItem.scintillaWidget.matchIndex + "/" + rootItem.scintillaWidget.matchCount
                 Layout.preferredWidth: 80; Layout.preferredHeight: 24
             }
 
@@ -217,6 +221,7 @@ Item {
 
         RowLayout {
             id: replaceBar
+            visible: false
 
             Item {
                 Layout.preferredWidth: 600; Layout.preferredHeight: 24
@@ -247,15 +252,14 @@ Item {
             }
 
             Button {
-                id: replaceTextButton
                 Layout.preferredWidth: 24; Layout.preferredHeight: 24
                 leftPadding: 0; rightPadding: 0; topPadding: 0; bottomPadding: 0
-                enabled: false
+                enabled: rootItem.scintillaWidget.matchCount > 0
                 flat: true
                 icon.source: "qrc:/icon/replace.svg"
                 icon.width: 16; icon.height: 16
 
-                onClicked: rootItem.searchWidget.textReplace()
+                onClicked: rootItem.scintillaWidget.replace(replaceTextField.text)
 
                 HoverHandler {
                     onHoveredChanged: {
@@ -271,15 +275,14 @@ Item {
             }
 
             Button {
-                id: replaceAllButton
                 Layout.preferredWidth: 24; Layout.preferredHeight: 24
                 leftPadding: 0; rightPadding: 0; topPadding: 0; bottomPadding: 0
-                enabled: false
+                enabled: rootItem.scintillaWidget.matchCount > 0
                 flat: true
                 icon.source: "qrc:/icon/replaceAll.svg"
                 icon.width: 16; icon.height: 16
 
-                onClicked: rootItem.searchWidget.allReplace()
+                onClicked: rootItem.scintillaWidget.replaceAll(replaceTextField.text)
 
                 HoverHandler {
                     onHoveredChanged: {
@@ -300,18 +303,4 @@ Item {
         }
     }
 
-    Component.onCompleted: {
-        const objects = {
-            "searchBar": searchBar,
-            "searchTextField": searchTextField,
-            "searchPrevButton": searchPrevButton,
-            "searchNextButton": searchNextButton,
-            "searchStatLabel": searchStatLabel,
-            "replaceBar": replaceBar,
-            "replaceTextField": replaceTextField,
-            "replaceTextButton": replaceTextButton,
-            "replaceAllButton": replaceAllButton
-        };
-        rootItem.searchWidget.propertyGet(objects)
-    }
 }

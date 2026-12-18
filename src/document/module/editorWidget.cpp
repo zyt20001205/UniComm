@@ -22,10 +22,10 @@ EditorWidget::EditorWidget(const QJsonObject &documentConfig, const QUrl &docume
       m_documentUrl(documentUrl),
       m_languageId(LspManager::languageIdGet(documentUrl)),
       m_scintillaWidget(new ScintillaWidget(this)),
-      m_config(documentConfig),
       m_searchWidget(new SearchWidget(this)),
       m_selectionTimer(new QTimer(this)),
-      m_contentTimer(new QTimer(this)) {
+      m_contentTimer(new QTimer(this)),
+      m_config(documentConfig) {
     auto *layout = new QVBoxLayout(this); // NOLINT
     layout->setContentsMargins(0, 0, 0, 0);
     layout->setSpacing(0);
@@ -44,12 +44,6 @@ EditorWidget::EditorWidget(const QJsonObject &documentConfig, const QUrl &docume
     connect(m_scintillaWidget, &ScintillaEdit::focusChanged, this, [this](const bool focused) {
         if (focused) m_selectionTimer->start();
     });
-    connect(m_searchWidget, &SearchWidget::setSearchFlags, m_scintillaWidget, &ScintillaWidget::searchFlagsSet);
-    connect(m_searchWidget, &SearchWidget::requestSearch, this, &EditorWidget::searchRequest);
-    connect(m_searchWidget, &SearchWidget::prevSearch, this, &EditorWidget::searchPrev);
-    connect(m_searchWidget, &SearchWidget::nextSearch, this, &EditorWidget::searchNext);
-    connect(m_searchWidget, &SearchWidget::replaceText, this, &EditorWidget::textReplace);
-    connect(m_searchWidget, &SearchWidget::replaceAll, this, &EditorWidget::allReplace);
     m_scintillaWidget->installEventFilter(this);
     // 100ms debounce for selection change
     m_selectionTimer->setSingleShot(true);
@@ -62,7 +56,7 @@ EditorWidget::EditorWidget(const QJsonObject &documentConfig, const QUrl &docume
 }
 
 void EditorWidget::propertySet() {
-    m_searchWidget->propertySet();
+    m_searchWidget->propertySet(m_scintillaWidget);
     shortcutInit();
     indicatorInit();
     marginInit();
@@ -165,10 +159,10 @@ void EditorWidget::shortcutInit() {
     connect(shortcutGoto, &QShortcut::activated, this, &EditorWidget::gotoDocument);
     auto shortcutSearch = new QShortcut(QKeySequence(Qt::CTRL | Qt::Key_F), this); // NOLINT
     shortcutSearch->setContext(Qt::WidgetWithChildrenShortcut);
-    connect(shortcutSearch, &QShortcut::activated, this, &EditorWidget::searchShow);
+    connect(shortcutSearch, &QShortcut::activated, m_searchWidget, &SearchWidget::search);
     auto shortcutReplace = new QShortcut(QKeySequence(Qt::CTRL | Qt::Key_R), this); // NOLINT
     shortcutReplace->setContext(Qt::WidgetWithChildrenShortcut);
-    connect(shortcutReplace, &QShortcut::activated, this, &EditorWidget::replaceShow);
+    connect(shortcutReplace, &QShortcut::activated, m_searchWidget, &SearchWidget::replace);
 }
 
 void EditorWidget::selectionChange() {
@@ -561,16 +555,6 @@ void EditorWidget::lexerInit() const {
     m_scintillaWidget->lexerColourise();
 }
 
-void EditorWidget::searchShow() const {
-    m_searchWidget->searchShow(m_scintillaWidget->textGetSelected());
-    m_searchWidget->show();
-}
-
-void EditorWidget::replaceShow() const {
-    m_searchWidget->replaceShow(m_scintillaWidget->textGetSelected());
-    m_searchWidget->show();
-}
-
 // private
 void EditorWidget::documentOpen() const {
     // text get
@@ -591,84 +575,4 @@ void EditorWidget::documentOpen() const {
 
 void EditorWidget::permissionSet() const {
     emit showPermissionDialog(m_documentUrl);
-}
-
-// private: search
-void EditorWidget::searchRequest(const QString &text) {
-    searchClear();
-    if (!text.isEmpty()) {
-        int current = 0;
-
-        const auto length = m_scintillaWidget->lengthGet();
-        m_scintillaWidget->targetSet({0, length});
-        while (true) {
-            if (m_scintillaWidget->targetSearch(text) == -1) break;
-            const auto range = m_scintillaWidget->targetGet();
-            m_search.matches.append(range);
-            const auto indexRange = m_scintillaWidget->cast<Utf16Index>(range);
-            m_scintillaWidget->indicatorFill(ScintillaIndicator::Result, indexRange);
-            if (m_selection.value("startPosition").toInt() > range.start) current++;
-            m_scintillaWidget->targetSet({range.end, length});
-        }
-        const auto total = static_cast<int>(m_search.matches.size());
-        if (current == total && total > 0) current--;
-        m_search.current = current;
-    }
-    searchResponse();
-}
-
-void EditorWidget::searchResponse() {
-    const auto total = static_cast<int>(m_search.matches.size());
-    if (total == 0) {
-        m_searchWidget->searchEnable(false);
-        m_searchWidget->replaceEnable(false);
-        m_searchWidget->searchResponse("0/0");
-        return;
-    }
-    m_searchWidget->searchEnable(true);
-    m_searchWidget->replaceEnable(true);
-    const auto current = m_search.current;
-    m_searchWidget->searchResponse(QString("%1/%2").arg(QString::number(current + 1), QString::number(total)));
-    const auto indexRange = m_scintillaWidget->cast<Utf16Index>(m_search.matches[current]);
-    m_scintillaWidget->indexSet(indexRange.start);
-    m_scintillaWidget->indicatorFill(ScintillaIndicator::Current, indexRange);
-}
-
-void EditorWidget::searchPrev() {
-    m_scintillaWidget->indicatorClear(ScintillaIndicator::Current);
-    const auto total = static_cast<int>(m_search.matches.size());
-    if (m_search.current != 0) m_search.current--;
-    else m_search.current = total - 1;
-    searchResponse();
-}
-
-void EditorWidget::searchNext() {
-    m_scintillaWidget->indicatorClear(ScintillaIndicator::Current);
-    const auto total = static_cast<int>(m_search.matches.size());
-    if (m_search.current != total - 1) m_search.current++;
-    else m_search.current = 0;
-    searchResponse();
-}
-
-void EditorWidget::searchClear() {
-    m_search = {};
-    m_scintillaWidget->indicatorClear(ScintillaIndicator::Result);
-    m_scintillaWidget->indicatorClear(ScintillaIndicator::Current);
-}
-
-void EditorWidget::textReplace(const QString &text) {
-    const auto indexRange = m_scintillaWidget->cast<Utf16Index>(m_search.matches[m_search.current]);
-    m_scintillaWidget->indexSet(indexRange.start);
-    m_scintillaWidget->textSet({indexRange, text});
-    m_searchWidget->searchRequest();
-}
-
-void EditorWidget::allReplace(const QString &text) {
-    m_scintillaWidget->undoBegin();
-    for (int index = static_cast<int>(m_search.matches.size()) - 1; index >= 0; --index) {
-        const auto indexRange = m_scintillaWidget->cast<Utf16Index>(m_search.matches[index]);
-        m_scintillaWidget->textSet({indexRange, text});
-    }
-    m_scintillaWidget->undoEnd();
-    m_searchWidget->searchRequest();
 }

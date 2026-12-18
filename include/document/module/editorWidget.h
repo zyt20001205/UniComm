@@ -61,47 +61,21 @@ protected:
 
     virtual void lexerInit() const;
 
-    void searchShow() const;
-
-    void replaceShow() const;
-
     QUrl m_documentUrl{};
     const QString m_languageId;
     ScintillaWidget *m_scintillaWidget{};
+    SearchWidget *m_searchWidget{};
     QVariantHash m_selection{};
 
     QTimer *m_selectionTimer{};
     QTimer *m_contentTimer{};
 
 private:
-    struct SearchState {
-        int current{};
-        QList<PositionRange> matches{};
-    };
-
     void documentOpen() const;
 
     void permissionSet() const;
 
-    // private: search
-    void searchRequest(const QString &text);
-
-    void searchResponse();
-
-    void searchPrev();
-
-    void searchNext();
-
-    void searchClear();
-
-    void textReplace(const QString &text);
-
-    void allReplace(const QString &text);
-
     QJsonObject m_config{};
-    SearchWidget *m_searchWidget{};
-
-    SearchState m_search{};
 };
 
 #endif //UNICOMM_EDITORWIDGET_H
