@@ -95,6 +95,8 @@ public:
 
     void permissionSet(const QUrl &documentUrl) const;
 
+    void contextMenuShow() const;
+
     Q_INVOKABLE [[nodiscard]] QVariantHash menuLoad(const QString &name);
 
     Q_INVOKABLE void menuCall(const QString &name) const;
@@ -204,7 +206,7 @@ public:
 
     Q_INVOKABLE void prepareRenameRequest(const QUrl &documentUrl, const Utf16Index &index);
 
-    void prepareRenameResponse(const QUrl &documentUrl, const QJsonObject &response);
+    void prepareRenameResponse(const QUrl &documentUrl, const Utf16Index &index, const QJsonObject &response) const;
 
     Q_INVOKABLE void rangeFormattingRequest(const QUrl &documentUrl, const Utf16IndexRange &range);
 
@@ -229,14 +231,6 @@ public:
     void typeDefinitionResponse(const QUrl &documentUrl, const QJsonObject &response) const;
 
 signals:
-    void showGotoDialog(const QUrl &documentUrl, const Utf16Index &index) const;
-
-    void prepareRenameDialog(const QUrl &documentUrl, const Utf16Index &index);
-
-    void showRenameDialog(const QUrl &documentUrl, const QString &oldName);
-
-    void showSaveDialog(const QUrl &documentUrl, const QString &documentName);
-
     void documentSaved(const QUrl &documentUrl) const;
 
     void focusedUrlChanged();
@@ -250,8 +244,6 @@ signals:
     void updateDiff(const QString &undoGroupId, const QVariantMap &fileDiffs, int additions, int deletions);
 
     void openWorkspace();
-
-    void showContextMenu();
 
     void toggleBreakpoint(const QUrl &documentUrl, int line);
 
@@ -339,6 +331,7 @@ private:
 
     void didDeleteFilesNotification(const QUrl &documentUrl);
 
+    QObject *m_root{};
     QJsonObject m_config{};
     QUrl m_focusedUrl{};
     QVariantHash m_selection{};

@@ -35,7 +35,6 @@ TextPage::TextPage(const QUrl &documentUrl, EditorWidget *editorWidget)
     connect(m_editorWidget, &EditorWidget::appendLog, this, &TextPage::appendLog);
     connect(m_editorWidget, &EditorWidget::changeSavepoint, this, &TextPage::savepointChange);
     connect(m_editorWidget, &EditorWidget::changeSelection, this, &TextPage::changeSelection);
-    connect(m_editorWidget, &EditorWidget::gotoDocument, this, &DocumentPage::gotoDocument);
 
     const auto languageId = LspManager::languageIdGet(documentUrl);
     if (languageId != "markdown" && languageId != "html") {

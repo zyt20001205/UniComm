@@ -12,7 +12,6 @@ CodePage::CodePage(const QJsonObject &documentConfig, const QUrl &documentUrl)
       m_symbolWidget(new SymbolWidget(m_codeWidget)) {
     m_codeWidget->layout()->addWidget(m_symbolWidget);
 
-    connect(m_codeWidget, &CodeWidget::showContextMenu, this, &CodePage::showContextMenu);
     connect(m_codeWidget, &CodeWidget::toggleBreakpoint, this, &CodePage::toggleBreakpoint);
     connect(m_codeWidget, &CodeWidget::notificationJson, this, &CodePage::notificationJson);
     connect(this, &DocumentPage::closeDocument, m_codeWidget, &CodeWidget::didCloseNotification);

@@ -36,8 +36,6 @@ signals:
 
     void changeContent();
 
-    void gotoDocument();
-
 protected:
     virtual void shortcutInit();
 

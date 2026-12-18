@@ -28,8 +28,6 @@ public:
     void textEditsApply(const QJsonArray &edits) const;
 
 signals:
-    void showContextMenu();
-
     void toggleBreakpoint(const QUrl &documentUrl, int line);
 
     void notificationJson(const QString &method, const QJsonObject &params);

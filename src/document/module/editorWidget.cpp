@@ -10,6 +10,7 @@
 
 #include "core/fileModule.h"
 #include "core/globalManager.h"
+#include "document/documentModule.h"
 #include "document/module/scintilla/scintillaWidget.h"
 #include "document/module/searchWidget.h"
 #include "mainWindow/toastModule.h"
@@ -159,7 +160,7 @@ void EditorWidget::shortcutInit() {
     connect(shortcutDuplicate, &QShortcut::activated, m_scintillaWidget, &ScintillaWidget::lineDuplicate);
     auto shortcutGoto = new QShortcut(QKeySequence(Qt::CTRL | Qt::Key_G), this); // NOLINT
     shortcutGoto->setContext(Qt::WidgetWithChildrenShortcut);
-    connect(shortcutGoto, &QShortcut::activated, this, &EditorWidget::gotoDocument);
+    connect(shortcutGoto, &QShortcut::activated, g_globalManager->documentModuleGet(), &DocumentModule::documentGoto);
     auto shortcutSearch = new QShortcut(QKeySequence(Qt::CTRL | Qt::Key_F), this); // NOLINT
     shortcutSearch->setContext(Qt::WidgetWithChildrenShortcut);
     connect(shortcutSearch, &QShortcut::activated, m_searchWidget, &SearchWidget::search);

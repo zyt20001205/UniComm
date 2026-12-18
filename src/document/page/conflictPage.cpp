@@ -57,7 +57,6 @@ ConflictPage::ConflictPage(const QJsonObject &documentConfig, const QUrl &docume
     connect(m_baseEditor, &EditorWidget::appendLog, this, &ConflictPage::appendLog);
     connect(m_baseEditor, &EditorWidget::changeSavepoint, this, &ConflictPage::savepointChange);
     connect(m_baseEditor, &EditorWidget::changeSelection, this, &ConflictPage::changeSelection);
-    connect(m_baseEditor, &EditorWidget::gotoDocument, this, &DocumentPage::gotoDocument);
     connect(m_resolveWidget, &ResolveWidget::finishResolve, this, &ConflictPage::resolveFinish);
 
     auto *git = g_globalManager->serviceModuleGet()->gitServiceGet();

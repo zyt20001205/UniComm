@@ -8,32 +8,30 @@ import QtQuick.Layouts
 import UniComm
 
 Item {
-    Connections {
-        target: global.documentModule
+    id: root
+    required property DocumentModule documentModule
 
-        function onShowContextMenu() { contextMenu.popup() }
+    function contextMenuShow(): void {
+        contextMenu.popup()
+    }
 
-        function onShowGotoDialog(documentUrl, index) {
-            gotoDialog.documentUrl = documentUrl
-            gotoDialog.index = index
-            gotoDialog.open()
-        }
+    function gotoShow(documentUrl: url, index: utf16Index): void {
+        gotoDialog.documentUrl = documentUrl
+        gotoDialog.index = index
+        gotoDialog.open()
+    }
 
-        function onPrepareRenameDialog(documentUrl, index) {
-            renameDialog.documentUrl = documentUrl
-            renameDialog.index = index
-        }
+    function renameShow(documentUrl: url, index: utf16Index, oldName: string): void {
+        renameDialog.documentUrl = documentUrl
+        renameDialog.index = index
+        renameDialog.oldName = oldName
+        renameDialog.open()
+    }
 
-        function onShowRenameDialog(documentUrl, oldName) {
-            renameDialog.oldName = oldName
-            renameDialog.open()
-        }
-
-        function onShowSaveDialog(documentUrl, documentName) {
-            saveDialog.documentUrl = documentUrl
-            saveDialog.documentName = documentName
-            saveDialog.open()
-        }
+    function saveShow(documentUrl: url, documentName: string): void {
+        saveDialog.documentUrl = documentUrl
+        saveDialog.documentName = documentName
+        saveDialog.open()
     }
 
     Dialog {
@@ -62,7 +60,7 @@ Item {
             const parts = gotoField.text.split(":")
             const line = parseInt(parts[0]) - 1
             const character = parts.length > 1 ? parseInt(parts[1]) : 0
-            global.documentModule.indexSet(gotoDialog.documentUrl, { line: line, character: character })
+            root.documentModule.indexSet(gotoDialog.documentUrl, { line: line, character: character })
         }
 
         TextField {
@@ -100,7 +98,7 @@ Item {
         onAccepted: {
             const newName = renameField.text
             if (newName !== "" && newName !== renameDialog.oldName) {
-                global.documentModule.renameRequest(renameDialog.documentUrl, renameDialog.index, newName)
+                root.documentModule.renameRequest(renameDialog.documentUrl, renameDialog.index, newName)
             }
         }
 
@@ -134,7 +132,7 @@ Item {
         onClosed: {
             mainOverlay.widgetCount -= 1
             if (closeDecision !== Dialog.Cancel)
-                global.documentModule.documentClose(documentUrl, closeDecision === Dialog.Yes)
+                root.documentModule.documentClose(documentUrl, closeDecision === Dialog.Yes)
         }
         onAccepted: closeDecision = Dialog.Yes
 
@@ -162,7 +160,7 @@ Item {
             mainOverlay.widgetCount += 1
         }
         onClosed: mainOverlay.widgetCount -= 1
-        onAboutToShow: menuSession = global.documentModule.menuLoad("editor")
+        onAboutToShow: menuSession = root.documentModule.menuLoad("editor")
 
         MenuItem {
             contentItem: RowLayout {
@@ -254,9 +252,9 @@ Item {
 
             onTriggered: {
                 if (contextMenu.menuSession.text) {
-                    global.documentModule.rangeFormattingRequest(contextMenu.menuSession.documentUrl, contextMenu.menuSession.range)
+                    root.documentModule.rangeFormattingRequest(contextMenu.menuSession.documentUrl, contextMenu.menuSession.range)
                 } else {
-                    global.documentModule.formattingRequest(contextMenu.menuSession.documentUrl)
+                    root.documentModule.formattingRequest(contextMenu.menuSession.documentUrl)
                 }
             }
         }
@@ -266,7 +264,7 @@ Item {
             icon.source: "qrc:/icon/rename.svg"
             icon.width: 16; icon.height: 16
 
-            onTriggered: global.documentModule.prepareRenameRequest(contextMenu.menuSession.documentUrl, contextMenu.menuSession.index)
+            onTriggered: root.documentModule.prepareRenameRequest(contextMenu.menuSession.documentUrl, contextMenu.menuSession.index)
         }
 
         Menu {
@@ -278,25 +276,25 @@ Item {
             MenuItem {
                 text: qsTr("Definition(s)")
 
-                onTriggered: global.documentModule.definitionRequest(contextMenu.menuSession.documentUrl, contextMenu.menuSession.index)
+                onTriggered: root.documentModule.definitionRequest(contextMenu.menuSession.documentUrl, contextMenu.menuSession.index)
             }
 
             MenuItem {
                 text: qsTr("References(s)")
 
-                onTriggered: global.documentModule.referencesRequest(contextMenu.menuSession.documentUrl, contextMenu.menuSession.index)
+                onTriggered: root.documentModule.referencesRequest(contextMenu.menuSession.documentUrl, contextMenu.menuSession.index)
             }
 
             MenuItem {
                 text: qsTr("Implementation(s)")
 
-                onTriggered: global.documentModule.implementationRequest(contextMenu.menuSession.documentUrl, contextMenu.menuSession.index)
+                onTriggered: root.documentModule.implementationRequest(contextMenu.menuSession.documentUrl, contextMenu.menuSession.index)
             }
 
             MenuItem {
                 text: qsTr("Type Definition(s)")
 
-                onTriggered: global.documentModule.typeDefinitionRequest(contextMenu.menuSession.documentUrl, contextMenu.menuSession.index)
+                onTriggered: root.documentModule.typeDefinitionRequest(contextMenu.menuSession.documentUrl, contextMenu.menuSession.index)
             }
         }
 
@@ -329,10 +327,11 @@ Item {
 
         MenuItem {
             id: runHereItem
+            readonly property var selection: root.documentModule.selection
             text: qsTr("Run Here")
             icon.source: "qrc:/icon/debugContinue.svg"
             icon.width: 16; icon.height: 16
-            enabled: global.debugModule.currentThread.length > 0 && global.documentModule.selection.line !== undefined
+            enabled: global.debugModule.currentThread.length > 0 && selection.line !== undefined
 
             HoverHandler {
                 onHoveredChanged: {
@@ -350,7 +349,7 @@ Item {
 
             onTriggered: global.threadpoolModule.interpreterStateSet(
                 global.debugModule.currentThread, InterpreterState.RunToCursor,
-                global.documentModule.focusedUrl, global.documentModule.selection.line)
+                root.documentModule.focusedUrl, selection.line)
         }
 
         MenuSeparator {

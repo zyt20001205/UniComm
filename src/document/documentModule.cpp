@@ -61,7 +61,8 @@ DocumentModule::~DocumentModule() {
 
 void DocumentModule::frontendInit() {
     QQmlComponent component(g_globalManager->engineGet(), QUrl("qrc:/qml/document/documentModule.qml"));
-    if (auto *root = component.create()) root->setParent(this);
+    m_root = component.createWithInitialProperties({{"documentModule", QVariant::fromValue(this)}});
+    if (m_root) m_root->setParent(this);
     else qWarning().noquote() << component.errorString();
 
     m_welcomePage->frontendInit();
@@ -284,7 +285,6 @@ DocumentPage *DocumentModule::documentConstruct(const QUrl &documentUrl) {
         else if (g_globalManager->serviceModuleGet()->lspManagerGet()->sessionGet(documentUrl)) {
             auto *codePage = new CodePage(m_config, documentUrl);
             documentPage = codePage;
-            connect(codePage, &CodePage::showContextMenu, this, &DocumentModule::showContextMenu);
             connect(codePage, &CodePage::toggleBreakpoint, this, &DocumentModule::toggleBreakpoint);
             connect(codePage, &CodePage::notificationJson, this, &DocumentModule::notificationJson);
             connect(codePage, &CodePage::requestCompletion, this, &DocumentModule::completionRequest);
@@ -386,8 +386,7 @@ void DocumentModule::diffOpen(const QString &leftTitle, const QByteArray &leftCo
 void DocumentModule::documentGoto() const {
     const auto *handler = handlerGet(m_focusedUrl);
     if (handler == nullptr) return;
-    const auto index = handler->indexGet();
-    emit showGotoDialog(m_focusedUrl, index);
+    QMetaObject::invokeMethod(m_root, "gotoShow", m_focusedUrl, handler->indexGet());
 }
 
 QString DocumentModule::documentSave(const QUrl &documentUrl) const {
@@ -430,6 +429,10 @@ void DocumentModule::documentReload(const QString &documentPath) {
 
 void DocumentModule::permissionSet(const QUrl &documentUrl) const {
     if (m_pageHash.contains(documentUrl)) m_pageHash.value(documentUrl)->permissionGet();
+}
+
+void DocumentModule::contextMenuShow() const {
+    QMetaObject::invokeMethod(m_root, "contextMenuShow");
 }
 
 QVariantHash DocumentModule::menuLoad(const QString &name) {
@@ -1033,7 +1036,6 @@ void DocumentModule::onTypeFormattingResponse(const QUrl &documentUrl, const QJs
 }
 
 void DocumentModule::prepareRenameRequest(const QUrl &documentUrl, const Utf16Index &index) {
-    emit prepareRenameDialog(documentUrl, index);
     const QJsonObject prepareRenameParams{
         {
             "textDocument", QJsonObject{
@@ -1051,15 +1053,15 @@ void DocumentModule::prepareRenameRequest(const QUrl &documentUrl, const Utf16In
     if (!page) return;
 
     auto future = emit requestJson(documentUrl, "textDocument/prepareRename", prepareRenameParams);
-    future.then(page, [this, documentUrl](const QJsonObject &response) {
+    future.then(page, [this, documentUrl, index](const QJsonObject &response) {
         if (response.contains("error")) return;
-        prepareRenameResponse(documentUrl, response);
+        prepareRenameResponse(documentUrl, index, response);
     });
 }
 
-void DocumentModule::prepareRenameResponse(const QUrl &documentUrl, const QJsonObject &response) {
+void DocumentModule::prepareRenameResponse(const QUrl &documentUrl, const Utf16Index &index, const QJsonObject &response) const {
     if (!response["result"].isObject()) return;
-    emit showRenameDialog(documentUrl, response["result"]["placeholder"].toString());
+    QMetaObject::invokeMethod(m_root, "renameShow", documentUrl, index, response["result"]["placeholder"].toString());
 }
 
 void DocumentModule::rangeFormattingRequest(const QUrl &documentUrl, const Utf16IndexRange &range) {
@@ -1597,10 +1599,9 @@ void DocumentModule::documentRegister(DocumentPage *documentPage) {
     QJSEngine::setObjectOwnership(documentPage, QJSEngine::CppOwnership);
     const auto documentUrl = documentPage->documentUrl();
     m_pageHash[documentUrl] = documentPage;
-    connect(documentPage, &DocumentPage::gotoDocument, this, &DocumentModule::documentGoto);
     connect(documentPage, &DocumentPage::isFocusedChanged, this, [this, documentPage](const bool status) { documentFocus(documentPage, status); });
-    connect(documentPage, &DocumentPage::closeRequest, this, [this, documentUrl] {
-        emit showSaveDialog(documentUrl, documentUrl.fileName());
+    connect(documentPage, &DocumentPage::closeRequest, this, [this](const QUrl &url) {
+        QMetaObject::invokeMethod(m_root, "saveShow", url, url.fileName());
     });
     connect(documentPage, &DocumentPage::closeDocument, this, qOverload<const QUrl &>(&DocumentModule::documentClose));
 }

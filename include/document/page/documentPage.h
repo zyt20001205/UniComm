@@ -43,8 +43,6 @@ signals:
 
     void closeDocument(const QUrl &documentUrl);
 
-    void gotoDocument();
-
 protected:
     void closeEvent(QCloseEvent *event) override;
 

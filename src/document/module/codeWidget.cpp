@@ -10,6 +10,7 @@
 #include "analysis/nuspellModule.h"
 #include "core/globalManager.h"
 #include "debug/breakpointModule.h"
+#include "document/documentModule.h"
 #include "document/module/scintilla/scintillaWidget.h"
 #include "document/module/searchWidget.h"
 #include "mainWindow/mainWindow.h"
@@ -181,7 +182,7 @@ bool CodeWidget::eventFilter(QObject *watched, QEvent *event) {
             }
             if (mouseEvent->button() == Qt::RightButton) {
                 if (!m_scintillaWidget->copiable()) m_scintillaWidget->positionSet(position);
-                emit showContextMenu();
+                g_globalManager->documentModuleGet()->contextMenuShow();
                 return true;
             }
         } else if (event->type() == QEvent::MouseMove) {
