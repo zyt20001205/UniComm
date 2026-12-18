@@ -74,14 +74,46 @@ void DocumentModule::frontendInit() {
 }
 
 void DocumentModule::layoutRestore() {
+    const auto documents = m_config["documents"].toObject();
+    for (auto &&[url, document]: m_documents.asKeyValueRange()) {
+        if (!document.page || !document.handler) continue;
+        const auto state = documents.value(url.toString()).toObject();
+        if (state.isEmpty()) continue;
+        const auto selection = state["selection"].toObject();
+        const auto start = selection["start"].toObject();
+        const auto end = selection["end"].toObject();
+        document.selection.start = {start["line"].toInt(), start["character"].toInt()};
+        document.selection.end = {end["line"].toInt(), end["character"].toInt()};
+        document.firstVisibleLine = state["firstVisibleLine"].toInt();
+        document.foldedLines.clear();
+        for (const auto &line: state["foldedLines"].toArray()) document.foldedLines.append(line.toInt());
+        document.stateRestore();
+    }
+
     const QUrl focusedUrl(m_config["documentFocused"].toString());
     if (pageGet(focusedUrl)) documentOpen(focusedUrl);
 }
 
 void DocumentModule::documentConfigSave() {
-    for (const auto &[url, document]: m_documents.asKeyValueRange()) {
-        if (document.page) (void) documentSave(url);
+    QJsonObject documents{};
+    for (auto &&[url, document]: m_documents.asKeyValueRange()) {
+        if (!document.page) continue;
+        (void) documentSave(url);
+        if (!document.handler) continue;
+        document.stateSave();
+        const auto &[start, end] = document.selection;
+        QJsonArray foldedLines{};
+        for (const int line: document.foldedLines) foldedLines.append(line);
+        documents.insert(url.toString(), QJsonObject{
+            {"selection", QJsonObject{
+                {"start", QJsonObject{{"line", start.line}, {"character", start.character}}},
+                {"end", QJsonObject{{"line", end.line}, {"character", end.character}}}
+            }},
+            {"firstVisibleLine", document.firstVisibleLine},
+            {"foldedLines", foldedLines}
+        });
     }
+    m_config["documents"] = documents;
     m_config["documentFocused"] = m_focusedUrl.toString();
     g_workspaceConfig["documentConfig"] = m_config;
 }
