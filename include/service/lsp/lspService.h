@@ -69,6 +69,8 @@ private:
         QPromise<QJsonObject> promise{};
     };
 
+    [[nodiscard]] static QJsonValue paramsNormalize(const QJsonValue &params);
+
     void initializeResponse(const QJsonObject &response);
 
     void jsonResponse(const QJsonValue &id, const QJsonValue &result) const;

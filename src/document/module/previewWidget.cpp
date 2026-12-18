@@ -45,7 +45,7 @@ PreviewWidget::PreviewWidget(QWidget *parent)
         }
         const auto href = message["url"].toString();
         if (href.isEmpty() || m_hold) return;
-        const auto url = href.startsWith("file:") ? uni_cast<QUrl>(LUrl(href)) : QUrl(href);
+        const auto url = href.startsWith("file:") ? uni_cast<QUrl>(LspUri(href)) : QUrl(href);
         if (url.scheme() == "unicomm") {
             emit handleLink(url);
             return;

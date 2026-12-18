@@ -1193,7 +1193,7 @@ void DocumentModule::renameResponse(const QUrl &documentUrl, const QJsonObject &
     QSet<QUrl> documentUrls{};
     const auto changes = workspaceEdit["changes"].toObject();
     for (auto change = changes.constBegin(); change != changes.constEnd(); ++change) {
-        documentUrls.insert(uni_cast<QUrl>(LUrl(change.key())));
+        documentUrls.insert(uni_cast<QUrl>(LspUri(change.key())));
     }
 
     if (documentUrls.isEmpty()) {
@@ -1203,13 +1203,13 @@ void DocumentModule::renameResponse(const QUrl &documentUrl, const QJsonObject &
     } else {
         const auto undoGroupId = g_globalManager->undoModuleGet()->undoGroupBegin();
         for (auto change = changes.constBegin(); change != changes.constEnd(); ++change) {
-            documentOpen(uni_cast<QUrl>(LUrl(change.key())));
+            documentOpen(uni_cast<QUrl>(LspUri(change.key())));
         }
         transactionBegin(undoGroupId);
 
         const auto transaction = m_transactions.value(undoGroupId);
         for (auto change = changes.constBegin(); change != changes.constEnd(); ++change) {
-            const auto targetUrl = uni_cast<QUrl>(LUrl(change.key()));
+            const auto targetUrl = uni_cast<QUrl>(LspUri(change.key()));
             const auto *codePage = qobject_cast<CodePage *>(m_pageHash.value(targetUrl));
             codePage->textEditsApply(change.value().toArray());
             transaction->documents[targetUrl].after = handlerGet(targetUrl)->textGet();

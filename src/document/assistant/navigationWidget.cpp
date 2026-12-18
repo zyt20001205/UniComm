@@ -37,7 +37,7 @@ void NavigationWidget::navigationShow(const QPoint &position, const QJsonArray &
     auto model = m_model;
     for (const auto &value: navigations) {
         const QJsonObject navigation = value.toObject();
-        const LUrl uri = navigation["uri"].toString();
+        const LspUri uri = navigation["uri"].toString();
         const auto documentUrl = uni_cast<QUrl>(uri);
         const auto start = navigation["range"]["start"];
         const auto end = navigation["range"]["end"];

@@ -81,7 +81,7 @@ void LspService::initialize() {
     connect(m_process, &QProcess::started, &loop, [this, &loop] {
         QJsonObject initializeParams{
             {"processId", QCoreApplication::applicationPid()},
-            {"rootUri", g_workspaceUrl.toString()},
+            {"rootUri", uni_cast<LspUri>(g_workspaceUrl).value},
             {"capabilities", clientCapabilities}
         };
         if (!m_session.initializationOptions.isEmpty()) initializeParams.insert("initializationOptions", m_session.initializationOptions);
@@ -127,7 +127,7 @@ void LspService::jsonNotification(const QString &method, const QJsonValue &param
         {"jsonrpc", "2.0"},
         {"method", method}
     };
-    if (!params.isUndefined()) msg.insert("params", params);
+    if (!params.isUndefined()) msg.insert("params", paramsNormalize(params));
     const QByteArray data = QJsonDocument(msg).toJson(QJsonDocument::Compact);
     const QByteArray header = "Content-Length: " + QByteArray::number(data.size()) + "\r\n\r\n";
     m_process->write(header);
@@ -151,7 +151,7 @@ QFuture<QJsonObject> LspService::jsonRequest(const QString &method, const QJsonV
         {"id", id},
         {"method", method}
     };
-    if (!params.isUndefined()) msg.insert("params", params);
+    if (!params.isUndefined()) msg.insert("params", paramsNormalize(params));
     const QByteArray data = QJsonDocument(msg).toJson(QJsonDocument::Compact);
     const QByteArray header = "Content-Length: " + QByteArray::number(data.size()) + "\r\n\r\n";
     if (m_process->write(header + data) < 0) m_requests.clear();
@@ -173,6 +173,28 @@ QJsonArray LspService::Session::semanticTokensMap(QJsonArray data) const {
 }
 
 // private
+QJsonValue LspService::paramsNormalize(const QJsonValue &params) {
+    auto object = params.toObject();
+    if (params["textDocument"]["uri"].isString()) {
+        auto document = params["textDocument"].toObject();
+        document["uri"] = uni_cast<LspUri>(QUrl(document.value("uri").toString())).value;
+        object["textDocument"] = document;
+    } else if (params["files"].isArray()) {
+        auto files = params["files"].toArray();
+        for (auto entry : files) {
+            auto file = entry.toObject();
+            for (const auto key : {"uri", "oldUri", "newUri"}) {
+                if (file.contains(key)) file[key] = uni_cast<LspUri>(QUrl(file.value(key).toString())).value;
+            }
+            entry = file;
+        }
+        object["files"] = files;
+    } else {
+        return params;
+    }
+    return object;
+}
+
 void LspService::initializeResponse(const QJsonObject &response) {
     if (statusGet() != Status::Stopped) return;
     if (response.contains("error")) {
@@ -282,7 +304,7 @@ void LspService::parser() {
                 if (method == "textDocument/publishDiagnostics") {
                     // publish diagnostics notification
                     const auto diagnostics = params["diagnostics"].toArray();
-                    const LUrl uri = params["uri"].toString();
+                    const LspUri uri = params["uri"].toString();
                     const auto documentUrl = uni_cast<QUrl>(uri);
                     emit notificationDiagnostics(documentUrl, diagnostics);
                 } else if (method == "$/hello") {

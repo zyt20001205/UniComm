@@ -64,7 +64,7 @@ bool DwellWidget::codeActionEnabled(const QJsonObject &action) const {
     if (action.contains("disabled") || action.contains("command") || edit.contains("documentChanges")) return false;
     const auto changes = edit["changes"].toObject();
     return changes.size() == 1 && changes.begin().value().toArray().size() == 1
-        && uni_cast<QUrl>(LUrl(changes.begin().key())) == m_documentUrl;
+        && uni_cast<QUrl>(LspUri(changes.begin().key())) == m_documentUrl;
 }
 
 void DwellWidget::codeActionAccept(const QJsonObject &action) {
@@ -77,7 +77,7 @@ void DwellWidget::codeActionAccept(const QJsonObject &action) {
         {start["line"].toInt(), start["character"].toInt()},
         {end["line"].toInt(), end["character"].toInt()}
     };
-    emit setText(uni_cast<QUrl>(LUrl(change.key())), {range, edit["newText"].toString()});
+    emit setText(uni_cast<QUrl>(LspUri(change.key())), {range, edit["newText"].toString()});
 }
 
 void DwellWidget::suggestionAccept(const QString &text) {

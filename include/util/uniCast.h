@@ -29,16 +29,24 @@ template<typename D, typename S>
     requires (std::is_same_v<D, cv::Mat> && std::is_same_v<S, QImage>)
 D uni_cast(const S &&, int = 0) = delete;
 
-// lua -> qt
-struct LUrl {
+// lsp -> qt
+struct LspUri {
     QString value;
 
-    LUrl(QString s) : value(std::move(s)) {
+    LspUri(QString s) : value(std::move(s)) {
     }
 
     operator QString() const { return value; }
 };
 
+template<>
+[[nodiscard]] QUrl uni_cast<QUrl, LspUri>(const LspUri &s, int depth);
+
+// qt -> lsp
+template<>
+[[nodiscard]] LspUri uni_cast<LspUri, QUrl>(const QUrl &s, int depth);
+
+// lua -> qt
 struct LPath {
     QString value;
 
@@ -47,9 +55,6 @@ struct LPath {
 
     operator QString() const { return value; }
 };
-
-template<>
-[[nodiscard]] QUrl uni_cast<QUrl, LUrl>(const LUrl &s, int depth);
 
 template<>
 [[nodiscard]] QUrl uni_cast<QUrl, LPath>(const LPath &s, int depth);

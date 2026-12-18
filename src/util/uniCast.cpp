@@ -19,20 +19,38 @@
 #include "core/globalManager.h"
 #include "types/terminalTypes.h"
 
-// lua -> qt
-template<>
-QUrl uni_cast<QUrl, LUrl>(const LUrl &s, const int depth) {
-    Q_UNUSED(depth);
-    auto uri = QUrl::fromPercentEncoding(s.value.toUtf8());
-    if (uri.size() > 8) {
-        const QChar drive = uri[8];
-        if (drive.isLetter() && drive.isLower()) {
-            uri[8] = drive.toUpper();
-        }
-    }
-    return {uri};
+// lsp -> qt
+static bool hasDriveLetter(const QUrl &url, const QString &path) {
+    return url.isLocalFile() && url.host().isEmpty() && path.size() >= 4 &&
+           path[0] == '/' && path[1].isLetter() && path[2] == ':' && path[3] == '/';
 }
 
+template<>
+QUrl uni_cast<QUrl, LspUri>(const LspUri &s, const int depth) {
+    Q_UNUSED(depth);
+    QUrl url(s.value);
+    auto path = url.path();
+    if (hasDriveLetter(url, path)) {
+        path[1] = path[1].toUpper();
+        url.setPath(path);
+    }
+    return url;
+}
+
+// qt -> lsp
+template<>
+LspUri uni_cast<LspUri, QUrl>(const QUrl &s, const int depth) {
+    Q_UNUSED(depth);
+    auto url = s;
+    auto path = url.path();
+    if (hasDriveLetter(url, path)) {
+        path[1] = path[1].toLower();
+        url.setPath(QString::fromLatin1(QUrl::toPercentEncoding(path, "/")), QUrl::StrictMode);
+    }
+    return {url.toString(QUrl::FullyEncoded)};
+}
+
+// lua -> qt
 template<>
 QUrl uni_cast<QUrl, LPath>(const LPath &s, int depth) {
     Q_UNUSED(depth);
