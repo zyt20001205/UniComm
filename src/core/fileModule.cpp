@@ -152,7 +152,7 @@ void FileModule::fileWritable(const QUrl &fileUrl, const bool status) {
     if (status) permissions |= QFileDevice::WriteOwner | QFileDevice::WriteUser | QFileDevice::WriteGroup | QFileDevice::WriteOther;
     else permissions &= ~(QFileDevice::WriteOwner | QFileDevice::WriteUser | QFileDevice::WriteGroup | QFileDevice::WriteOther);
     QFile::setPermissions(filePath, permissions);
-    emit setPermission(fileUrl);
+    emit permissionChanged(fileUrl);
 }
 
 void FileModule::copyToClipboard(const QString &text) const {

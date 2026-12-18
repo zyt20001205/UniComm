@@ -47,7 +47,7 @@ public:
     // void textSet();
 
 signals:
-    void setPermission(const QUrl &documentUrl);
+    void permissionChanged(const QUrl &documentUrl);
 
     int appendBackground(const std::function<void()> &abort, const std::function<void()> &info);
 

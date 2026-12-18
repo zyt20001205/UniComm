@@ -349,7 +349,7 @@ void MainWindow::moduleConnect() {
 
     connect(m_explorerModule, &ExplorerModule::appendLog, m_logModule, &LogModule::logAppend);
 
-    connect(m_fileModule, &FileModule::setPermission, m_documentModule, &DocumentModule::permissionSet);
+    connect(m_fileModule, &FileModule::permissionChanged, m_documentModule, &DocumentModule::iconUpdate);
     connect(m_fileModule, &FileModule::appendBackground, m_statusModule, &StatusModule::backgroundAppend);
     connect(m_fileModule, &FileModule::removeBackground, m_statusModule, &StatusModule::backgroundRemove);
     connect(m_fileModule, &FileModule::refreshBackground, m_statusModule, &StatusModule::backgroundRefresh);
