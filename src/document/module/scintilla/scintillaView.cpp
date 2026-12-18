@@ -1,16 +1,45 @@
 #include "document/module/scintilla/scintillaWidget.h"
 
+#include <QMouseEvent>
 #include <QPainter>
 #include <QScrollBar>
+#include <QTimer>
 #include <utility>
 
 class ScintillaWidget::ScrollBar final : public QScrollBar {
 public:
     explicit ScrollBar(ScintillaWidget *editor)
         : QScrollBar(Qt::Vertical, editor), m_editor(editor) {
+        setMouseTracking(true);
+        m_timer.setSingleShot(true);
+        m_timer.setInterval(200);
+        connect(&m_timer, &QTimer::timeout, this, &ScrollBar::previewShow);
     }
 
 protected:
+    void mouseMoveEvent(QMouseEvent *event) override {
+        QScrollBar::mouseMoveEvent(event);
+        if (event->buttons()) return;
+        m_hoverY = event->pos().y();
+        if (m_preview && m_preview->isVisible()) previewShow();
+        else m_timer.start();
+    }
+
+    void mousePressEvent(QMouseEvent *event) override {
+        previewHide();
+        QScrollBar::mousePressEvent(event);
+    }
+
+    void leaveEvent(QEvent *event) override {
+        previewHide();
+        QScrollBar::leaveEvent(event);
+    }
+
+    void hideEvent(QHideEvent *event) override {
+        previewHide();
+        QScrollBar::hideEvent(event);
+    }
+
     void paintEvent(QPaintEvent *event) override {
         QScrollBar::paintEvent(event);
         if (!m_editor->m_stripes.isEmpty() && maximum() > 0 && height() >= 2) {
@@ -43,7 +72,55 @@ protected:
     }
 
 private:
+    void previewShow() {
+        if (!m_preview) {
+            m_preview = new ScintillaWidget(m_editor);
+            m_preview->setFocusPolicy(Qt::NoFocus);
+            m_preview->setAttribute(Qt::WA_TransparentForMouseEvents);
+            m_preview->setFrameShape(QFrame::StyledPanel);
+            m_preview->setHScrollBar(false);
+            m_preview->setVScrollBar(false);
+            m_preview->setWrapMode(SC_WRAP_NONE);
+            m_preview->annotationSetVisible(ANNOTATION_HIDDEN);
+            m_preview->setMargins(1);
+            m_preview->setMarginTypeN(0, SC_MARGIN_NUMBER);
+            m_editor->documentShare(m_preview);
+        }
+
+        const int lines = m_preview->lineCountGet();
+        if (!m_preview->isVisible()) {
+            m_preview->setZoom(m_editor->zoom());
+            const int width = static_cast<int>(m_preview->textWidth(STYLE_LINENUMBER, QByteArray::number(lines).constData()));
+            m_preview->setMarginWidthN(0, qMax(m_editor->marginWidthGet(0), width + 8));
+        }
+
+        // Map the scrollbar to display lines before resolving folds and wrapped lines.
+        const qint64 last = maximum() + pageStep() - 1;
+        const auto visible = last * m_hoverY / qMax(1, height() - 1);
+        const int line = static_cast<int>(m_editor->docLineFromVisible(visible));
+        const auto area = m_editor->viewport()->geometry();
+        const int lineHeight = m_preview->lineHeightGet();
+        const int border = 2 * m_preview->frameWidth();
+        const int rows = qBound(1, (area.height() - border) / lineHeight, qMin(11, lines));
+        const int h = qMin(area.height(), rows * lineHeight + border);
+        const int y = qBound(area.top(), mapTo(m_editor, QPoint(0, m_hoverY)).y() - h / 2, area.bottom() - h + 1);
+        m_preview->setGeometry(area.left(), y, area.width(), h);
+        if (!m_preview->isVisible()) {
+            m_preview->show();
+            m_preview->raise();
+        }
+        m_preview->firstVisibleLineSet(qBound(0, line - rows / 2, lines - rows));
+    }
+
+    void previewHide() {
+        m_timer.stop();
+        if (m_preview) m_preview->hide();
+    }
+
     ScintillaWidget *m_editor;
+    ScintillaWidget *m_preview{};
+    QTimer m_timer;
+    int m_hoverY{};
 };
 
 // public: eol
@@ -53,6 +130,15 @@ bool ScintillaWidget::eolViewGet() const {
 
 void ScintillaWidget::eolViewSet(const bool status) const {
     send(SCI_SETVIEWEOL, status); // NOLINT
+}
+
+// public: first visible line
+int ScintillaWidget::firstVisibleLineGet() const {
+    return static_cast<int>(send(SCI_GETFIRSTVISIBLELINE));
+}
+
+void ScintillaWidget::firstVisibleLineSet(const int line) const {
+    send(SCI_SETFIRSTVISIBLELINE, line); // NOLINT
 }
 
 // public: focus

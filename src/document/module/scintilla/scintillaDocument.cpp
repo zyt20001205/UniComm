@@ -15,6 +15,32 @@ void ScintillaWidget::eolModeSet(const ScintillaEolMode::Value eolMode) const {
 }
 
 // public: document
+void ScintillaWidget::documentShare(ScintillaWidget *target) const {
+    const auto document = docPointer();
+    if (target->docPointer() != document) target->setDocPointer(document);
+
+    // The document shares style indices, but each view owns its style definitions.
+    for (int type = 0; type <= STYLE_MAX; ++type) {
+        target->styleSetFont(type, styleFont(type).constData());
+        target->styleSetSizeFractional(type, styleSizeFractional(type));
+        target->styleSetWeight(type, styleWeight(type));
+        target->styleSetStretch(type, styleStretch(type));
+        target->styleSetItalic(type, styleItalic(type));
+        target->styleSetUnderline(type, styleUnderline(type));
+        target->styleSetFore(type, styleFore(type));
+        target->styleSetBack(type, styleBack(type));
+        target->styleSetEOLFilled(type, styleEOLFilled(type));
+        target->styleSetCharacterSet(type, styleCharacterSet(type));
+        target->styleSetCase(type, styleCase(type));
+        target->styleSetVisible(type, styleVisible(type));
+        target->styleSetChangeable(type, styleChangeable(type));
+        target->styleSetHotSpot(type, styleHotSpot(type));
+        target->styleSetCheckMonospaced(type, styleCheckMonospaced(type));
+        target->styleSetInvisibleRepresentation(type, styleInvisibleRepresentation(type).constData());
+    }
+    target->setZoom(zoom());
+}
+
 bool ScintillaWidget::modifyGet() const {
     return send(SCI_GETMODIFY);
 }

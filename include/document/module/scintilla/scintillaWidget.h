@@ -98,6 +98,8 @@ public:
 
     void eolModeSet(ScintillaEolMode::Value eolMode) const;
 
+    void documentShare(ScintillaWidget *target) const;
+
     [[nodiscard]] bool modifyGet() const;
 
     [[nodiscard]] bool readonlyGet() const;
@@ -251,6 +253,10 @@ public:
     [[nodiscard]] bool eolViewGet() const;
 
     void eolViewSet(bool status) const;
+
+    [[nodiscard]] int firstVisibleLineGet() const;
+
+    void firstVisibleLineSet(int line) const;
 
     void focusSet(bool status) const;
 
