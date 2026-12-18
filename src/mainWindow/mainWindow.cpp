@@ -59,10 +59,11 @@ MainWindow::MainWindow(QWidget *parent, const QString &uniqueName)
     QWidget::setWindowTitle("UniComm");
     QWidget::setWindowIcon(QIcon(":/icon/icon.ico"));
 
+    serviceInit();
     moduleInit();
+    moduleConnect();
     shortcutInit();
     overlayInit();
-    layoutInit();
 
     // logging
     const auto timestamp = QDateTime::currentDateTime().toString("HH:mm:ss.zzz");
@@ -94,37 +95,6 @@ MainWindow::~MainWindow() {
 
     const auto timestamp = QDateTime::currentDateTime().toString("HH:mm:ss.zzz");
     qDebug() << QString("[%1] Main window destructed").arg(timestamp);
-}
-
-void MainWindow::propertyGet(const QVariantMap &objects) {
-    g_globalManager->engineGet()->rootContext()->setContextProperty("mainLinkMenu", objects["mainWindowLinkMenu"]);
-    g_globalManager->engineGet()->rootContext()->setContextProperty("mainOverlay", objects["mainOverlay"]);
-    g_globalManager->engineGet()->rootContext()->setContextProperty("mainScreen", objects["mainScreen"]);
-    g_globalManager->engineGet()->rootContext()->setContextProperty("mainTextView", objects["mainWindowTextView"]);
-    m_tooltip = qvariant_cast<QObject *>(objects["mainWindowToolTip"]);
-    g_globalManager->engineGet()->rootContext()->setContextProperty("mainTooltip", m_tooltip);
-
-    m_closeDialog = qvariant_cast<QObject *>(objects["mainWindowCloseDialog"]);
-    m_quitDialog = qvariant_cast<QObject *>(objects["mainWindowQuitDialog"]);
-
-    m_agentModule->propertySet();
-    m_breakpointModule->propertySet();
-    m_debugModule->propertySet();
-    m_diagnosticsModule->propertySet();
-    m_documentModule->propertySet();
-    m_explorerModule->propertySet();
-    m_gitCommitModule->propertySet();
-    m_gitModule->propertySet();
-    m_logModule->propertySet();
-    m_menuModule->propertySet();
-    m_portModule->propertySet();
-    m_serviceModule->propertySet();
-    m_statusModule->propertySet();
-    m_structureModule->propertySet();
-    m_fileModule->propertySet();
-    m_terminalModule->propertySet();
-    m_threadpoolModule->propertySet();
-    m_watchModule->propertySet();
 }
 
 void MainWindow::maximizeToggle() {
@@ -269,7 +239,7 @@ void MainWindow::workspaceSave(const QUrl &configUrl) {
     m_portModule->portConfigSave();
     m_terminalModule->terminalConfigSave();
     m_watchModule->watchConfigSave();
-    mainConfigSave();
+    layoutSave();
     m_configManager->workspaceConfigSave(configUrl);
 
     emit m_serviceModule->gitServiceGet()->indexChanged();
@@ -291,57 +261,60 @@ void MainWindow::closeEvent(QCloseEvent *event) {
 }
 
 // private
-void MainWindow::moduleInit() {
+void MainWindow::serviceInit() {
     // logging
     QString timestamp = QDateTime::currentDateTime().toString("HH:mm:ss.zzz");
     qDebug() << QString("[%1] %2").arg(timestamp, "initializing module");
 
     m_configManager = new ConfigManager(this);
+    m_mainConfig = g_workspaceConfig["mainConfig"].toObject();
     g_globalManager->mainWindowSet(this);
     m_serviceModule = new ServiceModule();
     g_globalManager->serviceModuleSet(m_serviceModule);
     g_globalManager->networkAccessManagerSet(m_serviceModule->networkServiceGet()->managerGet());
     g_globalManager->audioServiceSet(new AudioService(this));
+}
 
+void MainWindow::moduleInit() {
     m_breakpointModule = new BreakpointModule();
+    g_globalManager->breakpointModuleSet(m_breakpointModule);
     m_debugModule = new DebugModule();
+    g_globalManager->debugModuleSet(m_debugModule);
     m_diagnosticsModule = new DiagnosticsModule();
+    g_globalManager->diagnosticsModuleSet(m_diagnosticsModule);
     m_documentModule = new DocumentModule(this);
+    g_globalManager->documentModuleSet(m_documentModule);
     m_explorerModule = new ExplorerModule();
+    g_globalManager->explorerModuleSet(m_explorerModule);
     m_fileModule = new FileModule(this);
+    g_globalManager->fileModuleSet(m_fileModule);
     m_gitCommitModule = new GitCommitModule();
+    g_globalManager->gitCommitModuleSet(m_gitCommitModule);
     m_gitModule = new GitModule();
+    g_globalManager->gitModuleSet(m_gitModule);
     m_agentModule = new AgentModule();
+    g_globalManager->agentModuleSet(m_agentModule);
     m_logModule = new LogModule();
+    g_globalManager->logModuleSet(m_logModule);
     m_menuModule = new MenuModule(this);
     m_nuspellModule = new NuspellModule(this);
+    g_globalManager->nuspellModuleSet(m_nuspellModule);
     m_portModule = new PortModule();
+    g_globalManager->portModuleSet(m_portModule);
     m_statusModule = new StatusModule(this);
     m_structureModule = new StructureModule();
-    m_terminalModule = new TerminalModule(this);
-    m_threadpoolModule = new ThreadpoolModule();
-    m_undoModule = new UndoModule(this);
-    m_watchModule = new WatchModule();
-
-    m_mainConfig = g_workspaceConfig["mainConfig"].toObject();
-    g_globalManager->agentModuleSet(m_agentModule);
-    g_globalManager->breakpointModuleSet(m_breakpointModule);
-    g_globalManager->debugModuleSet(m_debugModule);
-    g_globalManager->diagnosticsModuleSet(m_diagnosticsModule);
-    g_globalManager->documentModuleSet(m_documentModule);
-    g_globalManager->explorerModuleSet(m_explorerModule);
-    g_globalManager->fileModuleSet(m_fileModule);
-    g_globalManager->gitCommitModuleSet(m_gitCommitModule);
-    g_globalManager->gitModuleSet(m_gitModule);
-    g_globalManager->logModuleSet(m_logModule);
-    g_globalManager->nuspellModuleSet(m_nuspellModule);
-    g_globalManager->portModuleSet(m_portModule);
     g_globalManager->structureModuleSet(m_structureModule);
+    m_terminalModule = new TerminalModule(this);
     g_globalManager->terminalModuleSet(m_terminalModule);
+    m_threadpoolModule = new ThreadpoolModule();
     g_globalManager->threadpoolModuleSet(m_threadpoolModule);
+    m_undoModule = new UndoModule(this);
     g_globalManager->undoModuleSet(m_undoModule);
+    m_watchModule = new WatchModule();
     g_globalManager->watchModuleSet(m_watchModule);
+}
 
+void MainWindow::moduleConnect() {
     connect(this, &MainWindow::appendLog, m_logModule, &LogModule::logAppend);
 
     connect(m_configManager, &ConfigManager::appendLog, m_logModule, &LogModule::logAppend);
@@ -476,6 +449,90 @@ void MainWindow::shortcutInit() {
 // QString timestamp = QDateTime::currentDateTime().toString("HH:mm:ss.zzz");
 // qDebug() << QString("[%1] %2").arg(timestamp, "menu initialized");
 
+void MainWindow::overlayInit() {
+    m_overlay = new QQuickView(g_globalManager->engineGet(), nullptr);
+    m_overlay->setResizeMode(QQuickView::SizeRootObjectToView);
+    m_overlay->setColor(Qt::transparent);
+    m_overlay->setFlags(Qt::FramelessWindowHint | Qt::WindowStaysOnTopHint | Qt::WindowTransparentForInput);
+    m_overlay->setTransientParent(windowHandle());
+
+    auto *owner = windowHandle();
+    Q_ASSERT(owner);
+    m_toastModule = std::make_unique<ToastModule>(m_overlay->engine(), *owner);
+    g_globalManager->toastModuleSet(m_toastModule.get());
+
+    m_overlay->setInitialProperties({{"mainWindow", QVariant::fromValue(this)}});
+    connect(m_overlay, &QQuickView::statusChanged, this, &MainWindow::overlayStatusChanged);
+    m_overlay->setSource(QUrl("qrc:/qml/mainWindow/mainWindow.qml"));
+}
+
+void MainWindow::overlayStatusChanged(const QQuickView::Status status) {
+    if (status == QQuickView::Error) {
+        qCritical() << m_overlay->errors();
+        QMetaObject::invokeMethod(qApp, [] { QCoreApplication::exit(1); }, Qt::QueuedConnection);
+        return;
+    }
+    if (status != QQuickView::Ready) return;
+
+    frontendInit();
+    layoutInit();
+    layoutRestore();
+}
+
+void MainWindow::frontendInit() {
+    auto *root = m_overlay->rootObject();
+    const auto *context = qmlContext(root);
+    auto *global = m_overlay->engine()->rootContext();
+    m_tooltip = context->objectForName("mainWindowToolTip");
+    m_closeDialog = context->objectForName("mainWindowCloseDialog");
+    m_quitDialog = context->objectForName("mainWindowQuitDialog");
+
+    global->setContextProperty("mainLinkMenu", context->objectForName("mainWindowLinkMenu"));
+    global->setContextProperty("mainOverlay", root);
+    global->setContextProperty("mainScreen", context->objectForName("mainScreen"));
+    global->setContextProperty("mainTextView", context->objectForName("mainWindowTextView"));
+    global->setContextProperty("mainTooltip", m_tooltip);
+
+    m_agentModule->frontendInit();
+    m_breakpointModule->frontendInit();
+    m_debugModule->frontendInit();
+    m_diagnosticsModule->frontendInit();
+    m_documentModule->frontendInit();
+    m_explorerModule->frontendInit();
+    m_gitCommitModule->frontendInit();
+    m_gitModule->frontendInit();
+    m_logModule->frontendInit();
+    m_menuModule->frontendInit();
+    m_portModule->frontendInit();
+    m_serviceModule->frontendInit();
+    m_statusModule->frontendInit();
+    m_structureModule->frontendInit();
+    m_fileModule->frontendInit();
+    m_terminalModule->frontendInit();
+    m_threadpoolModule->frontendInit();
+    m_watchModule->frontendInit();
+
+    overlayUpdate();
+    m_overlay->show();
+    QTimer::singleShot(0, m_overlay, [this] { overlayUpdate(); });
+    connect(windowHandle(), &QWindow::screenChanged, m_overlay, [this] { overlayUpdate(); });
+    connect(windowHandle(), &QWindow::visibilityChanged, m_overlay, [this](const QWindow::Visibility visible) {
+        if (visible == QWindow::Minimized || visible == QWindow::Hidden) m_overlay->hide();
+        else m_overlay->show();
+    });
+}
+
+void MainWindow::overlayUpdate() const {
+    auto *screen = windowHandle()->screen();
+    m_overlay->setScreen(screen);
+    m_overlay->setGeometry(screen->virtualGeometry());
+    const QRect mainGeometry(
+        m_overlay->mapFromGlobal(screen->geometry().topLeft()),
+        screen->geometry().size()
+    );
+    m_overlay->rootObject()->setProperty("mainGeometry", mainGeometry);
+}
+
 void MainWindow::layoutInit() {
     auto *toolBar = new QToolBar(); // NOLINT
     addToolBar(Qt::TopToolBarArea, toolBar);
@@ -484,14 +541,27 @@ void MainWindow::layoutInit() {
 
     auto *statusBar = this->statusBar();
     statusBar->addWidget(m_statusModule, 1);
+}
 
+void MainWindow::layoutSave() {
+    m_gitModule->layoutSave();
+    const KDDockWidgets::LayoutSaver layoutSaver{};
+    const QByteArray layoutData = layoutSaver.serializeLayout();
+    m_mainConfig["state"] = QString(layoutData.toBase64());
+    g_workspaceConfig["mainConfig"] = m_mainConfig;
+}
+
+void MainWindow::layoutRestore() {
     bool restored = false;
     bool serviceRestored = false;
     if (!m_mainConfig["state"].toString().isEmpty()) {
         const QByteArray layoutData = QByteArray::fromBase64(m_mainConfig["state"].toString().toLatin1());
         KDDockWidgets::LayoutSaver layoutSaver;
         restored = layoutSaver.restoreLayout(layoutData);
-        if (restored) m_gitModule->restoreState();
+        if (restored) {
+            m_gitModule->layoutRestore();
+            m_documentModule->layoutRestore();
+        }
         serviceRestored = restored && layoutSaver.restoredDockWidgets().contains(m_serviceModule->dockWidget());
     }
     if (!restored) {
@@ -518,48 +588,4 @@ void MainWindow::layoutInit() {
     // logging
     QString timestamp = QDateTime::currentDateTime().toString("HH:mm:ss.zzz");
     qDebug() << QString("[%1] %2").arg(timestamp, "layout initialized");
-}
-
-void MainWindow::overlayInit() {
-    m_overlay = new QQuickView(g_globalManager->engineGet(), nullptr);
-    m_overlay->setResizeMode(QQuickView::SizeRootObjectToView);
-    m_overlay->setColor(Qt::transparent);
-    m_overlay->setFlags(Qt::FramelessWindowHint | Qt::WindowStaysOnTopHint | Qt::WindowTransparentForInput);
-    m_overlay->setTransientParent(windowHandle());
-
-    auto *owner = windowHandle();
-    Q_ASSERT(owner);
-    m_toastModule = std::make_unique<ToastModule>(m_overlay->engine(), *owner);
-    g_globalManager->toastModuleSet(m_toastModule.get());
-
-    m_overlay->setInitialProperties({{"mainWindow", QVariant::fromValue(this)}});
-    m_overlay->setSource(QUrl("qrc:/qml/mainWindow/mainWindow.qml"));
-
-    overlayUpdate();
-    m_overlay->show();
-    QTimer::singleShot(0, m_overlay, [this] { overlayUpdate(); });
-    connect(windowHandle(), &QWindow::screenChanged, m_overlay, [this] { overlayUpdate(); });
-    connect(windowHandle(), &QWindow::visibilityChanged, m_overlay, [this](const QWindow::Visibility visible) {
-        if (visible == QWindow::Minimized || visible == QWindow::Hidden) m_overlay->hide();
-        else m_overlay->show();
-    });
-}
-
-void MainWindow::overlayUpdate() const {
-    auto *screen = windowHandle()->screen();
-    m_overlay->setScreen(screen);
-    m_overlay->setGeometry(screen->virtualGeometry());
-    const QRect mainGeometry(
-        m_overlay->mapFromGlobal(screen->geometry().topLeft()),
-        screen->geometry().size()
-    );
-    m_overlay->rootObject()->setProperty("mainGeometry", mainGeometry);
-}
-
-void MainWindow::mainConfigSave() {
-    m_gitModule->saveState();
-    const KDDockWidgets::LayoutSaver layoutSaver{};
-    const QByteArray layoutData = layoutSaver.serializeLayout();
-    m_mainConfig["state"] = QString(layoutData.toBase64());
-    g_workspaceConfig["mainConfig"] = m_mainConfig;
 }

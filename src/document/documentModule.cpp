@@ -64,16 +64,14 @@ void DocumentModule::frontendInit() {
     if (auto *root = component.create()) root->setParent(this);
     else qWarning().noquote() << component.errorString();
 
-    // const auto focusedUrl = QUrl(m_config["documentFocused"].toString());
-    // if (!focusedUrl.isEmpty() && m_pageHash.contains(focusedUrl)) {
-    //     QTimer::singleShot(0, this, [this, focusedUrl] {
-    //         m_pageHash[focusedUrl]->setFocus(Qt::FocusReason::MouseFocusReason);
-    //     });
-    // }
-
     m_welcomePage->frontendInit();
     m_codeAssistant->frontendInit();
     m_codeAssistant->fontSet(m_config["fontFamily"].toString(), m_config["fontSize"].toDouble());
+}
+
+void DocumentModule::layoutRestore() {
+    const QUrl focusedUrl(m_config["documentFocused"].toString());
+    if (m_pageHash.contains(focusedUrl)) documentOpen(focusedUrl);
 }
 
 void DocumentModule::documentConfigSave() {

@@ -405,18 +405,4 @@ Item {
             }
         }
     }
-
-    Component.onCompleted: {
-        const objects = {
-            "mainOverlay": root,
-            "mainScreen": mainScreen,
-            "mainWindowCloseDialog": mainWindowCloseDialog,
-            "mainWindowMessageDialog": mainWindowMessageDialog,
-            "mainWindowQuitDialog": mainWindowQuitDialog,
-            "mainWindowLinkMenu": mainWindowLinkMenu,
-            "mainWindowTextView": mainWindowTextView,
-            "mainWindowToolTip": mainWindowToolTip
-        };
-        root.mainWindow.propertyGet(objects)
-    }
 }

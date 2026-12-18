@@ -2,13 +2,13 @@
 #define UNICOMM_MAINWINDOW_H
 
 #include <QJsonObject>
+#include <QQuickView>
 #include <QtQmlIntegration/qqmlintegration.h>
 #include <kddockwidgets/qtwidgets/views/MainWindow.h>
 #include <memory>
 
 #include "types/logTypes.h"
 
-class QQuickView;
 class QShortcut;
 
 class ConfigManager;
@@ -48,8 +48,6 @@ public:
 
     ~MainWindow() override;
 
-    Q_INVOKABLE void propertyGet(const QVariantMap &objects);
-
     Q_INVOKABLE void maximizeToggle();
 
     Q_INVOKABLE void overlayFlagSet(const QVariant &transparent, const QVariant &focus);
@@ -81,17 +79,27 @@ protected:
     void closeEvent(QCloseEvent *event) override;
 
 private:
+    void serviceInit();
+
     void moduleInit();
+
+    void moduleConnect();
 
     void shortcutInit();
 
-    void layoutInit();
-
     void overlayInit();
+
+    void overlayStatusChanged(QQuickView::Status status);
 
     void overlayUpdate() const;
 
-    void mainConfigSave();
+    void frontendInit();
+
+    void layoutInit();
+
+    void layoutSave();
+
+    void layoutRestore();
 
     QJsonObject m_mainConfig{};
     QQuickView *m_overlay{};

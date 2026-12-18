@@ -45,6 +45,8 @@ public:
 
     void frontendInit();
 
+    void layoutRestore();
+
     [[nodiscard]] QUrl focusedUrlGet() const {
         return m_pageHash.contains(m_focusedUrl) ? m_focusedUrl : QUrl{};
     }
