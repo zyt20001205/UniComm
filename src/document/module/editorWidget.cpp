@@ -8,6 +8,7 @@
 #include <QVBoxLayout>
 #include <SciLexer.h>
 
+#include "core/fileModule.h"
 #include "core/globalManager.h"
 #include "document/module/scintilla/scintillaWidget.h"
 #include "document/module/searchWidget.h"
@@ -34,7 +35,9 @@ EditorWidget::EditorWidget(const QJsonObject &documentConfig, const QUrl &docume
 
     if (!documentUrl.isEmpty()) {
         documentOpen();
-        connect(m_scintillaWidget, &ScintillaEdit::modifyAttemptReadOnly, this, &EditorWidget::permissionSet);
+        connect(m_scintillaWidget, &ScintillaEdit::modifyAttemptReadOnly, this, [this] {
+            QMetaObject::invokeMethod(g_globalManager->fileModuleGet()->dialogGet(), "permissionShow", m_documentUrl);
+        });
     }
     connect(m_scintillaWidget, &ScintillaEdit::savePointChanged, this, &EditorWidget::changeSavepoint);
     connect(m_scintillaWidget, &ScintillaEdit::updateUi, this, [this](const Scintilla::Update updated) {
@@ -572,8 +575,4 @@ void EditorWidget::documentOpen() const {
     // history set
     m_scintillaWidget->undoClear();
     m_scintillaWidget->send(SCI_SETCHANGEHISTORY,SC_CHANGE_HISTORY_ENABLED | SC_CHANGE_HISTORY_MARKERS); // NOLINT
-}
-
-void EditorWidget::permissionSet() const {
-    emit showPermissionDialog(m_documentUrl);
 }

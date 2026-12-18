@@ -253,8 +253,6 @@ signals:
 
     void showContextMenu();
 
-    void showPermissionDialog(const QUrl &documentUrl);
-
     void toggleBreakpoint(const QUrl &documentUrl, int line);
 
     void notificationJson(const QString &method, const QJsonObject &params);

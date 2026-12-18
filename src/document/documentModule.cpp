@@ -1598,7 +1598,6 @@ void DocumentModule::documentRegister(DocumentPage *documentPage) {
     const auto documentUrl = documentPage->documentUrl();
     m_pageHash[documentUrl] = documentPage;
     connect(documentPage, &DocumentPage::gotoDocument, this, &DocumentModule::documentGoto);
-    connect(documentPage, &DocumentPage::showPermissionDialog, this, &DocumentModule::showPermissionDialog);
     connect(documentPage, &DocumentPage::isFocusedChanged, this, [this, documentPage](const bool status) { documentFocus(documentPage, status); });
     connect(documentPage, &DocumentPage::closeRequest, this, [this, documentUrl] {
         emit showSaveDialog(documentUrl, documentUrl.fileName());

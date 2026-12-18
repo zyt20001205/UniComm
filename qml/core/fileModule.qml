@@ -4,8 +4,11 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 
+import UniComm
+
 Dialog {
     id: root
+    required property FileModule fileModule
     parent: mainScreen
     anchors.centerIn: parent
     popupType: Popup.Item
@@ -17,33 +20,29 @@ Dialog {
     property url documentUrl
     property var info: ({})
 
-    function openFor(url) {
-        documentUrl = url
-        info = global.fileModule.fileInfo(url)
+    function openFor(fileUrl: url): void {
+        documentUrl = fileUrl
+        info = fileModule.fileInfo(fileUrl)
         nameField.text = info.baseName
         writableBox.checked = info.writable
         open()
     }
 
-    Connections {
-        target: global.fileModule
+    function propertyShow(fileUrl: url): void {
+        openFor(fileUrl)
+        nameField.forceActiveFocus()
+        nameField.cursorPosition = nameField.length
+    }
 
-        function onShowPropertyDialog(documentUrl) {
-            root.openFor(documentUrl)
-            nameField.forceActiveFocus()
-            nameField.cursorPosition = nameField.length
-        }
+    function renameShow(fileUrl: url): void {
+        openFor(fileUrl)
+        nameField.forceActiveFocus()
+        nameField.selectAll()
+    }
 
-        function onShowRenameDialog(documentUrl) {
-            root.openFor(documentUrl)
-            nameField.forceActiveFocus()
-            nameField.selectAll()
-        }
-
-        function onShowPermissionDialog(documentUrl) {
-            root.openFor(documentUrl)
-            writableBox.forceActiveFocus()
-        }
+    function permissionShow(fileUrl: url): void {
+        openFor(fileUrl)
+        writableBox.forceActiveFocus()
     }
 
     onOpened: {
@@ -56,10 +55,10 @@ Dialog {
         if (nameField.text !== root.info.baseName) {
             const suffix = root.info.directory || !root.info.suffix ? "" : "." + root.info.suffix
             const targetUrl = root.info.parentUrl + "/" + encodeURIComponent(nameField.text + suffix)
-            if (global.fileModule.fileRename(url, targetUrl)) url = targetUrl
+            if (fileModule.fileRename(url, targetUrl)) url = targetUrl
         }
         if (writableBox.checked !== root.info.writable)
-            global.fileModule.fileWritable(url, writableBox.checked)
+            fileModule.fileWritable(url, writableBox.checked)
     }
 
     ColumnLayout {

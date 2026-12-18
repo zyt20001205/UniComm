@@ -38,8 +38,6 @@ signals:
 
     void gotoDocument();
 
-    void showPermissionDialog(const QUrl &documentUrl) const;
-
 protected:
     virtual void shortcutInit();
 
@@ -72,8 +70,6 @@ protected:
 
 private:
     void documentOpen() const;
-
-    void permissionSet() const;
 
     QJsonObject m_config{};
 };

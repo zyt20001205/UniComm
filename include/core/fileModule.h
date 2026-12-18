@@ -3,11 +3,15 @@
 
 #include <QUrl>
 #include <QVariantHash>
+#include <QtQmlIntegration/qqmlintegration.h>
 
 #include "types/scintillaType.h"
 
 class FileModule final : public QObject {
     Q_OBJECT
+    QML_ELEMENT
+    QML_UNCREATABLE("FileModule is created by C++.")
+    Q_PROPERTY(QObject *dialog READ dialogGet CONSTANT)
 
 public:
     explicit FileModule(QObject *parent = nullptr);
@@ -15,6 +19,10 @@ public:
     ~FileModule() override = default;
 
     void frontendInit();
+
+    [[nodiscard]] QObject *dialogGet() const {
+        return m_dialog;
+    }
 
     Q_INVOKABLE void fileOpenInExplorer(const QUrl &fileUrl);
 
@@ -39,12 +47,6 @@ public:
     // void textSet();
 
 signals:
-    void showPropertyDialog(const QUrl &documentUrl);
-
-    void showRenameDialog(const QUrl &documentUrl);
-
-    void showPermissionDialog(const QUrl &documentUrl);
-
     void setPermission(const QUrl &documentUrl);
 
     int appendBackground(const std::function<void()> &abort, const std::function<void()> &info);
@@ -52,6 +54,9 @@ signals:
     void removeBackground(int taskId);
 
     void refreshBackground(int taskId, const QString &message);
+
+private:
+    QObject *m_dialog{};
 };
 
 #endif //UNICOMM_FILEMODULE_H

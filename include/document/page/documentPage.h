@@ -45,8 +45,6 @@ signals:
 
     void gotoDocument();
 
-    void showPermissionDialog(const QUrl &documentUrl);
-
 protected:
     void closeEvent(QCloseEvent *event) override;
 

@@ -383,7 +383,7 @@ Item {
             icon.source: "qrc:/icon/property.svg"
             icon.width: 16; icon.height: 16
 
-            onTriggered: global.fileModule.showPropertyDialog(contextMenu.menuSession.documentUrl)
+            onTriggered: global.fileModule.dialog.propertyShow(contextMenu.menuSession.documentUrl)
         }
     }
 }

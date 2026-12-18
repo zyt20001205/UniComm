@@ -342,7 +342,6 @@ void MainWindow::moduleConnect() {
     connect(m_documentModule, &DocumentModule::documentSaved, this, &LuaExporter::declarations);
     connect(m_documentModule, &DocumentModule::updateDiff, m_agentModule, &AgentModule::diffUpdate);
     connect(m_documentModule, &DocumentModule::openWorkspace, this, &MainWindow::workspaceOpen);
-    connect(m_documentModule, &DocumentModule::showPermissionDialog, m_fileModule, &FileModule::showPermissionDialog);
     connect(m_documentModule, &DocumentModule::toggleBreakpoint, m_breakpointModule, &BreakpointModule::breakpointToggle);
     connect(m_documentModule, &DocumentModule::notificationJson, lspManager, &LspManager::jsonNotification);
     connect(m_documentModule, &DocumentModule::notificationDiagnostics, m_diagnosticsModule, &DiagnosticsModule::diagnosticsNotification);

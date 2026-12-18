@@ -499,7 +499,7 @@ Item {
             icon.source: "qrc:/icon/rename.svg"
             icon.width: 16; icon.height: 16
 
-            onTriggered: global.fileModule.showRenameDialog(fileMenu.documentUrl)
+            onTriggered: global.fileModule.dialog.renameShow(fileMenu.documentUrl)
         }
 
         Menu {
@@ -524,7 +524,7 @@ Item {
             icon.source: "qrc:/icon/property.svg"
             icon.width: 16; icon.height: 16
 
-            onTriggered: global.fileModule.showPropertyDialog(fileMenu.documentUrl)
+            onTriggered: global.fileModule.dialog.propertyShow(fileMenu.documentUrl)
         }
 
         MenuSeparator {
@@ -647,7 +647,7 @@ Item {
             icon.source: "qrc:/icon/rename.svg"
             icon.width: 16; icon.height: 16
 
-            onTriggered: global.fileModule.showRenameDialog(folderMenu.documentUrl)
+            onTriggered: global.fileModule.dialog.renameShow(folderMenu.documentUrl)
         }
 
         Menu {

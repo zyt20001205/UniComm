@@ -20,7 +20,8 @@ FileModule::FileModule(QObject *parent)
 
 void FileModule::frontendInit() {
     QQmlComponent component(g_globalManager->engineGet(), QUrl("qrc:/qml/core/fileModule.qml"));
-    if (auto *dialog = component.create()) dialog->setParent(this);
+    m_dialog = component.createWithInitialProperties({{"fileModule", QVariant::fromValue(this)}});
+    if (m_dialog) m_dialog->setParent(this);
     else qWarning().noquote() << component.errorString();
 }
 
