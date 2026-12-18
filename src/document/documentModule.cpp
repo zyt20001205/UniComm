@@ -408,20 +408,20 @@ void DocumentModule::documentReload(const QString &documentPath) {
     if (!QFileInfo::exists(documentPath)) return page->closeApprove();
 
     const bool focused = page->isFocused();
-    if (const auto *handler = handlerGet(documentUrl)) {
-        document->selection = handler->selectionGet();
-        document->firstVisibleLine = handler->firstVisibleLineGet();
+    if (document->handler) {
+        document->selection = document->handler->selectionGet();
+        document->firstVisibleLine = document->handler->firstVisibleLineGet();
     }
 
     // Destroy the old editor before frontendInit() sends didOpen for the same URL.
-    document->widget = nullptr;
+    document->widgetSet(nullptr);
     page->widgetSet(nullptr);
-    document->widget = widgetConstruct(documentUrl);
+    document->widgetSet(widgetConstruct(documentUrl));
     page->widgetSet(document->widget);
     if (focused) documentFocus(page, true);
-    if (const auto *handler = handlerGet(documentUrl)) {
-        handler->selectionSet(document->selection);
-        handler->firstVisibleLineSet(document->firstVisibleLine);
+    if (document->handler) {
+        document->handler->selectionSet(document->selection);
+        document->handler->firstVisibleLineSet(document->firstVisibleLine);
     }
     if (!m_watcher->files().contains(documentPath)) m_watcher->addPath(documentPath);
 }
@@ -521,15 +521,13 @@ void DocumentModule::indexSet(const QUrl &documentUrl, const Utf16Index &index) 
 void DocumentModule::transactionBegin(const QString &undoGroupId) {
     auto transaction = QSharedPointer<DocumentTransaction>::create();
     for (const auto &[url, document]: m_documents.asKeyValueRange()) {
-        if (!document.page) continue;
-        const auto *handler = handlerGet(url);
-        if (handler == nullptr) continue;
-        const auto text = handler->textGet();
+        if (!document.page || !document.handler) continue;
+        const auto text = document.handler->textGet();
         transaction->documents.insert(url, DocumentTextState{
-            .before = text,
-            .after = text,
-            .dirty = handler->modifyGet()
-        });
+                                          .before = text,
+                                          .after = text,
+                                          .dirty = document.handler->modifyGet()
+                                      });
     }
     m_transactions.insert(undoGroupId, transaction);
 }
@@ -1301,6 +1299,13 @@ void DocumentModule::typeDefinitionResponse(const QUrl &documentUrl, const QJson
 }
 
 // private
+void DocumentModule::Document::widgetSet(DocumentWidget *documentWidget) {
+    widget = documentWidget;
+    if (const auto *editor = qobject_cast<EditorWidget *>(widget)) handler = editor->handler();
+    else if (const auto *conflict = qobject_cast<ConflictWidget *>(widget)) handler = conflict->handler();
+    else handler = nullptr;
+}
+
 QString DocumentModule::_directoryCreate(const QUrl &directoryUrl) {
     if (!QDir().mkpath(directoryUrl.toLocalFile())) return tr("Directory create failed: unable to create directory.");
 
@@ -1589,19 +1594,14 @@ DocumentPage *DocumentModule::pageGet(const QUrl &documentUrl) const {
 }
 
 ScintillaWidget *DocumentModule::handlerGet(const QUrl &documentUrl) const {
-    auto *widget = widgetGet(documentUrl);
-    if (const auto *editorWidget = qobject_cast<EditorWidget *>(widget)) return editorWidget->handler();
-    if (const auto *conflictWidget = qobject_cast<ConflictWidget *>(widget)) return conflictWidget->handler();
-    return nullptr;
+    return m_documents.value(documentUrl).handler;
 }
 
 void DocumentModule::documentRegister(DocumentPage *documentPage) {
     QJSEngine::setObjectOwnership(documentPage, QJSEngine::CppOwnership);
-    const auto documentUrl = documentPage->documentUrl();
-    m_documents.insert(documentUrl, Document{
-        .widget = documentPage->widgetGet(),
-        .page = documentPage
-    });
+    auto &document = m_documents[documentPage->documentUrl()];
+    document.page = documentPage;
+    document.widgetSet(documentPage->widgetGet());
     connect(documentPage, &DocumentPage::isFocusedChanged, this, [this, documentPage](const bool status) { documentFocus(documentPage, status); });
     connect(documentPage, &DocumentPage::closeRequest, this, [this](const QUrl &url) {
         QMetaObject::invokeMethod(m_root, "saveShow", url, url.fileName());

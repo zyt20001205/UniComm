@@ -17,7 +17,7 @@ class EditorWidget : public DocumentWidget {
 public:
     explicit EditorWidget(const QJsonObject &documentConfig, const QUrl &documentUrl, QWidget *parent = nullptr);
 
-    ~EditorWidget() override = default;
+    ~EditorWidget() override;
 
     void frontendInit() override;
 

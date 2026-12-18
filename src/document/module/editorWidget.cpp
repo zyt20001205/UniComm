@@ -59,6 +59,10 @@ EditorWidget::EditorWidget(const QJsonObject &documentConfig, const QUrl &docume
     connect(m_selectionTimer, &QTimer::timeout, this, &EditorWidget::selectionChange);
 }
 
+EditorWidget::~EditorWidget() {
+    m_searchWidget->setSource(QUrl());
+}
+
 void EditorWidget::frontendInit() {
     m_searchWidget->frontendInit(m_scintillaWidget);
     shortcutInit();

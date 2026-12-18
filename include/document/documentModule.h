@@ -266,8 +266,11 @@ private:
     struct Document {
         DocumentWidget *widget{};
         DocumentPage *page{};
+        ScintillaWidget *handler{};
         Utf16IndexRange selection{};
         int firstVisibleLine{};
+
+        void widgetSet(DocumentWidget *documentWidget);
     };
 
     struct NavigationEntry {
