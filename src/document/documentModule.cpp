@@ -8,25 +8,25 @@
 #include <QMediaFormat>
 #include <QMimeType>
 #include <QQmlComponent>
+#include <QQuickWidget>
 #include <QSet>
 #include <QSharedPointer>
-#include <QTextBrowser>
 #include <QTextStream>
 
 #include "core/fileModule.h"
 #include "core/globalManager.h"
 #include "core/undoModule.h"
 #include "document/assistant/codeAssistant.h"
+#include "document/documentPage.h"
+#include "document/module/codeWidget.h"
+#include "document/module/conflictWidget.h"
+#include "document/module/diffWidget.h"
+#include "document/module/editorWidget.h"
+#include "document/module/imageWidget.h"
+#include "document/module/mediaWidget.h"
+#include "document/module/pdfWidget.h"
 #include "document/module/scintilla/scintillaWidget.h"
-#include "document/page/webPage.h"
-#include "document/page/imagePage.h"
-#include "document/page/mediaPage.h"
-#include "document/page/codePage.h"
-#include "document/page/pdfPage.h"
-#include "document/page/textPage.h"
-#include "document/page/conflictPage.h"
-#include "document/page/diffPage.h"
-#include "document/page/welcomePage.h"
+#include "document/module/webWidget.h"
 #include "mainWindow/toastModule.h"
 #include "service/git/gitService.h"
 #include "service/lsp/lspManager.h"
@@ -39,12 +39,10 @@ DocumentModule::DocumentModule(QWidget *parent)
     : QObject(parent),
       m_config(g_workspaceConfig["documentConfig"].toObject()),
       m_watcher(new QFileSystemWatcher(this)),
-      m_welcomePage(new WelcomePage()),
+      m_welcomePage(new KDDockWidgets::QtWidgets::DockWidget("welcome")),
       m_codeAssistant(new CodeAssistant(parent)) {
     connect(m_watcher, &QFileSystemWatcher::fileChanged, this, &DocumentModule::documentReload);
     qApp->installEventFilter(m_codeAssistant);
-    connect(m_welcomePage, &WelcomePage::openWorkspace, this, &DocumentModule::openWorkspace);
-    connect(m_welcomePage, &WelcomePage::openDocument, this, &DocumentModule::documentOpen, Qt::QueuedConnection);
     connect(m_codeAssistant, &CodeAssistant::setIndex, this, &DocumentModule::indexSet);
     connect(m_codeAssistant, &CodeAssistant::setText, this, &DocumentModule::textSet);
     connect(m_codeAssistant, &CodeAssistant::insertSnippet, this, &DocumentModule::snippetInsert);
@@ -63,9 +61,14 @@ void DocumentModule::frontendInit() {
     QQmlComponent component(g_globalManager->engineGet(), QUrl("qrc:/qml/document/documentModule.qml"));
     m_root = component.createWithInitialProperties({{"documentModule", QVariant::fromValue(this)}});
     if (m_root) m_root->setParent(this);
-    else qWarning().noquote() << component.errorString();
+    else
+        qWarning().noquote() << component.errorString();
 
-    m_welcomePage->frontendInit();
+    auto *welcome = new QQuickWidget(g_globalManager->engineGet(), nullptr);
+    welcome->setResizeMode(QQuickWidget::SizeRootObjectToView);
+    welcome->setSource(QUrl("qrc:/qml/document/welcome.qml"));
+    m_welcomePage->setWidget(welcome);
+
     m_codeAssistant->frontendInit();
     m_codeAssistant->fontSet(m_config["fontFamily"].toString(), m_config["fontSize"].toDouble());
 }
@@ -129,7 +132,8 @@ QString DocumentModule::directoryCreate(const QUrl &directoryUrl, const QString 
     };
     const auto undo = [this, directoryUrl, trashUrl] { return _directoryDelete(directoryUrl, *trashUrl); };
     if (!undoGroupId.isEmpty()) return g_globalManager->undoModuleGet()->push(text, redo, undo, undoGroupId);
-    return g_globalManager->undoModuleGet()->push(text, redo, undo, [](const QString &error) { g_globalManager->toastModuleGet()->show(ToastLevel::Error, tr("Directory"), error); });
+    return g_globalManager->undoModuleGet()->push(
+        text, redo, undo, [](const QString &error) { g_globalManager->toastModuleGet()->show(ToastLevel::Error, tr("Directory"), error); });
 }
 
 QString DocumentModule::directoryRename(const QUrl &sourceUrl, const QUrl &targetUrl, const QString &undoGroupId) {
@@ -149,7 +153,9 @@ QString DocumentModule::directoryRename(const QUrl &sourceUrl, const QUrl &targe
     const auto redo = [this, sourceUrl, targetUrl] { return _directoryRename(sourceUrl, targetUrl); };
     const auto undo = [this, sourceUrl, targetUrl] { return _directoryRename(targetUrl, sourceUrl); };
     const auto error = undoGroupId.isEmpty()
-                           ? g_globalManager->undoModuleGet()->push(text, redo, undo, [](const QString &message) { g_globalManager->toastModuleGet()->show(ToastLevel::Error, tr("Directory"), message); })
+                           ? g_globalManager->undoModuleGet()->push(text, redo, undo, [](const QString &message) {
+                               g_globalManager->toastModuleGet()->show(ToastLevel::Error, tr("Directory"), message);
+                           })
                            : g_globalManager->undoModuleGet()->push(text, redo, undo, undoGroupId);
     if (error.isEmpty() && !undoGroupId.isEmpty()) _transactionRename(undoGroupId, sourceUrl, targetUrl, true);
     return error;
@@ -171,7 +177,8 @@ QString DocumentModule::directoryDelete(const QUrl &directoryUrl, const QString 
     const auto redo = [this, directoryUrl, trashUrl] { return _directoryDelete(directoryUrl, *trashUrl); };
     const auto undo = [this, directoryUrl, trashUrl] { return _directoryRestore(directoryUrl, *trashUrl); };
     if (!undoGroupId.isEmpty()) return g_globalManager->undoModuleGet()->push(text, redo, undo, undoGroupId);
-    return g_globalManager->undoModuleGet()->push(text, redo, undo, [](const QString &error) { g_globalManager->toastModuleGet()->show(ToastLevel::Error, tr("Directory"), error); });
+    return g_globalManager->undoModuleGet()->push(
+        text, redo, undo, [](const QString &error) { g_globalManager->toastModuleGet()->show(ToastLevel::Error, tr("Directory"), error); });
 }
 
 // public: document
@@ -192,7 +199,9 @@ QString DocumentModule::documentCreate(const QUrl &documentUrl, const QString &u
     };
     const auto undo = [this, documentUrl, trashUrl] { return _documentDelete(documentUrl, *trashUrl); };
     if (!undoGroupId.isEmpty()) return g_globalManager->undoModuleGet()->push(text, redo, undo, undoGroupId);
-    return g_globalManager->undoModuleGet()->push(text, redo, undo, [](const QString &error) { g_globalManager->toastModuleGet()->show(ToastLevel::Error, tr("Document"), error); });
+    return g_globalManager->undoModuleGet()->push(text, redo, undo, [](const QString &error) {
+        g_globalManager->toastModuleGet()->show(ToastLevel::Error, tr("Document"), error);
+    });
 }
 
 QString DocumentModule::documentRename(const QUrl &sourceUrl, const QUrl &targetUrl, const QString &undoGroupId) {
@@ -212,7 +221,9 @@ QString DocumentModule::documentRename(const QUrl &sourceUrl, const QUrl &target
     const auto redo = [this, sourceUrl, targetUrl] { return _documentRename(sourceUrl, targetUrl); };
     const auto undo = [this, sourceUrl, targetUrl] { return _documentRename(targetUrl, sourceUrl); };
     const auto error = undoGroupId.isEmpty()
-                           ? g_globalManager->undoModuleGet()->push(text, redo, undo, [](const QString &message) { g_globalManager->toastModuleGet()->show(ToastLevel::Error, tr("Document"), message); })
+                           ? g_globalManager->undoModuleGet()->push(text, redo, undo, [](const QString &message) {
+                               g_globalManager->toastModuleGet()->show(ToastLevel::Error, tr("Document"), message);
+                           })
                            : g_globalManager->undoModuleGet()->push(text, redo, undo, undoGroupId);
     if (error.isEmpty() && !undoGroupId.isEmpty()) _transactionRename(undoGroupId, sourceUrl, targetUrl, false);
     return error;
@@ -234,35 +245,28 @@ QString DocumentModule::documentDelete(const QUrl &documentUrl, const QString &u
     const auto redo = [this, documentUrl, trashUrl] { return _documentDelete(documentUrl, *trashUrl); };
     const auto undo = [this, documentUrl, trashUrl] { return _documentRestore(documentUrl, *trashUrl); };
     if (!undoGroupId.isEmpty()) return g_globalManager->undoModuleGet()->push(text, redo, undo, undoGroupId);
-    return g_globalManager->undoModuleGet()->push(text, redo, undo, [](const QString &error) { g_globalManager->toastModuleGet()->show(ToastLevel::Error, tr("Document"), error); });
+    return g_globalManager->undoModuleGet()->push(text, redo, undo, [](const QString &error) {
+        g_globalManager->toastModuleGet()->show(ToastLevel::Error, tr("Document"), error);
+    });
 }
 
-DocumentPage *DocumentModule::documentConstruct(const QUrl &documentUrl) {
-    DocumentPage *documentPage{};
+DocumentWidget *DocumentModule::widgetConstruct(const QUrl &documentUrl) {
+    DocumentWidget *widget{};
     const auto scheme = documentUrl.scheme().toLower();
-    // web page
     if (scheme == "http" || scheme == "https") {
-        documentPage = new WebPage(m_config, documentUrl);
-        auto *webPage = qobject_cast<WebPage *>(documentPage);
-        webPage->frontendInit();
-    }
-    // conflict page
-    else if (g_globalManager->serviceModuleGet()->gitServiceGet()->hasRepoGet()) {
+        widget = new WebWidget(documentUrl);
+    } else if (g_globalManager->serviceModuleGet()->gitServiceGet()->hasRepoGet()) {
         QProcess process{};
         process.setWorkingDirectory(g_workspaceUrl.toLocalFile());
         process.start("git", {"diff", "--name-only", "--diff-filter=U", "--", documentUrl.toLocalFile()});
         process.waitForFinished(300);
         if (process.exitCode() == 0 && !process.readAllStandardOutput().isEmpty()) {
-            documentPage = new ConflictPage(m_config, documentUrl);
-            auto *conflictPage = qobject_cast<ConflictPage *>(documentPage);
-            conflictPage->frontendInit();
-            connect(conflictPage, &ConflictPage::appendLog, this, &DocumentModule::appendLog);
-            connect(conflictPage, &ConflictPage::changeSelection, this, &DocumentModule::selectionSet);
-            connect(conflictPage, &ConflictPage::reloadDocument, this, &DocumentModule::documentReload);
+            auto *conflictWidget = new ConflictWidget(m_config, documentUrl);
+            connect(conflictWidget, &ConflictWidget::reloadDocument, this, &DocumentModule::documentReload);
+            widget = conflictWidget;
         }
     }
-    // normal page
-    if (!documentPage) {
+    if (!widget) {
         const auto documentPath = documentUrl.toLocalFile();
         const QFileInfo documentInfo(documentPath);
         const auto suffix = documentInfo.suffix().toLower();
@@ -275,86 +279,74 @@ DocumentPage *DocumentModule::documentConstruct(const QUrl &documentUrl) {
             }
             return result;
         }();
-        // image page
-        if (QImageReader::supportedImageFormats().contains(suffix)) {
-            documentPage = new ImagePage(m_config, documentUrl);
-            auto *imagePage = qobject_cast<ImagePage *>(documentPage);
-            imagePage->frontendInit();
-        }
-        // code page
-        else if (g_globalManager->serviceModuleGet()->lspManagerGet()->sessionGet(documentUrl)) {
-            auto *codePage = new CodePage(m_config, documentUrl);
-            documentPage = codePage;
-            connect(codePage, &CodePage::toggleBreakpoint, this, &DocumentModule::toggleBreakpoint);
-            connect(codePage, &CodePage::notificationJson, this, &DocumentModule::notificationJson);
-            connect(codePage, &CodePage::requestCompletion, this, &DocumentModule::completionRequest);
-            connect(codePage, &CodePage::requestDefinition, this, &DocumentModule::definitionRequest);
-            connect(codePage, &CodePage::requestDiagnostic, this, &DocumentModule::diagnosticRequest);
-            connect(codePage, &CodePage::requestDocumentColor, this, &DocumentModule::documentColorRequest);
-            connect(codePage, &CodePage::requestDocumentHighlight, this, &DocumentModule::documentHighlightRequest);
-            connect(codePage, &CodePage::requestDocumentSymbol, this, &DocumentModule::documentSymbolRequest);
-            connect(codePage, &CodePage::requestFoldingRange, this, &DocumentModule::foldingRangeRequest);
-            connect(codePage, &CodePage::requestFormatting, this, &DocumentModule::formattingRequest);
-            connect(codePage, &CodePage::requestHover, this, &DocumentModule::hoverRequest);
-            connect(codePage, &CodePage::requestImplementation, this, &DocumentModule::implementationRequest);
-            connect(codePage, &CodePage::requestOnTypeFormatting, this, &DocumentModule::onTypeFormattingRequest);
-            connect(codePage, &CodePage::requestPrepareRename, this, &DocumentModule::prepareRenameRequest);
-            connect(codePage, &CodePage::requestReferences, this, &DocumentModule::referencesRequest);
-            connect(codePage, &CodePage::requestSemanticTokens, this, &DocumentModule::semanticTokensRequest);
-            connect(codePage, &CodePage::requestSignatureHelp, this, &DocumentModule::signatureHelpRequest);
-            connect(codePage, &CodePage::requestTypeDefinition, this, &DocumentModule::typeDefinitionRequest);
-            connect(codePage, &CodePage::showDiagnostic, m_codeAssistant, &CodeAssistant::diagnosticShow);
-        }
-        // media page
-        else if (mediaSuffixes.contains(suffix)) {
-            auto *mediaPage = new MediaPage(documentUrl);
-            mediaPage->frontendInit();
-            documentPage = mediaPage;
-        }
-        // pdf page
-        else if (suffix == "pdf") {
-            documentPage = new PdfPage(m_config, documentUrl);
-            auto *pdfPage = qobject_cast<PdfPage *>(documentPage);
-            pdfPage->frontendInit();
-        }
-        // text page
-        else {
-            documentPage = new TextPage(m_config, documentUrl);
-        }
-        if (auto *textPage = qobject_cast<TextPage *>(documentPage)) {
-            connect(textPage, &TextPage::appendLog, this, &DocumentModule::appendLog);
-            connect(textPage, &TextPage::changeSelection, this, &DocumentModule::selectionSet);
-            textPage->frontendInit();
-            if (const auto *codePage = qobject_cast<CodePage *>(textPage)) codePage->diagnosticsNotification(m_diagnosticsHash[documentUrl]);
-        }
+        if (QImageReader::supportedImageFormats().contains(suffix)) widget = new ImageWidget(documentUrl);
+        else if (g_globalManager->serviceModuleGet()->lspManagerGet()->sessionGet(documentUrl)) widget = new CodeWidget(m_config, documentUrl);
+        else if (mediaSuffixes.contains(suffix)) widget = new MediaWidget(documentUrl);
+        else if (suffix == "pdf") widget = new PdfWidget(documentUrl);
+        else widget = new EditorWidget(m_config, documentUrl);
     }
-    // path disambiguation
-    if (scheme == "file") {
-        bool conflict = false;
-        for (const auto &url: m_pageHash.keys()) {
-            if (url.isLocalFile() && url.fileName() == documentUrl.fileName()) {
-                conflict = true;
-                auto *page = m_pageHash[url];
-                page->pathDisambiguation();
-            }
-        }
-        if (conflict) documentPage->pathDisambiguation();
-        m_watcher->addPath(documentUrl.toLocalFile());
+
+    connect(widget, &DocumentWidget::appendLog, this, &DocumentModule::appendLog);
+    connect(widget, &DocumentWidget::changeSelection, this, &DocumentModule::selectionSet);
+    auto *codeWidget = qobject_cast<CodeWidget *>(widget);
+    if (codeWidget) {
+        connect(codeWidget, &CodeWidget::toggleBreakpoint, this, &DocumentModule::toggleBreakpoint);
+        connect(codeWidget, &CodeWidget::notificationJson, this, &DocumentModule::notificationJson);
+        connect(codeWidget, &CodeWidget::requestCompletion, this, &DocumentModule::completionRequest);
+        connect(codeWidget, &CodeWidget::requestDefinition, this, &DocumentModule::definitionRequest);
+        connect(codeWidget, &CodeWidget::requestDiagnostic, this, &DocumentModule::diagnosticRequest);
+        connect(codeWidget, &CodeWidget::requestDocumentColor, this, &DocumentModule::documentColorRequest);
+        connect(codeWidget, &CodeWidget::requestDocumentHighlight, this, &DocumentModule::documentHighlightRequest);
+        connect(codeWidget, &CodeWidget::requestDocumentSymbol, this, &DocumentModule::documentSymbolRequest);
+        connect(codeWidget, &CodeWidget::requestFoldingRange, this, &DocumentModule::foldingRangeRequest);
+        connect(codeWidget, &CodeWidget::requestFormatting, this, &DocumentModule::formattingRequest);
+        connect(codeWidget, &CodeWidget::requestHover, this, &DocumentModule::hoverRequest);
+        connect(codeWidget, &CodeWidget::requestImplementation, this, &DocumentModule::implementationRequest);
+        connect(codeWidget, &CodeWidget::requestOnTypeFormatting, this, &DocumentModule::onTypeFormattingRequest);
+        connect(codeWidget, &CodeWidget::requestPrepareRename, this, &DocumentModule::prepareRenameRequest);
+        connect(codeWidget, &CodeWidget::requestReferences, this, &DocumentModule::referencesRequest);
+        connect(codeWidget, &CodeWidget::requestSemanticTokens, this, &DocumentModule::semanticTokensRequest);
+        connect(codeWidget, &CodeWidget::requestSignatureHelp, this, &DocumentModule::signatureHelpRequest);
+        connect(codeWidget, &CodeWidget::requestTypeDefinition, this, &DocumentModule::typeDefinitionRequest);
+        connect(codeWidget, &CodeWidget::showDiagnostic, m_codeAssistant, &CodeAssistant::diagnosticShow);
     }
-    documentRegister(documentPage);
-    return documentPage;
+    widget->frontendInit();
+    if (codeWidget) codeWidget->diagnosticsNotification(m_diagnosticsHash.value(documentUrl));
+    return widget;
 }
 
-// documentConstruct() [calls documentRegister()] -> documentDock()
+DocumentPage *DocumentModule::pageConstruct(const QUrl &documentUrl) {
+    auto *widget = widgetConstruct(documentUrl);
+    auto *page = new DocumentPage(widget);
+    if (auto *codeWidget = qobject_cast<CodeWidget *>(widget))
+        connect(page, &DocumentPage::closeDocument, codeWidget, &CodeWidget::didCloseNotification);
+
+    // path disambiguation
+    if (documentUrl.isLocalFile()) {
+        bool conflict = false;
+        for (const auto &[url, other]: m_pageHash.asKeyValueRange()) {
+            if (url.isLocalFile() && url.fileName() == documentUrl.fileName()) {
+                conflict = true;
+                other->pathDisambiguation();
+            }
+        }
+        if (conflict) page->pathDisambiguation();
+        m_watcher->addPath(documentUrl.toLocalFile());
+    }
+    documentRegister(page);
+    return page;
+}
+
+// pageConstruct() [calls documentRegister()] -> documentDock()
 DocumentPage *DocumentModule::documentOpen(const QUrl &documentUrl) {
     auto *page = m_pageHash.value(documentUrl);
     if (!page) {
         if (documentUrl.scheme() == "diff") return nullptr;
-        page = documentConstruct(documentUrl);
+        page = pageConstruct(documentUrl);
         documentDock(page);
         emit appendLog(LogType::Info, "document opened", QString("<a href='%1'>%2</a>").arg(documentUrl.toString(), documentUrl.toString()));
 
-        if (auto *handler = handlerGet(documentUrl)) {
+        if (const auto *handler = handlerGet(documentUrl); handler && !m_transactions.isEmpty()) {
             const auto text = handler->textGet();
             for (const auto &transaction: m_transactions) {
                 if (!transaction->documents.contains(documentUrl)) {
@@ -368,7 +360,7 @@ DocumentPage *DocumentModule::documentOpen(const QUrl &documentUrl) {
     return page;
 }
 
-// new DiffPage -> documentRegister() -> documentDock()
+// Diff uses a temporary URL and is not restored from disk.
 void DocumentModule::diffOpen(const QString &leftTitle, const QByteArray &leftContent, const QString &rightTitle, const QByteArray &rightContent) {
     for (int column = 0; column < 2; ++column) {
         if (QTextStream(column == 0 ? leftContent : rightContent).read(8192).contains(QChar::Null)) {
@@ -376,7 +368,7 @@ void DocumentModule::diffOpen(const QString &leftTitle, const QByteArray &leftCo
             return;
         }
     }
-    auto *page = new DiffPage(m_config, leftTitle, leftContent, rightTitle, rightContent);
+    auto *page = new DocumentPage(new DiffWidget(m_config, leftTitle, leftContent, rightTitle, rightContent));
     documentRegister(page);
     documentDock(page);
     page->raise();
@@ -390,15 +382,15 @@ void DocumentModule::documentGoto() const {
 }
 
 QString DocumentModule::documentSave(const QUrl &documentUrl) const {
-    auto *documentPage = m_pageHash.value(documentUrl, nullptr);
-    if (documentPage == nullptr) return tr("Document save failed: document is not open.");
+    auto *widget = widgetGet(documentUrl);
+    if (!widget) return tr("Document save failed: document is not open.");
 
     const auto documentPath = documentUrl.toLocalFile();
     const bool watched = m_watcher->files().contains(documentPath);
     if (watched) m_watcher->removePath(documentPath);
 
-    const bool modified = documentPage->documentModified();
-    const auto error = documentPage->documentSave();
+    const bool modified = widget->documentModified();
+    const auto error = widget->documentSave();
     if (watched) m_watcher->addPath(documentPath);
     if (modified && error.isEmpty()) emit documentSaved(documentUrl);
     return error;
@@ -427,32 +419,32 @@ void DocumentModule::documentReload(const QString &documentPath) {
     }
 }
 
-void DocumentModule::permissionSet(const QUrl &documentUrl) const {
-    if (m_pageHash.contains(documentUrl)) m_pageHash.value(documentUrl)->permissionGet();
+void DocumentModule::iconUpdate(const QUrl &documentUrl) const {
+    if (m_pageHash.contains(documentUrl)) m_pageHash.value(documentUrl)->iconUpdate();
 }
 
 void DocumentModule::contextMenuShow() const {
     QMetaObject::invokeMethod(m_root, "contextMenuShow");
 }
 
-QVariantHash DocumentModule::menuLoad(const QString &name) {
+QVariantHash DocumentModule::menuLoad(const QString &name) const {
     // TODO: text page
-    if (const auto *codePage = qobject_cast<CodePage *>(m_pageHash.value(m_focusedUrl))) {
+    if (const auto *codeWidget = codeWidgetGet(m_focusedUrl)) {
         if (name == "nav") {
-            auto menuSession = codePage->menuLoad(name);
+            auto menuSession = codeWidget->menuLoad(name);
             menuSession.insert("prev", m_navigationIndex > 0);
             menuSession.insert("next", m_navigationIndex + 1 < m_navigationHistory.size());
             // qDebug() << menuSession["documentUrl"] << menuSession["index"] << menuSession["navigation"];
             return menuSession;
         }
-        return codePage->menuLoad(name);
+        return codeWidget->menuLoad(name);
     }
     return {};
 }
 
 void DocumentModule::menuCall(const QString &name) const {
     // TODO: text page
-    if (const auto *codePage = qobject_cast<CodePage *>(m_pageHash.value(m_focusedUrl))) codePage->menuCall(name);
+    if (const auto *codeWidget = codeWidgetGet(m_focusedUrl)) codeWidget->menuCall(name);
 }
 
 ScintillaCodePage::Value DocumentModule::codePageGet() const {
@@ -638,7 +630,7 @@ QString DocumentModule::linesSet(const QUrl &documentUrl, const QStringList &tex
 
 QString DocumentModule::textGet(const QUrl &documentUrl, const Utf16IndexRange &range) const {
     if (const auto *handler = handlerGet(documentUrl)) return handler->textGet(range);
-    if (const auto *pdfPage = qobject_cast<PdfPage *>(m_pageHash.value(documentUrl))) return pdfPage->textGet(range.start.line);
+    if (const auto *pdfWidget = qobject_cast<PdfWidget *>(widgetGet(documentUrl))) return pdfWidget->textGet(range.start.line);
     return FileModule::textGet(documentUrl, range);
 }
 
@@ -682,13 +674,13 @@ QJsonArray DocumentModule::diagnosticsGet(const QUrl &documentUrl) const {
 // public: lsp
 void DocumentModule::diagnosticsNotification(const QUrl &documentUrl, const QJsonArray &diagnostics) {
     m_diagnosticsHash.insert(documentUrl, diagnostics);
-    if (const auto *codePage = qobject_cast<CodePage *>(m_pageHash.value(documentUrl))) codePage->diagnosticsNotification(diagnostics);
+    if (auto *codeWidget = codeWidgetGet(documentUrl)) codeWidget->diagnosticsNotification(diagnostics);
     emit notificationDiagnostics(documentUrl, diagnostics);
 }
 
 void DocumentModule::codeActionRequest(const QUrl &documentUrl, const Utf16IndexRange &range) {
     QJsonArray diagnosticArray{};
-    for (const auto &value: m_diagnosticsHash[documentUrl]) {
+    for (const auto &value: m_diagnosticsHash.value(documentUrl)) {
         const QJsonObject diagnostic = value.toObject();
         const QJsonObject diagnosticRange = diagnostic["range"].toObject();
         const QJsonObject start = diagnosticRange["start"].toObject();
@@ -726,11 +718,11 @@ void DocumentModule::codeActionRequest(const QUrl &documentUrl, const Utf16Index
             }
         }
     };
-    auto *page = m_pageHash.value(documentUrl);
-    if (!page) return;
+    auto *widget = widgetGet(documentUrl);
+    if (!widget) return;
 
     auto future = emit requestJson(documentUrl, "textDocument/codeAction", codeActionParams);
-    future.then(page, [this, documentUrl](const QJsonObject &response) {
+    future.then(widget, [this, documentUrl](const QJsonObject &response) {
         if (response.contains("error")) return;
         codeActionResponse(documentUrl, response);
     });
@@ -754,11 +746,11 @@ void DocumentModule::completionRequest(const QUrl &documentUrl, const Utf16Index
             }
         }
     };
-    auto *page = m_pageHash.value(documentUrl);
-    if (!page) return;
+    auto *widget = widgetGet(documentUrl);
+    if (!widget) return;
 
     auto future = emit requestJson(documentUrl, "textDocument/completion", completionParams);
-    future.then(page, [this, documentUrl](const QJsonObject &response) {
+    future.then(widget, [this, documentUrl](const QJsonObject &response) {
         if (response.contains("error")) return;
         completionResponse(documentUrl, response);
     });
@@ -798,11 +790,11 @@ void DocumentModule::definitionRequest(const QUrl &documentUrl, const Utf16Index
             }
         }
     };
-    auto *page = m_pageHash.value(documentUrl);
-    if (!page) return;
+    auto *widget = widgetGet(documentUrl);
+    if (!widget) return;
 
     auto future = emit requestJson(documentUrl, "textDocument/definition", definitionParams);
-    future.then(page, [this, documentUrl](const QJsonObject &response) {
+    future.then(widget, [this, documentUrl](const QJsonObject &response) {
         if (response.contains("error")) return;
         definitionResponse(documentUrl, response);
     });
@@ -824,11 +816,11 @@ void DocumentModule::diagnosticRequest(const QUrl &documentUrl) {
     const QJsonObject diagnosticParams{
         {"textDocument", QJsonObject{{"uri", documentUrl.toString()}}}
     };
-    auto *page = m_pageHash.value(documentUrl);
-    if (!page) return;
+    auto *widget = widgetGet(documentUrl);
+    if (!widget) return;
 
     auto future = emit requestJson(documentUrl, "textDocument/diagnostic", diagnosticParams);
-    future.then(page, [this, documentUrl](const QJsonObject &response) {
+    future.then(widget, [this, documentUrl](const QJsonObject &response) {
         if (response.contains("error")) return;
         diagnosticResponse(documentUrl, response);
     });
@@ -871,11 +863,11 @@ void DocumentModule::documentSymbolRequest(const QUrl &documentUrl) {
             }
         }
     };
-    auto *page = m_pageHash.value(documentUrl);
-    if (!page) return;
+    auto *widget = widgetGet(documentUrl);
+    if (!widget) return;
 
     auto future = emit requestJson(documentUrl, "textDocument/documentSymbol", documentSymbolParams);
-    future.then(page, [this, documentUrl](const QJsonObject &response) {
+    future.then(widget, [this, documentUrl](const QJsonObject &response) {
         if (response.contains("error")) return;
         documentSymbolResponse(documentUrl, response);
     });
@@ -883,8 +875,7 @@ void DocumentModule::documentSymbolRequest(const QUrl &documentUrl) {
 
 void DocumentModule::documentSymbolResponse(const QUrl &documentUrl, const QJsonObject &response) {
     const auto result = response["result"].toArray();
-    m_symbolHash.insert(documentUrl, result);
-    if (auto *codePage = qobject_cast<CodePage *>(m_pageHash.value(documentUrl))) codePage->documentSymbolResponse(result);
+    if (const auto *codeWidget = codeWidgetGet(documentUrl)) codeWidget->documentSymbolResponse(result);
     emit responseDocumentSymbol(documentUrl, result);
 }
 
@@ -915,11 +906,11 @@ void DocumentModule::formattingRequest(const QUrl &documentUrl) {
             }
         }
     };
-    auto *page = m_pageHash.value(documentUrl);
-    if (!page) return;
+    auto *widget = widgetGet(documentUrl);
+    if (!widget) return;
 
     auto future = emit requestJson(documentUrl, "textDocument/formatting", formattingParams);
-    future.then(page, [this, documentUrl](const QJsonObject &response) {
+    future.then(widget, [this, documentUrl](const QJsonObject &response) {
         if (response.contains("error")) return;
         formattingResponse(documentUrl, response);
     });
@@ -928,7 +919,7 @@ void DocumentModule::formattingRequest(const QUrl &documentUrl) {
 void DocumentModule::formattingResponse(const QUrl &documentUrl, const QJsonObject &response) const {
     const auto edits = response["result"].toArray();
     if (edits.isEmpty()) g_globalManager->toastModuleGet()->show(ToastLevel::Info, tr("Format"), tr("File is already formatted."));
-    else if (const auto *codePage = qobject_cast<CodePage *>(m_pageHash.value(documentUrl))) codePage->textEditsApply(edits);
+    else if (const auto *codeWidget = codeWidgetGet(documentUrl)) codeWidget->textEditsApply(edits);
 }
 
 void DocumentModule::hoverRequest(const QUrl &documentUrl, const Utf16Index &index) {
@@ -945,11 +936,11 @@ void DocumentModule::hoverRequest(const QUrl &documentUrl, const Utf16Index &ind
             }
         }
     };
-    auto *page = m_pageHash.value(documentUrl);
-    if (!page) return;
+    auto *widget = widgetGet(documentUrl);
+    if (!widget) return;
 
     auto future = emit requestJson(documentUrl, "textDocument/hover", hoverParams);
-    future.then(page, [this, documentUrl](const QJsonObject &response) {
+    future.then(widget, [this, documentUrl](const QJsonObject &response) {
         if (response.contains("error")) return;
         hoverResponse(documentUrl, response);
     });
@@ -973,11 +964,11 @@ void DocumentModule::implementationRequest(const QUrl &documentUrl, const Utf16I
             }
         }
     };
-    auto *page = m_pageHash.value(documentUrl);
-    if (!page) return;
+    auto *widget = widgetGet(documentUrl);
+    if (!widget) return;
 
     auto future = emit requestJson(documentUrl, "textDocument/implementation", implementationParams);
-    future.then(page, [this, documentUrl](const QJsonObject &response) {
+    future.then(widget, [this, documentUrl](const QJsonObject &response) {
         if (response.contains("error")) return;
         implementationResponse(documentUrl, response);
     });
@@ -1018,11 +1009,11 @@ void DocumentModule::onTypeFormattingRequest(const QUrl &documentUrl, const Utf1
             }
         }
     };
-    auto *page = m_pageHash.value(documentUrl);
-    if (!page) return;
+    auto *widget = widgetGet(documentUrl);
+    if (!widget) return;
 
     auto future = emit requestJson(documentUrl, "textDocument/onTypeFormatting", onTypeFormattingParams);
-    future.then(page, [this, documentUrl](const QJsonObject &response) {
+    future.then(widget, [this, documentUrl](const QJsonObject &response) {
         if (response.contains("error")) return;
         onTypeFormattingResponse(documentUrl, response);
     });
@@ -1031,8 +1022,8 @@ void DocumentModule::onTypeFormattingRequest(const QUrl &documentUrl, const Utf1
 void DocumentModule::onTypeFormattingResponse(const QUrl &documentUrl, const QJsonObject &response) const {
     if (!response["result"].isArray()) return;
     const auto edits = response["result"].toArray();
-    const auto *codePage = qobject_cast<CodePage *>(m_pageHash.value(documentUrl));
-    if (codePage && !codePage->handler()->snippetActive()) codePage->textEditsApply(edits);
+    const auto *codeWidget = codeWidgetGet(documentUrl);
+    if (codeWidget && !codeWidget->handler()->snippetActive()) codeWidget->textEditsApply(edits);
 }
 
 void DocumentModule::prepareRenameRequest(const QUrl &documentUrl, const Utf16Index &index) {
@@ -1049,11 +1040,11 @@ void DocumentModule::prepareRenameRequest(const QUrl &documentUrl, const Utf16In
             }
         }
     };
-    auto *page = m_pageHash.value(documentUrl);
-    if (!page) return;
+    auto *widget = widgetGet(documentUrl);
+    if (!widget) return;
 
     auto future = emit requestJson(documentUrl, "textDocument/prepareRename", prepareRenameParams);
-    future.then(page, [this, documentUrl, index](const QJsonObject &response) {
+    future.then(widget, [this, documentUrl, index](const QJsonObject &response) {
         if (response.contains("error")) return;
         prepareRenameResponse(documentUrl, index, response);
     });
@@ -1096,11 +1087,11 @@ void DocumentModule::rangeFormattingRequest(const QUrl &documentUrl, const Utf16
             }
         }
     };
-    auto *page = m_pageHash.value(documentUrl);
-    if (!page) return;
+    auto *widget = widgetGet(documentUrl);
+    if (!widget) return;
 
     auto future = emit requestJson(documentUrl, "textDocument/rangeFormatting", rangeFormattingParams);
-    future.then(page, [this, documentUrl](const QJsonObject &response) {
+    future.then(widget, [this, documentUrl](const QJsonObject &response) {
         if (response.contains("error")) return;
         rangeFormattingResponse(documentUrl, response);
     });
@@ -1109,7 +1100,7 @@ void DocumentModule::rangeFormattingRequest(const QUrl &documentUrl, const Utf16
 void DocumentModule::rangeFormattingResponse(const QUrl &documentUrl, const QJsonObject &response) const {
     if (!response["result"].isArray()) return;
     const auto edits = response["result"].toArray();
-    if (const auto *codePage = qobject_cast<CodePage *>(m_pageHash.value(documentUrl))) codePage->textEditsApply(edits);
+    if (const auto *codeWidget = codeWidgetGet(documentUrl)) codeWidget->textEditsApply(edits);
 }
 
 void DocumentModule::referencesRequest(const QUrl &documentUrl, const Utf16Index &index) {
@@ -1131,11 +1122,11 @@ void DocumentModule::referencesRequest(const QUrl &documentUrl, const Utf16Index
             }
         }
     };
-    auto *page = m_pageHash.value(documentUrl);
-    if (!page) return;
+    auto *widget = widgetGet(documentUrl);
+    if (!widget) return;
 
     auto future = emit requestJson(documentUrl, "textDocument/references", referencesParams);
-    future.then(page, [this, documentUrl](const QJsonObject &response) {
+    future.then(widget, [this, documentUrl](const QJsonObject &response) {
         if (response.contains("error")) return;
         referencesResponse(documentUrl, response);
     });
@@ -1168,11 +1159,11 @@ void DocumentModule::renameRequest(const QUrl &documentUrl, const Utf16Index &in
         },
         {"newName", newName}
     };
-    auto *page = m_pageHash.value(documentUrl);
-    if (!page) return;
+    auto *widget = widgetGet(documentUrl);
+    if (!widget) return;
 
     auto future = emit requestJson(documentUrl, "textDocument/rename", renameParams);
-    future.then(page, [this, documentUrl](const QJsonObject &response) {
+    future.then(widget, [this, documentUrl](const QJsonObject &response) {
         if (response.contains("error")) return;
         renameResponse(documentUrl, response);
     });
@@ -1199,7 +1190,7 @@ void DocumentModule::renameResponse(const QUrl &documentUrl, const QJsonObject &
     if (documentUrls.isEmpty()) {
         qDebug() << "lsp rename: no changes";
     } else if (documentUrls.size() == 1) {
-        if (const auto *codePage = qobject_cast<CodePage *>(m_pageHash.value(documentUrl))) codePage->textEditsApply(changes.constBegin().value().toArray());
+        if (const auto *codeWidget = codeWidgetGet(documentUrl)) codeWidget->textEditsApply(changes.constBegin().value().toArray());
     } else {
         const auto undoGroupId = g_globalManager->undoModuleGet()->undoGroupBegin();
         for (auto change = changes.constBegin(); change != changes.constEnd(); ++change) {
@@ -1210,8 +1201,8 @@ void DocumentModule::renameResponse(const QUrl &documentUrl, const QJsonObject &
         const auto transaction = m_transactions.value(undoGroupId);
         for (auto change = changes.constBegin(); change != changes.constEnd(); ++change) {
             const auto targetUrl = uni_cast<QUrl>(LspUri(change.key()));
-            const auto *codePage = qobject_cast<CodePage *>(m_pageHash.value(targetUrl));
-            codePage->textEditsApply(change.value().toArray());
+            const auto *codeWidget = codeWidgetGet(targetUrl);
+            codeWidget->textEditsApply(change.value().toArray());
             transaction->documents[targetUrl].after = handlerGet(targetUrl)->textGet();
         }
 
@@ -1251,11 +1242,11 @@ void DocumentModule::signatureHelpRequest(const QUrl &documentUrl, const Utf16In
             }
         }
     };
-    auto *page = m_pageHash.value(documentUrl);
-    if (!page) return;
+    auto *widget = widgetGet(documentUrl);
+    if (!widget) return;
 
     auto future = emit requestJson(documentUrl, "textDocument/signatureHelp", signatureHelpParams);
-    future.then(page, [this, documentUrl](const QJsonObject &response) {
+    future.then(widget, [this, documentUrl](const QJsonObject &response) {
         if (response.contains("error")) return;
         signatureHelpResponse(documentUrl, response);
     });
@@ -1287,11 +1278,11 @@ void DocumentModule::typeDefinitionRequest(const QUrl &documentUrl, const Utf16I
             }
         }
     };
-    auto *page = m_pageHash.value(documentUrl);
-    if (!page) return;
+    auto *widget = widgetGet(documentUrl);
+    if (!widget) return;
 
     auto future = emit requestJson(documentUrl, "textDocument/typeDefinition", typeDefinitionParams);
-    future.then(page, [this, documentUrl](const QJsonObject &response) {
+    future.then(widget, [this, documentUrl](const QJsonObject &response) {
         if (response.contains("error")) return;
         typeDefinitionResponse(documentUrl, response);
     });
@@ -1321,7 +1312,7 @@ QString DocumentModule::_directoryCreate(const QUrl &directoryUrl) {
 QString DocumentModule::_directoryRename(const QUrl &sourceUrl, const QUrl &targetUrl) {
     const QDir source(sourceUrl.toLocalFile());
     for (const auto &[url, page]: m_pageHash.asKeyValueRange()) {
-        if (!page->documentModified()) continue;
+        if (!page->widgetGet()->documentModified()) continue;
         const auto path = source.relativeFilePath(url.toLocalFile());
         if (path != ".." && !path.startsWith("../") && !QDir::isAbsolutePath(path))
             return tr("Save changes to %1 before moving or renaming it.").arg(url.fileName());
@@ -1370,7 +1361,7 @@ QString DocumentModule::_documentCreate(const QUrl &documentUrl) {
 QString DocumentModule::_documentRename(const QUrl &sourceUrl, const QUrl &targetUrl) {
     const QFileInfo source(sourceUrl.toLocalFile());
     for (const auto &[url, page]: m_pageHash.asKeyValueRange()) {
-        if (page->documentModified() && QFileInfo(url.toLocalFile()) == source)
+        if (page->widgetGet()->documentModified() && QFileInfo(url.toLocalFile()) == source)
             return tr("Save changes to %1 before moving or renaming it.").arg(url.fileName());
     }
     QFile document(sourceUrl.toLocalFile());
@@ -1589,9 +1580,19 @@ void DocumentModule::_transactionRename(const QString &undoGroupId, const QUrl &
     emit updateDiff(undoGroupId, fileDiffs, totalAdditions, totalDeletions);
 }
 
+DocumentWidget *DocumentModule::widgetGet(const QUrl &documentUrl) const {
+    const auto *page = m_pageHash.value(documentUrl);
+    return page ? page->widgetGet() : nullptr;
+}
+
+CodeWidget *DocumentModule::codeWidgetGet(const QUrl &documentUrl) const {
+    return qobject_cast<CodeWidget *>(widgetGet(documentUrl));
+}
+
 ScintillaWidget *DocumentModule::handlerGet(const QUrl &documentUrl) const {
-    if (const auto *textPage = qobject_cast<TextPage *>(m_pageHash.value(documentUrl))) return textPage->handler();
-    if (const auto *conflictPage = qobject_cast<ConflictPage *>(m_pageHash.value(documentUrl))) return conflictPage->handler();
+    auto *widget = widgetGet(documentUrl);
+    if (const auto *editorWidget = qobject_cast<EditorWidget *>(widget)) return editorWidget->handler();
+    if (const auto *conflictWidget = qobject_cast<ConflictWidget *>(widget)) return conflictWidget->handler();
     return nullptr;
 }
 
@@ -1622,7 +1623,7 @@ void DocumentModule::documentFocus(DocumentPage *documentPage, const bool status
     if (handler == nullptr) return;
     if (status) {
         handler->focusSet(true);
-    } else if (qobject_cast<CodePage *>(documentPage)) {
+    } else if (codeWidgetGet(documentPage->documentUrl())) {
         handler->indicatorClear(ScintillaIndicator::Highlight);
         handler->indicatorClear(ScintillaIndicator::Read);
         handler->indicatorClear(ScintillaIndicator::Write);

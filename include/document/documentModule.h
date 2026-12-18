@@ -9,28 +9,22 @@
 #include <QtQmlIntegration/qqmlintegration.h>
 #include <kddockwidgets/qtwidgets/views/DockWidget.h>
 
-#include "document/page/welcomePage.h"
 #include "types/logTypes.h"
 #include "types/scintillaType.h"
 
 class QFileSystemWatcher;
-class QLabel;
-class QTableWidget;
-class QTabWidget;
-class QTextBrowser;
 
-class DocumentPage;
 class CodeAssistant;
-class CodePage;
-class EditorWidget;
+class CodeWidget;
+class DocumentPage;
+class DocumentWidget;
 class ScintillaWidget;
-class SignatureWidget;
 
 class DocumentModule : public QObject {
     Q_OBJECT
     QML_ELEMENT
     QML_UNCREATABLE("DocumentModule is created by C++.")
-    Q_MOC_INCLUDE("document/page/documentPage.h")
+    Q_MOC_INCLUDE("document/documentPage.h")
     Q_PROPERTY(QUrl focusedUrl READ focusedUrlGet NOTIFY focusedUrlChanged)
     Q_PROPERTY(QVariantHash selection READ selectionGet NOTIFY selectionChanged)
     Q_PROPERTY(ScintillaCodePage::Value codePage READ codePageGet NOTIFY focusedUrlChanged)
@@ -65,7 +59,9 @@ public:
 
     void scriptFontSave(const QJsonObject &fontConfigScript);
 
-    [[nodiscard]] DocumentPage *documentConstruct(const QUrl &documentUrl);
+    [[nodiscard]] DocumentWidget *widgetConstruct(const QUrl &documentUrl);
+
+    [[nodiscard]] DocumentPage *pageConstruct(const QUrl &documentUrl);
 
     Q_INVOKABLE DocumentPage *documentOpen(const QUrl &documentUrl);
 
@@ -93,11 +89,11 @@ public:
 
     void documentReload(const QString &documentPath);
 
-    void permissionSet(const QUrl &documentUrl) const;
+    void iconUpdate(const QUrl &documentUrl) const;
 
     void contextMenuShow() const;
 
-    Q_INVOKABLE [[nodiscard]] QVariantHash menuLoad(const QString &name);
+    Q_INVOKABLE [[nodiscard]] QVariantHash menuLoad(const QString &name) const;
 
     Q_INVOKABLE void menuCall(const QString &name) const;
 
@@ -243,8 +239,6 @@ signals:
 
     void updateDiff(const QString &undoGroupId, const QVariantMap &fileDiffs, int additions, int deletions);
 
-    void openWorkspace();
-
     void toggleBreakpoint(const QUrl &documentUrl, int line);
 
     void notificationJson(const QString &method, const QJsonObject &params);
@@ -307,6 +301,10 @@ private:
 
     void _transactionRename(const QString &undoGroupId, const QUrl &sourceUrl, const QUrl &targetUrl, bool recursive);
 
+    [[nodiscard]] DocumentWidget *widgetGet(const QUrl &documentUrl) const;
+
+    [[nodiscard]] CodeWidget *codeWidgetGet(const QUrl &documentUrl) const;
+
     [[nodiscard]] ScintillaWidget *handlerGet(const QUrl &documentUrl) const;
 
     void documentRegister(DocumentPage *page);
@@ -336,12 +334,11 @@ private:
     QUrl m_focusedUrl{};
     QVariantHash m_selection{};
     QFileSystemWatcher *m_watcher{};
-    WelcomePage *m_welcomePage{}; // TODO: inherits base page later
+    KDDockWidgets::QtWidgets::DockWidget *m_welcomePage{};
     CodeAssistant *m_codeAssistant{};
     QHash<QUrl, DocumentPage *> m_pageHash{};
     QHash<QString, QSharedPointer<DocumentTransaction> > m_transactions{};
     QHash<QUrl, QJsonArray> m_diagnosticsHash{};
-    QHash<QUrl, QJsonArray> m_symbolHash{};
     QList<NavigationEntry> m_navigationHistory{};
     qsizetype m_navigationIndex{-1};
 };
