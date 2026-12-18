@@ -25,12 +25,13 @@ Item {
     }
 
     Connections {
-        target: root.watchModule
-        function onExpandWatch(index) { treeView.expandToIndex(index) }
-    }
-
-    Connections {
         target: root.watchModule.model
+        function onRowsInserted(parent, first, last) {
+            if (!parent.valid || first !== 0) return
+            const index = root.watchModule.model.index(0, 0, parent)
+            Qt.callLater(() => treeView.expandToIndex(index))
+        }
+
         function onDataChanged(first, last) {
             const row = treeView.currentRow
             if (row >= 0 && row >= treeView.rowAtIndex(first) && row <= treeView.rowAtIndex(last)) root.loadEditor()
@@ -59,7 +60,7 @@ Item {
                 icon.width: 16; icon.height: 16
                 Layout.preferredWidth: 24; Layout.preferredHeight: 24
                 Accessible.name: qsTr("Add Watch")
-                onClicked: root.watchModule.addWatch(global.documentModule.focusedUrl, "")
+                onClicked: expressionDialog.expressionShow(global.documentModule.focusedUrl, "")
 
                 HoverHandler {
                     onHoveredChanged: { if (!hovered) mainTooltip.text = "" }
@@ -427,13 +428,10 @@ Item {
         title: qsTr("Enter Watch")
         standardButtons: Dialog.Ok
 
-        Connections {
-            target: root.watchModule
-            function onAddWatch(documentUrl, expression) {
-                urlField.text = documentUrl
-                expressionField.text = expression
-                expressionDialog.open()
-            }
+        function expressionShow(documentUrl: url, expression: string): void {
+            urlField.text = documentUrl
+            expressionField.text = expression
+            open()
         }
 
         onOpened: {

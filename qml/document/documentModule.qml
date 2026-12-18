@@ -322,7 +322,7 @@ Item {
                 }
             }
 
-            onTriggered: global.watchModule.addWatch(contextMenu.menuSession.documentUrl, contextMenu.menuSession.text)
+            onTriggered: global.watchModule.dialog.expressionShow(contextMenu.menuSession.documentUrl, contextMenu.menuSession.text)
         }
 
         MenuItem {

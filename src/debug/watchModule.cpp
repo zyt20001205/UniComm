@@ -1,5 +1,7 @@
 #include "debug/watchModule.h"
 
+#include <QQmlContext>
+#include <QQuickItem>
 #include <QQuickWidget>
 
 #include "globals.h"
@@ -37,6 +39,7 @@ void WatchModule::frontendInit() {
     m_widget->setInitialProperties({{"watchModule", QVariant::fromValue(this)}});
     m_widget->setResizeMode(QQuickWidget::SizeRootObjectToView);
     m_widget->setSource(QUrl("qrc:/qml/debug/watchModule.qml"));
+    if (auto *root = m_widget->rootObject()) m_dialog = qmlContext(root)->objectForName("expressionDialog");
 }
 
 void WatchModule::watchConfigSave() const {
@@ -145,7 +148,6 @@ void WatchModule::watchValueSet(QStandardItem *item, QVariantHash result, bool &
     if (!item->data(ExpandRole).toBool()) children.clear();
 
     // update existing rows in place to preserve selection
-    const bool hadChildren = item->hasChildren();
     for (int row = item->rowCount() - 1; row >= 0; --row) {
         auto *child = item->child(row);
         const auto path = child->data(ExpressionRole).toString();
@@ -171,5 +173,4 @@ void WatchModule::watchValueSet(QStandardItem *item, QVariantHash result, bool &
         item->appendRow(child);
         watchValueSet(child, value, expansionChanged);
     }
-    if (!hadChildren && item->hasChildren()) emit expandWatch(item->child(0)->index());
 }

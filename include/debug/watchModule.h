@@ -11,6 +11,7 @@ class WatchModule : public KDDockWidgets::QtWidgets::DockWidget {
     Q_OBJECT
     QML_ELEMENT
     QML_UNCREATABLE("WatchModule is created by C++.")
+    Q_PROPERTY(QObject *dialog READ dialogGet CONSTANT)
     Q_PROPERTY(QStandardItemModel* model MEMBER m_model CONSTANT)
 
 public:
@@ -19,6 +20,10 @@ public:
     ~WatchModule() override;
 
     void frontendInit();
+
+    [[nodiscard]] QObject *dialogGet() const {
+        return m_dialog;
+    }
 
     void watchConfigSave() const;
 
@@ -45,15 +50,11 @@ public:
 
     Q_ENUM(Role)
 
-signals:
-    void expandWatch(const QModelIndex &index) const;
-
-    void addWatch(const QUrl &documentUrl, const QString &expression);
-
 private:
     void watchValueSet(QStandardItem *item, QVariantHash result, bool &expansionChanged) const;
 
     QQuickWidget *m_widget{};
+    QObject *m_dialog{};
     QStandardItemModel *m_model{};
 };
 
