@@ -21,6 +21,8 @@ ScintillaWidget::ScintillaWidget(QWidget *parent)
     // scrollbar
     send(SCI_SETSCROLLWIDTH, 1); // NOLINT
     send(SCI_SETSCROLLWIDTHTRACKING, true); // NOLINT
+    // search
+    connect(this, &ScintillaWidget::searchChanged, this, &ScintillaWidget::search);
     // selection
     send(SCI_SETADDITIONALSELECTIONTYPING, true); // NOLINT
     send(SCI_SETMULTIPASTE, SC_MULTIPASTE_EACH); // NOLINT

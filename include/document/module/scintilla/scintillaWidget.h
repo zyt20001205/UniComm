@@ -2,6 +2,7 @@
 #define UNICOMM_SCINTILLAWIDGET_H
 
 #include <ScintillaEdit.h>
+#include <QtQmlIntegration/qqmlintegration.h>
 #include <functional>
 #include <type_traits>
 
@@ -12,6 +13,15 @@ class QQuickWidget;
 
 class ScintillaWidget final : public ScintillaEdit {
     Q_OBJECT
+    QML_ELEMENT
+    QML_UNCREATABLE("ScintillaWidget is created by C++.")
+    Q_PROPERTY(QString pattern MEMBER m_pattern NOTIFY searchChanged)
+    Q_PROPERTY(bool matchCase MEMBER m_matchCase NOTIFY searchChanged)
+    Q_PROPERTY(bool wholeWord MEMBER m_wholeWord NOTIFY searchChanged)
+    Q_PROPERTY(bool wordStart MEMBER m_wordStart NOTIFY searchChanged)
+    Q_PROPERTY(bool regExp MEMBER m_regExp NOTIFY searchChanged)
+    Q_PROPERTY(int matchIndex READ matchIndexGet NOTIFY matchesChanged)
+    Q_PROPERTY(int matchCount READ matchCountGet NOTIFY matchesChanged)
 
 public:
     template<typename To, typename From>
@@ -155,6 +165,18 @@ public:
     [[nodiscard]] int markerGet(int line) const;
 
     // scintillaSearch
+    [[nodiscard]] int matchIndexGet() const;
+
+    [[nodiscard]] int matchCountGet() const;
+
+    Q_INVOKABLE void searchPrev();
+
+    Q_INVOKABLE void searchNext();
+
+    Q_INVOKABLE void replace(const QString &text);
+
+    Q_INVOKABLE void replaceAll(const QString &text);
+
     void searchFlagsSet(bool matchCase, bool wholeWord, bool wordStart, bool regExp) const;
 
     [[nodiscard]] PositionRange targetGet() const;
@@ -246,6 +268,11 @@ public:
 
     [[nodiscard]] int lineHeightGet() const;
 
+signals:
+    void searchChanged();
+
+    void matchesChanged();
+
 protected:
     void paintEvent(QPaintEvent *event) override;
 
@@ -300,6 +327,11 @@ private:
 
     [[nodiscard]] MarginPainter colorPainter(const QVariantHash &session) const;
 
+    // scintillaSearch
+    void search();
+
+    void searchSelect(int index);
+
     // scintillaSnippet
     struct Snippet {
         struct Stop {
@@ -332,6 +364,13 @@ private:
 
     QHash<int, QList<MarginColor>> m_marginColors;
     QMap<int, MarginPainter> m_marginPainters;
+    QString m_pattern;
+    bool m_matchCase{};
+    bool m_wholeWord{};
+    bool m_wordStart{};
+    bool m_regExp{};
+    QList<PositionRange> m_matches;
+    int m_matchIndex{};
     Snippet m_snippet{};
 };
 
