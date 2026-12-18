@@ -9,15 +9,14 @@
 #include <QtQmlIntegration/qqmlintegration.h>
 #include <kddockwidgets/qtwidgets/views/DockWidget.h>
 
+#include "document/module/documentWidget.h"
 #include "types/logTypes.h"
 #include "types/scintillaType.h"
 
 class QFileSystemWatcher;
 
 class CodeAssistant;
-class CodeWidget;
 class DocumentPage;
-class DocumentWidget;
 class ScintillaWidget;
 
 class DocumentModule : public QObject {
@@ -303,7 +302,10 @@ private:
 
     [[nodiscard]] DocumentWidget *widgetGet(const QUrl &documentUrl) const;
 
-    [[nodiscard]] CodeWidget *codeWidgetGet(const QUrl &documentUrl) const;
+    template<typename T>
+    [[nodiscard]] T *widgetGet(const QUrl &documentUrl) const {
+        return qobject_cast<T *>(widgetGet(documentUrl));
+    }
 
     [[nodiscard]] ScintillaWidget *handlerGet(const QUrl &documentUrl) const;
 

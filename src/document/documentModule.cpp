@@ -429,7 +429,7 @@ void DocumentModule::contextMenuShow() const {
 
 QVariantHash DocumentModule::menuLoad(const QString &name) const {
     // TODO: text page
-    if (const auto *codeWidget = codeWidgetGet(m_focusedUrl)) {
+    if (const auto *codeWidget = widgetGet<CodeWidget>(m_focusedUrl)) {
         if (name == "nav") {
             auto menuSession = codeWidget->menuLoad(name);
             menuSession.insert("prev", m_navigationIndex > 0);
@@ -444,7 +444,7 @@ QVariantHash DocumentModule::menuLoad(const QString &name) const {
 
 void DocumentModule::menuCall(const QString &name) const {
     // TODO: text page
-    if (const auto *codeWidget = codeWidgetGet(m_focusedUrl)) codeWidget->menuCall(name);
+    if (const auto *codeWidget = widgetGet<CodeWidget>(m_focusedUrl)) codeWidget->menuCall(name);
 }
 
 ScintillaCodePage::Value DocumentModule::codePageGet() const {
@@ -630,7 +630,7 @@ QString DocumentModule::linesSet(const QUrl &documentUrl, const QStringList &tex
 
 QString DocumentModule::textGet(const QUrl &documentUrl, const Utf16IndexRange &range) const {
     if (const auto *handler = handlerGet(documentUrl)) return handler->textGet(range);
-    if (const auto *pdfWidget = qobject_cast<PdfWidget *>(widgetGet(documentUrl))) return pdfWidget->textGet(range.start.line);
+    if (const auto *pdfWidget = widgetGet<PdfWidget>(documentUrl)) return pdfWidget->textGet(range.start.line);
     return FileModule::textGet(documentUrl, range);
 }
 
@@ -674,7 +674,7 @@ QJsonArray DocumentModule::diagnosticsGet(const QUrl &documentUrl) const {
 // public: lsp
 void DocumentModule::diagnosticsNotification(const QUrl &documentUrl, const QJsonArray &diagnostics) {
     m_diagnosticsHash.insert(documentUrl, diagnostics);
-    if (auto *codeWidget = codeWidgetGet(documentUrl)) codeWidget->diagnosticsNotification(diagnostics);
+    if (auto *codeWidget = widgetGet<CodeWidget>(documentUrl)) codeWidget->diagnosticsNotification(diagnostics);
     emit notificationDiagnostics(documentUrl, diagnostics);
 }
 
@@ -875,7 +875,7 @@ void DocumentModule::documentSymbolRequest(const QUrl &documentUrl) {
 
 void DocumentModule::documentSymbolResponse(const QUrl &documentUrl, const QJsonObject &response) {
     const auto result = response["result"].toArray();
-    if (const auto *codeWidget = codeWidgetGet(documentUrl)) codeWidget->documentSymbolResponse(result);
+    if (const auto *codeWidget = widgetGet<CodeWidget>(documentUrl)) codeWidget->documentSymbolResponse(result);
     emit responseDocumentSymbol(documentUrl, result);
 }
 
@@ -919,7 +919,7 @@ void DocumentModule::formattingRequest(const QUrl &documentUrl) {
 void DocumentModule::formattingResponse(const QUrl &documentUrl, const QJsonObject &response) const {
     const auto edits = response["result"].toArray();
     if (edits.isEmpty()) g_globalManager->toastModuleGet()->show(ToastLevel::Info, tr("Format"), tr("File is already formatted."));
-    else if (const auto *codeWidget = codeWidgetGet(documentUrl)) codeWidget->textEditsApply(edits);
+    else if (const auto *codeWidget = widgetGet<CodeWidget>(documentUrl)) codeWidget->textEditsApply(edits);
 }
 
 void DocumentModule::hoverRequest(const QUrl &documentUrl, const Utf16Index &index) {
@@ -1022,7 +1022,7 @@ void DocumentModule::onTypeFormattingRequest(const QUrl &documentUrl, const Utf1
 void DocumentModule::onTypeFormattingResponse(const QUrl &documentUrl, const QJsonObject &response) const {
     if (!response["result"].isArray()) return;
     const auto edits = response["result"].toArray();
-    const auto *codeWidget = codeWidgetGet(documentUrl);
+    const auto *codeWidget = widgetGet<CodeWidget>(documentUrl);
     if (codeWidget && !codeWidget->handler()->snippetActive()) codeWidget->textEditsApply(edits);
 }
 
@@ -1100,7 +1100,7 @@ void DocumentModule::rangeFormattingRequest(const QUrl &documentUrl, const Utf16
 void DocumentModule::rangeFormattingResponse(const QUrl &documentUrl, const QJsonObject &response) const {
     if (!response["result"].isArray()) return;
     const auto edits = response["result"].toArray();
-    if (const auto *codeWidget = codeWidgetGet(documentUrl)) codeWidget->textEditsApply(edits);
+    if (const auto *codeWidget = widgetGet<CodeWidget>(documentUrl)) codeWidget->textEditsApply(edits);
 }
 
 void DocumentModule::referencesRequest(const QUrl &documentUrl, const Utf16Index &index) {
@@ -1190,7 +1190,7 @@ void DocumentModule::renameResponse(const QUrl &documentUrl, const QJsonObject &
     if (documentUrls.isEmpty()) {
         qDebug() << "lsp rename: no changes";
     } else if (documentUrls.size() == 1) {
-        if (const auto *codeWidget = codeWidgetGet(documentUrl)) codeWidget->textEditsApply(changes.constBegin().value().toArray());
+        if (const auto *codeWidget = widgetGet<CodeWidget>(documentUrl)) codeWidget->textEditsApply(changes.constBegin().value().toArray());
     } else {
         const auto undoGroupId = g_globalManager->undoModuleGet()->undoGroupBegin();
         for (auto change = changes.constBegin(); change != changes.constEnd(); ++change) {
@@ -1201,7 +1201,7 @@ void DocumentModule::renameResponse(const QUrl &documentUrl, const QJsonObject &
         const auto transaction = m_transactions.value(undoGroupId);
         for (auto change = changes.constBegin(); change != changes.constEnd(); ++change) {
             const auto targetUrl = uni_cast<QUrl>(LspUri(change.key()));
-            const auto *codeWidget = codeWidgetGet(targetUrl);
+            const auto *codeWidget = widgetGet<CodeWidget>(targetUrl);
             codeWidget->textEditsApply(change.value().toArray());
             transaction->documents[targetUrl].after = handlerGet(targetUrl)->textGet();
         }
@@ -1585,10 +1585,6 @@ DocumentWidget *DocumentModule::widgetGet(const QUrl &documentUrl) const {
     return page ? page->widgetGet() : nullptr;
 }
 
-CodeWidget *DocumentModule::codeWidgetGet(const QUrl &documentUrl) const {
-    return qobject_cast<CodeWidget *>(widgetGet(documentUrl));
-}
-
 ScintillaWidget *DocumentModule::handlerGet(const QUrl &documentUrl) const {
     auto *widget = widgetGet(documentUrl);
     if (const auto *editorWidget = qobject_cast<EditorWidget *>(widget)) return editorWidget->handler();
@@ -1623,7 +1619,7 @@ void DocumentModule::documentFocus(DocumentPage *documentPage, const bool status
     if (handler == nullptr) return;
     if (status) {
         handler->focusSet(true);
-    } else if (codeWidgetGet(documentPage->documentUrl())) {
+    } else if (widgetGet<CodeWidget>(documentPage->documentUrl())) {
         handler->indicatorClear(ScintillaIndicator::Highlight);
         handler->indicatorClear(ScintillaIndicator::Read);
         handler->indicatorClear(ScintillaIndicator::Write);
