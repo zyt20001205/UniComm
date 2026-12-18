@@ -1245,7 +1245,7 @@ TerminalCell uni_cast<TerminalCell, VTermScreenCell>(const VTermScreen *vts, con
     } else {
         int length = 0;
         while (length < VTERM_MAX_CHARS_PER_CELL && s.chars[length] != 0 && s.chars[length] != UINT32_MAX) ++length;
-        d.text = QString::fromUcs4(s.chars, length);
+        d.text = QString::fromUcs4(reinterpret_cast<const char32_t *>(s.chars), length);
     }
 
     d.bold = s.attrs.bold;
