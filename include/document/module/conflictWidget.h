@@ -1,27 +1,23 @@
-#ifndef UNICOMM_CONFLICTPAGE_H
-#define UNICOMM_CONFLICTPAGE_H
+#ifndef UNICOMM_CONFLICTWIDGET_H
+#define UNICOMM_CONFLICTWIDGET_H
 
 #include <array>
 
-#include "documentPage.h"
+#include "documentWidget.h"
 #include "document/module/diffScroll.h"
 #include "document/module/editorWidget.h"
-
-class QWidget;
 
 class DiffOverlay;
 class ResolveWidget;
 struct GitDiffResult;
 
-class ConflictPage final : public DocumentPage {
+class ConflictWidget final : public DocumentWidget {
     Q_OBJECT
 
 public:
-    explicit ConflictPage(const QJsonObject &documentConfig = QJsonObject(), const QUrl &documentUrl = QUrl());
+    ConflictWidget(const QJsonObject &documentConfig, const QUrl &documentUrl, QWidget *parent = nullptr);
 
-    ~ConflictPage() override = default;
-
-    void frontendInit() const;
+    void frontendInit() override;
 
     [[nodiscard]] ScintillaWidget *handler() const { return m_baseEditor->handler(); }
 
@@ -30,8 +26,6 @@ public:
     [[nodiscard]] bool documentModified() const override;
 
 signals:
-    void changeSelection(const QVariantHash &selection);
-
     void reloadDocument(const QString &documentPath);
 
 private:
@@ -39,11 +33,8 @@ private:
 
     void scrollSync(int source);
 
-    void savepointChange(bool status);
-
     void resolveFinish();
 
-    QWidget *m_widget{};
     EditorWidget *m_baseEditor{};
     ResolveWidget *m_resolveWidget{};
     DiffOverlay *m_diffOverlay{};
@@ -52,4 +43,4 @@ private:
     bool m_scrolling{};
 };
 
-#endif //UNICOMM_CONFLICTPAGE_H
+#endif //UNICOMM_CONFLICTWIDGET_H

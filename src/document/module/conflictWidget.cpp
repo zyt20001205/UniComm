@@ -1,7 +1,6 @@
-#include "document/page/conflictPage.h"
+#include "document/module/conflictWidget.h"
 
 #include <algorithm>
-#include <iterator>
 #include <QGridLayout>
 #include <QLabel>
 #include <QScopedValueRollback>
@@ -19,17 +18,16 @@
 #include "service/serviceModule.h"
 
 // public
-ConflictPage::ConflictPage(const QJsonObject &documentConfig, const QUrl &documentUrl)
-    : DocumentPage(documentUrl),
-      m_widget(new QWidget(this)),
-      m_baseEditor(new EditorWidget(documentConfig, {}, m_widget)),
-      m_resolveWidget(new ResolveWidget(m_widget)) {
-    setIcon(QIcon(g_globalManager->themeGet()["mode"].toInt() == Theme::Light ? ":/icon/documentErrorLight.svg" : ":/icon/documentErrorDark.svg"));
-    auto *layout = new QGridLayout(m_widget); // NOLINT
+ConflictWidget::ConflictWidget(const QJsonObject &documentConfig, const QUrl &documentUrl, QWidget *parent)
+    : DocumentWidget(documentUrl, parent),
+      m_baseEditor(new EditorWidget(documentConfig, {}, this)),
+      m_resolveWidget(new ResolveWidget(this)) {
+    setWindowIcon(QIcon(g_globalManager->themeGet()["mode"].toInt() == Theme::Light ? ":/icon/documentErrorLight.svg" : ":/icon/documentErrorDark.svg"));
+    auto *layout = new QGridLayout(this); // NOLINT
     layout->setContentsMargins(0, 0, 0, 0);
     layout->setHorizontalSpacing(32);
-    auto *ours = new EditorWidget(documentConfig, {}, m_widget);
-    auto *theirs = new EditorWidget(documentConfig, {}, m_widget);
+    auto *ours = new EditorWidget(documentConfig, {}, this);
+    auto *theirs = new EditorWidget(documentConfig, {}, this);
     m_editors = {ours->handler(), handler(), theirs->handler()};
     for (int i = 0; i < 3; ++i)
         connect(m_editors[i]->verticalScrollBar(), &QScrollBar::valueChanged, this, [this, i] { scrollSync(i); });
@@ -38,9 +36,9 @@ ConflictPage::ConflictPage(const QJsonObject &documentConfig, const QUrl &docume
         editor->handler()->readonlySet(true);
     }
     handler()->readonlySet(true);
-    auto *oursLabel = new QLabel(tr("Ours"), m_widget);
-    auto *baseLabel = new QLabel(tr("Base"), m_widget);
-    auto *theirsLabel = new QLabel(tr("Theirs"), m_widget);
+    auto *oursLabel = new QLabel(tr("Ours"), this);
+    auto *baseLabel = new QLabel(tr("Base"), this);
+    auto *theirsLabel = new QLabel(tr("Theirs"), this);
     layout->addWidget(oursLabel, 0, 0);
     layout->addWidget(baseLabel, 0, 1);
     layout->addWidget(theirsLabel, 0, 2);
@@ -49,15 +47,14 @@ ConflictPage::ConflictPage(const QJsonObject &documentConfig, const QUrl &docume
     layout->addWidget(m_resolveWidget, 1, 1, Qt::AlignBottom | Qt::AlignHCenter);
     m_resolveWidget->hide();
     layout->addWidget(theirs, 1, 2);
-    m_diffOverlay = new DiffOverlay({ours->handler(), handler(), theirs->handler()}, m_widget);
+    m_diffOverlay = new DiffOverlay({ours->handler(), handler(), theirs->handler()}, this);
     layout->addWidget(m_diffOverlay, 1, 0, 1, 3);
     m_diffOverlay->raise();
     for (int column = 0; column < 3; ++column) layout->setColumnStretch(column, 1);
-    setWidget(m_widget);
-    connect(m_baseEditor, &EditorWidget::appendLog, this, &ConflictPage::appendLog);
-    connect(m_baseEditor, &EditorWidget::changeSavepoint, this, &ConflictPage::savepointChange);
-    connect(m_baseEditor, &EditorWidget::changeSelection, this, &ConflictPage::changeSelection);
-    connect(m_resolveWidget, &ResolveWidget::finishResolve, this, &ConflictPage::resolveFinish);
+    connect(m_baseEditor, &EditorWidget::appendLog, this, &ConflictWidget::appendLog);
+    connect(m_baseEditor, &EditorWidget::changeSavepoint, this, &ConflictWidget::changeSavepoint);
+    connect(m_baseEditor, &EditorWidget::changeSelection, this, &ConflictWidget::changeSelection);
+    connect(m_resolveWidget, &ResolveWidget::finishResolve, this, &ConflictWidget::resolveFinish);
 
     auto *git = g_globalManager->serviceModuleGet()->gitServiceGet();
     git->conflictGet(documentUrl).then(this, [this, git, ours, theirs, oursLabel, baseLabel, theirsLabel](const GitConflictResult &result) {
@@ -88,21 +85,21 @@ ConflictPage::ConflictPage(const QJsonObject &documentConfig, const QUrl &docume
     });
 }
 
-void ConflictPage::frontendInit() const {
+void ConflictWidget::frontendInit() {
     m_baseEditor->frontendInit();
     m_resolveWidget->frontendInit();
 }
 
-QString ConflictPage::documentSave() {
+QString ConflictWidget::documentSave() {
     return m_baseEditor->documentSave();
 }
 
-bool ConflictPage::documentModified() const {
-    return handler()->modifyGet();
+bool ConflictWidget::documentModified() const {
+    return m_baseEditor->documentModified();
 }
 
 // private
-void ConflictPage::diffSet(ScintillaWidget *ours, ScintillaWidget *theirs, const GitDiffResult &oursDiff, const GitDiffResult &theirsDiff) {
+void ConflictWidget::diffSet(ScintillaWidget *ours, ScintillaWidget *theirs, const GitDiffResult &oursDiff, const GitDiffResult &theirsDiff) {
     struct Change {
         GitDiffResult::Hunk hunk;
         int side;
@@ -170,7 +167,7 @@ void ConflictPage::diffSet(ScintillaWidget *ours, ScintillaWidget *theirs, const
     m_scrollAnchors = std::move(anchors);
 }
 
-void ConflictPage::scrollSync(const int source) {
+void ConflictWidget::scrollSync(const int source) {
     if (m_scrolling || m_scrollAnchors[0].isEmpty()) return;
     const QScopedValueRollback guard(m_scrolling, true);
     constexpr int ours = 0, base = 1, theirs = 2;
@@ -179,16 +176,7 @@ void ConflictPage::scrollSync(const int source) {
     if (source != theirs) DiffScroll::sync(m_editors[base], m_editors[theirs], m_scrollAnchors[1], false);
 }
 
-void ConflictPage::savepointChange(const bool status) {
-    const QString pageName = title();
-    if (status) {
-        setTitle(pageName + "*");
-    } else {
-        setTitle(pageName.chopped(1));
-    }
-}
-
-void ConflictPage::resolveFinish() {
+void ConflictWidget::resolveFinish() {
     if (!documentSave().isEmpty()) return;
     g_globalManager->gitModuleGet()->add(m_documentUrl).then(this, [this](bool success) {
         if (success) emit reloadDocument(m_documentUrl.toLocalFile());

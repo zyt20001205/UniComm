@@ -4,7 +4,7 @@
 
 #include "core/globalManager.h"
 #include "document/documentModule.h"
-#include "document/page/documentPage.h"
+#include "document/documentPage.h"
 #include "globals.h"
 #include "mainWindow/kddw/dockSeparator.h"
 #include "mainWindow/kddw/dockStack.h"
@@ -16,7 +16,7 @@ KDDockWidgets::Core::DockWidget *dockWidgetFactory(const QString &uniqueName) {
     const QUrl url(uniqueName);
     // file
     if (url.isLocalFile()) {
-        if (auto *page = g_globalManager->documentModuleGet()->documentConstruct(url)) return page->dockWidget();
+        if (auto *page = g_globalManager->documentModuleGet()->pageConstruct(url)) return page->dockWidget();
     }
     // terminal
     if (url.scheme() == QStringLiteral("terminal")) {

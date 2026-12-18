@@ -11,8 +11,9 @@
 #include "api/ui/ui.h"
 #include "core/globalManager.h"
 #include "document/documentModule.h"
+#include "document/documentPage.h"
 #include "document/module/webviewWidget.h"
-#include "document/page/webPage.h"
+#include "document/module/webWidget.h"
 #include "globals.h"
 #include "util/uniCast.h"
 
@@ -46,12 +47,13 @@ void UiWeb::open(const WebOptions &options) {
             return QString::fromUtf8(error.what());
         }
 
-        auto *page = qobject_cast<WebPage *>(g_globalManager->documentModuleGet()->documentOpen(server->url()));
+        auto *page = g_globalManager->documentModuleGet()->documentOpen(server->url());
+        auto *webview = qobject_cast<WebWidget *>(page->widgetGet())->handler();
         server->setParent(page);
         if (options.lan) emit stdOut("LAN: " + server->url().toEncoded() + '\n');
-        connect(page->handler(), &WebviewWidget::documentTitleChanged, page, [page](const QString &title) { page->setTitle(title); });
-        connect(page->handler(), &WebviewWidget::stdOut, this, &UiWeb::stdOut);
-        connect(page->handler(), &WebviewWidget::stdErr, this, &UiWeb::stdErr);
+        connect(webview, &WebviewWidget::documentTitleChanged, page, [page](const QString &title) { page->setTitle(title); });
+        connect(webview, &WebviewWidget::stdOut, this, &UiWeb::stdOut);
+        connect(webview, &WebviewWidget::stdErr, this, &UiWeb::stdErr);
         connect(owner, &Ui::exit, page, &QWidget::close);
         connect(owner, &QObject::destroyed, page, &QWidget::close);
         connect(page, &QObject::destroyed, this, [this] { m_handlers.clear(); });

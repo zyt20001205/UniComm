@@ -1,11 +1,10 @@
-#include "document/page/diffPage.h"
+#include "document/module/diffWidget.h"
 
 #include <QGridLayout>
 #include <QLabel>
 #include <QScopedValueRollback>
 #include <QScrollBar>
 #include <QTextStream>
-#include <QUuid>
 
 #include "core/globalManager.h"
 #include "document/module/diffOverlay.h"
@@ -14,22 +13,22 @@
 #include "service/git/gitService.h"
 #include "service/serviceModule.h"
 
-DiffPage::DiffPage(const QJsonObject &config, const QString &leftTitle, const QByteArray &leftContent, const QString &rightTitle, const QByteArray &rightContent)
-    : DocumentPage(QUrl("diff:" + QUuid::createUuid().toString(QUuid::WithoutBraces))) {
-    setTitle(leftTitle + " ↔ " + rightTitle);
-    setIcon(QIcon(g_globalManager->themeGet()["mode"].toInt() == Theme::Light ? ":/icon/documentChevronDoubleLight.svg" : ":/icon/documentChevronDoubleDark.svg"));
-    auto *widget = new QWidget(this);
-    auto *layout = new QGridLayout(widget);
+DiffWidget::DiffWidget(const QJsonObject &config, const QString &leftTitle, const QByteArray &leftContent, const QString &rightTitle, const QByteArray &rightContent,
+                       QWidget *parent)
+    : DocumentWidget(QUrl("diff:" + QUuid::createUuid().toString(QUuid::WithoutBraces)), parent) {
+    setWindowTitle(leftTitle + " ↔ " + rightTitle);
+    setWindowIcon(QIcon(g_globalManager->themeGet()["mode"].toInt() == Theme::Light ? ":/icon/documentChevronDoubleLight.svg" : ":/icon/documentChevronDoubleDark.svg"));
+    auto *layout = new QGridLayout(this);
     layout->setContentsMargins(0, 0, 0, 0);
     layout->setHorizontalSpacing(32);
 
     QList<ScintillaWidget *> editors{};
     QList<QByteArray> contents{};
     for (int column = 0; column < 2; ++column) {
-        auto *label = new QLabel(column == 0 ? leftTitle : rightTitle, widget);
+        auto *label = new QLabel(column == 0 ? leftTitle : rightTitle, this);
         label->setTextFormat(Qt::PlainText);
         layout->addWidget(label, 0, column);
-        auto *editor = new EditorWidget(config, {}, widget);
+        auto *editor = new EditorWidget(config, {}, this);
         layout->addWidget(editor, 1, column);
         layout->setColumnStretch(column, 1);
         editor->frontendInit();
@@ -43,10 +42,9 @@ DiffPage::DiffPage(const QJsonObject &config, const QString &leftTitle, const QB
         contents.append(text.toUtf8());
     }
 
-    auto *overlay = new DiffOverlay(editors, widget);
+    auto *overlay = new DiffOverlay(editors, this);
     layout->addWidget(overlay, 1, 0, 1, 2);
     overlay->raise();
-    setWidget(widget);
     for (int i = 0; i < 2; ++i) {
         connect(editors[i]->verticalScrollBar(), &QScrollBar::valueChanged, this, [this, editors, i] {
             if (m_scrolling) return;
