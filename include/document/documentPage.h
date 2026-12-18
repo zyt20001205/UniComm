@@ -18,7 +18,9 @@ public:
 
     [[nodiscard]] DocumentWidget *widgetGet() const { return m_documentWidget; }
 
-    [[nodiscard]] QUrl documentUrl() const { return m_documentWidget->documentUrl(); }
+    void widgetSet(DocumentWidget *documentWidget);
+
+    [[nodiscard]] QUrl documentUrl() const { return m_documentUrl; }
 
     // public: file
     void pathDisambiguation();
@@ -36,7 +38,8 @@ protected:
     void closeEvent(QCloseEvent *event) override;
 
 private:
-    DocumentWidget *const m_documentWidget;
+    const QUrl m_documentUrl;
+    DocumentWidget *m_documentWidget{};
     bool m_closeApproved{};
 };
 

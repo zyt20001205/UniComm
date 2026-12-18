@@ -54,6 +54,10 @@ CodeWidget::CodeWidget(const QJsonObject &documentConfig, const QUrl &documentUr
     connect(m_dwellTimer, &QTimer::timeout, this, &CodeWidget::dwellChange);
 }
 
+CodeWidget::~CodeWidget() {
+    didCloseNotification();
+}
+
 void CodeWidget::frontendInit() {
     EditorWidget::frontendInit();
     m_symbolWidget->frontendInit();

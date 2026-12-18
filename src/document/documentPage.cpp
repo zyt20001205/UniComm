@@ -2,6 +2,7 @@
 
 #include <QCloseEvent>
 #include <QDir>
+#include <QVBoxLayout>
 
 #include "globals.h"
 #include "core/globalManager.h"
@@ -10,10 +11,23 @@
 // public
 DocumentPage::DocumentPage(DocumentWidget *documentWidget)
     : DockWidget(documentWidget->documentUrl().toString()),
-      m_documentWidget(documentWidget) {
-    setTitle(m_documentWidget->windowTitle());
+      m_documentUrl(documentWidget->documentUrl()) {
+    auto *container = new QWidget;
+    auto *layout = new QVBoxLayout(container);
+    layout->setContentsMargins(0, 0, 0, 0);
+    setWidget(container);
+    setTitle(documentWidget->windowTitle());
+    widgetSet(documentWidget);
+}
+
+void DocumentPage::widgetSet(DocumentWidget *documentWidget) {
+    if (m_documentWidget && m_documentWidget->documentModified()) setTitle(title().chopped(1));
+    delete m_documentWidget;
+    m_documentWidget = documentWidget;
+    if (!m_documentWidget) return;
+
+    widget()->layout()->addWidget(m_documentWidget);
     iconUpdate();
-    setWidget(m_documentWidget);
     connect(m_documentWidget, &DocumentWidget::changeSavepoint, this, [this](bool modified) {
         setTitle(modified ? title() + "*" : title().chopped(1));
     });

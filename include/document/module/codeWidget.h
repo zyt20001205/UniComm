@@ -15,7 +15,7 @@ class CodeWidget final : public EditorWidget {
 public:
     explicit CodeWidget(const QJsonObject &documentConfig, const QUrl &documentUrl, QWidget *parent = nullptr);
 
-    ~CodeWidget() override = default;
+    ~CodeWidget() override;
 
     void frontendInit() override;
 
@@ -26,8 +26,6 @@ public:
     void menuCall(const QString &name) const;
 
     // public: lsp
-    void didCloseNotification();
-
     void diagnosticsNotification(const QJsonArray &diagnostics);
 
     void documentSymbolResponse(const QJsonArray &result) const;
@@ -108,6 +106,8 @@ private:
     void didChangeNotification();
 
     void didSaveNotification();
+
+    void didCloseNotification();
 
     void completionRequest();
 

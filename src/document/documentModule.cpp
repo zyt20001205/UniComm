@@ -311,10 +311,7 @@ DocumentWidget *DocumentModule::widgetConstruct(const QUrl &documentUrl) {
 }
 
 DocumentPage *DocumentModule::pageConstruct(const QUrl &documentUrl) {
-    auto *widget = widgetConstruct(documentUrl);
-    auto *page = new DocumentPage(widget);
-    if (auto *codeWidget = qobject_cast<CodeWidget *>(widget))
-        connect(page, &DocumentPage::closeDocument, codeWidget, &CodeWidget::didCloseNotification);
+    auto *page = new DocumentPage(widgetConstruct(documentUrl));
 
     // path disambiguation
     if (documentUrl.isLocalFile()) {
@@ -405,12 +402,19 @@ void DocumentModule::documentClose(const QUrl &documentUrl, const bool save) con
 
 void DocumentModule::documentReload(const QString &documentPath) {
     const auto documentUrl = QUrl::fromLocalFile(documentPath);
-    if (auto *documentPage = pageGet(documentUrl)) {
-        connect(documentPage, &DocumentPage::destroyed, this, [this, documentUrl, documentPath] {
-            if (QFileInfo::exists(documentPath)) documentOpen(documentUrl);
-        });
-        documentPage->closeApprove();
-    }
+    auto document = m_documents.find(documentUrl);
+    if (document == m_documents.end() || !document->page) return;
+    auto *page = document->page;
+    if (!QFileInfo::exists(documentPath)) return page->closeApprove();
+
+    const bool focused = page->isFocused();
+    // Destroy the old editor before frontendInit() sends didOpen for the same URL.
+    document->widget = nullptr;
+    page->widgetSet(nullptr);
+    document->widget = widgetConstruct(documentUrl);
+    page->widgetSet(document->widget);
+    if (focused) documentFocus(page, true);
+    if (!m_watcher->files().contains(documentPath)) m_watcher->addPath(documentPath);
 }
 
 void DocumentModule::iconUpdate(const QUrl &documentUrl) const {
