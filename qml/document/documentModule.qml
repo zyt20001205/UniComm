@@ -151,7 +151,6 @@ Item {
         id: contextMenu
         parent: mainOverlay
         popupType: Popup.Item
-        focus: false
         implicitWidth: 300
         property var menuSession
 

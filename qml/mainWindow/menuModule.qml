@@ -13,7 +13,7 @@ MenuBar {
     id: root
     required property MenuModule menuModule
     spacing: 5
-    leftPadding: 16; rightPadding: 24; topPadding: 0; bottomPadding: 0
+    leftPadding: 0; rightPadding: 24; topPadding: 0; bottomPadding: 0
 
     background: Rectangle {
         color: global.theme.general.back
@@ -64,6 +64,8 @@ MenuBar {
         popupType: Popup.Window
         implicitWidth: 300
 
+        // Keep the popup shadow on the same screen as the menu bar.
+        onAboutToShow: x = Math.max(0, parent.Screen.virtualX - parent.mapToGlobal(0, 0).x - leftInset)
         onOpened: contentItem.Window.window.flags |= Qt.WindowDoesNotAcceptFocus
 
         MenuItem {

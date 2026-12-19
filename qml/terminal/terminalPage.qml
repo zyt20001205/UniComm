@@ -107,7 +107,6 @@ Item {
         id: contextMenu
         parent: mainOverlay
         popupType: Popup.Item
-        focus: false
         property string selection
         property url link
         property bool pastable
