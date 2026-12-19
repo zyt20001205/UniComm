@@ -44,22 +44,26 @@ MenuBar {
     }
 
     Shortcut {
-        sequence: "Ctrl+P"
+        id: openFileShortcut
+        sequence: global.shortcutModule.workspace.openFile
         onActivated: openFileItem.triggered()
     }
 
     Shortcut {
-        sequence: "Ctrl+O"
+        id: openWorkspaceShortcut
+        sequence: global.shortcutModule.workspace.openWorkspace
         onActivated: openWorkspaceItem.triggered()
     }
 
     Shortcut {
-        sequence: "Ctrl+S"
+        id: saveWorkspaceShortcut
+        sequence: global.shortcutModule.workspace.saveWorkspace
         onActivated: saveWorkspaceItem.triggered()
     }
 
     Shortcut {
-        sequence: "Ctrl+Shift+S"
+        id: saveWorkspaceAsShortcut
+        sequence: global.shortcutModule.workspace.saveWorkspaceAs
         onActivated: saveWorkspaceAsItem.triggered()
     }
 
@@ -94,7 +98,7 @@ MenuBar {
                 }
 
                 Label {
-                    text: "Ctrl+P"
+                    text: openFileShortcut.nativeText
                 }
             }
 
@@ -131,7 +135,7 @@ MenuBar {
                 }
 
                 Label {
-                    text: "Ctrl+O"
+                    text: openWorkspaceShortcut.nativeText
                 }
             }
 
@@ -161,7 +165,7 @@ MenuBar {
                 }
 
                 Label {
-                    text: "Ctrl+S"
+                    text: saveWorkspaceShortcut.nativeText
                 }
             }
 
@@ -191,7 +195,7 @@ MenuBar {
                 }
 
                 Label {
-                    text: "Ctrl+Shift+S"
+                    text: saveWorkspaceAsShortcut.nativeText
                 }
             }
 

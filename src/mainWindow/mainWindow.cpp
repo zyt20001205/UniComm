@@ -29,6 +29,7 @@
 #include "core/fileModule.h"
 #include "core/globalManager.h"
 #include "core/logModule.h"
+#include "core/shortcutModule.h"
 #include "core/undoModule.h"
 #include "debug/breakpointModule.h"
 #include "debug/debugModule.h"
@@ -237,6 +238,7 @@ void MainWindow::workspaceSave(const QUrl &configUrl) {
     m_documentModule->documentConfigSave();
     m_logModule->logConfigSave();
     m_portModule->portConfigSave();
+    m_shortcutModule->shortcutConfigSave();
     m_terminalModule->terminalConfigSave();
     m_watchModule->watchConfigSave();
     layoutSave();
@@ -303,6 +305,8 @@ void MainWindow::moduleInit() {
     g_globalManager->portModuleSet(m_portModule);
     m_settingModule = new SettingModule(this);
     g_globalManager->settingModuleSet(m_settingModule);
+    m_shortcutModule = new ShortcutModule(this);
+    g_globalManager->shortcutModuleSet(m_shortcutModule);
     m_statusModule = new StatusModule(this);
     m_structureModule = new StructureModule();
     g_globalManager->structureModuleSet(m_structureModule);
@@ -378,7 +382,6 @@ void MainWindow::moduleConnect() {
 }
 
 void MainWindow::shortcutInit() {
-    auto shortcutConfig = g_workspaceConfig["shortcutConfig"].toObject();
     const auto *undoShortcut = new QShortcut(QKeySequence("Ctrl+Z"), this); // NOLINT
     connect(undoShortcut, &QShortcut::activated, this, [this] {
         if (m_undoModule->canUndo()) {

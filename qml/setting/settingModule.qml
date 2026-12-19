@@ -95,6 +95,7 @@ Item {
 
             Button {
                 text: qsTr("Restore Defaults")
+                flat: true
                 enabled: false
             }
 
@@ -110,11 +111,13 @@ Item {
 
             Button {
                 text: qsTr("Cancel")
+                flat: true
                 onClicked: root.settingModule.reject()
             }
 
             Button {
                 text: qsTr("Apply")
+                flat: true
                 enabled: false
             }
         }

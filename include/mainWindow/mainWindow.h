@@ -11,15 +11,15 @@
 
 class QShortcut;
 
+class AudioService;
 class ConfigManager;
 class GlobalManager;
-class ServiceModule;
-class AudioService;
 
 class AgentModule;
 class BreakpointModule;
 class DebugModule;
 class DiagnosticsModule;
+class DocumentModule;
 class ExplorerModule;
 class FileModule;
 class GitCommitModule;
@@ -28,16 +28,16 @@ class LogModule;
 class MenuModule;
 class NuspellModule;
 class PortModule;
-class DocumentModule;
+class ServiceModule;
 class SettingModule;
+class ShortcutModule;
 class StatusModule;
-class ToastModule;
 class StructureModule;
 class TerminalModule;
 class ThreadpoolModule;
-class WatchModule;
-
+class ToastModule;
 class UndoModule;
+class WatchModule;
 
 class MainWindow : public KDDockWidgets::QtWidgets::MainWindow {
     Q_OBJECT
@@ -104,18 +104,17 @@ private:
 
     QJsonObject m_mainConfig{};
     QQuickView *m_overlay{};
-    std::unique_ptr<ToastModule> m_toastModule{};
     QObject *m_closeDialog{};
     QObject *m_quitDialog{};
     QObject *m_tooltip{};
 
     ConfigManager *m_configManager{};
-    ServiceModule *m_serviceModule{};
 
     AgentModule *m_agentModule{};
     BreakpointModule *m_breakpointModule{};
     DebugModule *m_debugModule{};
     DiagnosticsModule *m_diagnosticsModule{};
+    DocumentModule *m_documentModule{};
     ExplorerModule *m_explorerModule{};
     FileModule *m_fileModule{};
     GitCommitModule *m_gitCommitModule{};
@@ -124,12 +123,14 @@ private:
     MenuModule *m_menuModule{};
     NuspellModule *m_nuspellModule{};
     PortModule *m_portModule{};
-    DocumentModule *m_documentModule{};
+    ServiceModule *m_serviceModule{};
     SettingModule *m_settingModule{};
+    ShortcutModule *m_shortcutModule{};
     StatusModule *m_statusModule{};
     StructureModule *m_structureModule{};
     TerminalModule *m_terminalModule{};
     ThreadpoolModule *m_threadpoolModule{};
+    std::unique_ptr<ToastModule> m_toastModule{};
     UndoModule *m_undoModule{};
     WatchModule *m_watchModule{};
 };

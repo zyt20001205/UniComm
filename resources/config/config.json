@@ -64,9 +64,12 @@
   "portConfig": [
   ],
   "shortcutConfig": {
-    "openWorkspace": "Ctrl+O",
-    "saveWorkspace": "Ctrl+S",
-    "saveWorkspaceAs": "Ctrl+Shift+S"
+    "workspace": {
+      "openFile": "Ctrl+P",
+      "openWorkspace": "Ctrl+O",
+      "saveWorkspace": "Ctrl+S",
+      "saveWorkspaceAs": "Ctrl+Shift+S"
+    }
   },
   "terminalConfig": {
     "fontFamily": "Consolas",
