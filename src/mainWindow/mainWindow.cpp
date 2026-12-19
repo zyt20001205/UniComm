@@ -106,18 +106,17 @@ void MainWindow::overlayFlagSet(const QVariant &transparent, const QVariant &foc
     if (transparent.isValid()) {
         const auto _transparent = transparent.toBool();
         if (m_overlay->flags().testFlag(Qt::WindowTransparentForInput) != _transparent) {
+            // A popup can close on press, before the overlay receives the release.
+            if (_transparent) m_overlay->setMouseGrabEnabled(false);
             m_overlay->setFlag(Qt::WindowTransparentForInput, _transparent);
         }
     }
     if (focus.isValid()) {
         const auto _focus = focus.toBool();
-        if (!_focus && !isActiveWindow()) activateWindow();
-        if (m_overlay->flags().testFlag(Qt::WindowDoesNotAcceptFocus) == _focus) {
-            m_overlay->setFlag(Qt::WindowDoesNotAcceptFocus, !_focus);
-        }
+        m_overlay->setFlag(Qt::WindowDoesNotAcceptFocus, !_focus);
+        if (_focus) m_overlay->requestActivate();
+        else if (!isActiveWindow()) activateWindow();
     }
-    m_overlay->hide();
-    m_overlay->show();
 }
 
 void MainWindow::quit() {
