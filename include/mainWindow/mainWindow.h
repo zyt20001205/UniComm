@@ -29,6 +29,7 @@ class MenuModule;
 class NuspellModule;
 class PortModule;
 class DocumentModule;
+class SettingModule;
 class StatusModule;
 class ToastModule;
 class StructureModule;
@@ -124,6 +125,7 @@ private:
     NuspellModule *m_nuspellModule{};
     PortModule *m_portModule{};
     DocumentModule *m_documentModule{};
+    SettingModule *m_settingModule{};
     StatusModule *m_statusModule{};
     StructureModule *m_structureModule{};
     TerminalModule *m_terminalModule{};

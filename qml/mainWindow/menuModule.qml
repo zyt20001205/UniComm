@@ -1082,4 +1082,20 @@ MenuBar {
             onTriggered: global.serviceModule.git.manage()
         }
     }
+
+    Menu {
+        id: settingsMenu
+        title: "&Settings"
+        popupType: Popup.Window
+
+        onOpened: contentItem.Window.window.flags |= Qt.WindowDoesNotAcceptFocus
+
+        MenuItem {
+            text: qsTr("Preferences…")
+            icon.source: "qrc:/icon/settings.svg"
+            icon.width: 16; icon.height: 16
+
+            onTriggered: global.settingModule.open()
+        }
+    }
 }

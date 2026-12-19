@@ -49,6 +49,7 @@
 #include "service/lsp/lspManager.h"
 #include "service/network/networkService.h"
 #include "service/serviceModule.h"
+#include "setting/settingModule.h"
 #include "terminal/terminalModule.h"
 
 // public
@@ -300,6 +301,8 @@ void MainWindow::moduleInit() {
     g_globalManager->nuspellModuleSet(m_nuspellModule);
     m_portModule = new PortModule();
     g_globalManager->portModuleSet(m_portModule);
+    m_settingModule = new SettingModule(this);
+    g_globalManager->settingModuleSet(m_settingModule);
     m_statusModule = new StatusModule(this);
     m_structureModule = new StructureModule();
     g_globalManager->structureModuleSet(m_structureModule);
@@ -397,55 +400,6 @@ void MainWindow::shortcutInit() {
     qDebug() << QString("[%1] %2").arg(timestamp, "shortcut initialized");
 }
 
-// // setting menu
-// {
-//     auto *settingAction = new QAction(tr("Setting"), this); // NOLINT
-//     toolBar->addAction(settingAction);
-//     connect(settingAction, &QAction::triggered, this, [this] {
-//         const QJsonObject logConfig = g_workspaceConfig["logConfig"].toObject();
-//         const QJsonObject documentConfig = g_workspaceConfig["documentConfig"].toObject();
-//         const QJsonObject settingConfig = {
-//             {"fontFamilyLog", logConfig["fontFamily"].toString()},
-//             {"fontSizeLog", logConfig["fontSize"].toInt()},
-//             {"fontFamilyScript", documentConfig["fontFamily"].toString()},
-//             {"fontSizeScript", documentConfig["fontSize"].toInt()},
-//             {"indicatorErrorStyleScript", documentConfig["indicatorErrorStyle"].toInt()},
-//             {"indicatorErrorColorScript", documentConfig["indicatorErrorColor"].toString()},
-//             {"indicatorWarningStyleScript", documentConfig["indicatorWarningStyle"].toInt()},
-//             {"indicatorWarningColorScript", documentConfig["indicatorWarningColor"].toString()},
-//             {"indicatorInfoStyleScript", documentConfig["indicatorInfoStyle"].toInt()},
-//             {"indicatorInfoColorScript", documentConfig["indicatorInfoColor"].toString()},
-//             {"indicatorHintStyleScript", documentConfig["indicatorHintStyle"].toInt()},
-//             {"indicatorHintColorScript", documentConfig["indicatorHintColor"].toString()},
-//             {"indicatorHighlightStyleScript", documentConfig["indicatorHighlightStyle"].toInt()},
-//             {"indicatorHighlightColorScript", documentConfig["indicatorHighlightColor"].toString()},
-//             {"indicatorReadStyleScript", documentConfig["indicatorReadStyle"].toInt()},
-//             {"indicatorReadColorScript", documentConfig["indicatorReadColor"].toString()},
-//             {"indicatorWriteStyleScript", documentConfig["indicatorWriteStyle"].toInt()},
-//             {"indicatorWriteColorScript", documentConfig["indicatorWriteColor"].toString()},
-//             {"indicatorSearchStyleScript", documentConfig["indicatorSearchStyle"].toInt()},
-//             {"indicatorSearchColorScript", documentConfig["indicatorSearchColor"].toString()},
-//             {"indicatorSelectionStyleScript", documentConfig["indicatorSelectionStyle"].toInt()},
-//             {"indicatorSelectionColorScript", documentConfig["indicatorSelectionColor"].toString()},
-//             {"indicatorHyperlinkStyleScript", documentConfig["indicatorHyperlinkStyle"].toInt()},
-//             {"indicatorHyperlinkColorScript", documentConfig["indicatorHyperlinkColor"].toString()},
-//             {"markerBreakpointStyleScript", documentConfig["markerBreakpointStyle"].toInt()},
-//             {"markerBreakpointBackgroundScript", documentConfig["markerBreakpointBackground"].toString()},
-//             {"markerBreakpointForegroundScript", documentConfig["markerBreakpointForeground"].toString()},
-//             {"markerDebugStyleScript", documentConfig["markerDebugStyle"].toInt()},
-//             {"markerDebugBackgroundScript", documentConfig["markerDebugBackground"].toString()},
-//             {"markerDebugForegroundScript", documentConfig["markerDebugForeground"].toString()}
-//         };
-//         m_settingModule->settingImport(settingConfig);
-//         if (m_settingModule->exec() == QDialog::Accepted) {
-//             workspaceSave();
-//         }
-//     });
-// }
-// // logging
-// QString timestamp = QDateTime::currentDateTime().toString("HH:mm:ss.zzz");
-// qDebug() << QString("[%1] %2").arg(timestamp, "menu initialized");
-
 void MainWindow::overlayInit() {
     m_overlay = new QQuickView(g_globalManager->engineGet(), nullptr);
     m_overlay->setResizeMode(QQuickView::SizeRootObjectToView);
@@ -502,6 +456,7 @@ void MainWindow::frontendInit() {
     m_menuModule->frontendInit();
     m_portModule->frontendInit();
     m_serviceModule->frontendInit();
+    m_settingModule->frontendInit();
     m_statusModule->frontendInit();
     m_structureModule->frontendInit();
     m_fileModule->frontendInit();

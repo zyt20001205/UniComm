@@ -20,6 +20,7 @@ class LogModule;
 class NuspellModule;
 class PortModule;
 class ServiceModule;
+class SettingModule;
 class StructureModule;
 class TerminalModule;
 class ThemeManager;
@@ -46,6 +47,7 @@ Q_MOC_INCLUDE("runtime/threadpoolModule.h")
 Q_MOC_INCLUDE("service/git/gitCommitModule.h")
 Q_MOC_INCLUDE("service/git/gitModule.h")
 Q_MOC_INCLUDE("service/serviceModule.h")
+Q_MOC_INCLUDE("setting/settingModule.h")
 Q_MOC_INCLUDE("terminal/terminalModule.h")
 
 class GlobalManager final : public QObject {
@@ -67,6 +69,7 @@ class GlobalManager final : public QObject {
     Q_PROPERTY(NuspellModule* nuspellModule READ nuspellModuleGet CONSTANT)
     Q_PROPERTY(PortModule* portModule READ portModuleGet CONSTANT)
     Q_PROPERTY(ServiceModule* serviceModule READ serviceModuleGet CONSTANT)
+    Q_PROPERTY(SettingModule* settingModule READ settingModuleGet CONSTANT)
     Q_PROPERTY(StructureModule* structureModule READ structureModuleGet CONSTANT)
     Q_PROPERTY(TerminalModule* terminalModule READ terminalModuleGet CONSTANT)
     Q_PROPERTY(ThreadpoolModule* threadpoolModule READ threadpoolModuleGet CONSTANT)
@@ -163,6 +166,14 @@ public:
 
     void serviceModuleSet(ServiceModule *module) {
         m_serviceModule = module;
+    }
+
+    [[nodiscard]] SettingModule *settingModuleGet() const {
+        return m_settingModule;
+    }
+
+    void settingModuleSet(SettingModule *module) {
+        m_settingModule = module;
     }
 
     [[nodiscard]] StructureModule *structureModuleGet() const {
@@ -281,6 +292,7 @@ private:
     LogModule *m_logModule{};
     NuspellModule *m_nuspellModule{};
     PortModule *m_portModule{};
+    SettingModule *m_settingModule{};
     StructureModule *m_structureModule{};
     TerminalModule *m_terminalModule{};
     ThreadpoolModule *m_threadpoolModule{};
