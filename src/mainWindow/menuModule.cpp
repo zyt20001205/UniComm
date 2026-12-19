@@ -1,6 +1,8 @@
 #include "mainWindow/menuModule.h"
 
 #include <QQmlEngine>
+#include <QQuickItem>
+#include <QtMath>
 
 #include "globals.h"
 #include "core/globalManager.h"
@@ -8,7 +10,6 @@
 // public
 MenuModule::MenuModule(QWidget *parent)
     : QQuickWidget(g_globalManager->engineGet(), parent) {
-    setFixedHeight(24);
     setFocusPolicy(Qt::NoFocus);
     setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
 }
@@ -22,6 +23,7 @@ void MenuModule::frontendInit() {
     setInitialProperties({{"menuModule", QVariant::fromValue(this)}});
     setResizeMode(SizeRootObjectToView);
     setSource(QUrl("qrc:/qml/mainWindow/menuModule.qml"));
+    setFixedHeight(qCeil(rootObject()->implicitHeight()));
 }
 
 QAction *MenuModule::toggleActionGet(KDDockWidgets::QtWidgets::DockWidget *dock) const {

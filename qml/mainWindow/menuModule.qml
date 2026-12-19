@@ -9,212 +9,20 @@ import QtQuick.Layouts
 
 import UniComm
 
-Item {
+MenuBar {
     id: root
     required property MenuModule menuModule
-    anchors.fill: parent
+    spacing: 5
+    leftPadding: 16; rightPadding: 24; topPadding: 0; bottomPadding: 0
 
-    Rectangle {
-        anchors.fill: parent
+    background: Rectangle {
         color: global.theme.general.back
-    }
-
-    RowLayout {
-        anchors.fill: parent
-
-        Button {
-            id: fileMenuButton
-            flat: true
-            leftPadding: 0; rightPadding: 0; topPadding: 0; bottomPadding: 0
-            text: "File"
-            Layout.preferredWidth: 48; Layout.preferredHeight: 24
-
-            onClicked: {
-                const globalPos = fileMenuButton.mapToGlobal(0, fileMenuButton.height)
-                const localPos = mainOverlay.mapFromGlobal(globalPos)
-                fileMenu.popup(localPos.x, localPos.y)
-            }
-
-            Shortcut {
-                sequence: "Ctrl+O"
-                onActivated: openWorkspaceItem.triggered()
-            }
-
-            Shortcut {
-                sequence: "Ctrl+S"
-                onActivated: saveWorkspaceItem.triggered()
-            }
-
-            Shortcut {
-                sequence: "Ctrl+Shift+S"
-                onActivated: saveWorkspaceAsItem.triggered()
-            }
-        }
-
-        Button {
-            id: editMenuButton
-            flat: true
-            leftPadding: 0; rightPadding: 0; topPadding: 0; bottomPadding: 0
-            text: "Edit"
-            Layout.preferredWidth: 48; Layout.preferredHeight: 24
-
-            onClicked: {
-                const globalPos = editMenuButton.mapToGlobal(0, editMenuButton.height)
-                const localPos = mainOverlay.mapFromGlobal(globalPos)
-                editMenu.popup(localPos.x, localPos.y)
-            }
-        }
-        
-        Button {
-            id: viewMenuButton
-            flat: true
-            leftPadding: 0; rightPadding: 0; topPadding: 0; bottomPadding: 0
-            text: "View"
-            Layout.preferredWidth: 48; Layout.preferredHeight: 24
-
-            onClicked: {
-                const globalPos = viewMenuButton.mapToGlobal(0, viewMenuButton.height)
-                const localPos = mainOverlay.mapFromGlobal(globalPos)
-                viewMenu.popup(localPos.x, localPos.y)
-            }
-        }
-
-        Button {
-            id: navMenuButton
-            flat: true
-            leftPadding: 0; rightPadding: 0; topPadding: 0; bottomPadding: 0
-            text: "Nav"
-            Layout.preferredWidth: 48; Layout.preferredHeight: 24
-
-            onClicked: {
-                const globalPos = navMenuButton.mapToGlobal(0, navMenuButton.height)
-                const localPos = mainOverlay.mapFromGlobal(globalPos)
-                navMenu.popup(localPos.x, localPos.y)
-            }
-
-            Shortcut {
-                sequence: "Alt+Left"
-                onActivated: navPrevItem.triggered()
-            }
-
-            Shortcut {
-                sequence: "Alt+Right"
-                onActivated: navNextItem.triggered()
-            }
-        }
-
-        Button {
-            id: codeMenuButton
-            flat: true
-            leftPadding: 0; rightPadding: 0; topPadding: 0; bottomPadding: 0
-            text: "Code"
-            Layout.preferredWidth: 48; Layout.preferredHeight: 24
-
-            onClicked: {
-                const globalPos = codeMenuButton.mapToGlobal(0, codeMenuButton.height)
-                const localPos = mainOverlay.mapFromGlobal(globalPos)
-                codeMenu.popup(localPos.x, localPos.y)
-            }
-
-            Shortcut {
-                sequence: "Ctrl+Space"
-                onActivated: {
-                    codeMenu.menuSession = global.documentModule.menuLoad("code")
-                    codeCompletionItem.triggered()
-                }
-            }
-
-            Shortcut {
-                sequence: "Ctrl+Alt+L"
-                onActivated: {
-                    codeMenu.menuSession = global.documentModule.menuLoad("code")
-                    codeReformatItem.triggered()
-                }
-            }
-
-            Shortcut {
-                sequence: "Ctrl+Num++"
-                onActivated: global.documentModule.foldCurrent(global.documentModule.focusedUrl, ScintillaFoldAction.Expand)
-            }
-
-            Shortcut {
-                sequence: "Ctrl+Alt+Num++"
-                onActivated: global.documentModule.foldRecursively(global.documentModule.focusedUrl, ScintillaFoldAction.Expand)
-            }
-
-            Shortcut {
-                sequence: "Ctrl+Shift+Num++"
-                onActivated: global.documentModule.foldAll(global.documentModule.focusedUrl, ScintillaFoldAction.Expand)
-            }
-
-            Shortcut {
-                sequence: "Ctrl+Num+-"
-                onActivated: global.documentModule.foldCurrent(global.documentModule.focusedUrl, ScintillaFoldAction.Contract)
-            }
-
-            Shortcut {
-                sequence: "Ctrl+Alt+Num+-"
-                onActivated: global.documentModule.foldRecursively(global.documentModule.focusedUrl, ScintillaFoldAction.Contract)
-            }
-
-            Shortcut {
-                sequence: "Ctrl+Shift+Num+-"
-                onActivated: global.documentModule.foldAll(global.documentModule.focusedUrl, ScintillaFoldAction.Contract)
-            }
-        }
-
-        Button {
-            id: execMenuButton
-            flat: true
-            leftPadding: 0; rightPadding: 0; topPadding: 0; bottomPadding: 0
-            text: "Exec"
-            Layout.preferredWidth: 48; Layout.preferredHeight: 24
-
-            onClicked: {
-                const globalPos = execMenuButton.mapToGlobal(0, execMenuButton.height)
-                const localPos = mainOverlay.mapFromGlobal(globalPos)
-                execMenu.popup(localPos.x, localPos.y)
-            }
-
-            Shortcut {
-                sequence: "Shift+F10"
-                onActivated: {
-                    execMenu.menuSession = global.documentModule.menuLoad("exec")
-                    execRunItem.triggered()
-                }
-            }
-
-            Shortcut {
-                sequence: "Shift+F9"
-                onActivated: {
-                    execMenu.menuSession = global.documentModule.menuLoad("exec")
-                    execDebugItem.triggered()
-                }
-            }
-        }
-
-        Button {
-            id: gitMenuButton
-            enabled: global.serviceModule.git.available
-            flat: true
-            leftPadding: 0; rightPadding: 0; topPadding: 0; bottomPadding: 0
-            text: "Git"
-            Layout.preferredWidth: 48; Layout.preferredHeight: 24
-
-            onClicked: {
-                const globalPos = gitMenuButton.mapToGlobal(0, gitMenuButton.height)
-                const localPos = mainOverlay.mapFromGlobal(globalPos)
-                gitMenu.popup(localPos.x, localPos.y)
-            }
-        }
-
-        Item {
-            Layout.fillWidth: true; Layout.preferredHeight: 24
-        }
 
         Button {
             id: themeButton
-            Layout.preferredWidth: 24; Layout.preferredHeight: 24
+            anchors.right: parent.right
+            anchors.verticalCenter: parent.verticalCenter
+            width: 24; height: 24
             leftPadding: 0; rightPadding: 0; topPadding: 0; bottomPadding: 0
             checkable: true
             icon.source: checked ? "qrc:/icon/checkmark.svg" :
@@ -235,17 +43,28 @@ Item {
         }
     }
 
+    Shortcut {
+        sequence: "Ctrl+O"
+        onActivated: openWorkspaceItem.triggered()
+    }
+
+    Shortcut {
+        sequence: "Ctrl+S"
+        onActivated: saveWorkspaceItem.triggered()
+    }
+
+    Shortcut {
+        sequence: "Ctrl+Shift+S"
+        onActivated: saveWorkspaceAsItem.triggered()
+    }
+
     Menu {
         id: fileMenu
-        parent: mainOverlay
-        popupType: Popup.Item
+        title: "File"
+        popupType: Popup.Window
         implicitWidth: 300
 
-        onOpened: {
-            global.mainWindow.overlayFlagSet(false, false)
-            mainOverlay.widgetCount += 1
-        }
-        onClosed: mainOverlay.widgetCount -= 1
+        onOpened: contentItem.Window.window.flags |= Qt.WindowDoesNotAcceptFocus
 
         MenuItem {
             id: openFileItem
@@ -386,22 +205,19 @@ Item {
 
     Menu {
         id: editMenu
-        parent: mainOverlay
-        popupType: Popup.Item
+        title: "Edit"
+        popupType: Popup.Window
         implicitWidth: 300
         property var menuSession
         readonly property int historyMenuMaximumHeight: 400
 
-        onOpened: {
-            global.mainWindow.overlayFlagSet(false, false)
-            mainOverlay.widgetCount += 1
-        }
-        onClosed: mainOverlay.widgetCount -= 1
+        onOpened: contentItem.Window.window.flags |= Qt.WindowDoesNotAcceptFocus
         onAboutToShow: editMenu.menuSession = global.documentModule.menuLoad("edit")
 
         Menu {
             id: editUndoMenu
             title: qsTr("Undo")
+            popupType: Popup.Window
             enabled: global.undoModule.canUndo
             implicitWidth: 300
             implicitHeight: Math.min(contentItem.implicitHeight + topPadding + bottomPadding,
@@ -409,6 +225,7 @@ Item {
             icon.source: "qrc:/icon/undo.svg"
             icon.width: 16; icon.height: 16
 
+            onOpened: contentItem.Window.window.flags |= Qt.WindowDoesNotAcceptFocus
             onAboutToShow: editUndoInstantiator.model = global.undoModule.undoHistory()
 
             Instantiator {
@@ -428,6 +245,7 @@ Item {
         Menu {
             id: editRedoMenu
             title: qsTr("Redo")
+            popupType: Popup.Window
             enabled: global.undoModule.canRedo
             implicitWidth: 300
             implicitHeight: Math.min(contentItem.implicitHeight + topPadding + bottomPadding,
@@ -435,6 +253,7 @@ Item {
             icon.source: "qrc:/icon/redo.svg"
             icon.width: 16; icon.height: 16
 
+            onOpened: contentItem.Window.window.flags |= Qt.WindowDoesNotAcceptFocus
             onAboutToShow: editRedoInstantiator.model = global.undoModule.redoHistory()
 
             Instantiator {
@@ -609,14 +428,10 @@ Item {
 
     Menu {
         id: viewMenu
-        parent: mainOverlay
-        popupType: Popup.Item
+        title: "View"
+        popupType: Popup.Window
 
-        onOpened: {
-            global.mainWindow.overlayFlagSet(false, false)
-            mainOverlay.widgetCount += 1
-        }
-        onClosed: mainOverlay.widgetCount -= 1
+        onOpened: contentItem.Window.window.flags |= Qt.WindowDoesNotAcceptFocus
 
         MenuItem {
             readonly property var dockAction: root.menuModule.toggleActionGet(global.explorerModule)
@@ -729,12 +544,9 @@ Item {
         Menu {
             id: terminalMenu
             title: qsTr("Terminal")
+            popupType: Popup.Window
 
-            onOpened: {
-                global.mainWindow.overlayFlagSet(false, true)
-                mainOverlay.widgetCount += 1
-            }
-            onClosed: mainOverlay.widgetCount -= 1
+            onOpened: contentItem.Window.window.flags |= Qt.WindowDoesNotAcceptFocus
 
             MenuItem {
                 text: qsTr("Manage")
@@ -772,18 +584,24 @@ Item {
         }
     }
 
+    Shortcut {
+        sequence: "Alt+Left"
+        onActivated: navPrevItem.triggered()
+    }
+
+    Shortcut {
+        sequence: "Alt+Right"
+        onActivated: navNextItem.triggered()
+    }
+
     Menu {
         id: navMenu
-        parent: mainOverlay
-        popupType: Popup.Item
+        title: "Nav"
+        popupType: Popup.Window
         implicitWidth: 300
         property var menuSession
 
-        onOpened: {
-            global.mainWindow.overlayFlagSet(false, false)
-            mainOverlay.widgetCount += 1
-        }
-        onClosed: mainOverlay.widgetCount -= 1
+        onOpened: contentItem.Window.window.flags |= Qt.WindowDoesNotAcceptFocus
         onAboutToShow: navMenu.menuSession = global.documentModule.menuLoad("nav")
 
         MenuItem {
@@ -944,18 +762,60 @@ Item {
         }
     }
 
+    Shortcut {
+        sequence: "Ctrl+Space"
+        onActivated: {
+            codeMenu.menuSession = global.documentModule.menuLoad("code")
+            codeCompletionItem.triggered()
+        }
+    }
+
+    Shortcut {
+        sequence: "Ctrl+Alt+L"
+        onActivated: {
+            codeMenu.menuSession = global.documentModule.menuLoad("code")
+            codeReformatItem.triggered()
+        }
+    }
+
+    Shortcut {
+        sequence: "Ctrl+Num++"
+        onActivated: global.documentModule.foldCurrent(global.documentModule.focusedUrl, ScintillaFoldAction.Expand)
+    }
+
+    Shortcut {
+        sequence: "Ctrl+Alt+Num++"
+        onActivated: global.documentModule.foldRecursively(global.documentModule.focusedUrl, ScintillaFoldAction.Expand)
+    }
+
+    Shortcut {
+        sequence: "Ctrl+Shift+Num++"
+        onActivated: global.documentModule.foldAll(global.documentModule.focusedUrl, ScintillaFoldAction.Expand)
+    }
+
+    Shortcut {
+        sequence: "Ctrl+Num+-"
+        onActivated: global.documentModule.foldCurrent(global.documentModule.focusedUrl, ScintillaFoldAction.Contract)
+    }
+
+    Shortcut {
+        sequence: "Ctrl+Alt+Num+-"
+        onActivated: global.documentModule.foldRecursively(global.documentModule.focusedUrl, ScintillaFoldAction.Contract)
+    }
+
+    Shortcut {
+        sequence: "Ctrl+Shift+Num+-"
+        onActivated: global.documentModule.foldAll(global.documentModule.focusedUrl, ScintillaFoldAction.Contract)
+    }
+
     Menu {
         id: codeMenu
-        parent: mainOverlay
-        popupType: Popup.Item
+        title: "Code"
+        popupType: Popup.Window
         implicitWidth: 300
         property var menuSession
 
-        onOpened: {
-            global.mainWindow.overlayFlagSet(false, false)
-            mainOverlay.widgetCount += 1
-        }
-        onClosed: mainOverlay.widgetCount -= 1
+        onOpened: contentItem.Window.window.flags |= Qt.WindowDoesNotAcceptFocus
         onAboutToShow: codeMenu.menuSession = global.documentModule.menuLoad("code")
 
         MenuItem {
@@ -1025,22 +885,37 @@ Item {
         }
 
         FoldingMenu {
+            popupType: Popup.Window
             menuSession: codeMenu.menuSession
+
+            onOpened: contentItem.Window.window.flags |= Qt.WindowDoesNotAcceptFocus
+        }
+    }
+
+    Shortcut {
+        sequence: "Shift+F10"
+        onActivated: {
+            execMenu.menuSession = global.documentModule.menuLoad("exec")
+            execRunItem.triggered()
+        }
+    }
+
+    Shortcut {
+        sequence: "Shift+F9"
+        onActivated: {
+            execMenu.menuSession = global.documentModule.menuLoad("exec")
+            execDebugItem.triggered()
         }
     }
 
     Menu {
         id: execMenu
-        parent: mainOverlay
-        popupType: Popup.Item
+        title: "Exec"
+        popupType: Popup.Window
         implicitWidth: 300
         property var menuSession
 
-        onOpened: {
-            global.mainWindow.overlayFlagSet(false, true)
-            mainOverlay.widgetCount += 1
-        }
-        onClosed: mainOverlay.widgetCount -= 1
+        onOpened: contentItem.Window.window.flags |= Qt.WindowDoesNotAcceptFocus
         onAboutToShow: execMenu.menuSession = global.documentModule.menuLoad("exec")
 
         MenuItem {
@@ -1106,15 +981,12 @@ Item {
 
     Menu {
         id: gitMenu
+        title: "Git"
+        popupType: Popup.Window
+        enabled: global.serviceModule.git.available
         readonly property bool repoIdle: global.serviceModule.git.hasRepo && global.gitModule.gitStatus === GitOperationState.Idle
-        parent: mainOverlay
-        popupType: Popup.Item
 
-        onOpened: {
-            global.mainWindow.overlayFlagSet(false, true)
-            mainOverlay.widgetCount += 1
-        }
-        onClosed: mainOverlay.widgetCount -= 1
+        onOpened: contentItem.Window.window.flags |= Qt.WindowDoesNotAcceptFocus
 
         MenuItem {
             id: fetchItem
