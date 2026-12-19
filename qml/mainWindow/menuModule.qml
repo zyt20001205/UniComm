@@ -13,7 +13,7 @@ MenuBar {
     id: root
     required property MenuModule menuModule
     spacing: 5
-    leftPadding: 0; rightPadding: 24; topPadding: 0; bottomPadding: 0
+    leftPadding: 12; rightPadding: 24; topPadding: 0; bottomPadding: 0
 
     background: Rectangle {
         color: global.theme.general.back
@@ -44,6 +44,11 @@ MenuBar {
     }
 
     Shortcut {
+        sequence: "Ctrl+P"
+        onActivated: openFileItem.triggered()
+    }
+
+    Shortcut {
         sequence: "Ctrl+O"
         onActivated: openWorkspaceItem.triggered()
     }
@@ -60,12 +65,10 @@ MenuBar {
 
     Menu {
         id: fileMenu
-        title: "File"
+        title: "&File"
         popupType: Popup.Window
         implicitWidth: 300
 
-        // Keep the popup shadow on the same screen as the menu bar.
-        onAboutToShow: x = Math.max(0, parent.Screen.virtualX - parent.mapToGlobal(0, 0).x - leftInset)
         onOpened: contentItem.Window.window.flags |= Qt.WindowDoesNotAcceptFocus
 
         MenuItem {
@@ -91,7 +94,7 @@ MenuBar {
                 }
 
                 Label {
-                    text: ""
+                    text: "Ctrl+P"
                 }
             }
 
@@ -180,7 +183,7 @@ MenuBar {
                 }
 
                 Label {
-                    text: qsTr("Save Workspace")
+                    text: qsTr("Save Workspace As")
                 }
 
                 Item {
@@ -207,7 +210,7 @@ MenuBar {
 
     Menu {
         id: editMenu
-        title: "Edit"
+        title: "&Edit"
         popupType: Popup.Window
         implicitWidth: 300
         property var menuSession
@@ -430,7 +433,7 @@ MenuBar {
 
     Menu {
         id: viewMenu
-        title: "View"
+        title: "&View"
         popupType: Popup.Window
 
         onOpened: contentItem.Window.window.flags |= Qt.WindowDoesNotAcceptFocus
@@ -598,7 +601,7 @@ MenuBar {
 
     Menu {
         id: navMenu
-        title: "Nav"
+        title: "&Nav"
         popupType: Popup.Window
         implicitWidth: 300
         property var menuSession
@@ -812,7 +815,7 @@ MenuBar {
 
     Menu {
         id: codeMenu
-        title: "Code"
+        title: "&Code"
         popupType: Popup.Window
         implicitWidth: 300
         property var menuSession
@@ -912,7 +915,7 @@ MenuBar {
 
     Menu {
         id: execMenu
-        title: "Exec"
+        title: "E&xec"
         popupType: Popup.Window
         implicitWidth: 300
         property var menuSession
@@ -983,7 +986,7 @@ MenuBar {
 
     Menu {
         id: gitMenu
-        title: "Git"
+        title: "&Git"
         popupType: Popup.Window
         enabled: global.serviceModule.git.available
         readonly property bool repoIdle: global.serviceModule.git.hasRepo && global.gitModule.gitStatus === GitOperationState.Idle
