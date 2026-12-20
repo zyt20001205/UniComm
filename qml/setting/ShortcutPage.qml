@@ -26,7 +26,7 @@ Item {
             { key: "search", title: qsTr("Search") },
             { key: "replace", title: qsTr("Replace") }
         ],
-        navigation: [
+        navigate: [
             { key: "goto", title: qsTr("Go to Line") },
             { key: "prev", title: qsTr("Prev") },
             { key: "next", title: qsTr("Next") },
@@ -34,6 +34,14 @@ Item {
             { key: "references", title: qsTr("References") },
             { key: "implementation", title: qsTr("Implementation") },
             { key: "typeDefinition", title: qsTr("Type Definition") }
+        ],
+        code: [
+            { key: "expand", title: qsTr("Expand") },
+            { key: "expandRecursively", title: qsTr("Expand Recursively") },
+            { key: "expandAll", title: qsTr("Expand All") },
+            { key: "collapse", title: qsTr("Collapse") },
+            { key: "collapseRecursively", title: qsTr("Collapse Recursively") },
+            { key: "collapseAll", title: qsTr("Collapse All") }
         ]
     })
 

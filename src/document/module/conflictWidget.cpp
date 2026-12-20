@@ -98,6 +98,24 @@ bool ConflictWidget::documentModified() const {
     return m_baseEditor->documentModified();
 }
 
+QVariant ConflictWidget::actionGet(const DocumentAction::Value action) const {
+    switch (action) {
+        case DocumentAction::Expand:
+        case DocumentAction::ExpandRecursively:
+        case DocumentAction::ExpandAll:
+        case DocumentAction::Collapse:
+        case DocumentAction::CollapseRecursively:
+        case DocumentAction::CollapseAll:
+            return m_baseEditor->actionGet(action);
+        default:
+            return DocumentWidget::actionGet(action);
+    }
+}
+
+void ConflictWidget::actionSet(const DocumentAction::Value action) {
+    m_baseEditor->actionSet(action);
+}
+
 // private
 void ConflictWidget::diffSet(ScintillaWidget *ours, ScintillaWidget *theirs, const GitDiffResult &oursDiff, const GitDiffResult &theirsDiff) {
     struct Change {

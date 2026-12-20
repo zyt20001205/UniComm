@@ -32,6 +32,10 @@ public:
         return QKeySequence(QKeyCombination::fromCombined(combination)).toString(QKeySequence::PortableText);
     }
 
+    Q_INVOKABLE QString nativeText(const QString &sequence) const {
+        return QKeySequence::fromString(sequence, QKeySequence::PortableText).toString(QKeySequence::NativeText);
+    }
+
     bool eventFilter(QObject *watched, QEvent *event) override {
         if (event->type() == QEvent::ShortcutOverride) {
             event->accept();

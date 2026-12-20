@@ -31,8 +31,6 @@ class DocumentModule : public QObject {
     Q_PROPERTY(ScintillaEolMode::Value eolMode READ eolModeGet NOTIFY eolModeChanged)
     Q_PROPERTY(bool useTabs READ useTabsGet NOTIFY focusedUrlChanged)
     Q_PROPERTY(int indentWidth READ indentWidthGet NOTIFY focusedUrlChanged)
-    Q_PROPERTY(bool canGoBack READ canGoBack NOTIFY historyChanged)
-    Q_PROPERTY(bool canGoForward READ canGoForward NOTIFY historyChanged)
 
 public:
     explicit DocumentModule(QWidget *parent = nullptr);
@@ -73,8 +71,6 @@ public:
 
     void diffOpen(const QString &leftTitle, const QByteArray &leftContent, const QString &rightTitle, const QByteArray &rightContent);
 
-    Q_INVOKABLE void documentGoto() const;
-
     [[nodiscard]] QJsonArray directoryList(const QUrl &directoryUrl) const;
 
     Q_INVOKABLE [[nodiscard]] QString directoryCreate(const QUrl &directoryUrl, const QString &undoGroupId = {});
@@ -101,7 +97,7 @@ public:
 
     Q_INVOKABLE [[nodiscard]] QVariant actionGet(DocumentAction::Value action) const;
 
-    Q_INVOKABLE void actionSet(DocumentAction::Value action) const;
+    Q_INVOKABLE void actionSet(DocumentAction::Value action);
 
     [[nodiscard]] ScintillaCodePage::Value codePageGet() const;
 
@@ -116,24 +112,6 @@ public:
     [[nodiscard]] bool useTabsGet() const;
 
     [[nodiscard]] int indentWidthGet() const;
-
-    Q_INVOKABLE void foldCurrent(const QUrl &documentUrl, ScintillaFoldAction::Value action) const;
-
-    Q_INVOKABLE void foldRecursively(const QUrl &documentUrl, ScintillaFoldAction::Value action) const;
-
-    Q_INVOKABLE void foldAll(const QUrl &documentUrl, ScintillaFoldAction::Value action) const;
-
-    [[nodiscard]] bool canGoBack() const {
-        return m_navigationIndex > 0;
-    }
-
-    [[nodiscard]] bool canGoForward() const {
-        return m_navigationIndex + 1 < m_navigationHistory.size();
-    }
-
-    Q_INVOKABLE void navigationPrev();
-
-    Q_INVOKABLE void navigationNext();
 
     void focusSet(const QUrl &documentUrl, bool status);
 
@@ -240,8 +218,6 @@ signals:
     void selectionChanged();
 
     void eolModeChanged();
-
-    void historyChanged();
 
     void appendLog(LogType::Value type, const QString &prefix, const QString &message);
 

@@ -112,7 +112,7 @@ Item {
             Layout.preferredWidth: implicitContentWidth + 8; Layout.preferredHeight: 20
 
             enabled: text.length > 0
-            onClicked: global.documentModule.documentGoto()
+            onClicked: global.documentModule.actionSet(DocumentAction.Goto)
         }
 
         Button {

@@ -637,54 +637,56 @@ MenuBar {
 
     Shortcut {
         id: navGotoShortcut
-        sequence: global.shortcutModule.config.navigation.goto
+        sequence: global.shortcutModule.config.navigate.goto
         onActivated: global.documentModule.actionSet(DocumentAction.Goto)
     }
 
     Shortcut {
         id: navPrevShortcut
-        sequence: global.shortcutModule.config.navigation.prev
-        onActivated: navPrevItem.triggered()
+        sequence: global.shortcutModule.config.navigate.prev
+        onActivated: global.documentModule.actionSet(DocumentAction.Prev)
     }
 
     Shortcut {
         id: navNextShortcut
-        sequence: global.shortcutModule.config.navigation.next
-        onActivated: navNextItem.triggered()
+        sequence: global.shortcutModule.config.navigate.next
+        onActivated: global.documentModule.actionSet(DocumentAction.Next)
     }
 
     Shortcut {
         id: navDefinitionShortcut
-        sequence: global.shortcutModule.config.navigation.definition
+        sequence: global.shortcutModule.config.navigate.definition
         onActivated: global.documentModule.actionSet(DocumentAction.Definition)
     }
 
     Shortcut {
         id: navReferencesShortcut
-        sequence: global.shortcutModule.config.navigation.references
+        sequence: global.shortcutModule.config.navigate.references
         onActivated: global.documentModule.actionSet(DocumentAction.References)
     }
 
     Shortcut {
         id: navImplementationShortcut
-        sequence: global.shortcutModule.config.navigation.implementation
+        sequence: global.shortcutModule.config.navigate.implementation
         onActivated: global.documentModule.actionSet(DocumentAction.Implementation)
     }
 
     Shortcut {
         id: navTypeDefinitionShortcut
-        sequence: global.shortcutModule.config.navigation.typeDefinition
+        sequence: global.shortcutModule.config.navigate.typeDefinition
         onActivated: global.documentModule.actionSet(DocumentAction.TypeDefinition)
     }
 
     Menu {
         id: navMenu
-        title: "&Nav"
+        title: "&Navigate"
         popupType: Popup.Window
         implicitWidth: 300
 
-        // editor
+        // navigate
         property var gotoState
+        property bool prevState
+        property bool nextState
 
         // code
         property var definitionState
@@ -694,8 +696,10 @@ MenuBar {
 
         onOpened: contentItem.Window.window.flags |= Qt.WindowDoesNotAcceptFocus
         onAboutToShow: {
-            // editor
+            // navigate
             gotoState = global.documentModule.actionGet(DocumentAction.Goto)
+            prevState = global.documentModule.actionGet(DocumentAction.Prev)
+            nextState = global.documentModule.actionGet(DocumentAction.Next)
 
             // code
             definitionState = global.documentModule.actionGet(DocumentAction.Definition)
@@ -744,7 +748,7 @@ MenuBar {
 
         MenuItem {
             id: navPrevItem
-            enabled: global.documentModule.canGoBack
+            enabled: navMenu.prevState
 
             contentItem: RowLayout {
                 anchors.fill: parent
@@ -770,12 +774,12 @@ MenuBar {
                 }
             }
 
-            onTriggered: global.documentModule.navigationPrev()
+            onTriggered: global.documentModule.actionSet(DocumentAction.Prev)
         }
 
         MenuItem {
             id: navNextItem
-            enabled: global.documentModule.canGoForward
+            enabled: navMenu.nextState
 
             contentItem: RowLayout {
                 anchors.fill: parent
@@ -801,7 +805,7 @@ MenuBar {
                 }
             }
 
-            onTriggered: global.documentModule.navigationNext()
+            onTriggered: global.documentModule.actionSet(DocumentAction.Next)
         }
 
         MenuSeparator {
@@ -941,33 +945,33 @@ MenuBar {
     }
 
     Shortcut {
-        sequence: "Ctrl+Num++"
-        onActivated: global.documentModule.foldCurrent(global.documentModule.focusedUrl, ScintillaFoldAction.Expand)
+        sequence: global.shortcutModule.config.code.expand
+        onActivated: global.documentModule.actionSet(DocumentAction.Expand)
     }
 
     Shortcut {
-        sequence: "Ctrl+Alt+Num++"
-        onActivated: global.documentModule.foldRecursively(global.documentModule.focusedUrl, ScintillaFoldAction.Expand)
+        sequence: global.shortcutModule.config.code.expandRecursively
+        onActivated: global.documentModule.actionSet(DocumentAction.ExpandRecursively)
     }
 
     Shortcut {
-        sequence: "Ctrl+Shift+Num++"
-        onActivated: global.documentModule.foldAll(global.documentModule.focusedUrl, ScintillaFoldAction.Expand)
+        sequence: global.shortcutModule.config.code.expandAll
+        onActivated: global.documentModule.actionSet(DocumentAction.ExpandAll)
     }
 
     Shortcut {
-        sequence: "Ctrl+Num+-"
-        onActivated: global.documentModule.foldCurrent(global.documentModule.focusedUrl, ScintillaFoldAction.Contract)
+        sequence: global.shortcutModule.config.code.collapse
+        onActivated: global.documentModule.actionSet(DocumentAction.Collapse)
     }
 
     Shortcut {
-        sequence: "Ctrl+Alt+Num+-"
-        onActivated: global.documentModule.foldRecursively(global.documentModule.focusedUrl, ScintillaFoldAction.Contract)
+        sequence: global.shortcutModule.config.code.collapseRecursively
+        onActivated: global.documentModule.actionSet(DocumentAction.CollapseRecursively)
     }
 
     Shortcut {
-        sequence: "Ctrl+Shift+Num+-"
-        onActivated: global.documentModule.foldAll(global.documentModule.focusedUrl, ScintillaFoldAction.Contract)
+        sequence: global.shortcutModule.config.code.collapseAll
+        onActivated: global.documentModule.actionSet(DocumentAction.CollapseAll)
     }
 
     Menu {
@@ -979,6 +983,9 @@ MenuBar {
         // editor
         property bool copiable
 
+        // folding
+        property var expandState
+
         // code
         property var completionState
         property var reformatState
@@ -987,6 +994,9 @@ MenuBar {
         onAboutToShow: {
             // editor
             copiable = global.documentModule.actionGet(DocumentAction.Copy) === true
+
+            // folding
+            expandState = global.documentModule.actionGet(DocumentAction.Expand)
 
             // code
             completionState = global.documentModule.actionGet(DocumentAction.Completion)
@@ -1026,6 +1036,23 @@ MenuBar {
             onTriggered: global.documentModule.actionSet(DocumentAction.Completion)
         }
 
+        MenuSeparator {
+            visible: codeCompletionItem.visible
+            height: visible ? implicitHeight : 0
+        }
+
+        FoldingMenu {
+            enabled: codeMenu.expandState === true
+            popupType: Popup.Window
+
+            onOpened: contentItem.Window.window.flags |= Qt.WindowDoesNotAcceptFocus
+        }
+
+        MenuSeparator {
+            visible: codeReformatItem.visible
+            height: visible ? implicitHeight : 0
+        }
+
         MenuItem {
             id: codeReformatItem
             visible: codeMenu.reformatState != null
@@ -1057,12 +1084,6 @@ MenuBar {
             }
 
             onTriggered: global.documentModule.actionSet(DocumentAction.Reformat)
-        }
-
-        FoldingMenu {
-            popupType: Popup.Window
-
-            onOpened: contentItem.Window.window.flags |= Qt.WindowDoesNotAcceptFocus
         }
     }
 

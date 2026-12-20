@@ -59,6 +59,7 @@ void SettingModule::shortcutInit() const {
     };
     addGroup("workspace", tr("Workspace"));
     addGroup("edit", tr("Edit"));
-    addGroup("navigation", tr("Navigation"));
+    addGroup("navigate", tr("Navigate"));
+    addGroup("code", tr("Code"));
     m_model->appendRow(shortcuts);
 }

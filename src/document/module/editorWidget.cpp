@@ -117,10 +117,16 @@ QVariant EditorWidget::actionGet(const DocumentAction::Value action) const {
         case DocumentAction::Paste:
             return m_scintillaWidget->pastable();
         case DocumentAction::Search:
-        case DocumentAction::Goto:
             return true;
         case DocumentAction::Replace:
             return !m_scintillaWidget->readonlyGet();
+        case DocumentAction::Expand:
+        case DocumentAction::ExpandRecursively:
+        case DocumentAction::ExpandAll:
+        case DocumentAction::Collapse:
+        case DocumentAction::CollapseRecursively:
+        case DocumentAction::CollapseAll:
+            return true;
         default:
             return DocumentWidget::actionGet(action);
     }
@@ -143,8 +149,23 @@ void EditorWidget::actionSet(const DocumentAction::Value action) {
         case DocumentAction::Replace:
             m_searchWidget->replace();
             break;
-        case DocumentAction::Goto:
-            g_globalManager->documentModuleGet()->documentGoto();
+        case DocumentAction::Expand:
+            m_scintillaWidget->foldCurrent(ScintillaFoldAction::Expand);
+            break;
+        case DocumentAction::ExpandRecursively:
+            m_scintillaWidget->foldRecursively(ScintillaFoldAction::Expand);
+            break;
+        case DocumentAction::ExpandAll:
+            m_scintillaWidget->foldAll(ScintillaFoldAction::Expand);
+            break;
+        case DocumentAction::Collapse:
+            m_scintillaWidget->foldCurrent(ScintillaFoldAction::Contract);
+            break;
+        case DocumentAction::CollapseRecursively:
+            m_scintillaWidget->foldRecursively(ScintillaFoldAction::Contract);
+            break;
+        case DocumentAction::CollapseAll:
+            m_scintillaWidget->foldAll(ScintillaFoldAction::Contract);
             break;
         default:
             DocumentWidget::actionSet(action);

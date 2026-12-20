@@ -7,10 +7,12 @@ import QtQuick.Layouts
 import UniComm
 
 Menu {
+    id: root
     title: qsTr("Folding")
     icon.source: "qrc:/icon/fold.svg"
     icon.width: 16; icon.height: 16
     implicitWidth: 350
+    readonly property var shortcuts: global.shortcutModule.config.code
 
     MenuItem {
         contentItem: RowLayout {
@@ -26,11 +28,11 @@ Menu {
             }
 
             Label {
-                text: "Ctrl+NumPad+"
+                text: KeySequence.nativeText(root.shortcuts.expand)
             }
         }
 
-        onTriggered: global.documentModule.foldCurrent(global.documentModule.focusedUrl, ScintillaFoldAction.Expand)
+        onTriggered: global.documentModule.actionSet(DocumentAction.Expand)
     }
 
     MenuItem {
@@ -47,11 +49,11 @@ Menu {
             }
 
             Label {
-                text: "Ctrl+Alt+NumPad+"
+                text: KeySequence.nativeText(root.shortcuts.expandRecursively)
             }
         }
 
-        onTriggered: global.documentModule.foldRecursively(global.documentModule.focusedUrl, ScintillaFoldAction.Expand)
+        onTriggered: global.documentModule.actionSet(DocumentAction.ExpandRecursively)
     }
 
     MenuItem {
@@ -68,11 +70,11 @@ Menu {
             }
 
             Label {
-                text: "Ctrl+Shift+NumPad+"
+                text: KeySequence.nativeText(root.shortcuts.expandAll)
             }
         }
 
-        onTriggered: global.documentModule.foldAll(global.documentModule.focusedUrl, ScintillaFoldAction.Expand)
+        onTriggered: global.documentModule.actionSet(DocumentAction.ExpandAll)
     }
 
     MenuSeparator {
@@ -92,11 +94,11 @@ Menu {
             }
 
             Label {
-                text: "Ctrl+NumPad-"
+                text: KeySequence.nativeText(root.shortcuts.collapse)
             }
         }
 
-        onTriggered: global.documentModule.foldCurrent(global.documentModule.focusedUrl, ScintillaFoldAction.Contract)
+        onTriggered: global.documentModule.actionSet(DocumentAction.Collapse)
     }
 
     MenuItem {
@@ -113,11 +115,11 @@ Menu {
             }
 
             Label {
-                text: "Ctrl+Alt+NumPad-"
+                text: KeySequence.nativeText(root.shortcuts.collapseRecursively)
             }
         }
 
-        onTriggered: global.documentModule.foldRecursively(global.documentModule.focusedUrl, ScintillaFoldAction.Contract)
+        onTriggered: global.documentModule.actionSet(DocumentAction.CollapseRecursively)
     }
 
     MenuItem {
@@ -134,10 +136,10 @@ Menu {
             }
 
             Label {
-                text: "Ctrl+Shift+NumPad-"
+                text: KeySequence.nativeText(root.shortcuts.collapseAll)
             }
         }
 
-        onTriggered: global.documentModule.foldAll(global.documentModule.focusedUrl, ScintillaFoldAction.Contract)
+        onTriggered: global.documentModule.actionSet(DocumentAction.CollapseAll)
     }
 }

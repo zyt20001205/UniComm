@@ -159,6 +159,9 @@ Item {
         // editor
         property bool copiable
 
+        // folding
+        property var expandState
+
         // code
         property var reformatState
         property var renameState
@@ -186,6 +189,9 @@ Item {
 
             // editor
             copiable = root.documentModule.actionGet(DocumentAction.Copy) === true
+
+            // folding
+            expandState = root.documentModule.actionGet(DocumentAction.Expand)
 
             // code
             reformatState = root.documentModule.actionGet(DocumentAction.Reformat)
@@ -275,9 +281,6 @@ Item {
             height: visible ? implicitHeight : 0
         }
 
-        FoldingMenu {
-        }
-
         MenuItem {
             id: reformatItem
             visible: contextMenu.reformatState != null
@@ -312,6 +315,7 @@ Item {
         }
 
         MenuItem {
+            id: renameItem
             text: qsTr("Rename")
             visible: contextMenu.renameState != null
             height: visible ? implicitHeight : 0
@@ -322,8 +326,16 @@ Item {
             onTriggered: root.documentModule.actionSet(DocumentAction.Rename)
         }
 
+        MenuSeparator {
+            visible: reformatItem.visible || renameItem.visible
+            height: visible ? implicitHeight : 0
+        }
+
         Menu {
-            title: qsTr("Navigation")
+            id: gotoMenu
+            title: qsTr("Go To")
+            implicitWidth: 350
+            readonly property var shortcuts: global.shortcutModule.config.navigate
             icon.source: "qrc:/icon/location.svg"
             icon.width: 16; icon.height: 16
             enabled: contextMenu.definitionState === true
@@ -332,40 +344,111 @@ Item {
                      || contextMenu.typeDefinitionState === true
 
             MenuItem {
-                text: qsTr("Definition(s)")
                 visible: contextMenu.definitionState != null
                 height: visible ? implicitHeight : 0
                 enabled: contextMenu.definitionState === true
+
+                contentItem: RowLayout {
+                    anchors.fill: parent
+                    anchors.leftMargin: 12; anchors.rightMargin: 12
+
+                    Label {
+                        text: qsTr("Definition(s)")
+                    }
+
+                    Item {
+                        Layout.fillWidth: true
+                    }
+
+                    Label {
+                        text: KeySequence.nativeText(gotoMenu.shortcuts.definition)
+                    }
+                }
 
                 onTriggered: root.documentModule.actionSet(DocumentAction.Definition)
             }
 
             MenuItem {
-                text: qsTr("Reference(s)")
                 visible: contextMenu.referencesState != null
                 height: visible ? implicitHeight : 0
                 enabled: contextMenu.referencesState === true
+
+                contentItem: RowLayout {
+                    anchors.fill: parent
+                    anchors.leftMargin: 12; anchors.rightMargin: 12
+
+                    Label {
+                        text: qsTr("Reference(s)")
+                    }
+
+                    Item {
+                        Layout.fillWidth: true
+                    }
+
+                    Label {
+                        text: KeySequence.nativeText(gotoMenu.shortcuts.references)
+                    }
+                }
 
                 onTriggered: root.documentModule.actionSet(DocumentAction.References)
             }
 
             MenuItem {
-                text: qsTr("Implementation(s)")
                 visible: contextMenu.implementationState != null
                 height: visible ? implicitHeight : 0
                 enabled: contextMenu.implementationState === true
+
+                contentItem: RowLayout {
+                    anchors.fill: parent
+                    anchors.leftMargin: 12; anchors.rightMargin: 12
+
+                    Label {
+                        text: qsTr("Implementation(s)")
+                    }
+
+                    Item {
+                        Layout.fillWidth: true
+                    }
+
+                    Label {
+                        text: KeySequence.nativeText(gotoMenu.shortcuts.implementation)
+                    }
+                }
 
                 onTriggered: root.documentModule.actionSet(DocumentAction.Implementation)
             }
 
             MenuItem {
-                text: qsTr("Type Definition(s)")
                 visible: contextMenu.typeDefinitionState != null
                 height: visible ? implicitHeight : 0
                 enabled: contextMenu.typeDefinitionState === true
 
+                contentItem: RowLayout {
+                    anchors.fill: parent
+                    anchors.leftMargin: 12; anchors.rightMargin: 12
+
+                    Label {
+                        text: qsTr("Type Definition(s)")
+                    }
+
+                    Item {
+                        Layout.fillWidth: true
+                    }
+
+                    Label {
+                        text: KeySequence.nativeText(gotoMenu.shortcuts.typeDefinition)
+                    }
+                }
+
                 onTriggered: root.documentModule.actionSet(DocumentAction.TypeDefinition)
             }
+        }
+
+        MenuSeparator {
+        }
+
+        FoldingMenu {
+            enabled: contextMenu.expandState === true
         }
 
         MenuSeparator {

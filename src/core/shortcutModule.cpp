@@ -23,7 +23,7 @@ QJsonObject ShortcutModule::defaultGet() {
             {"search", "Ctrl+F"},
             {"replace", "Ctrl+R"}
         }},
-        {"navigation", QJsonObject{
+        {"navigate", QJsonObject{
             {"goto", "Ctrl+G"},
             {"prev", "Alt+Left"},
             {"next", "Alt+Right"},
@@ -31,6 +31,14 @@ QJsonObject ShortcutModule::defaultGet() {
             {"references", "Shift+F12"},
             {"implementation", "Ctrl+F12"},
             {"typeDefinition", "Ctrl+Shift+F12"}
+        }},
+        {"code", QJsonObject{
+            {"expand", "Ctrl+Num++"},
+            {"expandRecursively", "Ctrl+Alt+Num++"},
+            {"expandAll", "Ctrl+Shift+Num++"},
+            {"collapse", "Ctrl+Num+-"},
+            {"collapseRecursively", "Ctrl+Alt+Num+-"},
+            {"collapseAll", "Ctrl+Shift+Num+-"}
         }}
     };
 }

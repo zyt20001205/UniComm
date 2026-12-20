@@ -105,13 +105,15 @@ void DocumentModule::documentConfigSave() {
         QJsonArray foldedLines{};
         for (const int line: document.foldedLines) foldedLines.append(line);
         documents.insert(url.toString(), QJsonObject{
-            {"selection", QJsonObject{
-                {"start", QJsonObject{{"line", start.line}, {"character", start.character}}},
-                {"end", QJsonObject{{"line", end.line}, {"character", end.character}}}
-            }},
-            {"firstVisibleLine", document.firstVisibleLine},
-            {"foldedLines", foldedLines}
-        });
+                             {
+                                 "selection", QJsonObject{
+                                     {"start", QJsonObject{{"line", start.line}, {"character", start.character}}},
+                                     {"end", QJsonObject{{"line", end.line}, {"character", end.character}}}
+                                 }
+                             },
+                             {"firstVisibleLine", document.firstVisibleLine},
+                             {"foldedLines", foldedLines}
+                         });
     }
     m_config["documents"] = documents;
     m_config["documentFocused"] = m_focusedUrl.toString();
@@ -430,12 +432,6 @@ void DocumentModule::diffOpen(const QString &leftTitle, const QByteArray &leftCo
     page->setFocus(Qt::FocusReason::MouseFocusReason);
 }
 
-void DocumentModule::documentGoto() const {
-    const auto *handler = handlerGet(m_focusedUrl);
-    if (handler == nullptr) return;
-    QMetaObject::invokeMethod(m_root, "gotoShow", m_focusedUrl, handler->indexGet());
-}
-
 QString DocumentModule::documentSave(const QUrl &documentUrl) const {
     auto *widget = widgetGet(documentUrl);
     if (!widget) return tr("Document save failed: document is not open.");
@@ -492,14 +488,36 @@ void DocumentModule::contextMenuShow() const {
 }
 
 QVariant DocumentModule::actionGet(const DocumentAction::Value action) const {
-    if (const auto *widget = widgetGet(m_focusedUrl)) return widget->actionGet(action);
-    return {};
+    switch (action) {
+        case DocumentAction::Goto: return handlerGet(m_focusedUrl) ? QVariant(true) : QVariant{};
+        case DocumentAction::Prev: return m_navigationIndex > 0;
+        case DocumentAction::Next: return m_navigationIndex + 1 < m_navigationHistory.size();
+        default:
+            if (const auto *widget = widgetGet(m_focusedUrl)) return widget->actionGet(action);
+            return {};
+    }
 }
 
-void DocumentModule::actionSet(const DocumentAction::Value action) const {
-    auto *widget = widgetGet(m_focusedUrl);
-    if (!widget || !widget->actionGet(action).toBool()) return;
-    widget->actionSet(action);
+void DocumentModule::actionSet(const DocumentAction::Value action) {
+    if (!actionGet(action).toBool()) return;
+
+    switch (action) {
+        case DocumentAction::Goto:
+            QMetaObject::invokeMethod(m_root, "gotoShow", m_focusedUrl, handlerGet(m_focusedUrl)->indexGet());
+            break;
+        case DocumentAction::Prev: {
+            const auto entry = m_navigationHistory.at(--m_navigationIndex);
+            indexSet(entry.documentUrl, entry.index);
+            break;
+        }
+        case DocumentAction::Next: {
+            const auto entry = m_navigationHistory.at(++m_navigationIndex);
+            indexSet(entry.documentUrl, entry.index);
+            break;
+        }
+        default:
+            widgetGet(m_focusedUrl)->actionSet(action);
+    }
 }
 
 ScintillaCodePage::Value DocumentModule::codePageGet() const {
@@ -540,32 +558,6 @@ int DocumentModule::indentWidthGet() const {
 }
 
 // public: document
-void DocumentModule::foldCurrent(const QUrl &documentUrl, const ScintillaFoldAction::Value action) const {
-    if (const auto *handler = handlerGet(documentUrl)) handler->foldCurrent(action);
-}
-
-void DocumentModule::foldRecursively(const QUrl &documentUrl, const ScintillaFoldAction::Value action) const {
-    if (const auto *handler = handlerGet(documentUrl)) handler->foldRecursively(action);
-}
-
-void DocumentModule::foldAll(const QUrl &documentUrl, const ScintillaFoldAction::Value action) const {
-    if (const auto *handler = handlerGet(documentUrl)) handler->foldAll(action);
-}
-
-void DocumentModule::navigationPrev() {
-    if (!canGoBack()) return;
-    const auto entry = m_navigationHistory.at(--m_navigationIndex);
-    indexSet(entry.documentUrl, entry.index);
-    emit historyChanged();
-}
-
-void DocumentModule::navigationNext() {
-    if (!canGoForward()) return;
-    const auto entry = m_navigationHistory.at(++m_navigationIndex);
-    indexSet(entry.documentUrl, entry.index);
-    emit historyChanged();
-}
-
 void DocumentModule::focusSet(const QUrl &documentUrl, const bool status) {
     if (!pageGet(documentUrl)) documentOpen(documentUrl);
     if (const auto *handler = handlerGet(documentUrl)) handler->focusSet(status);
@@ -1671,11 +1663,10 @@ void DocumentModule::snippetInsert(const QUrl &documentUrl, const Utf16TextEdit 
 void DocumentModule::navigationRecord(const QUrl &documentUrl, const Utf16Index &index) {
     const auto *handler = documentUrl.isEmpty() ? handlerGet(m_focusedUrl) : nullptr;
     if (documentUrl.isEmpty() && !handler) return;
-    if (canGoForward()) m_navigationHistory.resize(m_navigationIndex + 1);
+    m_navigationHistory.resize(m_navigationIndex + 1);
     if (handler) m_navigationHistory.append({m_focusedUrl, handler->indexGet()});
     else m_navigationHistory.append({documentUrl, index});
     ++m_navigationIndex;
-    emit historyChanged();
 }
 
 void DocumentModule::didCreateFilesNotification(const QUrl &documentUrl) {

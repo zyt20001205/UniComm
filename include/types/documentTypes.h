@@ -20,7 +20,19 @@ namespace DocumentAction {
         Paste,
         Search,
         Replace,
+
+        // navigate
         Goto,
+        Prev,
+        Next,
+
+        // folding
+        Expand,
+        ExpandRecursively,
+        ExpandAll,
+        Collapse,
+        CollapseRecursively,
+        CollapseAll,
 
         // code
         Completion,
