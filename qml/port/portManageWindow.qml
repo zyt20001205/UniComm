@@ -1990,7 +1990,7 @@ Item {
 
                                                 Behavior on reveal {
                                                     NumberAnimation {
-                                                        duration: detailsButton.checked ? AnimationDuration.PaneOpen : AnimationDuration.PaneClose
+                                                        duration: detailsButton.checked ? AnimationStyle.paneOpen : AnimationStyle.paneClose
                                                         easing.type: Easing.OutCubic
                                                     }
                                                 }
@@ -2818,7 +2818,7 @@ Item {
         moveDisplaced: Transition {
             NumberAnimation {
                 property: "y"
-                duration: AnimationDuration.Reorder
+                duration: AnimationStyle.reorder
                 easing.type: Easing.OutCubic
             }
         }

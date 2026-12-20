@@ -452,7 +452,7 @@ Item {
                         opacity: rowHover.hovered ? 1 : 0
                         Behavior on opacity {
                             NumberAnimation {
-                                duration: AnimationDuration.Fade
+                                duration: AnimationStyle.fade
                             }
                         }
                     }

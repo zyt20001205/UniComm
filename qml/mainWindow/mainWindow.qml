@@ -376,7 +376,7 @@ Item {
         Behavior on width {
             enabled: mainWindowToolTip.visible
             NumberAnimation {
-                duration: AnimationDuration.Follow
+                duration: AnimationStyle.follow
                 easing.type: Easing.OutCubic
             }
         }
@@ -384,7 +384,7 @@ Item {
         Behavior on height {
             enabled: mainWindowToolTip.visible
             NumberAnimation {
-                duration: AnimationDuration.Follow
+                duration: AnimationStyle.follow
                 easing.type: Easing.OutCubic
             }
         }
@@ -392,7 +392,7 @@ Item {
         Behavior on x {
             enabled: mainWindowToolTip.visible
             SmoothedAnimation {
-                duration: AnimationDuration.Follow
+                duration: AnimationStyle.follow
                 velocity: -1
             }
         }
@@ -400,7 +400,7 @@ Item {
         Behavior on y {
             enabled: mainWindowToolTip.visible
             SmoothedAnimation {
-                duration: AnimationDuration.Follow
+                duration: AnimationStyle.follow
                 velocity: -1
             }
         }

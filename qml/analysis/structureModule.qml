@@ -77,7 +77,7 @@ Item {
                 spacing: 0
 
                 Behavior on x {
-                    NumberAnimation { duration: AnimationDuration.Move; easing.type: Easing.OutCubic }
+                    NumberAnimation { duration: AnimationStyle.move; easing.type: Easing.OutCubic }
                 }
 
                 Button {
@@ -196,7 +196,7 @@ Item {
                 readonly property string query: text.trim().toLowerCase()
 
                 Behavior on opacity {
-                    NumberAnimation { duration: AnimationDuration.Fade }
+                    NumberAnimation { duration: AnimationStyle.fade }
                 }
 
                 onQueryChanged: root.filterRefresh()

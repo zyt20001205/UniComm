@@ -82,9 +82,9 @@ Item {
 
                     SequentialAnimation {
                         id: flashAnimation
-                        NumberAnimation { target: statusIndicator; property: "opacity"; to: 0.25; duration: AnimationDuration.Fade }
-                        PauseAnimation { duration: AnimationDuration.FlashHold }
-                        NumberAnimation { target: statusIndicator; property: "opacity"; to: 1; duration: AnimationDuration.Fade }
+                        NumberAnimation { target: statusIndicator; property: "opacity"; to: 0.25; duration: AnimationStyle.fade }
+                        PauseAnimation { duration: AnimationStyle.flashHold }
+                        NumberAnimation { target: statusIndicator; property: "opacity"; to: 1; duration: AnimationStyle.fade }
                     }
 
                     Connections {

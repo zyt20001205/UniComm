@@ -120,7 +120,7 @@ Item {
             moveDisplaced: Transition {
                 NumberAnimation {
                     property: "y"
-                    duration: AnimationDuration.Reorder
+                    duration: AnimationStyle.reorder
                     easing.type: Easing.OutCubic
                 }
             }

@@ -233,7 +233,7 @@ Item {
 
                 Behavior on reveal {
                     NumberAnimation {
-                        duration: detailsButton.checked ? AnimationDuration.PaneOpen : AnimationDuration.PaneClose
+                        duration: detailsButton.checked ? AnimationStyle.paneOpen : AnimationStyle.paneClose
                         easing.type: Easing.OutCubic
                     }
                 }

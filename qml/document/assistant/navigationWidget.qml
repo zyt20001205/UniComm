@@ -137,11 +137,11 @@ ToolTip {
 
         Behavior on width {
             enabled: detailTooltip.opened
-            NumberAnimation { duration: AnimationDuration.Follow; easing.type: Easing.OutCubic }
+            NumberAnimation { duration: AnimationStyle.follow; easing.type: Easing.OutCubic }
         }
         Behavior on height {
             enabled: detailTooltip.opened
-            NumberAnimation { duration: AnimationDuration.Follow; easing.type: Easing.OutCubic }
+            NumberAnimation { duration: AnimationStyle.follow; easing.type: Easing.OutCubic }
         }
 
         contentItem: Label {

@@ -33,8 +33,21 @@ Item {
 
         Label {
             text: qsTr("Shortcuts")
-            font.pixelSize: 22
-            font.bold: true
+            font: FontStyle.subtitle
+        }
+
+        Label {
+            Layout.fillWidth: true
+            text: qsTr("Click a field, then press the new shortcut.")
+            font: FontStyle.body
+            color: global.theme.general.stroke
+            wrapMode: Text.Wrap
+        }
+
+        Rectangle {
+            Layout.fillWidth: true
+            implicitHeight: 1
+            color: global.theme.general.stroke
         }
 
         ScrollView {
@@ -105,6 +118,7 @@ Item {
                                     id: conflictLabel
                                     Layout.fillWidth: true
                                     text: row.conflictTitles.length ? qsTr("Already used by %1").arg(row.conflictTitles.join(", ")) : ""
+                                    font: FontStyle.caption
                                     textFormat: Text.PlainText
                                     wrapMode: Text.Wrap
                                     color: global.theme.general.dangerFore3

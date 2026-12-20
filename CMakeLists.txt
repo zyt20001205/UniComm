@@ -66,8 +66,10 @@ file(GLOB_RECURSE UNICOMM_QML CONFIGURE_DEPENDS
 )
 
 set_source_files_properties(
+        qml/style/AnimationStyle.qml
         qml/style/CompletionKindStyle.qml
         qml/style/DiffStyle.qml
+        qml/style/FontStyle.qml
         qml/style/GitStyle.qml
         qml/style/SymbolKindStyle.qml
         PROPERTIES QT_QML_SINGLETON_TYPE TRUE

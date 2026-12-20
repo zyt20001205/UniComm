@@ -23,10 +23,10 @@ ToolTip {
 
     Behavior on x {
         enabled: root.visible
-        SmoothedAnimation { duration: AnimationDuration.Follow; velocity: -1 }
+        SmoothedAnimation { duration: AnimationStyle.follow; velocity: -1 }
     }
     Behavior on y {
         enabled: root.visible
-        SmoothedAnimation { duration: AnimationDuration.Follow; velocity: -1 }
+        SmoothedAnimation { duration: AnimationStyle.follow; velocity: -1 }
     }
 }
