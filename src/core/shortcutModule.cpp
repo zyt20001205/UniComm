@@ -17,7 +17,7 @@ QJsonObject ShortcutModule::defaultGet() {
             {"saveWorkspace", "Ctrl+S"},
             {"saveWorkspaceAs", "Ctrl+Shift+S"},
             {"maximize", "F11"},
-            {"debug", "Ctrl+Alt+F12"}
+            {"debug", "F12"}
         }},
         {"edit", QJsonObject{
             {"duplicate", "Ctrl+D"},
@@ -27,18 +27,18 @@ QJsonObject ShortcutModule::defaultGet() {
         }},
         {"navigate", QJsonObject{
             {"goto", "Ctrl+G"},
-            {"prev", "Alt+Left"},
-            {"next", "Alt+Right"},
-            {"definition", "F12"},
-            {"references", "Shift+F12"},
-            {"implementation", "Ctrl+F12"},
-            {"typeDefinition", "Ctrl+Shift+F12"}
+            {"prev", "Ctrl+Alt+Left"},
+            {"next", "Ctrl+Alt+Right"},
+            {"definition", "Ctrl+B"},
+            {"references", "Alt+F7"},
+            {"implementation", "Ctrl+Alt+B"},
+            {"typeDefinition", "Ctrl+Shift+B"}
         }},
         {"code", QJsonObject{
             {"completion", "Ctrl+Space"},
             {"reformat", "Ctrl+Alt+L"},
             {"comment", "Ctrl+/"},
-            {"rename", "F2"},
+            {"rename", "Shift+F6"},
             {"expand", "Ctrl+Num++"},
             {"expandRecursively", "Ctrl+Alt+Num++"},
             {"expandAll", "Ctrl+Shift+Num++"},

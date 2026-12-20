@@ -291,6 +291,78 @@
       }
     }
   },
+  "css": {
+    "tag": {
+      "fore": "#000000"
+    },
+    "class": {
+      "fore": "#000000"
+    },
+    "pseudoClass": {
+      "fore": "#000000"
+    },
+    "unknownPseudoClass": {
+      "fore": "#000000"
+    },
+    "operator": {
+      "fore": "#080808"
+    },
+    "identifier": {
+      "fore": "#174ad4"
+    },
+    "unknownIdentifier": {
+      "fore": "#174ad4"
+    },
+    "value": {
+      "fore": "#067d17"
+    },
+    "comment": {
+      "fore": "#8c8c8c",
+      "italic": true
+    },
+    "id": {
+      "fore": "#000000"
+    },
+    "important": {
+      "fore": "#0033b3"
+    },
+    "directive": {
+      "fore": "#0033b3"
+    },
+    "doubleString": {
+      "fore": "#067d17"
+    },
+    "singleString": {
+      "fore": "#067d17"
+    },
+    "identifier2": {
+      "fore": "#174ad4"
+    },
+    "attribute": {
+      "fore": "#000000"
+    },
+    "identifier3": {
+      "fore": "#174ad4"
+    },
+    "pseudoElement": {
+      "fore": "#000000"
+    },
+    "extendedIdentifier": {
+      "fore": "#174ad4"
+    },
+    "extendedPseudoClass": {
+      "fore": "#000000"
+    },
+    "extendedPseudoElement": {
+      "fore": "#000000"
+    },
+    "groupRule": {
+      "fore": "#0033b3"
+    },
+    "variable": {
+      "fore": "#871094"
+    }
+  },
   "html": {
     "tag": {
       "fore": "#000000"

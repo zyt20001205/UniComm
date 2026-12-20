@@ -14,6 +14,7 @@
 #include "core/fileModule.h"
 #include "core/globalManager.h"
 #include "document/documentModule.h"
+#include "document/module/scintilla/lexerKeywords.h"
 #include "document/module/scintilla/scintillaWidget.h"
 #include "document/module/searchWidget.h"
 #include "document/module/webviewWidget.h"
@@ -460,21 +461,47 @@ void EditorWidget::styleInit() const {
 }
 
 void EditorWidget::lexerInit() const {
-    static const QString javascriptKeywords =
-        "as async await break case catch class const continue debugger default delete do "
-        "else enum export extends false finally for from function if import in instanceof "
-        "let new null of return static super switch this throw true try typeof var void "
-        "while with yield";
     const auto theme = g_globalManager->themeGet();
     const auto javascriptTheme = theme["javascript"].toObject();
+    // css, scss and less
+    if (m_languageId == "css" || m_languageId == "scss" || m_languageId == "less") {
+        const auto cssTheme = theme["css"].toObject();
+        m_scintillaWidget->lexerCreate("css");
+        if (m_languageId == "scss") m_scintillaWidget->lexerPropertySet("lexer.css.scss.language", "1");
+        if (m_languageId == "less") m_scintillaWidget->lexerPropertySet("lexer.css.less.language", "1");
+        m_scintillaWidget->lexerKeywordsSet(CssKeywords);
+        m_scintillaWidget->styleDefine(SCE_CSS_TAG, cssTheme["tag"].toObject().toVariantHash());
+        m_scintillaWidget->styleDefine(SCE_CSS_CLASS, cssTheme["class"].toObject().toVariantHash());
+        m_scintillaWidget->styleDefine(SCE_CSS_PSEUDOCLASS, cssTheme["pseudoClass"].toObject().toVariantHash());
+        m_scintillaWidget->styleDefine(SCE_CSS_UNKNOWN_PSEUDOCLASS, cssTheme["unknownPseudoClass"].toObject().toVariantHash());
+        m_scintillaWidget->styleDefine(SCE_CSS_OPERATOR, cssTheme["operator"].toObject().toVariantHash());
+        m_scintillaWidget->styleDefine(SCE_CSS_IDENTIFIER, cssTheme["identifier"].toObject().toVariantHash());
+        m_scintillaWidget->styleDefine(SCE_CSS_UNKNOWN_IDENTIFIER, cssTheme["unknownIdentifier"].toObject().toVariantHash());
+        m_scintillaWidget->styleDefine(SCE_CSS_VALUE, cssTheme["value"].toObject().toVariantHash());
+        m_scintillaWidget->styleDefine(SCE_CSS_COMMENT, cssTheme["comment"].toObject().toVariantHash());
+        m_scintillaWidget->styleDefine(SCE_CSS_ID, cssTheme["id"].toObject().toVariantHash());
+        m_scintillaWidget->styleDefine(SCE_CSS_IMPORTANT, cssTheme["important"].toObject().toVariantHash());
+        m_scintillaWidget->styleDefine(SCE_CSS_DIRECTIVE, cssTheme["directive"].toObject().toVariantHash());
+        m_scintillaWidget->styleDefine(SCE_CSS_DOUBLESTRING, cssTheme["doubleString"].toObject().toVariantHash());
+        m_scintillaWidget->styleDefine(SCE_CSS_SINGLESTRING, cssTheme["singleString"].toObject().toVariantHash());
+        m_scintillaWidget->styleDefine(SCE_CSS_IDENTIFIER2, cssTheme["identifier2"].toObject().toVariantHash());
+        m_scintillaWidget->styleDefine(SCE_CSS_ATTRIBUTE, cssTheme["attribute"].toObject().toVariantHash());
+        m_scintillaWidget->styleDefine(SCE_CSS_IDENTIFIER3, cssTheme["identifier3"].toObject().toVariantHash());
+        m_scintillaWidget->styleDefine(SCE_CSS_PSEUDOELEMENT, cssTheme["pseudoElement"].toObject().toVariantHash());
+        m_scintillaWidget->styleDefine(SCE_CSS_EXTENDED_IDENTIFIER, cssTheme["extendedIdentifier"].toObject().toVariantHash());
+        m_scintillaWidget->styleDefine(SCE_CSS_EXTENDED_PSEUDOCLASS, cssTheme["extendedPseudoClass"].toObject().toVariantHash());
+        m_scintillaWidget->styleDefine(SCE_CSS_EXTENDED_PSEUDOELEMENT, cssTheme["extendedPseudoElement"].toObject().toVariantHash());
+        m_scintillaWidget->styleDefine(SCE_CSS_GROUP_RULE, cssTheme["groupRule"].toObject().toVariantHash());
+        m_scintillaWidget->styleDefine(SCE_CSS_VARIABLE, cssTheme["variable"].toObject().toVariantHash());
+    }
     // html
-    if (m_languageId == "html") {
+    else if (m_languageId == "html") {
         const auto htmlTheme = theme["html"].toObject();
         m_scintillaWidget->lexerCreate("hypertext");
         m_scintillaWidget->lexerPropertySet("lexer.html.allow.php", "0");
         m_scintillaWidget->lexerPropertySet("lexer.html.allow.asp", "0");
         m_scintillaWidget->lexerPropertySet("fold.html", "1");
-        m_scintillaWidget->lexerKeywordsSet(1, javascriptKeywords);
+        m_scintillaWidget->lexerKeywordsSet(JavascriptKeywords, 1);
         m_scintillaWidget->styleDefine(SCE_H_TAG, htmlTheme["tag"].toObject().toVariantHash());
         m_scintillaWidget->styleDefine(SCE_H_TAGUNKNOWN, htmlTheme["tagUnknown"].toObject().toVariantHash());
         m_scintillaWidget->styleDefine(SCE_H_ATTRIBUTE, htmlTheme["attribute"].toObject().toVariantHash());
@@ -503,16 +530,12 @@ void EditorWidget::lexerInit() const {
     }
     // javascript and typescript
     else if (m_languageId == "javascript" || m_languageId == "typescript") {
-        static const QString typescriptKeywords = javascriptKeywords +
-            " abstract accessor any asserts bigint boolean constructor declare global implements infer "
-            "interface intrinsic is keyof module namespace never number object out override private "
-            "protected public readonly require satisfies string symbol type undefined unique unknown using";
         m_scintillaWidget->lexerCreate("cpp");
         m_scintillaWidget->lexerPropertySet("lexer.cpp.allow.hashes", "1");
         m_scintillaWidget->lexerPropertySet("lexer.cpp.enable.preprocessor", "0");
         m_scintillaWidget->lexerPropertySet("lexer.cpp.backquoted.strings", "2");
         m_scintillaWidget->lexerPropertySet("lexer.cpp.continuation.only.in.strings", "1");
-        m_scintillaWidget->lexerKeywordsSet(0, m_languageId == "typescript" ? typescriptKeywords : javascriptKeywords);
+        m_scintillaWidget->lexerKeywordsSet(m_languageId == "typescript" ? TypescriptKeywords : JavascriptKeywords);
         m_scintillaWidget->styleDefine(SCE_C_COMMENT, javascriptTheme["blockComment"].toObject().toVariantHash());
         m_scintillaWidget->styleDefine(SCE_C_COMMENTLINE, javascriptTheme["lineComment"].toObject().toVariantHash());
         m_scintillaWidget->styleDefine(SCE_C_COMMENTDOC, javascriptTheme["docComment"].toObject().toVariantHash());
@@ -536,13 +559,7 @@ void EditorWidget::lexerInit() const {
         m_scintillaWidget->lexerCreate("json");
         m_scintillaWidget->lexerPropertySet("lexer.json.escape.sequence", "1");
         m_scintillaWidget->lexerPropertySet("lexer.json.allow.comments", "1");
-        m_scintillaWidget->lexerKeywordsSet(0, "true false null");
-        m_scintillaWidget->lexerKeywordsSet(
-            1,
-            "@base @container @context @direction @graph @id "
-            "@import @included @index @json @language @list "
-            "@nest @none @prefix @propagate @protected @reverse "
-            "@set @type @value @version @vocab");
+        m_scintillaWidget->lexerKeywordsSet(JsonKeywords);
         m_scintillaWidget->styleDefine(SCE_JSON_NUMBER, jsonTheme["number"].toObject().toVariantHash());
         m_scintillaWidget->styleDefine(SCE_JSON_STRING, jsonTheme["string"].toObject().toVariantHash());
         m_scintillaWidget->styleDefine(SCE_JSON_STRINGEOL, jsonTheme["stringEOL"].toObject().toVariantHash());

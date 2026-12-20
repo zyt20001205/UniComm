@@ -2,6 +2,7 @@
 #define UNICOMM_SCINTILLAWIDGET_H
 
 #include <ScintillaEdit.h>
+#include <QStringList>
 #include <QtQmlIntegration/qqmlintegration.h>
 #include <functional>
 #include <type_traits>
@@ -222,7 +223,7 @@ public:
 
     void lexerPropertySet(const QString &key, const QString &value) const;
 
-    void lexerKeywordsSet(int index, const QString &keywords) const;
+    void lexerKeywordsSet(const QStringList &keywords, int start = 0) const;
 
     void lexerColourise() const;
 

@@ -291,6 +291,78 @@
       }
     }
   },
+  "css": {
+    "tag": {
+      "fore": "#d5b778"
+    },
+    "class": {
+      "fore": "#d5b778"
+    },
+    "pseudoClass": {
+      "fore": "#d5b778"
+    },
+    "unknownPseudoClass": {
+      "fore": "#d5b778"
+    },
+    "operator": {
+      "fore": "#bcbec4"
+    },
+    "identifier": {
+      "fore": "#bababa"
+    },
+    "unknownIdentifier": {
+      "fore": "#bababa"
+    },
+    "value": {
+      "fore": "#6aab73"
+    },
+    "comment": {
+      "fore": "#7a7e85"
+    },
+    "id": {
+      "fore": "#d5b778"
+    },
+    "important": {
+      "fore": "#cf8e6d",
+      "bold": true
+    },
+    "directive": {
+      "fore": "#cf8e6d"
+    },
+    "doubleString": {
+      "fore": "#6aab73"
+    },
+    "singleString": {
+      "fore": "#6aab73"
+    },
+    "identifier2": {
+      "fore": "#bababa"
+    },
+    "attribute": {
+      "fore": "#d5b778"
+    },
+    "identifier3": {
+      "fore": "#bababa"
+    },
+    "pseudoElement": {
+      "fore": "#d5b778"
+    },
+    "extendedIdentifier": {
+      "fore": "#bababa"
+    },
+    "extendedPseudoClass": {
+      "fore": "#d5b778"
+    },
+    "extendedPseudoElement": {
+      "fore": "#d5b778"
+    },
+    "groupRule": {
+      "fore": "#cf8e6d"
+    },
+    "variable": {
+      "fore": "#c77dbb"
+    }
+  },
   "html": {
     "tag": {
       "fore": "#d5b778"

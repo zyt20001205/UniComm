@@ -43,8 +43,9 @@ void ScintillaWidget::lexerPropertySet(const QString &key, const QString &value)
     send(SCI_SETPROPERTY, reinterpret_cast<uptr_t>(key.toUtf8().constData()), reinterpret_cast<sptr_t>(value.toUtf8().constData()));
 }
 
-void ScintillaWidget::lexerKeywordsSet(const int index, const QString &keywords) const {
-    send(SCI_SETKEYWORDS, index, reinterpret_cast<sptr_t>(keywords.toUtf8().constData()));
+void ScintillaWidget::lexerKeywordsSet(const QStringList &keywords, const int start) const {
+    for (int i = 0; i < keywords.size(); ++i)
+        send(SCI_SETKEYWORDS, start + i, reinterpret_cast<sptr_t>(keywords[i].toUtf8().constData()));
 }
 
 void ScintillaWidget::lexerColourise() const {
@@ -57,7 +58,7 @@ void ScintillaWidget::styleDefine(const int type, const QVariantHash &session) {
     const auto end = session.cend();
     if (const auto it = session.constFind("font"); it != end) send(SCI_STYLESETFONT, type, reinterpret_cast<sptr_t>(it->toString().toUtf8().constData())); // NOLINT
     if (const auto it = session.constFind("size"); it != end) send(SCI_STYLESETSIZEFRACTIONAL, type, qRound(it->toDouble() * SC_FONT_SIZE_MULTIPLIER)); // NOLINT
-    // if (const auto it = session.constFind("bold"); it != end) send(SCI_STYLESETBOLD, type, it->toBool()); // NOLINT
+    if (const auto it = session.constFind("bold"); it != end) send(SCI_STYLESETBOLD, type, it->toBool()); // NOLINT
     // if (const auto it = session.constFind("weight"); it != end) send(SCI_STYLESETWEIGHT, type, it->toInt()); // NOLINT
     // if (const auto it = session.constFind("stretch"); it != end) send(SCI_STYLESETSTRETCH, type, it->toInt()); // NOLINT
     if (const auto it = session.constFind("italic"); it != end) send(SCI_STYLESETITALIC, type, it->toBool()); // NOLINT
