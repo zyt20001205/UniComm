@@ -24,6 +24,7 @@ Rectangle {
 
             component DebugButton: Button {
                 id: button
+                required property string sequence
                 flat: true
                 leftPadding: 0; rightPadding: 0; topPadding: 0; bottomPadding: 0
                 icon.width: 16; icon.height: 16
@@ -33,7 +34,9 @@ Rectangle {
                     onHoveredChanged: { if (!hovered) mainTooltip.text = "" }
                     onPointChanged: {
                         mainTooltip.position = button.mapToGlobal(point.position)
-                        mainTooltip.text = button.Accessible.name
+                        mainTooltip.text = button.sequence
+                            ? qsTr("%1 (%2)").arg(button.Accessible.name).arg(KeySequence.nativeText(button.sequence))
+                            : button.Accessible.name
                     }
                 }
             }
@@ -41,36 +44,42 @@ Rectangle {
             DebugButton {
                 icon.source: "qrc:/icon/stop.svg"
                 Accessible.name: qsTr("Terminate")
+                sequence: global.shortcutModule.config.exec.terminate
                 onClicked: global.threadpoolModule.threadStatusSet(root.debugModule.currentThread, ThreadStatus.Terminating)
             }
 
             DebugButton {
                 icon.source: "qrc:/icon/play.svg"
                 Accessible.name: qsTr("Resume")
+                sequence: global.shortcutModule.config.exec.resume
                 onClicked: global.threadpoolModule.interpreterStateSet(root.debugModule.currentThread, InterpreterState.Resume)
             }
 
             DebugButton {
                 icon.source: "qrc:/icon/pause.svg"
                 Accessible.name: qsTr("Pause")
+                sequence: global.shortcutModule.config.exec.pause
                 onClicked: global.threadpoolModule.interpreterStateSet(root.debugModule.currentThread, InterpreterState.Pause)
             }
 
             DebugButton {
                 icon.source: "qrc:/icon/debugStepOver.svg"
                 Accessible.name: qsTr("Step Over")
+                sequence: global.shortcutModule.config.exec.stepOver
                 onClicked: global.threadpoolModule.interpreterStateSet(root.debugModule.currentThread, InterpreterState.StepOver)
             }
 
             DebugButton {
                 icon.source: "qrc:/icon/debugStepInto.svg"
                 Accessible.name: qsTr("Step Into")
+                sequence: global.shortcutModule.config.exec.stepInto
                 onClicked: global.threadpoolModule.interpreterStateSet(root.debugModule.currentThread, InterpreterState.StepInto)
             }
 
             DebugButton {
                 icon.source: "qrc:/icon/debugStepOut.svg"
                 Accessible.name: qsTr("Step Out")
+                sequence: global.shortcutModule.config.exec.stepOut
                 onClicked: global.threadpoolModule.interpreterStateSet(root.debugModule.currentThread, InterpreterState.StepOut)
             }
         }

@@ -1247,13 +1247,72 @@ MenuBar {
     }
 
     Shortcut {
-        sequence: "Shift+F10"
+        id: execRunShortcut
+        sequence: global.shortcutModule.config.exec.run
         onActivated: global.documentModule.actionSet(DocumentAction.Run)
     }
 
     Shortcut {
-        sequence: "Shift+F9"
+        id: execDebugShortcut
+        sequence: global.shortcutModule.config.exec.debug
         onActivated: global.documentModule.actionSet(DocumentAction.Debug)
+    }
+
+    Shortcut {
+        id: execTerminateShortcut
+        sequence: global.shortcutModule.config.exec.terminate
+        enabled: execMenu.running || execMenu.paused
+        autoRepeat: false
+        onActivated: global.threadpoolModule.threadStatusSet(global.debugModule.currentThread, ThreadStatus.Terminating)
+    }
+
+    Shortcut {
+        id: execResumeShortcut
+        sequence: global.shortcutModule.config.exec.resume
+        enabled: execMenu.paused
+        onActivated: global.threadpoolModule.interpreterStateSet(global.debugModule.currentThread, InterpreterState.Resume)
+    }
+
+    Shortcut {
+        id: execPauseShortcut
+        sequence: global.shortcutModule.config.exec.pause
+        enabled: execMenu.running
+        onActivated: global.threadpoolModule.interpreterStateSet(global.debugModule.currentThread, InterpreterState.Pause)
+    }
+
+    Shortcut {
+        id: execStepOverShortcut
+        sequence: global.shortcutModule.config.exec.stepOver
+        enabled: execMenu.paused
+        onActivated: global.threadpoolModule.interpreterStateSet(global.debugModule.currentThread, InterpreterState.StepOver)
+    }
+
+    Shortcut {
+        id: execStepIntoShortcut
+        sequence: global.shortcutModule.config.exec.stepInto
+        enabled: execMenu.paused
+        onActivated: global.threadpoolModule.interpreterStateSet(global.debugModule.currentThread, InterpreterState.StepInto)
+    }
+
+    Shortcut {
+        id: execStepOutShortcut
+        sequence: global.shortcutModule.config.exec.stepOut
+        enabled: execMenu.paused
+        onActivated: global.threadpoolModule.interpreterStateSet(global.debugModule.currentThread, InterpreterState.StepOut)
+    }
+
+    Shortcut {
+        id: execRunToCursorShortcut
+        sequence: global.shortcutModule.config.exec.runToCursor
+        enabled: execMenu.running || execMenu.paused
+        onActivated: global.documentModule.actionSet(DocumentAction.RunToCursor)
+    }
+
+    Shortcut {
+        id: execToggleBreakpointShortcut
+        sequence: global.shortcutModule.config.exec.toggleBreakpoint
+        autoRepeat: false
+        onActivated: global.documentModule.actionSet(DocumentAction.ToggleBreakpoint)
     }
 
     Menu {
@@ -1261,7 +1320,6 @@ MenuBar {
         title: "E&xec"
         popupType: Popup.Window
         implicitWidth: 300
-        enabled: global.documentModule.focusedUrl.toString().length > 0 && global.documentModule.actionGet(DocumentAction.Run) != null
 
         // document
         property string documentName
@@ -1269,6 +1327,13 @@ MenuBar {
         // execution
         property var runState
         property var debugState
+
+        // debug
+        readonly property var thread: global.threadpoolModule.threads[global.debugModule.currentThread]
+        readonly property bool running: thread?.mode === RunMode.Debug && thread.status === ThreadStatus.Running
+        readonly property bool paused: thread?.mode === RunMode.Debug && thread.status === ThreadStatus.Paused
+        property var runToCursorState
+        property var toggleBreakpointState
 
         onOpened: contentItem.Window.window.flags |= Qt.WindowDoesNotAcceptFocus
         onAboutToShow: {
@@ -1278,6 +1343,10 @@ MenuBar {
             // execution
             runState = global.documentModule.actionGet(DocumentAction.Run)
             debugState = global.documentModule.actionGet(DocumentAction.Debug)
+
+            // debug
+            runToCursorState = global.documentModule.actionGet(DocumentAction.RunToCursor)
+            toggleBreakpointState = global.documentModule.actionGet(DocumentAction.ToggleBreakpoint)
         }
 
         MenuItem {
@@ -1306,7 +1375,7 @@ MenuBar {
                 }
 
                 Label {
-                    text: "Shift+F10"
+                    text: execRunShortcut.nativeText
                 }
             }
 
@@ -1339,11 +1408,98 @@ MenuBar {
                 }
 
                 Label {
-                    text: "Shift+F9"
+                    text: execDebugShortcut.nativeText
                 }
             }
 
             onTriggered: global.documentModule.actionSet(DocumentAction.Debug)
+        }
+
+        MenuSeparator {
+            visible: execRunItem.visible || execDebugItem.visible
+            height: visible ? implicitHeight : -ListView.view.spacing
+        }
+
+        component DebugItem: MenuItem {
+            id: item
+            required property Shortcut hotkey
+            enabled: hotkey.enabled
+
+            contentItem: RowLayout {
+                anchors.fill: parent
+                anchors.leftMargin: 12; anchors.rightMargin: 12
+
+                IconImage {
+                    source: item.icon.source
+                    sourceSize.width: 16
+                    sourceSize.height: 16
+                    color: item.enabled ? global.theme.general.fore : global.theme.general.foreDisabled
+                }
+
+                Label {
+                    text: item.text
+                }
+
+                Item {
+                    Layout.fillWidth: true
+                }
+
+                Label {
+                    text: item.hotkey.nativeText
+                }
+            }
+
+            onTriggered: hotkey.activated()
+        }
+
+        DebugItem {
+            text: qsTr("Terminate")
+            icon.source: "qrc:/icon/stop.svg"
+            hotkey: execTerminateShortcut
+        }
+
+        DebugItem {
+            text: qsTr("Resume")
+            icon.source: "qrc:/icon/play.svg"
+            hotkey: execResumeShortcut
+        }
+
+        DebugItem {
+            text: qsTr("Pause")
+            icon.source: "qrc:/icon/pause.svg"
+            hotkey: execPauseShortcut
+        }
+
+        DebugItem {
+            text: qsTr("Step Over")
+            icon.source: "qrc:/icon/debugStepOver.svg"
+            hotkey: execStepOverShortcut
+        }
+
+        DebugItem {
+            text: qsTr("Step Into")
+            icon.source: "qrc:/icon/debugStepInto.svg"
+            hotkey: execStepIntoShortcut
+        }
+
+        DebugItem {
+            text: qsTr("Step Out")
+            icon.source: "qrc:/icon/debugStepOut.svg"
+            hotkey: execStepOutShortcut
+        }
+
+        DebugItem {
+            text: qsTr("Run to Cursor")
+            icon.source: "qrc:/icon/debugContinue.svg"
+            hotkey: execRunToCursorShortcut
+            enabled: hotkey.enabled && execMenu.runToCursorState === true
+        }
+
+        DebugItem {
+            text: qsTr("Toggle Breakpoint")
+            icon.source: "qrc:/icon/breakpoint.svg"
+            hotkey: execToggleBreakpointShortcut
+            enabled: hotkey.enabled && execMenu.toggleBreakpointState === true
         }
     }
 

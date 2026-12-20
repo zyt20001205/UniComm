@@ -109,6 +109,8 @@ QVariant CodeWidget::actionGet(const DocumentAction::Value action) const {
             return m_scintillaWidget->copiable();
         case DocumentAction::RunToCursor:
             return !g_globalManager->debugModuleGet()->currentThreadGet().isEmpty();
+        case DocumentAction::ToggleBreakpoint:
+            return true;
         default:
             return EditorWidget::actionGet(action);
     }
@@ -157,6 +159,9 @@ void CodeWidget::actionSet(const DocumentAction::Value action) {
             g_globalManager->threadpoolModuleGet()->interpreterStateSet(
                 g_globalManager->debugModuleGet()->currentThreadGet(), InterpreterState::RunToCursor,
                 m_documentUrl, m_scintillaWidget->lineGet(m_scintillaWidget->positionGet()));
+            break;
+        case DocumentAction::ToggleBreakpoint:
+            emit toggleBreakpoint(m_documentUrl, m_scintillaWidget->lineGet(m_scintillaWidget->positionGet()));
             break;
         default:
             EditorWidget::actionSet(action);

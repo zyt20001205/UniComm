@@ -61,5 +61,6 @@ void SettingModule::shortcutInit() const {
     addGroup("edit", tr("Edit"));
     addGroup("navigate", tr("Navigate"));
     addGroup("code", tr("Code"));
+    addGroup("exec", tr("Execute"));
     m_model->appendRow(shortcuts);
 }

@@ -45,6 +45,18 @@ QJsonObject ShortcutModule::defaultGet() {
             {"collapse", "Ctrl+Num+-"},
             {"collapseRecursively", "Ctrl+Alt+Num+-"},
             {"collapseAll", "Ctrl+Shift+Num+-"}
+        }},
+        {"exec", QJsonObject{
+            {"run", "Shift+F10"},
+            {"debug", "Shift+F9"},
+            {"terminate", "Ctrl+F2"},
+            {"resume", "F9"},
+            {"pause", "F6"},
+            {"stepOver", "F8"},
+            {"stepInto", "F7"},
+            {"stepOut", "Shift+F8"},
+            {"runToCursor", "Alt+F9"},
+            {"toggleBreakpoint", "Ctrl+F8"}
         }}
     };
 }

@@ -54,7 +54,8 @@ namespace DocumentAction {
 
         // debug
         Watch,
-        RunToCursor
+        RunToCursor,
+        ToggleBreakpoint
     };
 
     Q_ENUM_NS(Value)

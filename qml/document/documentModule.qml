@@ -379,7 +379,7 @@ Item {
                 }
 
                 Label {
-                    text: "Shift+F10"
+                    text: KeySequence.nativeText(global.shortcutModule.config.exec.run)
                 }
             }
 
@@ -412,7 +412,7 @@ Item {
                 }
 
                 Label {
-                    text: "Shift+F9"
+                    text: KeySequence.nativeText(global.shortcutModule.config.exec.debug)
                 }
             }
 

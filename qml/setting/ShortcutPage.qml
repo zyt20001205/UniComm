@@ -48,6 +48,18 @@ Item {
             { key: "collapse", title: qsTr("Collapse") },
             { key: "collapseRecursively", title: qsTr("Collapse Recursively") },
             { key: "collapseAll", title: qsTr("Collapse All") }
+        ],
+        exec: [
+            { key: "run", title: qsTr("Run") },
+            { key: "debug", title: qsTr("Debug") },
+            { key: "terminate", title: qsTr("Terminate") },
+            { key: "resume", title: qsTr("Resume") },
+            { key: "pause", title: qsTr("Pause") },
+            { key: "stepOver", title: qsTr("Step Over") },
+            { key: "stepInto", title: qsTr("Step Into") },
+            { key: "stepOut", title: qsTr("Step Out") },
+            { key: "runToCursor", title: qsTr("Run to Cursor") },
+            { key: "toggleBreakpoint", title: qsTr("Toggle Breakpoint") }
         ]
     })
 
