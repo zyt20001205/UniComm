@@ -20,6 +20,7 @@ QList<Utf16IndexRange> NuspellModule::check(const QString &text) const {
     QList<Utf16IndexRange> typos{};
     int line = 0;
     qsizetype lineStart = 0;
+    qsizetype tokenEnd = 0;
     for (qsizetype i = 0; i < text.size();) {
         const auto start = i++;
         const auto ch = text[start];
@@ -28,6 +29,19 @@ QList<Utf16IndexRange> NuspellModule::check(const QString &text) const {
             ++line;
             lineStart = i;
             continue;
+        }
+        // Skip long encoded data before camelCase splitting.
+        if (start >= tokenEnd) {
+            tokenEnd = start;
+            while (tokenEnd < text.size()) {
+                const auto c = text[tokenEnd];
+                if (c.unicode() > 0x7f || (!c.isLetterOrNumber() && c != '+' && c != '/')) break;
+                ++tokenEnd;
+            }
+            if (tokenEnd - start >= 64) {
+                i = tokenEnd;
+                continue;
+            }
         }
         if (ch.isUpper()) {
             while (i < text.size() && text[i].isUpper()) {
