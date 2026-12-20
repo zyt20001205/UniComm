@@ -212,16 +212,38 @@ MenuBar {
         }
     }
 
+    Shortcut {
+        id: editSearchShortcut
+        sequence: global.shortcutModule.config.edit.search
+        onActivated: global.documentModule.actionSet(DocumentAction.Search)
+    }
+
+    Shortcut {
+        id: editReplaceShortcut
+        sequence: global.shortcutModule.config.edit.replace
+        onActivated: global.documentModule.actionSet(DocumentAction.Replace)
+    }
+
     Menu {
         id: editMenu
         title: "&Edit"
         popupType: Popup.Window
         implicitWidth: 300
-        property var menuSession
+        property var cutState
+        property var copyState
+        property var pasteState
+        property var searchState
+        property var replaceState
         readonly property int historyMenuMaximumHeight: 400
 
         onOpened: contentItem.Window.window.flags |= Qt.WindowDoesNotAcceptFocus
-        onAboutToShow: editMenu.menuSession = global.documentModule.menuLoad("edit")
+        onAboutToShow: {
+            cutState = global.documentModule.actionGet(DocumentAction.Cut)
+            copyState = global.documentModule.actionGet(DocumentAction.Copy)
+            pasteState = global.documentModule.actionGet(DocumentAction.Paste)
+            searchState = global.documentModule.actionGet(DocumentAction.Search)
+            replaceState = global.documentModule.actionGet(DocumentAction.Replace)
+        }
 
         Menu {
             id: editUndoMenu
@@ -280,11 +302,15 @@ MenuBar {
         }
 
         MenuSeparator {
+            visible: editCutItem.visible || editCopyItem.visible || editPasteItem.visible
+            height: visible ? implicitHeight : 0
         }
 
         MenuItem {
             id: editCutItem
-            enabled: editMenu.menuSession ? editMenu.menuSession.copiable : false
+            visible: editMenu.cutState != null
+            height: visible ? implicitHeight : 0
+            enabled: editMenu.cutState === true
 
             contentItem: RowLayout {
                 anchors.fill: parent
@@ -310,12 +336,14 @@ MenuBar {
                 }
             }
 
-            onTriggered: global.documentModule.menuCall(DocumentAction.Cut)
+            onTriggered: global.documentModule.actionSet(DocumentAction.Cut)
         }
 
         MenuItem {
             id: editCopyItem
-            enabled: editMenu.menuSession ? editMenu.menuSession.copiable : false
+            visible: editMenu.copyState != null
+            height: visible ? implicitHeight : 0
+            enabled: editMenu.copyState === true
 
             contentItem: RowLayout {
                 anchors.fill: parent
@@ -341,12 +369,14 @@ MenuBar {
                 }
             }
 
-            onTriggered: global.documentModule.menuCall(DocumentAction.Copy)
+            onTriggered: global.documentModule.actionSet(DocumentAction.Copy)
         }
 
         MenuItem {
             id: editPasteItem
-            enabled: editMenu.menuSession ? editMenu.menuSession.pastable : false
+            visible: editMenu.pasteState != null
+            height: visible ? implicitHeight : 0
+            enabled: editMenu.pasteState === true
 
             contentItem: RowLayout {
                 anchors.fill: parent
@@ -372,13 +402,20 @@ MenuBar {
                 }
             }
 
-            onTriggered: global.documentModule.menuCall(DocumentAction.Paste)
+            onTriggered: global.documentModule.actionSet(DocumentAction.Paste)
         }
 
         MenuSeparator {
+            visible: editSearchItem.visible || editReplaceItem.visible
+            height: visible ? implicitHeight : 0
         }
 
         MenuItem {
+            id: editSearchItem
+            visible: editMenu.searchState != null
+            height: visible ? implicitHeight : 0
+            enabled: editMenu.searchState === true
+
             contentItem: RowLayout {
                 anchors.fill: parent
                 anchors.leftMargin: 12; anchors.rightMargin: 12
@@ -387,7 +424,7 @@ MenuBar {
                     source: "qrc:/icon/search.svg"
                     sourceSize.width: 16
                     sourceSize.height: 16
-                    color: global.theme.general.fore
+                    color: editSearchItem.enabled ? global.theme.general.fore : global.theme.general.foreDisabled
                 }
 
                 Label {
@@ -399,14 +436,19 @@ MenuBar {
                 }
 
                 Label {
-                    text: "Ctrl+F"
+                    text: editSearchShortcut.nativeText
                 }
             }
 
-            onTriggered: global.documentModule.menuCall(DocumentAction.Search)
+            onTriggered: global.documentModule.actionSet(DocumentAction.Search)
         }
 
         MenuItem {
+            id: editReplaceItem
+            visible: editMenu.replaceState != null
+            height: visible ? implicitHeight : 0
+            enabled: editMenu.replaceState === true
+
             contentItem: RowLayout {
                 anchors.fill: parent
                 anchors.leftMargin: 12; anchors.rightMargin: 12
@@ -415,7 +457,7 @@ MenuBar {
                     source: "qrc:/icon/replace.svg"
                     sourceSize.width: 16
                     sourceSize.height: 16
-                    color: global.theme.general.fore
+                    color: editReplaceItem.enabled ? global.theme.general.fore : global.theme.general.foreDisabled
                 }
 
                 Label {
@@ -427,11 +469,11 @@ MenuBar {
                 }
 
                 Label {
-                    text: "Ctrl+R"
+                    text: editReplaceShortcut.nativeText
                 }
             }
 
-            onTriggered: global.documentModule.menuCall(DocumentAction.Replace)
+            onTriggered: global.documentModule.actionSet(DocumentAction.Replace)
         }
     }
 
@@ -594,6 +636,12 @@ MenuBar {
     }
 
     Shortcut {
+        id: navGotoShortcut
+        sequence: global.shortcutModule.config.navigation.goto
+        onActivated: global.documentModule.actionSet(DocumentAction.Goto)
+    }
+
+    Shortcut {
         id: navPrevShortcut
         sequence: global.shortcutModule.config.navigation.prev
         onActivated: navPrevItem.triggered()
@@ -605,15 +653,94 @@ MenuBar {
         onActivated: navNextItem.triggered()
     }
 
+    Shortcut {
+        id: navDefinitionShortcut
+        sequence: global.shortcutModule.config.navigation.definition
+        onActivated: global.documentModule.actionSet(DocumentAction.Definition)
+    }
+
+    Shortcut {
+        id: navReferencesShortcut
+        sequence: global.shortcutModule.config.navigation.references
+        onActivated: global.documentModule.actionSet(DocumentAction.References)
+    }
+
+    Shortcut {
+        id: navImplementationShortcut
+        sequence: global.shortcutModule.config.navigation.implementation
+        onActivated: global.documentModule.actionSet(DocumentAction.Implementation)
+    }
+
+    Shortcut {
+        id: navTypeDefinitionShortcut
+        sequence: global.shortcutModule.config.navigation.typeDefinition
+        onActivated: global.documentModule.actionSet(DocumentAction.TypeDefinition)
+    }
+
     Menu {
         id: navMenu
         title: "&Nav"
         popupType: Popup.Window
         implicitWidth: 300
-        property var menuSession
+
+        // editor
+        property var gotoState
+
+        // code
+        property var definitionState
+        property var referencesState
+        property var implementationState
+        property var typeDefinitionState
 
         onOpened: contentItem.Window.window.flags |= Qt.WindowDoesNotAcceptFocus
-        onAboutToShow: navMenu.menuSession = global.documentModule.menuLoad("nav")
+        onAboutToShow: {
+            // editor
+            gotoState = global.documentModule.actionGet(DocumentAction.Goto)
+
+            // code
+            definitionState = global.documentModule.actionGet(DocumentAction.Definition)
+            referencesState = global.documentModule.actionGet(DocumentAction.References)
+            implementationState = global.documentModule.actionGet(DocumentAction.Implementation)
+            typeDefinitionState = global.documentModule.actionGet(DocumentAction.TypeDefinition)
+        }
+
+        MenuItem {
+            id: navGotoItem
+            visible: navMenu.gotoState != null
+            height: visible ? implicitHeight : 0
+            enabled: navMenu.gotoState === true
+
+            contentItem: RowLayout {
+                anchors.fill: parent
+                anchors.leftMargin: 12; anchors.rightMargin: 12
+
+                IconImage {
+                    source: "qrc:/icon/location.svg"
+                    sourceSize.width: 16
+                    sourceSize.height: 16
+                    color: navGotoItem.enabled ? global.theme.general.fore : global.theme.general.foreDisabled
+                }
+
+                Label {
+                    text: qsTr("Go to Line")
+                }
+
+                Item {
+                    Layout.fillWidth: true
+                }
+
+                Label {
+                    text: navGotoShortcut.nativeText
+                }
+            }
+
+            onTriggered: global.documentModule.actionSet(DocumentAction.Goto)
+        }
+
+        MenuSeparator {
+            visible: navGotoItem.visible
+            height: visible ? implicitHeight : 0
+        }
 
         MenuItem {
             id: navPrevItem
@@ -678,10 +805,15 @@ MenuBar {
         }
 
         MenuSeparator {
+            visible: navDefinitionItem.visible || navReferencesItem.visible || navImplementationItem.visible || navTypeDefinitionItem.visible
+            height: visible ? implicitHeight : 0
         }
 
         MenuItem {
-            enabled: navMenu.menuSession ? navMenu.menuSession.navigation : false
+            id: navDefinitionItem
+            visible: navMenu.definitionState != null
+            height: visible ? implicitHeight : 0
+            enabled: navMenu.definitionState === true
 
             contentItem: RowLayout {
                 anchors.fill: parent
@@ -698,13 +830,20 @@ MenuBar {
                 Item {
                     Layout.fillWidth: true
                 }
+
+                Label {
+                    text: navDefinitionShortcut.nativeText
+                }
             }
 
-            onTriggered: global.documentModule.menuCall(DocumentAction.Definition)
+            onTriggered: global.documentModule.actionSet(DocumentAction.Definition)
         }
 
         MenuItem {
-            enabled: navMenu.menuSession ? navMenu.menuSession.navigation : false
+            id: navReferencesItem
+            visible: navMenu.referencesState != null
+            height: visible ? implicitHeight : 0
+            enabled: navMenu.referencesState === true
 
             contentItem: RowLayout {
                 anchors.fill: parent
@@ -721,13 +860,20 @@ MenuBar {
                 Item {
                     Layout.fillWidth: true
                 }
+
+                Label {
+                    text: navReferencesShortcut.nativeText
+                }
             }
 
-            onTriggered: global.documentModule.menuCall(DocumentAction.References)
+            onTriggered: global.documentModule.actionSet(DocumentAction.References)
         }
 
         MenuItem {
-            enabled: navMenu.menuSession ? navMenu.menuSession.navigation : false
+            id: navImplementationItem
+            visible: navMenu.implementationState != null
+            height: visible ? implicitHeight : 0
+            enabled: navMenu.implementationState === true
 
             contentItem: RowLayout {
                 anchors.fill: parent
@@ -744,13 +890,20 @@ MenuBar {
                 Item {
                     Layout.fillWidth: true
                 }
+
+                Label {
+                    text: navImplementationShortcut.nativeText
+                }
             }
 
-            onTriggered: global.documentModule.menuCall(DocumentAction.Implementation)
+            onTriggered: global.documentModule.actionSet(DocumentAction.Implementation)
         }
 
         MenuItem {
-            enabled: navMenu.menuSession ? navMenu.menuSession.navigation : false
+            id: navTypeDefinitionItem
+            visible: navMenu.typeDefinitionState != null
+            height: visible ? implicitHeight : 0
+            enabled: navMenu.typeDefinitionState === true
 
             contentItem: RowLayout {
                 anchors.fill: parent
@@ -767,26 +920,24 @@ MenuBar {
                 Item {
                     Layout.fillWidth: true
                 }
+
+                Label {
+                    text: navTypeDefinitionShortcut.nativeText
+                }
             }
 
-            onTriggered: global.documentModule.menuCall(DocumentAction.TypeDefinition)
+            onTriggered: global.documentModule.actionSet(DocumentAction.TypeDefinition)
         }
     }
 
     Shortcut {
         sequence: "Ctrl+Space"
-        onActivated: {
-            codeMenu.menuSession = global.documentModule.menuLoad("code")
-            codeCompletionItem.triggered()
-        }
+        onActivated: global.documentModule.actionSet(DocumentAction.Completion)
     }
 
     Shortcut {
         sequence: "Ctrl+Alt+L"
-        onActivated: {
-            codeMenu.menuSession = global.documentModule.menuLoad("code")
-            codeReformatItem.triggered()
-        }
+        onActivated: global.documentModule.actionSet(DocumentAction.Reformat)
     }
 
     Shortcut {
@@ -824,13 +975,29 @@ MenuBar {
         title: "&Code"
         popupType: Popup.Window
         implicitWidth: 300
-        property var menuSession
+
+        // editor
+        property bool copiable
+
+        // code
+        property var completionState
+        property var reformatState
 
         onOpened: contentItem.Window.window.flags |= Qt.WindowDoesNotAcceptFocus
-        onAboutToShow: codeMenu.menuSession = global.documentModule.menuLoad("code")
+        onAboutToShow: {
+            // editor
+            copiable = global.documentModule.actionGet(DocumentAction.Copy) === true
+
+            // code
+            completionState = global.documentModule.actionGet(DocumentAction.Completion)
+            reformatState = global.documentModule.actionGet(DocumentAction.Reformat)
+        }
 
         MenuItem {
             id: codeCompletionItem
+            visible: codeMenu.completionState != null
+            height: visible ? implicitHeight : 0
+            enabled: codeMenu.completionState === true
 
             contentItem: RowLayout {
                 anchors.fill: parent
@@ -840,7 +1007,7 @@ MenuBar {
                     source: "qrc:/icon/completion.svg"
                     sourceSize.width: 16
                     sourceSize.height: 16
-                    color: global.theme.general.fore
+                    color: codeCompletionItem.enabled ? global.theme.general.fore : global.theme.general.foreDisabled
                 }
 
                 Label {
@@ -856,11 +1023,14 @@ MenuBar {
                 }
             }
 
-            onTriggered: global.documentModule.completionRequest(codeMenu.menuSession.documentUrl, codeMenu.menuSession.index)
+            onTriggered: global.documentModule.actionSet(DocumentAction.Completion)
         }
 
         MenuItem {
             id: codeReformatItem
+            visible: codeMenu.reformatState != null
+            height: visible ? implicitHeight : 0
+            enabled: codeMenu.reformatState === true
 
             contentItem: RowLayout {
                 anchors.fill: parent
@@ -870,11 +1040,11 @@ MenuBar {
                     source: "qrc:/icon/brush.svg"
                     sourceSize.width: 16
                     sourceSize.height: 16
-                    color: global.theme.general.fore
+                    color: codeReformatItem.enabled ? global.theme.general.fore : global.theme.general.foreDisabled
                 }
 
                 Label {
-                    text: codeMenu.menuSession ? codeMenu.menuSession.text ? qsTr("Reformat Selected") : qsTr("Reformat") : false
+                    text: codeMenu.copiable ? qsTr("Reformat Selected") : qsTr("Reformat")
                 }
 
                 Item {
@@ -886,18 +1056,11 @@ MenuBar {
                 }
             }
 
-            onTriggered: {
-                if (codeMenu.menuSession.text) {
-                    global.documentModule.rangeFormattingRequest(codeMenu.menuSession.documentUrl, codeMenu.menuSession.range)
-                } else {
-                    global.documentModule.formattingRequest(codeMenu.menuSession.documentUrl)
-                }
-            }
+            onTriggered: global.documentModule.actionSet(DocumentAction.Reformat)
         }
 
         FoldingMenu {
             popupType: Popup.Window
-            menuSession: codeMenu.menuSession
 
             onOpened: contentItem.Window.window.flags |= Qt.WindowDoesNotAcceptFocus
         }
@@ -905,18 +1068,12 @@ MenuBar {
 
     Shortcut {
         sequence: "Shift+F10"
-        onActivated: {
-            execMenu.menuSession = global.documentModule.menuLoad("exec")
-            execRunItem.triggered()
-        }
+        onActivated: global.documentModule.actionSet(DocumentAction.Run)
     }
 
     Shortcut {
         sequence: "Shift+F9"
-        onActivated: {
-            execMenu.menuSession = global.documentModule.menuLoad("exec")
-            execDebugItem.triggered()
-        }
+        onActivated: global.documentModule.actionSet(DocumentAction.Debug)
     }
 
     Menu {
@@ -924,13 +1081,30 @@ MenuBar {
         title: "E&xec"
         popupType: Popup.Window
         implicitWidth: 300
-        property var menuSession
+        enabled: global.documentModule.focusedUrl.toString().length > 0 && global.documentModule.actionGet(DocumentAction.Run) != null
+
+        // document
+        property string documentName
+
+        // execution
+        property var runState
+        property var debugState
 
         onOpened: contentItem.Window.window.flags |= Qt.WindowDoesNotAcceptFocus
-        onAboutToShow: execMenu.menuSession = global.documentModule.menuLoad("exec")
+        onAboutToShow: {
+            // document
+            documentName = global.documentModule.actionGet(DocumentAction.DocumentName) ?? ""
+
+            // execution
+            runState = global.documentModule.actionGet(DocumentAction.Run)
+            debugState = global.documentModule.actionGet(DocumentAction.Debug)
+        }
 
         MenuItem {
             id: execRunItem
+            visible: execMenu.runState != null
+            height: visible ? implicitHeight : 0
+            enabled: execMenu.runState === true
 
             contentItem: RowLayout {
                 anchors.fill: parent
@@ -944,7 +1118,7 @@ MenuBar {
                 }
 
                 Label {
-                    text: qsTr("Run ") + (execMenu.menuSession ? execMenu.menuSession.documentName : "")
+                    text: qsTr("Run ") + execMenu.documentName
                 }
 
                 Item {
@@ -956,11 +1130,14 @@ MenuBar {
                 }
             }
 
-            onTriggered: global.threadpoolModule.threadStart(RunMode.Run, execMenu.menuSession.documentUrl)
+            onTriggered: global.documentModule.actionSet(DocumentAction.Run)
         }
 
         MenuItem {
             id: execDebugItem
+            visible: execMenu.debugState != null
+            height: visible ? implicitHeight : 0
+            enabled: execMenu.debugState === true
 
             contentItem: RowLayout {
                 anchors.fill: parent
@@ -974,7 +1151,7 @@ MenuBar {
                 }
 
                 Label {
-                    text: qsTr("Debug ") + (execMenu.menuSession ? execMenu.menuSession.documentName : "")
+                    text: qsTr("Debug ") + execMenu.documentName
                 }
 
                 Item {
@@ -986,7 +1163,7 @@ MenuBar {
                 }
             }
 
-            onTriggered: global.threadpoolModule.threadStart(RunMode.Debug, execMenu.menuSession.documentUrl)
+            onTriggered: global.documentModule.actionSet(DocumentAction.Debug)
         }
     }
 

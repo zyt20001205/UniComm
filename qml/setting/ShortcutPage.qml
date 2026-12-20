@@ -22,9 +22,18 @@ Item {
             { key: "maximize", title: qsTr("Maximize") },
             { key: "debug", title: qsTr("Debug") }
         ],
+        edit: [
+            { key: "search", title: qsTr("Search") },
+            { key: "replace", title: qsTr("Replace") }
+        ],
         navigation: [
+            { key: "goto", title: qsTr("Go to Line") },
             { key: "prev", title: qsTr("Prev") },
-            { key: "next", title: qsTr("Next") }
+            { key: "next", title: qsTr("Next") },
+            { key: "definition", title: qsTr("Definition") },
+            { key: "references", title: qsTr("References") },
+            { key: "implementation", title: qsTr("Implementation") },
+            { key: "typeDefinition", title: qsTr("Type Definition") }
         ]
     })
 

@@ -2,8 +2,10 @@
 #define UNICOMM_DOCUMENTWIDGET_H
 
 #include <QUrl>
+#include <QVariant>
 #include <QWidget>
 
+#include "types/documentTypes.h"
 #include "types/logTypes.h"
 
 class DocumentWidget : public QWidget {
@@ -15,13 +17,31 @@ public:
         setWindowTitle(documentUrl.fileName());
     }
 
-    [[nodiscard]] QUrl documentUrl() const { return m_documentUrl; }
+    [[nodiscard]] QUrl documentUrl() const {
+        return m_documentUrl;
+    }
 
-    virtual void frontendInit() {}
+    virtual void frontendInit() {
+    }
 
-    [[nodiscard]] virtual QString documentSave() { return {}; }
+    [[nodiscard]] virtual QString documentSave() {
+        return {};
+    }
 
-    [[nodiscard]] virtual bool documentModified() const { return false; }
+    [[nodiscard]] virtual bool documentModified() const {
+        return false;
+    }
+
+    [[nodiscard]] virtual QVariant actionGet(const DocumentAction::Value action) const {
+        switch (action) {
+            case DocumentAction::DocumentUrl: return m_documentUrl;
+            case DocumentAction::DocumentName: return m_documentUrl.fileName();
+            default: return {};
+        }
+    }
+
+    virtual void actionSet(DocumentAction::Value) {
+    }
 
 signals:
     void appendLog(LogType::Value type, const QString &prefix, const QString &message);

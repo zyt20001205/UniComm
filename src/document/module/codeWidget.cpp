@@ -11,11 +11,13 @@
 #include "analysis/nuspellModule.h"
 #include "core/globalManager.h"
 #include "debug/breakpointModule.h"
+#include "debug/debugModule.h"
+#include "debug/watchModule.h"
 #include "document/documentModule.h"
 #include "document/module/scintilla/scintillaWidget.h"
-#include "document/module/searchWidget.h"
 #include "document/module/symbolWidget.h"
 #include "mainWindow/mainWindow.h"
+#include "runtime/threadpoolModule.h"
 #include "service/lsp/lspManager.h"
 #include "service/serviceModule.h"
 #include "types/lspTypes.h"
@@ -72,53 +74,56 @@ QString CodeWidget::documentSave() {
     return {};
 }
 
-QVariantHash CodeWidget::menuLoad(const QString &name) const {
-    QVariantHash menuSession{};
-    if (name == "edit") {
-        menuSession = {
-            {"copiable", m_scintillaWidget->copiable()},
-            {"pastable", m_scintillaWidget->pastable()}
-        };
-    } else if (name == "nav") {
-        menuSession = {
-            {"documentUrl", m_documentUrl},
-            {"index", QVariant::fromValue(selectionIndexGet())},
-            {"navigation", navigable(m_scintillaWidget->currentPos())}
-        };
-    } else if (name == "code" || name == "editor") {
-        menuSession = {
-            {"documentUrl", m_documentUrl},
-            {"index", QVariant::fromValue(selectionIndexGet())},
-            {"range", m_selection.value("range")},
-            {"text", m_scintillaWidget->textGetSelected()}
-        };
-        if (name == "editor") menuSession.insert("navigation", navigable(m_scintillaWidget->currentPos()));
-    } else if (name == "exec") {
-        menuSession = {
-            {"documentUrl", m_documentUrl},
-            {"documentName", m_documentUrl.fileName()}
-        };
+QVariant CodeWidget::actionGet(const DocumentAction::Value action) const {
+    QString method;
+    switch (action) {
+        case DocumentAction::Completion:
+            method = "textDocument/completion";
+            break;
+        case DocumentAction::Reformat:
+            if (m_scintillaWidget->readonlyGet()) return false;
+            method = m_scintillaWidget->copiable() ? "textDocument/rangeFormatting" : "textDocument/formatting";
+            break;
+        case DocumentAction::Rename:
+            method = "textDocument/prepareRename";
+            break;
+        case DocumentAction::Definition:
+            method = "textDocument/definition";
+            break;
+        case DocumentAction::References:
+            method = "textDocument/references";
+            break;
+        case DocumentAction::Implementation:
+            method = "textDocument/implementation";
+            break;
+        case DocumentAction::TypeDefinition:
+            method = "textDocument/typeDefinition";
+            break;
+        case DocumentAction::Run:
+        case DocumentAction::Debug:
+            return m_languageId == "lua";
+        case DocumentAction::Watch:
+            return m_scintillaWidget->copiable();
+        case DocumentAction::RunToCursor:
+            return !g_globalManager->debugModuleGet()->currentThreadGet().isEmpty();
+        default:
+            return EditorWidget::actionGet(action);
     }
-    return menuSession;
+    const auto *session = g_globalManager->serviceModuleGet()->lspManagerGet()->sessionGet(m_languageId, true);
+    if (action == DocumentAction::Rename && !session->supportedRequests.contains("textDocument/rename")) return false;
+    return session->supportedRequests.contains(method);
 }
 
-void CodeWidget::menuCall(const DocumentAction::Value action) {
-    m_scintillaWidget->focusSet(true);
+void CodeWidget::actionSet(const DocumentAction::Value action) {
     switch (action) {
-        case DocumentAction::Cut:
-            m_scintillaWidget->cut();
+        case DocumentAction::Completion:
+            completionRequest();
             break;
-        case DocumentAction::Copy:
-            m_scintillaWidget->copy();
+        case DocumentAction::Reformat:
+            formattingRequest();
             break;
-        case DocumentAction::Paste:
-            m_scintillaWidget->paste();
-            break;
-        case DocumentAction::Search:
-            m_searchWidget->search();
-            break;
-        case DocumentAction::Replace:
-            m_searchWidget->replace();
+        case DocumentAction::Rename:
+            prepareRenameRequest();
             break;
         case DocumentAction::Definition:
             definitionRequest();
@@ -132,6 +137,23 @@ void CodeWidget::menuCall(const DocumentAction::Value action) {
         case DocumentAction::TypeDefinition:
             typeDefinitionRequest();
             break;
+        case DocumentAction::Run:
+            g_globalManager->threadpoolModuleGet()->threadStart(RunMode::Run, m_documentUrl);
+            break;
+        case DocumentAction::Debug:
+            g_globalManager->threadpoolModuleGet()->threadStart(RunMode::Debug, m_documentUrl);
+            break;
+        case DocumentAction::Watch:
+            QMetaObject::invokeMethod(g_globalManager->watchModuleGet()->dialogGet(), "expressionShow",
+                                      m_documentUrl, m_scintillaWidget->textGetSelected());
+            break;
+        case DocumentAction::RunToCursor:
+            g_globalManager->threadpoolModuleGet()->interpreterStateSet(
+                g_globalManager->debugModuleGet()->currentThreadGet(), InterpreterState::RunToCursor,
+                m_documentUrl, m_scintillaWidget->lineGet(m_scintillaWidget->positionGet()));
+            break;
+        default:
+            EditorWidget::actionSet(action);
     }
 }
 
@@ -208,21 +230,20 @@ bool CodeWidget::eventFilter(QObject *watched, QEvent *event) {
             m_dwellTimer->stop();
             const auto *mouseEvent = static_cast<QMouseEvent *>(event);
             const auto modifiers = mouseEvent->modifiers();
-            const auto position = m_scintillaWidget->cast<Scintilla::Position>(ViewportPoint{localPos});
-            const auto index = m_scintillaWidget->cast<Utf16Index>(position);
             // margin click
             if (localPos.x() < m_scintillaWidget->marginWidthGet()) return false;
             // text area click
-            if (mouseEvent->button() == Qt::LeftButton) {
-                if (modifiers == Qt::ControlModifier) {
+            if (mouseEvent->button() == Qt::LeftButton && modifiers == Qt::ControlModifier) {
+                const auto position = m_scintillaWidget->charPositionFromPointClose(localPos.x(), localPos.y());
+                if (position >= 0 && m_scintillaWidget->wordEndPosition(position, true) > position) {
                     m_scintillaWidget->positionSet(position);
-                    if (m_scintillaWidget->indicatorGet(position) & 1 << ScintillaIndicator::Hyperlink) {
-                        navigationShow({emit requestDefinition(m_documentUrl, index), emit requestReferences(m_documentUrl, index)});
-                    }
-                    return false;
+                    const auto index = m_scintillaWidget->cast<Utf16Index>(position);
+                    navigationShow({emit requestDefinition(m_documentUrl, index), emit requestReferences(m_documentUrl, index)});
                 }
+                return false;
             }
             if (mouseEvent->button() == Qt::RightButton) {
+                const auto position = m_scintillaWidget->cast<Scintilla::Position>(ViewportPoint{localPos});
                 if (!m_scintillaWidget->copiable()) m_scintillaWidget->positionSet(position);
                 g_globalManager->documentModuleGet()->contextMenuShow();
                 return true;
@@ -232,8 +253,7 @@ bool CodeWidget::eventFilter(QObject *watched, QEvent *event) {
             const auto modifiers = mouseEvent->modifiers();
             if (modifiers == Qt::ControlModifier) {
                 m_dwellTimer->stop();
-                const auto position = m_scintillaWidget->cast<Scintilla::Position>(ViewportPoint{localPos});
-                navigationToggle(position);
+                navigationToggle(m_scintillaWidget->charPositionFromPointClose(localPos.x(), localPos.y()));
                 return true;
             }
             m_dwellTimer->start();
@@ -571,11 +591,11 @@ void CodeWidget::didCloseNotification() {
 }
 
 void CodeWidget::completionRequest() {
-    emit requestCompletion(m_documentUrl, selectionIndexGet());
+    emit requestCompletion(m_documentUrl, m_scintillaWidget->indexGet());
 }
 
 void CodeWidget::definitionRequest() {
-    navigationShow({emit requestDefinition(m_documentUrl, selectionIndexGet())});
+    navigationShow({emit requestDefinition(m_documentUrl, m_scintillaWidget->indexGet())});
 }
 
 void CodeWidget::diagnosticRequest() {
@@ -679,7 +699,13 @@ void CodeWidget::foldingRangeResponse(const QJsonObject &response) const {
 }
 
 void CodeWidget::formattingRequest() {
-    emit requestFormatting(m_documentUrl);
+    if (m_scintillaWidget->copiable()) {
+        auto range = m_scintillaWidget->selectionGet();
+        if (range.start > range.end) std::swap(range.start, range.end);
+        emit requestRangeFormatting(m_documentUrl, range);
+    } else {
+        emit requestFormatting(m_documentUrl);
+    }
 }
 
 void CodeWidget::hoverRequest() {
@@ -748,15 +774,15 @@ void CodeWidget::hoverRequest() {
 }
 
 void CodeWidget::implementationRequest() {
-    navigationShow({emit requestImplementation(m_documentUrl, selectionIndexGet())});
+    navigationShow({emit requestImplementation(m_documentUrl, m_scintillaWidget->indexGet())});
 }
 
 void CodeWidget::prepareRenameRequest() {
-    emit requestPrepareRename(m_documentUrl, selectionIndexGet());
+    emit requestPrepareRename(m_documentUrl, m_scintillaWidget->indexGet());
 }
 
 void CodeWidget::referencesRequest() {
-    navigationShow({emit requestReferences(m_documentUrl, selectionIndexGet())});
+    navigationShow({emit requestReferences(m_documentUrl, m_scintillaWidget->indexGet())});
 }
 
 void CodeWidget::onTypeFormattingRequest(const QChar ch) {
@@ -881,7 +907,7 @@ void CodeWidget::signatureHelpRequest() {
 }
 
 void CodeWidget::typeDefinitionRequest() {
-    navigationShow({emit requestTypeDefinition(m_documentUrl, selectionIndexGet())});
+    navigationShow({emit requestTypeDefinition(m_documentUrl, m_scintillaWidget->indexGet())});
 }
 
 // private: typo
@@ -916,31 +942,6 @@ void CodeWidget::commentToggle() {
     contentChange();
 }
 
-bool CodeWidget::navigable(const Scintilla::Position position) const {
-    if (position < 0) return false;
-    const int type = m_scintillaWidget->styleGet(position);
-    // semantic styles identify candidates; the language server resolves definition targets.
-    switch (type) {
-        case ScintillaStyle::Type:
-        case ScintillaStyle::Class:
-        case ScintillaStyle::Enum:
-        case ScintillaStyle::Interface:
-        case ScintillaStyle::Struct:
-        case ScintillaStyle::Parameter:
-        case ScintillaStyle::Variable:
-        case ScintillaStyle::Property:
-        case ScintillaStyle::FunctionCall:
-        case ScintillaStyle::FunctionDeclaration:
-        case ScintillaStyle::Method:
-        case ScintillaStyle::Macro:
-        case ScintillaStyle::String:
-        case ScintillaStyle::Number:
-            return true;
-        default:
-            return false;
-    }
-}
-
 void CodeWidget::navigationShow(QList<QFuture<QJsonObject>> requests) {
     QtFuture::whenAll(requests.begin(), requests.end()).then(this, [this](const QList<QFuture<QJsonObject>> &finished) {
         QJsonArray navigations;
@@ -957,17 +958,11 @@ void CodeWidget::navigationShow(QList<QFuture<QJsonObject>> requests) {
 }
 
 void CodeWidget::navigationToggle(const Scintilla::Position position) const {
-    if (position == -1) {
-        m_scintillaWidget->indicatorClear(ScintillaIndicator::Hyperlink);
-        g_globalManager->mainWindowGet()->tooltipSet({});
+    m_scintillaWidget->indicatorClear(ScintillaIndicator::Hyperlink);
+    if (position >= 0 && m_scintillaWidget->wordEndPosition(position, true) > position) {
+        m_scintillaWidget->indicatorFill(ScintillaIndicator::Hyperlink, m_scintillaWidget->wordIndexGet(position));
+        g_globalManager->mainWindowGet()->tooltipSet(tr("Click to navigate"));
     } else {
-        if (navigable(position)) {
-            const auto wordRange = m_scintillaWidget->wordIndexGet(position);
-            m_scintillaWidget->indicatorFill(ScintillaIndicator::Hyperlink, wordRange);
-            g_globalManager->mainWindowGet()->tooltipSet(tr("Click to navigate"));
-        } else {
-            m_scintillaWidget->indicatorClear(ScintillaIndicator::Hyperlink);
-            g_globalManager->mainWindowGet()->tooltipSet({});
-        }
+        g_globalManager->mainWindowGet()->tooltipSet({});
     }
 }

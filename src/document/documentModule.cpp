@@ -333,6 +333,7 @@ DocumentWidget *DocumentModule::widgetConstruct(const QUrl &documentUrl) {
         connect(codeWidget, &CodeWidget::requestImplementation, this, &DocumentModule::implementationRequest);
         connect(codeWidget, &CodeWidget::requestOnTypeFormatting, this, &DocumentModule::onTypeFormattingRequest);
         connect(codeWidget, &CodeWidget::requestPrepareRename, this, &DocumentModule::prepareRenameRequest);
+        connect(codeWidget, &CodeWidget::requestRangeFormatting, this, &DocumentModule::rangeFormattingRequest);
         connect(codeWidget, &CodeWidget::requestReferences, this, &DocumentModule::referencesRequest);
         connect(codeWidget, &CodeWidget::requestSemanticTokens, this, &DocumentModule::semanticTokensRequest);
         connect(codeWidget, &CodeWidget::requestSignatureHelp, this, &DocumentModule::signatureHelpRequest);
@@ -490,14 +491,15 @@ void DocumentModule::contextMenuShow() const {
     QMetaObject::invokeMethod(m_root, "contextMenuShow");
 }
 
-QVariantHash DocumentModule::menuLoad(const QString &name) const {
-    if (const auto *codeWidget = widgetGet<CodeWidget>(m_focusedUrl)) return codeWidget->menuLoad(name);
+QVariant DocumentModule::actionGet(const DocumentAction::Value action) const {
+    if (const auto *widget = widgetGet(m_focusedUrl)) return widget->actionGet(action);
     return {};
 }
 
-void DocumentModule::menuCall(const DocumentAction::Value action) const {
-    // TODO: text page
-    if (auto *codeWidget = widgetGet<CodeWidget>(m_focusedUrl)) codeWidget->menuCall(action);
+void DocumentModule::actionSet(const DocumentAction::Value action) const {
+    auto *widget = widgetGet(m_focusedUrl);
+    if (!widget || !widget->actionGet(action).toBool()) return;
+    widget->actionSet(action);
 }
 
 ScintillaCodePage::Value DocumentModule::codePageGet() const {

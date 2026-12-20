@@ -17,11 +17,20 @@ QJsonObject ShortcutModule::defaultGet() {
             {"saveWorkspace", "Ctrl+S"},
             {"saveWorkspaceAs", "Ctrl+Shift+S"},
             {"maximize", "F11"},
-            {"debug", "F12"}
+            {"debug", "Ctrl+Alt+F12"}
+        }},
+        {"edit", QJsonObject{
+            {"search", "Ctrl+F"},
+            {"replace", "Ctrl+R"}
         }},
         {"navigation", QJsonObject{
+            {"goto", "Ctrl+G"},
             {"prev", "Alt+Left"},
-            {"next", "Alt+Right"}
+            {"next", "Alt+Right"},
+            {"definition", "F12"},
+            {"references", "Shift+F12"},
+            {"implementation", "Ctrl+F12"},
+            {"typeDefinition", "Ctrl+Shift+F12"}
         }}
     };
 }

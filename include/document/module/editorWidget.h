@@ -27,6 +27,10 @@ public:
 
     [[nodiscard]] bool documentModified() const override;
 
+    [[nodiscard]] QVariant actionGet(DocumentAction::Value action) const override;
+
+    void actionSet(DocumentAction::Value action) override;
+
     bool eventFilter(QObject *watched, QEvent *event) override;
 
 protected:

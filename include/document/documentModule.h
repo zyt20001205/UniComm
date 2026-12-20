@@ -99,9 +99,9 @@ public:
 
     void contextMenuShow() const;
 
-    Q_INVOKABLE [[nodiscard]] QVariantHash menuLoad(const QString &name) const;
+    Q_INVOKABLE [[nodiscard]] QVariant actionGet(DocumentAction::Value action) const;
 
-    Q_INVOKABLE void menuCall(DocumentAction::Value action) const;
+    Q_INVOKABLE void actionSet(DocumentAction::Value action) const;
 
     [[nodiscard]] ScintillaCodePage::Value codePageGet() const;
 
@@ -174,7 +174,7 @@ public:
 
     void codeActionResponse(const QUrl &documentUrl, const QJsonObject &response);
 
-    Q_INVOKABLE void completionRequest(const QUrl &documentUrl, const Utf16Index &index);
+    void completionRequest(const QUrl &documentUrl, const Utf16Index &index);
 
     void completionResponse(const QUrl &documentUrl, const QJsonObject &response) const;
 
@@ -196,7 +196,7 @@ public:
 
     [[nodiscard]] QFuture<QJsonObject> foldingRangeRequest(const QUrl &documentUrl);
 
-    Q_INVOKABLE void formattingRequest(const QUrl &documentUrl);
+    void formattingRequest(const QUrl &documentUrl);
 
     void formattingResponse(const QUrl &documentUrl, const QJsonObject &response) const;
 
@@ -210,11 +210,11 @@ public:
 
     void onTypeFormattingResponse(const QUrl &documentUrl, const QJsonObject &response) const;
 
-    Q_INVOKABLE void prepareRenameRequest(const QUrl &documentUrl, const Utf16Index &index);
+    void prepareRenameRequest(const QUrl &documentUrl, const Utf16Index &index);
 
     void prepareRenameResponse(const QUrl &documentUrl, const Utf16Index &index, const QJsonObject &response) const;
 
-    Q_INVOKABLE void rangeFormattingRequest(const QUrl &documentUrl, const Utf16IndexRange &range);
+    void rangeFormattingRequest(const QUrl &documentUrl, const Utf16IndexRange &range);
 
     void rangeFormattingResponse(const QUrl &documentUrl, const QJsonObject &response) const;
 

@@ -152,16 +152,64 @@ Item {
         parent: mainOverlay
         popupType: Popup.Item
         implicitWidth: 300
-        property var menuSession
+
+        // document
+        property url documentUrl
+
+        // editor
+        property bool copiable
+
+        // code
+        property var reformatState
+        property var renameState
+        property var definitionState
+        property var referencesState
+        property var implementationState
+        property var typeDefinitionState
+
+        // execution
+        property var runState
+        property var debugState
+
+        // debug
+        property var watchState
+        property var runToCursorState
 
         onOpened: {
             global.mainWindow.overlayFlagSet(false, true)
             mainOverlay.widgetCount += 1
         }
         onClosed: mainOverlay.widgetCount -= 1
-        onAboutToShow: menuSession = root.documentModule.menuLoad("editor")
+        onAboutToShow: {
+            // document
+            documentUrl = root.documentModule.actionGet(DocumentAction.DocumentUrl) ?? ""
+
+            // editor
+            copiable = root.documentModule.actionGet(DocumentAction.Copy) === true
+
+            // code
+            reformatState = root.documentModule.actionGet(DocumentAction.Reformat)
+            renameState = root.documentModule.actionGet(DocumentAction.Rename)
+            definitionState = root.documentModule.actionGet(DocumentAction.Definition)
+            referencesState = root.documentModule.actionGet(DocumentAction.References)
+            implementationState = root.documentModule.actionGet(DocumentAction.Implementation)
+            typeDefinitionState = root.documentModule.actionGet(DocumentAction.TypeDefinition)
+
+            // execution
+            runState = root.documentModule.actionGet(DocumentAction.Run)
+            debugState = root.documentModule.actionGet(DocumentAction.Debug)
+
+            // debug
+            watchState = root.documentModule.actionGet(DocumentAction.Watch)
+            runToCursorState = root.documentModule.actionGet(DocumentAction.RunToCursor)
+        }
 
         MenuItem {
+            id: runItem
+            visible: contextMenu.runState != null
+            height: visible ? implicitHeight : 0
+            enabled: contextMenu.runState === true
+
             contentItem: RowLayout {
                 anchors.fill: parent
                 anchors.leftMargin: 12; anchors.rightMargin: 12
@@ -186,10 +234,15 @@ Item {
                 }
             }
 
-            onTriggered: global.threadpoolModule.threadStart(RunMode.Run, contextMenu.menuSession.documentUrl)
+            onTriggered: root.documentModule.actionSet(DocumentAction.Run)
         }
 
         MenuItem {
+            id: debugItem
+            visible: contextMenu.debugState != null
+            height: visible ? implicitHeight : 0
+            enabled: contextMenu.debugState === true
+
             contentItem: RowLayout {
                 anchors.fill: parent
                 anchors.leftMargin: 12; anchors.rightMargin: 12
@@ -214,17 +267,23 @@ Item {
                 }
             }
 
-            onTriggered: global.threadpoolModule.threadStart(RunMode.Debug, contextMenu.menuSession.documentUrl)
+            onTriggered: root.documentModule.actionSet(DocumentAction.Debug)
         }
 
         MenuSeparator {
+            visible: runItem.visible || debugItem.visible
+            height: visible ? implicitHeight : 0
         }
 
         FoldingMenu {
-            menuSession: contextMenu.menuSession
         }
 
         MenuItem {
+            id: reformatItem
+            visible: contextMenu.reformatState != null
+            height: visible ? implicitHeight : 0
+            enabled: contextMenu.reformatState === true
+
             contentItem: RowLayout {
                 anchors.fill: parent
                 anchors.leftMargin: 12; anchors.rightMargin: 12
@@ -233,11 +292,11 @@ Item {
                     source: "qrc:/icon/brush.svg"
                     sourceSize.width: 16
                     sourceSize.height: 16
-                    color: global.theme.general.fore
+                    color: reformatItem.enabled ? global.theme.general.fore : global.theme.general.foreDisabled
                 }
 
                 Label {
-                    text: contextMenu.menuSession ? contextMenu.menuSession.text ? qsTr("Reformat Selected") : qsTr("Reformat") : false
+                    text: contextMenu.copiable ? qsTr("Reformat Selected") : qsTr("Reformat")
                 }
 
                 Item {
@@ -249,55 +308,69 @@ Item {
                 }
             }
 
-            onTriggered: {
-                if (contextMenu.menuSession.text) {
-                    root.documentModule.rangeFormattingRequest(contextMenu.menuSession.documentUrl, contextMenu.menuSession.range)
-                } else {
-                    root.documentModule.formattingRequest(contextMenu.menuSession.documentUrl)
-                }
-            }
+            onTriggered: root.documentModule.actionSet(DocumentAction.Reformat)
         }
 
         MenuItem {
             text: qsTr("Rename")
+            visible: contextMenu.renameState != null
+            height: visible ? implicitHeight : 0
+            enabled: contextMenu.renameState === true
             icon.source: "qrc:/icon/rename.svg"
             icon.width: 16; icon.height: 16
 
-            onTriggered: root.documentModule.prepareRenameRequest(contextMenu.menuSession.documentUrl, contextMenu.menuSession.index)
+            onTriggered: root.documentModule.actionSet(DocumentAction.Rename)
         }
 
         Menu {
             title: qsTr("Navigation")
             icon.source: "qrc:/icon/location.svg"
             icon.width: 16; icon.height: 16
-            enabled: contextMenu.menuSession ? contextMenu.menuSession.navigation : false
+            enabled: contextMenu.definitionState === true
+                     || contextMenu.referencesState === true
+                     || contextMenu.implementationState === true
+                     || contextMenu.typeDefinitionState === true
 
             MenuItem {
                 text: qsTr("Definition(s)")
+                visible: contextMenu.definitionState != null
+                height: visible ? implicitHeight : 0
+                enabled: contextMenu.definitionState === true
 
-                onTriggered: root.documentModule.menuCall(DocumentAction.Definition)
+                onTriggered: root.documentModule.actionSet(DocumentAction.Definition)
             }
 
             MenuItem {
-                text: qsTr("References(s)")
+                text: qsTr("Reference(s)")
+                visible: contextMenu.referencesState != null
+                height: visible ? implicitHeight : 0
+                enabled: contextMenu.referencesState === true
 
-                onTriggered: root.documentModule.menuCall(DocumentAction.References)
+                onTriggered: root.documentModule.actionSet(DocumentAction.References)
             }
 
             MenuItem {
                 text: qsTr("Implementation(s)")
+                visible: contextMenu.implementationState != null
+                height: visible ? implicitHeight : 0
+                enabled: contextMenu.implementationState === true
 
-                onTriggered: root.documentModule.menuCall(DocumentAction.Implementation)
+                onTriggered: root.documentModule.actionSet(DocumentAction.Implementation)
             }
 
             MenuItem {
                 text: qsTr("Type Definition(s)")
+                visible: contextMenu.typeDefinitionState != null
+                height: visible ? implicitHeight : 0
+                enabled: contextMenu.typeDefinitionState === true
 
-                onTriggered: root.documentModule.menuCall(DocumentAction.TypeDefinition)
+                onTriggered: root.documentModule.actionSet(DocumentAction.TypeDefinition)
             }
         }
 
         MenuSeparator {
+            visible: addWatchItem.visible || runHereItem.visible
+            height: visible ? implicitHeight : 0
         }
 
         MenuItem {
@@ -305,7 +378,9 @@ Item {
             text: qsTr("Add Watch")
             icon.source: "qrc:/icon/eye.svg"
             icon.width: 16; icon.height: 16
-            enabled: contextMenu.menuSession ? contextMenu.menuSession.text : false
+            visible: contextMenu.watchState != null
+            height: visible ? implicitHeight : 0
+            enabled: contextMenu.watchState === true
 
             HoverHandler {
                 onHoveredChanged: {
@@ -321,16 +396,17 @@ Item {
                 }
             }
 
-            onTriggered: global.watchModule.dialog.expressionShow(contextMenu.menuSession.documentUrl, contextMenu.menuSession.text)
+            onTriggered: root.documentModule.actionSet(DocumentAction.Watch)
         }
 
         MenuItem {
             id: runHereItem
-            readonly property var selection: root.documentModule.selection
             text: qsTr("Run Here")
             icon.source: "qrc:/icon/debugContinue.svg"
             icon.width: 16; icon.height: 16
-            enabled: global.debugModule.currentThread.length > 0 && selection.line !== undefined
+            visible: contextMenu.runToCursorState != null
+            height: visible ? implicitHeight : 0
+            enabled: contextMenu.runToCursorState === true
 
             HoverHandler {
                 onHoveredChanged: {
@@ -339,16 +415,14 @@ Item {
                     }
                 }
                 onPointChanged: {
-                    if (global.debugModule.currentThread.length === 0) {
+                    if (!runHereItem.enabled) {
                         mainTooltip.position = parent.mapToGlobal(point.position)
                         mainTooltip.text = qsTr("No debug sessions")
                     }
                 }
             }
 
-            onTriggered: global.threadpoolModule.interpreterStateSet(
-                global.debugModule.currentThread, InterpreterState.RunToCursor,
-                root.documentModule.focusedUrl, selection.line)
+            onTriggered: root.documentModule.actionSet(DocumentAction.RunToCursor)
         }
 
         MenuSeparator {
@@ -364,7 +438,7 @@ Item {
                 icon.source: "qrc:/icon/folder.svg"
                 icon.width: 16; icon.height: 16
 
-                onTriggered: global.fileModule.fileOpenInExplorer(contextMenu.menuSession.documentUrl)
+                onTriggered: global.fileModule.fileOpenInExplorer(contextMenu.documentUrl)
             }
 
             MenuItem {
@@ -372,7 +446,7 @@ Item {
                 icon.source: "qrc:/icon/apps.svg"
                 icon.width: 16; icon.height: 16
 
-                onTriggered: global.fileModule.fileOpenInApplication(contextMenu.menuSession.documentUrl)
+                onTriggered: global.fileModule.fileOpenInApplication(contextMenu.documentUrl)
             }
         }
 
@@ -381,7 +455,7 @@ Item {
             icon.source: "qrc:/icon/property.svg"
             icon.width: 16; icon.height: 16
 
-            onTriggered: global.fileModule.dialog.propertyShow(contextMenu.menuSession.documentUrl)
+            onTriggered: global.fileModule.dialog.propertyShow(contextMenu.documentUrl)
         }
     }
 }

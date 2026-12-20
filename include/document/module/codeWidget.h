@@ -22,9 +22,9 @@ public:
 
     [[nodiscard]] QString documentSave() override;
 
-    [[nodiscard]] QVariantHash menuLoad(const QString &name) const;
+    [[nodiscard]] QVariant actionGet(DocumentAction::Value action) const override;
 
-    void menuCall(DocumentAction::Value action);
+    void actionSet(DocumentAction::Value action) override;
 
     // public: lsp
     void diagnosticsNotification(const QJsonArray &diagnostics);
@@ -63,6 +63,8 @@ signals:
     void requestOnTypeFormatting(const QUrl &documentUrl, const Utf16Index &index, QChar ch);
 
     void requestPrepareRename(const QUrl &documentUrl, const Utf16Index &index);
+
+    void requestRangeFormatting(const QUrl &documentUrl, const Utf16IndexRange &range);
 
     QFuture<QJsonObject> requestReferences(const QUrl &documentUrl, const Utf16Index &index);
 
@@ -159,8 +161,6 @@ private:
 
     // private: misc
     void commentToggle();
-
-    [[nodiscard]] bool navigable(Scintilla::Position position) const;
 
     void navigationShow(QList<QFuture<QJsonObject>> requests);
 

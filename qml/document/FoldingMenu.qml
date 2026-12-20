@@ -7,8 +7,6 @@ import QtQuick.Layouts
 import UniComm
 
 Menu {
-    id: root
-    required property var menuSession
     title: qsTr("Folding")
     icon.source: "qrc:/icon/fold.svg"
     icon.width: 16; icon.height: 16
@@ -32,7 +30,7 @@ Menu {
             }
         }
 
-        onTriggered: global.documentModule.foldCurrent(root.menuSession.documentUrl, ScintillaFoldAction.Expand)
+        onTriggered: global.documentModule.foldCurrent(global.documentModule.focusedUrl, ScintillaFoldAction.Expand)
     }
 
     MenuItem {
@@ -53,7 +51,7 @@ Menu {
             }
         }
 
-        onTriggered: global.documentModule.foldRecursively(root.menuSession.documentUrl, ScintillaFoldAction.Expand)
+        onTriggered: global.documentModule.foldRecursively(global.documentModule.focusedUrl, ScintillaFoldAction.Expand)
     }
 
     MenuItem {
@@ -74,7 +72,7 @@ Menu {
             }
         }
 
-        onTriggered: global.documentModule.foldAll(root.menuSession.documentUrl, ScintillaFoldAction.Expand)
+        onTriggered: global.documentModule.foldAll(global.documentModule.focusedUrl, ScintillaFoldAction.Expand)
     }
 
     MenuSeparator {
@@ -98,7 +96,7 @@ Menu {
             }
         }
 
-        onTriggered: global.documentModule.foldCurrent(root.menuSession.documentUrl, ScintillaFoldAction.Contract)
+        onTriggered: global.documentModule.foldCurrent(global.documentModule.focusedUrl, ScintillaFoldAction.Contract)
     }
 
     MenuItem {
@@ -119,7 +117,7 @@ Menu {
             }
         }
 
-        onTriggered: global.documentModule.foldRecursively(root.menuSession.documentUrl, ScintillaFoldAction.Contract)
+        onTriggered: global.documentModule.foldRecursively(global.documentModule.focusedUrl, ScintillaFoldAction.Contract)
     }
 
     MenuItem {
@@ -140,6 +138,6 @@ Menu {
             }
         }
 
-        onTriggered: global.documentModule.foldAll(root.menuSession.documentUrl, ScintillaFoldAction.Contract)
+        onTriggered: global.documentModule.foldAll(global.documentModule.focusedUrl, ScintillaFoldAction.Contract)
     }
 }

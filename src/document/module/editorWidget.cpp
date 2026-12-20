@@ -108,6 +108,49 @@ bool EditorWidget::documentModified() const {
     return m_scintillaWidget->modifyGet();
 }
 
+QVariant EditorWidget::actionGet(const DocumentAction::Value action) const {
+    switch (action) {
+        case DocumentAction::Cut:
+            return !m_scintillaWidget->readonlyGet() && m_scintillaWidget->copiable();
+        case DocumentAction::Copy:
+            return m_scintillaWidget->copiable();
+        case DocumentAction::Paste:
+            return m_scintillaWidget->pastable();
+        case DocumentAction::Search:
+        case DocumentAction::Goto:
+            return true;
+        case DocumentAction::Replace:
+            return !m_scintillaWidget->readonlyGet();
+        default:
+            return DocumentWidget::actionGet(action);
+    }
+}
+
+void EditorWidget::actionSet(const DocumentAction::Value action) {
+    switch (action) {
+        case DocumentAction::Cut:
+            m_scintillaWidget->cut();
+            break;
+        case DocumentAction::Copy:
+            m_scintillaWidget->copy();
+            break;
+        case DocumentAction::Paste:
+            m_scintillaWidget->paste();
+            break;
+        case DocumentAction::Search:
+            m_searchWidget->search();
+            break;
+        case DocumentAction::Replace:
+            m_searchWidget->replace();
+            break;
+        case DocumentAction::Goto:
+            g_globalManager->documentModuleGet()->documentGoto();
+            break;
+        default:
+            DocumentWidget::actionSet(action);
+    }
+}
+
 bool EditorWidget::eventFilter(QObject *watched, QEvent *event) {
     if (watched == m_scintillaWidget && event->type() == QEvent::ShortcutOverride) {
         auto *keyEvent = static_cast<QKeyEvent *>(event);
@@ -166,15 +209,6 @@ void EditorWidget::shortcutInit() {
     auto shortcutDuplicate = new QShortcut(QKeySequence(Qt::CTRL | Qt::Key_D), this); // NOLINT
     shortcutDuplicate->setContext(Qt::WidgetWithChildrenShortcut);
     connect(shortcutDuplicate, &QShortcut::activated, m_scintillaWidget, &ScintillaWidget::lineDuplicate);
-    auto shortcutGoto = new QShortcut(QKeySequence(Qt::CTRL | Qt::Key_G), this); // NOLINT
-    shortcutGoto->setContext(Qt::WidgetWithChildrenShortcut);
-    connect(shortcutGoto, &QShortcut::activated, g_globalManager->documentModuleGet(), &DocumentModule::documentGoto);
-    auto shortcutSearch = new QShortcut(QKeySequence(Qt::CTRL | Qt::Key_F), this); // NOLINT
-    shortcutSearch->setContext(Qt::WidgetWithChildrenShortcut);
-    connect(shortcutSearch, &QShortcut::activated, m_searchWidget, &SearchWidget::search);
-    auto shortcutReplace = new QShortcut(QKeySequence(Qt::CTRL | Qt::Key_R), this); // NOLINT
-    shortcutReplace->setContext(Qt::WidgetWithChildrenShortcut);
-    connect(shortcutReplace, &QShortcut::activated, m_searchWidget, &SearchWidget::replace);
 }
 
 void EditorWidget::selectionChange() {

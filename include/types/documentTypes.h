@@ -10,15 +10,34 @@ namespace DocumentAction {
     QML_ELEMENT
 
     enum Value {
+        // document
+        DocumentUrl,
+        DocumentName,
+
+        // editor
         Cut,
         Copy,
         Paste,
         Search,
         Replace,
+        Goto,
+
+        // code
+        Completion,
+        Reformat,
+        Rename,
         Definition,
         References,
         Implementation,
-        TypeDefinition
+        TypeDefinition,
+
+        // execution
+        Run,
+        Debug,
+
+        // debug
+        Watch,
+        RunToCursor
     };
 
     Q_ENUM_NS(Value)
