@@ -3,7 +3,6 @@
 #include <QFileInfo>
 #include <QFile>
 #include <QSaveFile>
-#include <QShortcut>
 #include <QSplitter>
 #include <QTimer>
 #include <QUuid>
@@ -65,7 +64,6 @@ EditorWidget::~EditorWidget() {
 
 void EditorWidget::frontendInit() {
     m_searchWidget->frontendInit(m_scintillaWidget);
-    shortcutInit();
     indicatorInit();
     marginInit();
     markerInit();
@@ -116,6 +114,8 @@ QVariant EditorWidget::actionGet(const DocumentAction::Value action) const {
             return m_scintillaWidget->copiable();
         case DocumentAction::Paste:
             return m_scintillaWidget->pastable();
+        case DocumentAction::Duplicate:
+            return !m_scintillaWidget->readonlyGet();
         case DocumentAction::Search:
             return true;
         case DocumentAction::Replace:
@@ -142,6 +142,9 @@ void EditorWidget::actionSet(const DocumentAction::Value action) {
             break;
         case DocumentAction::Paste:
             m_scintillaWidget->paste();
+            break;
+        case DocumentAction::Duplicate:
+            m_scintillaWidget->lineDuplicate();
             break;
         case DocumentAction::Search:
             m_searchWidget->search();
@@ -226,12 +229,6 @@ bool EditorWidget::eventFilter(QObject *watched, QEvent *event) {
 }
 
 // protected
-void EditorWidget::shortcutInit() {
-    auto shortcutDuplicate = new QShortcut(QKeySequence(Qt::CTRL | Qt::Key_D), this); // NOLINT
-    shortcutDuplicate->setContext(Qt::WidgetWithChildrenShortcut);
-    connect(shortcutDuplicate, &QShortcut::activated, m_scintillaWidget, &ScintillaWidget::lineDuplicate);
-}
-
 void EditorWidget::selectionChange() {
     m_selection = m_scintillaWidget->selectionInfoGet();
     emit changeSelection(m_selection);

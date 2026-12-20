@@ -59,8 +59,6 @@ protected:
     QTimer *m_selectionTimer{};
 
 private:
-    void shortcutInit();
-
     void documentOpen() const;
 
     void previewInit();

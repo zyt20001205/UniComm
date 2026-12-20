@@ -70,6 +70,10 @@ void CodeAssistant::navigationShow(const QPoint &position, const QJsonArray &nav
     m_navigationWidget->navigationShow(position, navigations);
 }
 
+void CodeAssistant::searchShow() const {
+    m_searchWindow->open();
+}
+
 void CodeAssistant::signatureShow(const QPoint &position, const QJsonObject &result) const {
     m_signatureWidget->signatureShow(position, result);
 }
@@ -78,10 +82,6 @@ bool CodeAssistant::eventFilter(QObject *watched, QEvent *event) {
     if (g_terminating) return QObject::eventFilter(watched, event);
     if (event->type() == QEvent::KeyPress) {
         auto *keyEvent = static_cast<QKeyEvent *>(event);
-        if (keyEvent->key() == Qt::Key_F && keyEvent->modifiers() == (Qt::ControlModifier | Qt::ShiftModifier)) {
-            m_searchWindow->open();
-            return true;
-        }
         if (const auto *editor = qobject_cast<ScintillaWidget *>(watched); editor && editor->snippetActive()) return false;
         switch (keyEvent->key()) {
             // hide keys

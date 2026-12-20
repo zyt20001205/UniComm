@@ -20,8 +20,10 @@ QJsonObject ShortcutModule::defaultGet() {
             {"debug", "Ctrl+Alt+F12"}
         }},
         {"edit", QJsonObject{
+            {"duplicate", "Ctrl+D"},
             {"search", "Ctrl+F"},
-            {"replace", "Ctrl+R"}
+            {"replace", "Ctrl+R"},
+            {"searchWorkspace", "Ctrl+Shift+F"}
         }},
         {"navigate", QJsonObject{
             {"goto", "Ctrl+G"},

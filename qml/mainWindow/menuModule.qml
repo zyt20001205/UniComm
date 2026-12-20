@@ -213,6 +213,12 @@ MenuBar {
     }
 
     Shortcut {
+        id: editDuplicateShortcut
+        sequence: global.shortcutModule.config.edit.duplicate
+        onActivated: global.documentModule.actionSet(DocumentAction.Duplicate)
+    }
+
+    Shortcut {
         id: editSearchShortcut
         sequence: global.shortcutModule.config.edit.search
         onActivated: global.documentModule.actionSet(DocumentAction.Search)
@@ -224,6 +230,12 @@ MenuBar {
         onActivated: global.documentModule.actionSet(DocumentAction.Replace)
     }
 
+    Shortcut {
+        id: editSearchWorkspaceShortcut
+        sequence: global.shortcutModule.config.edit.searchWorkspace
+        onActivated: global.documentModule.actionSet(DocumentAction.SearchWorkspace)
+    }
+
     Menu {
         id: editMenu
         title: "&Edit"
@@ -232,6 +244,7 @@ MenuBar {
         property var cutState
         property var copyState
         property var pasteState
+        property var duplicateState
         property var searchState
         property var replaceState
         readonly property int historyMenuMaximumHeight: 400
@@ -241,6 +254,7 @@ MenuBar {
             cutState = global.documentModule.actionGet(DocumentAction.Cut)
             copyState = global.documentModule.actionGet(DocumentAction.Copy)
             pasteState = global.documentModule.actionGet(DocumentAction.Paste)
+            duplicateState = global.documentModule.actionGet(DocumentAction.Duplicate)
             searchState = global.documentModule.actionGet(DocumentAction.Search)
             replaceState = global.documentModule.actionGet(DocumentAction.Replace)
         }
@@ -302,7 +316,7 @@ MenuBar {
         }
 
         MenuSeparator {
-            visible: editCutItem.visible || editCopyItem.visible || editPasteItem.visible
+            visible: editCutItem.visible || editCopyItem.visible || editPasteItem.visible || editDuplicateItem.visible
             height: visible ? implicitHeight : 0
         }
 
@@ -405,6 +419,39 @@ MenuBar {
             onTriggered: global.documentModule.actionSet(DocumentAction.Paste)
         }
 
+        MenuItem {
+            id: editDuplicateItem
+            visible: editMenu.duplicateState != null
+            height: visible ? implicitHeight : 0
+            enabled: editMenu.duplicateState === true
+
+            contentItem: RowLayout {
+                anchors.fill: parent
+                anchors.leftMargin: 12; anchors.rightMargin: 12
+
+                IconImage {
+                    source: "qrc:/icon/documentMultiple.svg"
+                    sourceSize.width: 16
+                    sourceSize.height: 16
+                    color: editDuplicateItem.enabled ? global.theme.general.fore : global.theme.general.foreDisabled
+                }
+
+                Label {
+                    text: qsTr("Duplicate")
+                }
+
+                Item {
+                    Layout.fillWidth: true
+                }
+
+                Label {
+                    text: editDuplicateShortcut.nativeText
+                }
+            }
+
+            onTriggered: global.documentModule.actionSet(DocumentAction.Duplicate)
+        }
+
         MenuSeparator {
             visible: editSearchItem.visible || editReplaceItem.visible
             height: visible ? implicitHeight : 0
@@ -474,6 +521,39 @@ MenuBar {
             }
 
             onTriggered: global.documentModule.actionSet(DocumentAction.Replace)
+        }
+
+        MenuSeparator {
+        }
+
+        MenuItem {
+            id: editSearchWorkspaceItem
+
+            contentItem: RowLayout {
+                anchors.fill: parent
+                anchors.leftMargin: 12; anchors.rightMargin: 12
+
+                IconImage {
+                    source: "qrc:/icon/search.svg"
+                    sourceSize.width: 16
+                    sourceSize.height: 16
+                    color: editSearchWorkspaceItem.enabled ? global.theme.general.fore : global.theme.general.foreDisabled
+                }
+
+                Label {
+                    text: qsTr("Find in Files…")
+                }
+
+                Item {
+                    Layout.fillWidth: true
+                }
+
+                Label {
+                    text: editSearchWorkspaceShortcut.nativeText
+                }
+            }
+
+            onTriggered: global.documentModule.actionSet(DocumentAction.SearchWorkspace)
         }
     }
 

@@ -23,8 +23,10 @@ Item {
             { key: "debug", title: qsTr("Debug") }
         ],
         edit: [
+            { key: "duplicate", title: qsTr("Duplicate") },
             { key: "search", title: qsTr("Search") },
-            { key: "replace", title: qsTr("Replace") }
+            { key: "replace", title: qsTr("Replace") },
+            { key: "searchWorkspace", title: qsTr("Find in Files") }
         ],
         navigate: [
             { key: "goto", title: qsTr("Go to Line") },

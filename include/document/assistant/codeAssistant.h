@@ -38,6 +38,8 @@ public:
 
     void navigationShow(const QPoint &position, const QJsonArray &navigations) const;
 
+    void searchShow() const;
+
     void signatureShow(const QPoint &position, const QJsonObject &result) const;
 
     bool eventFilter(QObject *watched, QEvent *event) override;

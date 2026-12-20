@@ -27,8 +27,14 @@ ScintillaWidget::ScintillaWidget(QWidget *parent)
     // selection
     send(SCI_SETADDITIONALSELECTIONTYPING, true); // NOLINT
     send(SCI_SETMULTIPASTE, SC_MULTIPASTE_EACH); // NOLINT
+    // shortcut
+    constexpr int ctrl = SCMOD_CTRL << 16;
+    clearCmdKey(ctrl | 'D');
+    clearCmdKey(ctrl | '/');
+    clearCmdKey(ctrl | SCK_ADD);
+    clearCmdKey(ctrl | SCK_SUBTRACT);
     // snippet
-    connect(this, &ScintillaEdit::focusChanged, this, [this](bool focused) {
+    connect(this, &ScintillaEdit::focusChanged, this, [this](const bool focused) {
         if (!focused) snippetCancel();
     });
     connect(this, &ScintillaEdit::updateUi, this, &ScintillaWidget::snippetUpdate);

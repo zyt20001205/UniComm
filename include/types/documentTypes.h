@@ -18,8 +18,12 @@ namespace DocumentAction {
         Cut,
         Copy,
         Paste,
+        Duplicate,
         Search,
         Replace,
+
+        // workspace
+        SearchWorkspace,
 
         // navigate
         Goto,

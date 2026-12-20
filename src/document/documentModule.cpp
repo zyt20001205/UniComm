@@ -489,6 +489,7 @@ void DocumentModule::contextMenuShow() const {
 
 QVariant DocumentModule::actionGet(const DocumentAction::Value action) const {
     switch (action) {
+        case DocumentAction::SearchWorkspace: return true;
         case DocumentAction::Goto: return handlerGet(m_focusedUrl) ? QVariant(true) : QVariant{};
         case DocumentAction::Prev: return m_navigationIndex > 0;
         case DocumentAction::Next: return m_navigationIndex + 1 < m_navigationHistory.size();
@@ -502,6 +503,9 @@ void DocumentModule::actionSet(const DocumentAction::Value action) {
     if (!actionGet(action).toBool()) return;
 
     switch (action) {
+        case DocumentAction::SearchWorkspace:
+            m_codeAssistant->searchShow();
+            break;
         case DocumentAction::Goto:
             QMetaObject::invokeMethod(m_root, "gotoShow", m_focusedUrl, handlerGet(m_focusedUrl)->indexGet());
             break;
