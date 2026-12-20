@@ -8,7 +8,11 @@
 // public
 SettingModule::SettingModule(QWidget *parent)
     : QDialog(parent),
+      m_model(new QStandardItemModel(this)),
       m_widget(new QQuickWidget(g_globalManager->engineGet(), this)) {
+    m_model->setItemRoleNames({{Qt::DisplayRole, "display"}, {PageRole, "page"}, {GroupRole, "group"}});
+    shortcutInit();
+
     setWindowTitle(tr("Settings"));
     setMinimumSize(600, 400);
     resize(900, 720);
@@ -21,4 +25,14 @@ void SettingModule::frontendInit() {
     m_widget->setInitialProperties({{"settingModule", QVariant::fromValue(this)}});
     m_widget->setResizeMode(QQuickWidget::SizeRootObjectToView);
     m_widget->setSource(QUrl("qrc:/qml/setting/settingModule.qml"));
+}
+
+// private
+void SettingModule::shortcutInit() const {
+    auto *shortcuts = new QStandardItem(tr("Shortcuts"));
+    auto *workspace = new QStandardItem(tr("Workspace"));
+    workspace->setData(Shortcut, PageRole);
+    workspace->setData("workspace", GroupRole);
+    shortcuts->appendRow(workspace);
+    m_model->appendRow(shortcuts);
 }

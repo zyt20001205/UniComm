@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Controls
+import QtQuick.Controls.impl
 import QtQuick.Layouts
 
 import UniComm
@@ -42,12 +43,23 @@ Item {
                 acceptedButtons: Qt.NoButton
                 selectionBehavior: TableView.SelectRows
                 selectionMode: TableView.SingleSelection
-                model: ListModel {
-                    ListElement { title: qsTr("Shortcuts") }
-                }
+                model: root.settingModule.model
+                property int page: SettingModule.Shortcut
+                property string group
+
                 selectionModel: ItemSelectionModel {
                     model: treeView.model
-                    Component.onCompleted: setCurrentIndex(model.index(0, 0), ItemSelectionModel.ClearAndSelect)
+                    onCurrentChanged: (current, previous) => {
+                        if (!current.valid || model.hasChildren(current)) return
+                        treeView.page = model.data(current, SettingModule.PageRole)
+                        treeView.group = model.data(current, SettingModule.GroupRole)
+                    }
+                }
+
+                Component.onCompleted: {
+                    const shortcuts = model.index(0, 0)
+                    expand(0)
+                    selectionModel.setCurrentIndex(model.index(0, 0, shortcuts), ItemSelectionModel.ClearAndSelect)
                 }
 
                 ScrollBar.vertical: ScrollBar {
@@ -58,29 +70,57 @@ Item {
                 }
 
                 delegate: ItemDelegate {
-                    required property string title
+                    id: node
+                    required property var model
                     required property int row
                     required property int depth
                     required property bool current
+                    required property bool expanded
+                    required property bool hasChildren
                     implicitWidth: treeView.width; implicitHeight: 28
                     leftPadding: 11 + depth * 24; rightPadding: 6 + treeScrollBar.width
                     topPadding: 0; bottomPadding: 0
                     focusPolicy: Qt.NoFocus
                     highlighted: current
-                    text: title
 
                     onClicked: {
                         treeView.forceActiveFocus()
-                        treeView.selectionModel.setCurrentIndex(treeView.index(row, 0), ItemSelectionModel.ClearAndSelect)
+                        if (hasChildren) treeView.toggleExpanded(row)
+                        else treeView.selectionModel.setCurrentIndex(treeView.index(row, 0), ItemSelectionModel.ClearAndSelect)
+                    }
+
+                    contentItem: RowLayout {
+                        spacing: 0
+
+                        Item {
+                            Layout.preferredWidth: 24; Layout.preferredHeight: 24
+
+                            IconImage {
+                                anchors.centerIn: parent
+                                width: 16; height: 16
+                                visible: node.hasChildren
+                                source: node.expanded ? "qrc:/icon/arrowExpand.svg" : "qrc:/icon/arrowCollapse.svg"
+                                color: global.theme.general.fore
+                            }
+                        }
+
+                        Label {
+                            Layout.fillWidth: true
+                            text: node.model.display
+                            textFormat: Text.PlainText
+                            elide: Text.ElideRight
+                        }
                     }
                 }
             }
 
             StackLayout {
                 SplitView.fillWidth: true; SplitView.minimumWidth: 320
-                currentIndex: treeView.currentRow
+                currentIndex: treeView.page
 
-                ShortcutPage {}
+                ShortcutPage {
+                    group: treeView.group
+                }
             }
         }
 
