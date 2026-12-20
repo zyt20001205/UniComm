@@ -14,14 +14,14 @@ Item {
     required property string group
     readonly property var conflicts: root.settingModule?.conflict[root.group] ?? ({})
     readonly property var actions: ({
-        workspace: {
-            openFile: qsTr("Open File"),
-            openWorkspace: qsTr("Open Workspace"),
-            saveWorkspace: qsTr("Save Workspace"),
-            saveWorkspaceAs: qsTr("Save Workspace As"),
-            maximize: qsTr("Maximize"),
-            debug: qsTr("Debug")
-        }
+        workspace: [
+            { key: "openFile", title: qsTr("Open File") },
+            { key: "openWorkspace", title: qsTr("Open Workspace") },
+            { key: "saveWorkspace", title: qsTr("Save Workspace") },
+            { key: "saveWorkspaceAs", title: qsTr("Save Workspace As") },
+            { key: "maximize", title: qsTr("Maximize") },
+            { key: "debug", title: qsTr("Debug") }
+        ]
     })
 
     MouseArea {
@@ -72,22 +72,21 @@ Item {
                 width: scrollView.availableWidth
 
                 Repeater {
-                    model: Object.keys(root.actions[root.group] ?? {})
+                    model: root.actions[root.group] ?? []
 
                     delegate: RowLayout {
                         id: row
-                        required property string modelData
-                        readonly property var conflictTitles: (root.conflicts[row.modelData] ?? [])
-                            .map(action => root.actions[action.group]?.[action.key] ?? action.key)
+                        required property var modelData
+                        readonly property var conflictTitles: (root.conflicts[row.modelData.key] ?? [])
+                            .map(action => root.actions[action.group]?.find(item => item.key === action.key)?.title ?? action.key)
                         Layout.fillWidth: true
 
                         Label {
-                            id: actionLabel
                             Layout.fillWidth: true
                             Layout.alignment: Qt.AlignTop
                             Layout.preferredHeight: editor.implicitHeight
                             verticalAlignment: Text.AlignVCenter
-                            text: root.actions[root.group][row.modelData]
+                            text: row.modelData.title
                             elide: Text.ElideRight
                         }
 
@@ -98,11 +97,11 @@ Item {
                             ShortcutEdit {
                                 id: editor
                                 Layout.fillWidth: true
-                                Accessible.name: actionLabel.text
+                                Accessible.name: row.modelData.title
                                 Accessible.description: conflictLabel.text
-                                defaultSequence: global.shortcutModule.default[root.group][row.modelData]
-                                sequence: root.settingModule?.draft[root.group]?.[row.modelData] ?? ""
-                                onValueCommitted: (value) => root.settingModule.draft[root.group][row.modelData] = value
+                                defaultSequence: global.shortcutModule.default[root.group][row.modelData.key]
+                                sequence: root.settingModule?.draft[root.group]?.[row.modelData.key] ?? ""
+                                onValueCommitted: (value) => root.settingModule.draft[root.group][row.modelData.key] = value
                             }
 
                             RowLayout {
