@@ -338,6 +338,7 @@ DocumentWidget *DocumentModule::widgetConstruct(const QUrl &documentUrl) {
         connect(codeWidget, &CodeWidget::requestSignatureHelp, this, &DocumentModule::signatureHelpRequest);
         connect(codeWidget, &CodeWidget::requestTypeDefinition, this, &DocumentModule::typeDefinitionRequest);
         connect(codeWidget, &CodeWidget::showDiagnostic, m_codeAssistant, &CodeAssistant::diagnosticShow);
+        connect(codeWidget, &CodeWidget::showNavigation, m_codeAssistant, &CodeAssistant::navigationShow);
     }
     widget->frontendInit();
     if (codeWidget) codeWidget->diagnosticsNotification(m_diagnosticsHash.value(documentUrl));
@@ -494,9 +495,9 @@ QVariantHash DocumentModule::menuLoad(const QString &name) const {
     return {};
 }
 
-void DocumentModule::menuCall(const QString &name) const {
+void DocumentModule::menuCall(const DocumentAction::Value action) const {
     // TODO: text page
-    if (const auto *codeWidget = widgetGet<CodeWidget>(m_focusedUrl)) codeWidget->menuCall(name);
+    if (auto *codeWidget = widgetGet<CodeWidget>(m_focusedUrl)) codeWidget->menuCall(action);
 }
 
 ScintillaCodePage::Value DocumentModule::codePageGet() const {
@@ -829,7 +830,7 @@ QFuture<QJsonObject> DocumentModule::completionResolveRequest(const QUrl &docume
     return emit requestJson(documentUrl, "completionItem/resolve", item);
 }
 
-void DocumentModule::definitionRequest(const QUrl &documentUrl, const Utf16Index &index) {
+QFuture<QJsonObject> DocumentModule::definitionRequest(const QUrl &documentUrl, const Utf16Index &index) {
     const QJsonObject definitionParams{
         {
             "textDocument", QJsonObject{
@@ -843,26 +844,7 @@ void DocumentModule::definitionRequest(const QUrl &documentUrl, const Utf16Index
             }
         }
     };
-    auto *widget = widgetGet(documentUrl);
-    if (!widget) return;
-
-    auto future = emit requestJson(documentUrl, "textDocument/definition", definitionParams);
-    future.then(widget, [this, documentUrl](const QJsonObject &response) {
-        if (response.contains("error")) return;
-        definitionResponse(documentUrl, response);
-    });
-}
-
-void DocumentModule::definitionResponse(const QUrl &documentUrl, const QJsonObject &response) const {
-    if (!response["result"].isArray()) return;
-    const auto definitions = response["result"].toArray();
-    if (const auto *scintilla = handlerGet(documentUrl)) {
-        const auto wordRange = scintilla->wordIndexGet();
-        auto position = scintilla->cast<GlobalPoint>(wordRange.start).value;
-        position.ry() += scintilla->lineHeightGet();
-        // call navigation show
-        m_codeAssistant->navigationShow(position, definitions, true);
-    }
+    return emit requestJson(documentUrl, "textDocument/definition", definitionParams);
 }
 
 void DocumentModule::diagnosticRequest(const QUrl &documentUrl) {
@@ -1003,7 +985,7 @@ void DocumentModule::hoverResponse(const QUrl &documentUrl, const QJsonObject &r
     m_codeAssistant->hoverShow(documentUrl, response["result"]["contents"]);
 }
 
-void DocumentModule::implementationRequest(const QUrl &documentUrl, const Utf16Index &index) {
+QFuture<QJsonObject> DocumentModule::implementationRequest(const QUrl &documentUrl, const Utf16Index &index) {
     const QJsonObject implementationParams{
         {
             "textDocument", QJsonObject{
@@ -1017,26 +999,7 @@ void DocumentModule::implementationRequest(const QUrl &documentUrl, const Utf16I
             }
         }
     };
-    auto *widget = widgetGet(documentUrl);
-    if (!widget) return;
-
-    auto future = emit requestJson(documentUrl, "textDocument/implementation", implementationParams);
-    future.then(widget, [this, documentUrl](const QJsonObject &response) {
-        if (response.contains("error")) return;
-        implementationResponse(documentUrl, response);
-    });
-}
-
-void DocumentModule::implementationResponse(const QUrl &documentUrl, const QJsonObject &response) const {
-    if (!response["result"].isArray()) return;
-    const auto implementations = response["result"].toArray();
-    if (const auto *scintilla = handlerGet(documentUrl)) {
-        const auto wordRange = scintilla->wordIndexGet();
-        auto position = scintilla->cast<GlobalPoint>(wordRange.start).value;
-        position.ry() += scintilla->lineHeightGet();
-        // call navigation show
-        m_codeAssistant->navigationShow(position, implementations, false);
-    }
+    return emit requestJson(documentUrl, "textDocument/implementation", implementationParams);
 }
 
 void DocumentModule::onTypeFormattingRequest(const QUrl &documentUrl, const Utf16Index &index, const QChar ch) {
@@ -1156,7 +1119,7 @@ void DocumentModule::rangeFormattingResponse(const QUrl &documentUrl, const QJso
     if (const auto *codeWidget = widgetGet<CodeWidget>(documentUrl)) codeWidget->textEditsApply(edits);
 }
 
-void DocumentModule::referencesRequest(const QUrl &documentUrl, const Utf16Index &index) {
+QFuture<QJsonObject> DocumentModule::referencesRequest(const QUrl &documentUrl, const Utf16Index &index) {
     const QJsonObject referencesParams{
         {
             "textDocument", QJsonObject{
@@ -1175,26 +1138,7 @@ void DocumentModule::referencesRequest(const QUrl &documentUrl, const Utf16Index
             }
         }
     };
-    auto *widget = widgetGet(documentUrl);
-    if (!widget) return;
-
-    auto future = emit requestJson(documentUrl, "textDocument/references", referencesParams);
-    future.then(widget, [this, documentUrl](const QJsonObject &response) {
-        if (response.contains("error")) return;
-        referencesResponse(documentUrl, response);
-    });
-}
-
-void DocumentModule::referencesResponse(const QUrl &documentUrl, const QJsonObject &response) const {
-    if (!response["result"].isArray()) return;
-    const auto references = response["result"].toArray();
-    if (const auto *scintilla = handlerGet(documentUrl)) {
-        const auto wordRange = scintilla->wordIndexGet();
-        auto position = scintilla->cast<GlobalPoint>(wordRange.start).value;
-        position.ry() += scintilla->lineHeightGet();
-        // call navigation show
-        m_codeAssistant->navigationShow(position, references, false);
-    }
+    return emit requestJson(documentUrl, "textDocument/references", referencesParams);
 }
 
 void DocumentModule::renameRequest(const QUrl &documentUrl, const Utf16Index &index, const QString &newName) {
@@ -1317,7 +1261,7 @@ void DocumentModule::signatureHelpResponse(const QUrl &documentUrl, const QJsonO
     }
 }
 
-void DocumentModule::typeDefinitionRequest(const QUrl &documentUrl, const Utf16Index &index) {
+QFuture<QJsonObject> DocumentModule::typeDefinitionRequest(const QUrl &documentUrl, const Utf16Index &index) {
     const QJsonObject typeDefinitionParams{
         {
             "textDocument", QJsonObject{
@@ -1331,26 +1275,7 @@ void DocumentModule::typeDefinitionRequest(const QUrl &documentUrl, const Utf16I
             }
         }
     };
-    auto *widget = widgetGet(documentUrl);
-    if (!widget) return;
-
-    auto future = emit requestJson(documentUrl, "textDocument/typeDefinition", typeDefinitionParams);
-    future.then(widget, [this, documentUrl](const QJsonObject &response) {
-        if (response.contains("error")) return;
-        typeDefinitionResponse(documentUrl, response);
-    });
-}
-
-void DocumentModule::typeDefinitionResponse(const QUrl &documentUrl, const QJsonObject &response) const {
-    if (!response["result"].isArray()) return;
-    const auto typeDefinitions = response["result"].toArray();
-    if (const auto *scintilla = handlerGet(documentUrl)) {
-        const auto wordRange = scintilla->wordIndexGet();
-        auto position = scintilla->cast<GlobalPoint>(wordRange.start).value;
-        position.ry() += scintilla->lineHeightGet();
-        // call navigation show
-        m_codeAssistant->navigationShow(position, typeDefinitions, false);
-    }
+    return emit requestJson(documentUrl, "textDocument/typeDefinition", typeDefinitionParams);
 }
 
 // private

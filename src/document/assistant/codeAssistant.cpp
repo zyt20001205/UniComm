@@ -66,8 +66,8 @@ void CodeAssistant::dwellHide() const {
     m_dwellWidget->dwellHide();
 }
 
-void CodeAssistant::navigationShow(const QPoint &position, const QJsonArray &navigations, const bool prepend) const {
-    m_navigationWidget->navigationShow(position, navigations, prepend);
+void CodeAssistant::navigationShow(const QPoint &position, const QJsonArray &navigations) const {
+    m_navigationWidget->navigationShow(position, navigations);
 }
 
 void CodeAssistant::signatureShow(const QPoint &position, const QJsonObject &result) const {

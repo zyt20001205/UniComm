@@ -310,7 +310,7 @@ MenuBar {
                 }
             }
 
-            onTriggered: global.documentModule.menuCall("cut")
+            onTriggered: global.documentModule.menuCall(DocumentAction.Cut)
         }
 
         MenuItem {
@@ -341,7 +341,7 @@ MenuBar {
                 }
             }
 
-            onTriggered: global.documentModule.menuCall("copy")
+            onTriggered: global.documentModule.menuCall(DocumentAction.Copy)
         }
 
         MenuItem {
@@ -372,7 +372,7 @@ MenuBar {
                 }
             }
 
-            onTriggered: global.documentModule.menuCall("paste")
+            onTriggered: global.documentModule.menuCall(DocumentAction.Paste)
         }
 
         MenuSeparator {
@@ -403,7 +403,7 @@ MenuBar {
                 }
             }
 
-            onTriggered: global.documentModule.menuCall("search")
+            onTriggered: global.documentModule.menuCall(DocumentAction.Search)
         }
 
         MenuItem {
@@ -431,7 +431,7 @@ MenuBar {
                 }
             }
 
-            onTriggered: global.documentModule.menuCall("replace")
+            onTriggered: global.documentModule.menuCall(DocumentAction.Replace)
         }
     }
 
@@ -700,7 +700,7 @@ MenuBar {
                 }
             }
 
-            onTriggered: global.documentModule.definitionRequest(navMenu.menuSession.documentUrl, navMenu.menuSession.index)
+            onTriggered: global.documentModule.menuCall(DocumentAction.Definition)
         }
 
         MenuItem {
@@ -723,7 +723,7 @@ MenuBar {
                 }
             }
 
-            onTriggered: global.documentModule.referencesRequest(navMenu.menuSession.documentUrl, navMenu.menuSession.index)
+            onTriggered: global.documentModule.menuCall(DocumentAction.References)
         }
 
         MenuItem {
@@ -746,7 +746,7 @@ MenuBar {
                 }
             }
 
-            onTriggered: global.documentModule.implementationRequest(navMenu.menuSession.documentUrl, navMenu.menuSession.index)
+            onTriggered: global.documentModule.menuCall(DocumentAction.Implementation)
         }
 
         MenuItem {
@@ -769,7 +769,7 @@ MenuBar {
                 }
             }
 
-            onTriggered: global.documentModule.typeDefinitionRequest(navMenu.menuSession.documentUrl, navMenu.menuSession.index)
+            onTriggered: global.documentModule.menuCall(DocumentAction.TypeDefinition)
         }
     }
 

@@ -275,25 +275,25 @@ Item {
             MenuItem {
                 text: qsTr("Definition(s)")
 
-                onTriggered: root.documentModule.definitionRequest(contextMenu.menuSession.documentUrl, contextMenu.menuSession.index)
+                onTriggered: root.documentModule.menuCall(DocumentAction.Definition)
             }
 
             MenuItem {
                 text: qsTr("References(s)")
 
-                onTriggered: root.documentModule.referencesRequest(contextMenu.menuSession.documentUrl, contextMenu.menuSession.index)
+                onTriggered: root.documentModule.menuCall(DocumentAction.References)
             }
 
             MenuItem {
                 text: qsTr("Implementation(s)")
 
-                onTriggered: root.documentModule.implementationRequest(contextMenu.menuSession.documentUrl, contextMenu.menuSession.index)
+                onTriggered: root.documentModule.menuCall(DocumentAction.Implementation)
             }
 
             MenuItem {
                 text: qsTr("Type Definition(s)")
 
-                onTriggered: root.documentModule.typeDefinitionRequest(contextMenu.menuSession.documentUrl, contextMenu.menuSession.index)
+                onTriggered: root.documentModule.menuCall(DocumentAction.TypeDefinition)
             }
         }
 

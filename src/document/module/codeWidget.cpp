@@ -102,18 +102,36 @@ QVariantHash CodeWidget::menuLoad(const QString &name) const {
     return menuSession;
 }
 
-void CodeWidget::menuCall(const QString &name) const {
+void CodeWidget::menuCall(const DocumentAction::Value action) {
     m_scintillaWidget->focusSet(true);
-    if (name == "cut") {
-        m_scintillaWidget->cut();
-    } else if (name == "copy") {
-        m_scintillaWidget->copy();
-    } else if (name == "paste") {
-        m_scintillaWidget->paste();
-    } else if (name == "search") {
-        m_searchWidget->search();
-    } else if (name == "replace") {
-        m_searchWidget->replace();
+    switch (action) {
+        case DocumentAction::Cut:
+            m_scintillaWidget->cut();
+            break;
+        case DocumentAction::Copy:
+            m_scintillaWidget->copy();
+            break;
+        case DocumentAction::Paste:
+            m_scintillaWidget->paste();
+            break;
+        case DocumentAction::Search:
+            m_searchWidget->search();
+            break;
+        case DocumentAction::Replace:
+            m_searchWidget->replace();
+            break;
+        case DocumentAction::Definition:
+            definitionRequest();
+            break;
+        case DocumentAction::References:
+            referencesRequest();
+            break;
+        case DocumentAction::Implementation:
+            implementationRequest();
+            break;
+        case DocumentAction::TypeDefinition:
+            typeDefinitionRequest();
+            break;
     }
 }
 
@@ -199,8 +217,7 @@ bool CodeWidget::eventFilter(QObject *watched, QEvent *event) {
                 if (modifiers == Qt::ControlModifier) {
                     m_scintillaWidget->positionSet(position);
                     if (m_scintillaWidget->indicatorGet(position) & 1 << ScintillaIndicator::Hyperlink) {
-                        emit requestDefinition(m_documentUrl, index);
-                        emit requestReferences(m_documentUrl, index);
+                        navigationShow({emit requestDefinition(m_documentUrl, index), emit requestReferences(m_documentUrl, index)});
                     }
                     return false;
                 }
@@ -558,7 +575,7 @@ void CodeWidget::completionRequest() {
 }
 
 void CodeWidget::definitionRequest() {
-    emit requestDefinition(m_documentUrl, selectionIndexGet());
+    navigationShow({emit requestDefinition(m_documentUrl, selectionIndexGet())});
 }
 
 void CodeWidget::diagnosticRequest() {
@@ -731,7 +748,7 @@ void CodeWidget::hoverRequest() {
 }
 
 void CodeWidget::implementationRequest() {
-    emit requestImplementation(m_documentUrl, selectionIndexGet());
+    navigationShow({emit requestImplementation(m_documentUrl, selectionIndexGet())});
 }
 
 void CodeWidget::prepareRenameRequest() {
@@ -739,7 +756,7 @@ void CodeWidget::prepareRenameRequest() {
 }
 
 void CodeWidget::referencesRequest() {
-    emit requestReferences(m_documentUrl, selectionIndexGet());
+    navigationShow({emit requestReferences(m_documentUrl, selectionIndexGet())});
 }
 
 void CodeWidget::onTypeFormattingRequest(const QChar ch) {
@@ -864,7 +881,7 @@ void CodeWidget::signatureHelpRequest() {
 }
 
 void CodeWidget::typeDefinitionRequest() {
-    emit requestTypeDefinition(m_documentUrl, selectionIndexGet());
+    navigationShow({emit requestTypeDefinition(m_documentUrl, selectionIndexGet())});
 }
 
 // private: typo
@@ -922,6 +939,21 @@ bool CodeWidget::navigable(const Scintilla::Position position) const {
         default:
             return false;
     }
+}
+
+void CodeWidget::navigationShow(QList<QFuture<QJsonObject>> requests) {
+    QtFuture::whenAll(requests.begin(), requests.end()).then(this, [this](const QList<QFuture<QJsonObject>> &finished) {
+        QJsonArray navigations;
+        for (const auto &future: finished) {
+            if (future.isCanceled()) continue;
+            const auto result = future.result()["result"].toArray();
+            for (const auto &location: result) navigations.append(location);
+        }
+        const auto wordRange = m_scintillaWidget->wordIndexGet();
+        auto position = m_scintillaWidget->cast<GlobalPoint>(wordRange.start).value;
+        position.ry() += m_scintillaWidget->lineHeightGet();
+        emit showNavigation(position, navigations);
+    });
 }
 
 void CodeWidget::navigationToggle(const Scintilla::Position position) const {

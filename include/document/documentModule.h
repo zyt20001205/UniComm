@@ -10,6 +10,7 @@
 #include <kddockwidgets/qtwidgets/views/DockWidget.h>
 
 #include "document/module/documentWidget.h"
+#include "types/documentTypes.h"
 #include "types/logTypes.h"
 #include "types/scintillaType.h"
 
@@ -100,7 +101,7 @@ public:
 
     Q_INVOKABLE [[nodiscard]] QVariantHash menuLoad(const QString &name) const;
 
-    Q_INVOKABLE void menuCall(const QString &name) const;
+    Q_INVOKABLE void menuCall(DocumentAction::Value action) const;
 
     [[nodiscard]] ScintillaCodePage::Value codePageGet() const;
 
@@ -179,9 +180,7 @@ public:
 
     [[nodiscard]] QFuture<QJsonObject> completionResolveRequest(const QUrl &documentUrl, const QJsonObject &item);
 
-    Q_INVOKABLE void definitionRequest(const QUrl &documentUrl, const Utf16Index &index);
-
-    void definitionResponse(const QUrl &documentUrl, const QJsonObject &response) const;
+    [[nodiscard]] QFuture<QJsonObject> definitionRequest(const QUrl &documentUrl, const Utf16Index &index);
 
     void diagnosticRequest(const QUrl &documentUrl);
 
@@ -205,9 +204,7 @@ public:
 
     void hoverResponse(const QUrl &documentUrl, const QJsonObject &response) const;
 
-    Q_INVOKABLE void implementationRequest(const QUrl &documentUrl, const Utf16Index &index);
-
-    void implementationResponse(const QUrl &documentUrl, const QJsonObject &response) const;
+    [[nodiscard]] QFuture<QJsonObject> implementationRequest(const QUrl &documentUrl, const Utf16Index &index);
 
     void onTypeFormattingRequest(const QUrl &documentUrl, const Utf16Index &index, QChar ch);
 
@@ -221,9 +218,7 @@ public:
 
     void rangeFormattingResponse(const QUrl &documentUrl, const QJsonObject &response) const;
 
-    Q_INVOKABLE void referencesRequest(const QUrl &documentUrl, const Utf16Index &index);
-
-    void referencesResponse(const QUrl &documentUrl, const QJsonObject &response) const;
+    [[nodiscard]] QFuture<QJsonObject> referencesRequest(const QUrl &documentUrl, const Utf16Index &index);
 
     Q_INVOKABLE void renameRequest(const QUrl &documentUrl, const Utf16Index &index, const QString &newName);
 
@@ -235,9 +230,7 @@ public:
 
     void signatureHelpResponse(const QUrl &documentUrl, const QJsonObject &response) const;
 
-    Q_INVOKABLE void typeDefinitionRequest(const QUrl &documentUrl, const Utf16Index &index);
-
-    void typeDefinitionResponse(const QUrl &documentUrl, const QJsonObject &response) const;
+    [[nodiscard]] QFuture<QJsonObject> typeDefinitionRequest(const QUrl &documentUrl, const Utf16Index &index);
 
 signals:
     void documentSaved(const QUrl &documentUrl) const;

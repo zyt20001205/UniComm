@@ -33,8 +33,8 @@ void NavigationWidget::fontSet(const QString &family, const qreal pointSize) {
     sizesRefresh();
 }
 
-void NavigationWidget::navigationShow(const QPoint &position, const QJsonArray &navigations, const bool prepend) {
-    auto model = m_model;
+void NavigationWidget::navigationShow(const QPoint &position, const QJsonArray &navigations) {
+    QVariantList model;
     for (const auto &value: navigations) {
         const QJsonObject navigation = value.toObject();
         const LspUri uri = navigation["uri"].toString();
@@ -50,8 +50,7 @@ void NavigationWidget::navigationShow(const QPoint &position, const QJsonArray &
             {"documentUrl", documentUrl},
             {"range", QVariant::fromValue(range)}
         };
-        if (prepend) model.prepend(item);
-        else model.append(item);
+        model.append(item);
     }
     if (m_model != model) {
         m_model = model;

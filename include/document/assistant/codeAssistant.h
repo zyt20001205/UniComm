@@ -36,7 +36,7 @@ public:
 
     void dwellHide() const;
 
-    void navigationShow(const QPoint &position, const QJsonArray &navigations, bool prepend) const;
+    void navigationShow(const QPoint &position, const QJsonArray &navigations) const;
 
     void signatureShow(const QPoint &position, const QJsonObject &result) const;
 

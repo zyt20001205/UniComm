@@ -46,7 +46,7 @@ public:
 
     [[nodiscard]] bool isVisible() const { return m_visible; }
 
-    void navigationShow(const QPoint &position, const QJsonArray &navigations, bool prepend);
+    void navigationShow(const QPoint &position, const QJsonArray &navigations);
 
     Q_INVOKABLE void navigationHide();
 

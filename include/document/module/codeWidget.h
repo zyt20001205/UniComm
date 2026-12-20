@@ -6,6 +6,7 @@
 
 #include "editorWidget.h"
 #include "ScintillaTypes.h"
+#include "types/documentTypes.h"
 
 class SymbolWidget;
 
@@ -23,7 +24,7 @@ public:
 
     [[nodiscard]] QVariantHash menuLoad(const QString &name) const;
 
-    void menuCall(const QString &name) const;
+    void menuCall(DocumentAction::Value action);
 
     // public: lsp
     void diagnosticsNotification(const QJsonArray &diagnostics);
@@ -41,7 +42,7 @@ signals:
 
     void requestCompletion(const QUrl &documentUrl, const Utf16Index &index);
 
-    void requestDefinition(const QUrl &documentUrl, const Utf16Index &index);
+    QFuture<QJsonObject> requestDefinition(const QUrl &documentUrl, const Utf16Index &index);
 
     void requestDiagnostic(const QUrl &documentUrl);
 
@@ -57,23 +58,25 @@ signals:
 
     void requestHover(const QUrl &documentUrl, const Utf16Index &index);
 
-    void requestImplementation(const QUrl &documentUrl, const Utf16Index &index);
+    QFuture<QJsonObject> requestImplementation(const QUrl &documentUrl, const Utf16Index &index);
 
     void requestOnTypeFormatting(const QUrl &documentUrl, const Utf16Index &index, QChar ch);
 
     void requestPrepareRename(const QUrl &documentUrl, const Utf16Index &index);
 
-    void requestReferences(const QUrl &documentUrl, const Utf16Index &index);
+    QFuture<QJsonObject> requestReferences(const QUrl &documentUrl, const Utf16Index &index);
 
     QFuture<QJsonObject> requestSemanticTokens(const QUrl &documentUrl);
 
     void requestSignatureHelp(const QUrl &documentUrl, const Utf16Index &index);
 
-    void requestTypeDefinition(const QUrl &documentUrl, const Utf16Index &index);
+    QFuture<QJsonObject> requestTypeDefinition(const QUrl &documentUrl, const Utf16Index &index);
 
     void responseFoldingRange() const;
 
     void showDiagnostic(const QUrl &documentUrl, const QPoint &position, const QString &message);
+
+    void showNavigation(const QPoint &position, const QJsonArray &navigations);
 
 protected:
     void shortcutInit() override;
@@ -158,6 +161,8 @@ private:
     void commentToggle();
 
     [[nodiscard]] bool navigable(Scintilla::Position position) const;
+
+    void navigationShow(QList<QFuture<QJsonObject>> requests);
 
     void navigationToggle(Scintilla::Position position = -1) const;
 
