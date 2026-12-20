@@ -219,7 +219,7 @@ Item {
         MenuItem {
             id: cutItem
             visible: contextMenu.cutState != null
-            height: visible ? implicitHeight : 0
+            height: visible ? implicitHeight : -ListView.view.spacing
             enabled: contextMenu.cutState === true
 
             contentItem: RowLayout {
@@ -252,7 +252,7 @@ Item {
         MenuItem {
             id: copyItem
             visible: contextMenu.copyState != null
-            height: visible ? implicitHeight : 0
+            height: visible ? implicitHeight : -ListView.view.spacing
             enabled: contextMenu.copyState === true
 
             contentItem: RowLayout {
@@ -285,7 +285,7 @@ Item {
         MenuItem {
             id: pasteItem
             visible: contextMenu.pasteState != null
-            height: visible ? implicitHeight : 0
+            height: visible ? implicitHeight : -ListView.view.spacing
             enabled: contextMenu.pasteState === true
 
             contentItem: RowLayout {
@@ -318,7 +318,7 @@ Item {
         MenuItem {
             id: duplicateItem
             visible: contextMenu.duplicateState != null
-            height: visible ? implicitHeight : 0
+            height: visible ? implicitHeight : -ListView.view.spacing
             enabled: contextMenu.duplicateState === true
 
             contentItem: RowLayout {
@@ -350,13 +350,13 @@ Item {
 
         MenuSeparator {
             visible: cutItem.visible || copyItem.visible || pasteItem.visible || duplicateItem.visible
-            height: visible ? implicitHeight : 0
+            height: visible ? implicitHeight : -ListView.view.spacing
         }
 
         MenuItem {
             id: runItem
             visible: contextMenu.runState != null
-            height: visible ? implicitHeight : 0
+            height: visible ? implicitHeight : -ListView.view.spacing
             enabled: contextMenu.runState === true
 
             contentItem: RowLayout {
@@ -389,7 +389,7 @@ Item {
         MenuItem {
             id: debugItem
             visible: contextMenu.debugState != null
-            height: visible ? implicitHeight : 0
+            height: visible ? implicitHeight : -ListView.view.spacing
             enabled: contextMenu.debugState === true
 
             contentItem: RowLayout {
@@ -421,13 +421,13 @@ Item {
 
         MenuSeparator {
             visible: runItem.visible || debugItem.visible
-            height: visible ? implicitHeight : 0
+            height: visible ? implicitHeight : -ListView.view.spacing
         }
 
         MenuItem {
             id: reformatItem
             visible: contextMenu.reformatState != null
-            height: visible ? implicitHeight : 0
+            height: visible ? implicitHeight : -ListView.view.spacing
             enabled: contextMenu.reformatState === true
 
             contentItem: RowLayout {
@@ -460,7 +460,7 @@ Item {
         MenuItem {
             id: renameItem
             visible: contextMenu.renameState != null
-            height: visible ? implicitHeight : 0
+            height: visible ? implicitHeight : -ListView.view.spacing
             enabled: contextMenu.renameState === true
 
             contentItem: RowLayout {
@@ -492,7 +492,7 @@ Item {
 
         MenuSeparator {
             visible: reformatItem.visible || renameItem.visible
-            height: visible ? implicitHeight : 0
+            height: visible ? implicitHeight : -ListView.view.spacing
         }
 
         Menu {
@@ -509,7 +509,7 @@ Item {
 
             MenuItem {
                 visible: contextMenu.definitionState != null
-                height: visible ? implicitHeight : 0
+                height: visible ? implicitHeight : -ListView.view.spacing
                 enabled: contextMenu.definitionState === true
 
                 contentItem: RowLayout {
@@ -534,7 +534,7 @@ Item {
 
             MenuItem {
                 visible: contextMenu.referencesState != null
-                height: visible ? implicitHeight : 0
+                height: visible ? implicitHeight : -ListView.view.spacing
                 enabled: contextMenu.referencesState === true
 
                 contentItem: RowLayout {
@@ -559,7 +559,7 @@ Item {
 
             MenuItem {
                 visible: contextMenu.implementationState != null
-                height: visible ? implicitHeight : 0
+                height: visible ? implicitHeight : -ListView.view.spacing
                 enabled: contextMenu.implementationState === true
 
                 contentItem: RowLayout {
@@ -584,7 +584,7 @@ Item {
 
             MenuItem {
                 visible: contextMenu.typeDefinitionState != null
-                height: visible ? implicitHeight : 0
+                height: visible ? implicitHeight : -ListView.view.spacing
                 enabled: contextMenu.typeDefinitionState === true
 
                 contentItem: RowLayout {
@@ -617,7 +617,7 @@ Item {
 
         MenuSeparator {
             visible: addWatchItem.visible || runHereItem.visible
-            height: visible ? implicitHeight : 0
+            height: visible ? implicitHeight : -ListView.view.spacing
         }
 
         MenuItem {
@@ -626,7 +626,7 @@ Item {
             icon.source: "qrc:/icon/eye.svg"
             icon.width: 16; icon.height: 16
             visible: contextMenu.watchState != null
-            height: visible ? implicitHeight : 0
+            height: visible ? implicitHeight : -ListView.view.spacing
             enabled: contextMenu.watchState === true
 
             HoverHandler {
@@ -652,7 +652,7 @@ Item {
             icon.source: "qrc:/icon/debugContinue.svg"
             icon.width: 16; icon.height: 16
             visible: contextMenu.runToCursorState != null
-            height: visible ? implicitHeight : 0
+            height: visible ? implicitHeight : -ListView.view.spacing
             enabled: contextMenu.runToCursorState === true
 
             HoverHandler {

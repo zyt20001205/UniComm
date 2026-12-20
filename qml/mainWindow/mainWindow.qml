@@ -249,7 +249,7 @@ Item {
         MenuItem {
             id: openLinkItem
             text: qsTr("Open")
-            height: visible ? implicitHeight : 0
+            height: visible ? implicitHeight : -ListView.view.spacing
             enabled: visible
             icon.source: "qrc:/icon/link.svg"
             icon.width: 16; icon.height: 16

@@ -317,13 +317,13 @@ MenuBar {
 
         MenuSeparator {
             visible: editCutItem.visible || editCopyItem.visible || editPasteItem.visible || editDuplicateItem.visible
-            height: visible ? implicitHeight : 0
+            height: visible ? implicitHeight : -ListView.view.spacing
         }
 
         MenuItem {
             id: editCutItem
             visible: editMenu.cutState != null
-            height: visible ? implicitHeight : 0
+            height: visible ? implicitHeight : -ListView.view.spacing
             enabled: editMenu.cutState === true
 
             contentItem: RowLayout {
@@ -356,7 +356,7 @@ MenuBar {
         MenuItem {
             id: editCopyItem
             visible: editMenu.copyState != null
-            height: visible ? implicitHeight : 0
+            height: visible ? implicitHeight : -ListView.view.spacing
             enabled: editMenu.copyState === true
 
             contentItem: RowLayout {
@@ -389,7 +389,7 @@ MenuBar {
         MenuItem {
             id: editPasteItem
             visible: editMenu.pasteState != null
-            height: visible ? implicitHeight : 0
+            height: visible ? implicitHeight : -ListView.view.spacing
             enabled: editMenu.pasteState === true
 
             contentItem: RowLayout {
@@ -422,7 +422,7 @@ MenuBar {
         MenuItem {
             id: editDuplicateItem
             visible: editMenu.duplicateState != null
-            height: visible ? implicitHeight : 0
+            height: visible ? implicitHeight : -ListView.view.spacing
             enabled: editMenu.duplicateState === true
 
             contentItem: RowLayout {
@@ -454,13 +454,13 @@ MenuBar {
 
         MenuSeparator {
             visible: editSearchItem.visible || editReplaceItem.visible
-            height: visible ? implicitHeight : 0
+            height: visible ? implicitHeight : -ListView.view.spacing
         }
 
         MenuItem {
             id: editSearchItem
             visible: editMenu.searchState != null
-            height: visible ? implicitHeight : 0
+            height: visible ? implicitHeight : -ListView.view.spacing
             enabled: editMenu.searchState === true
 
             contentItem: RowLayout {
@@ -493,7 +493,7 @@ MenuBar {
         MenuItem {
             id: editReplaceItem
             visible: editMenu.replaceState != null
-            height: visible ? implicitHeight : 0
+            height: visible ? implicitHeight : -ListView.view.spacing
             enabled: editMenu.replaceState === true
 
             contentItem: RowLayout {
@@ -791,7 +791,7 @@ MenuBar {
         MenuItem {
             id: navGotoItem
             visible: navMenu.gotoState != null
-            height: visible ? implicitHeight : 0
+            height: visible ? implicitHeight : -ListView.view.spacing
             enabled: navMenu.gotoState === true
 
             contentItem: RowLayout {
@@ -823,7 +823,7 @@ MenuBar {
 
         MenuSeparator {
             visible: navGotoItem.visible
-            height: visible ? implicitHeight : 0
+            height: visible ? implicitHeight : -ListView.view.spacing
         }
 
         MenuItem {
@@ -890,13 +890,13 @@ MenuBar {
 
         MenuSeparator {
             visible: navDefinitionItem.visible || navReferencesItem.visible || navImplementationItem.visible || navTypeDefinitionItem.visible
-            height: visible ? implicitHeight : 0
+            height: visible ? implicitHeight : -ListView.view.spacing
         }
 
         MenuItem {
             id: navDefinitionItem
             visible: navMenu.definitionState != null
-            height: visible ? implicitHeight : 0
+            height: visible ? implicitHeight : -ListView.view.spacing
             enabled: navMenu.definitionState === true
 
             contentItem: RowLayout {
@@ -926,7 +926,7 @@ MenuBar {
         MenuItem {
             id: navReferencesItem
             visible: navMenu.referencesState != null
-            height: visible ? implicitHeight : 0
+            height: visible ? implicitHeight : -ListView.view.spacing
             enabled: navMenu.referencesState === true
 
             contentItem: RowLayout {
@@ -956,7 +956,7 @@ MenuBar {
         MenuItem {
             id: navImplementationItem
             visible: navMenu.implementationState != null
-            height: visible ? implicitHeight : 0
+            height: visible ? implicitHeight : -ListView.view.spacing
             enabled: navMenu.implementationState === true
 
             contentItem: RowLayout {
@@ -986,7 +986,7 @@ MenuBar {
         MenuItem {
             id: navTypeDefinitionItem
             visible: navMenu.typeDefinitionState != null
-            height: visible ? implicitHeight : 0
+            height: visible ? implicitHeight : -ListView.view.spacing
             enabled: navMenu.typeDefinitionState === true
 
             contentItem: RowLayout {
@@ -1104,7 +1104,7 @@ MenuBar {
         MenuItem {
             id: codeCompletionItem
             visible: codeMenu.completionState != null
-            height: visible ? implicitHeight : 0
+            height: visible ? implicitHeight : -ListView.view.spacing
             enabled: codeMenu.completionState === true
 
             contentItem: RowLayout {
@@ -1137,7 +1137,7 @@ MenuBar {
         MenuItem {
             id: codeReformatItem
             visible: codeMenu.reformatState != null
-            height: visible ? implicitHeight : 0
+            height: visible ? implicitHeight : -ListView.view.spacing
             enabled: codeMenu.reformatState === true
 
             contentItem: RowLayout {
@@ -1170,7 +1170,7 @@ MenuBar {
         MenuItem {
             id: codeCommentItem
             visible: codeMenu.commentState != null
-            height: visible ? implicitHeight : 0
+            height: visible ? implicitHeight : -ListView.view.spacing
             enabled: codeMenu.commentState === true
 
             contentItem: RowLayout {
@@ -1203,7 +1203,7 @@ MenuBar {
         MenuItem {
             id: codeRenameItem
             visible: codeMenu.renameState != null
-            height: visible ? implicitHeight : 0
+            height: visible ? implicitHeight : -ListView.view.spacing
             enabled: codeMenu.renameState === true
 
             contentItem: RowLayout {
@@ -1235,7 +1235,7 @@ MenuBar {
 
         MenuSeparator {
             visible: codeCompletionItem.visible || codeReformatItem.visible || codeCommentItem.visible || codeRenameItem.visible
-            height: visible ? implicitHeight : 0
+            height: visible ? implicitHeight : -ListView.view.spacing
         }
 
         FoldingMenu {
@@ -1283,7 +1283,7 @@ MenuBar {
         MenuItem {
             id: execRunItem
             visible: execMenu.runState != null
-            height: visible ? implicitHeight : 0
+            height: visible ? implicitHeight : -ListView.view.spacing
             enabled: execMenu.runState === true
 
             contentItem: RowLayout {
@@ -1316,7 +1316,7 @@ MenuBar {
         MenuItem {
             id: execDebugItem
             visible: execMenu.debugState != null
-            height: visible ? implicitHeight : 0
+            height: visible ? implicitHeight : -ListView.view.spacing
             enabled: execMenu.debugState === true
 
             contentItem: RowLayout {
