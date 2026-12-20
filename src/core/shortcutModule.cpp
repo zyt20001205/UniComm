@@ -63,6 +63,19 @@ QJsonObject ShortcutModule::defaultGet() {
 
 QVariantHash ShortcutModule::conflictGet(const QVariantHash &config) {
     QHash<QString, QVariantList> bindings;
+    const auto addReserved = [&bindings](const QString &key, const QKeySequence::StandardKey action) {
+        const auto sequences = QKeySequence::keyBindings(action);
+        for (const auto &sequence: sequences) {
+            bindings[sequence.toString(QKeySequence::PortableText)].append(QVariantHash{{"group", "reserved"}, {"key", key}});
+        }
+    };
+    addReserved("undo", QKeySequence::Undo);
+    addReserved("redo", QKeySequence::Redo);
+    addReserved("cut", QKeySequence::Cut);
+    addReserved("copy", QKeySequence::Copy);
+    addReserved("paste", QKeySequence::Paste);
+    addReserved("selectAll", QKeySequence::SelectAll);
+
     for (const auto &[group, value]: config.asKeyValueRange()) {
         const auto actions = value.toMap();
         for (const auto &[key, sequence]: actions.asKeyValueRange()) {
@@ -78,7 +91,9 @@ QVariantHash ShortcutModule::conflictGet(const QVariantHash &config) {
         for (qsizetype i = 0; i < actions.size(); ++i) {
             auto others = actions;
             const auto action = others.takeAt(i).toHash();
-            conflicts[action.value("group").toString()].insert(action.value("key").toString(), others);
+            const auto group = action.value("group").toString();
+            if (group == "reserved") continue;
+            conflicts[group].insert(action.value("key").toString(), others);
         }
     }
     return QVariantHash(conflicts.cbegin(), conflicts.cend());

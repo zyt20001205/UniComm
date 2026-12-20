@@ -60,6 +60,14 @@ Item {
             { key: "stepOut", title: qsTr("Step Out") },
             { key: "runToCursor", title: qsTr("Run to Cursor") },
             { key: "toggleBreakpoint", title: qsTr("Toggle Breakpoint") }
+        ],
+        reserved: [
+            { key: "undo", title: qsTr("Undo") },
+            { key: "redo", title: qsTr("Redo") },
+            { key: "cut", title: qsTr("Cut") },
+            { key: "copy", title: qsTr("Copy") },
+            { key: "paste", title: qsTr("Paste") },
+            { key: "selectAll", title: qsTr("Select All") }
         ]
     })
 
