@@ -143,7 +143,10 @@ Item {
                 text: qsTr("OK")
                 highlighted: true
                 enabled: !root.hasConflict
-                onClicked: root.settingModule.accept()
+                onClicked: {
+                    root.settingModule.apply()
+                    root.settingModule.accept()
+                }
             }
 
             Button {
@@ -156,6 +159,7 @@ Item {
                 text: qsTr("Apply")
                 flat: true
                 enabled: !root.hasConflict && (root.settingModule?.modified ?? false)
+                onClicked: root.settingModule.apply()
             }
         }
     }

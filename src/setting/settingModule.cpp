@@ -36,6 +36,12 @@ bool SettingModule::modifiedGet() const {
     return m_draft != g_globalManager->shortcutModuleGet()->configGet().toVariantHash();
 }
 
+void SettingModule::apply() {
+    if (!modifiedGet()) return;
+    g_globalManager->shortcutModuleGet()->configSet(QJsonObject::fromVariantHash(m_draft));
+    emit draftChanged();
+}
+
 void SettingModule::open() {
     m_draft = g_globalManager->shortcutModuleGet()->configGet().toVariantHash();
     emit draftChanged();

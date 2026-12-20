@@ -32,6 +32,8 @@ public:
 
     [[nodiscard]] bool modifiedGet() const;
 
+    Q_INVOKABLE void apply();
+
 public slots:
     void open() override;
 

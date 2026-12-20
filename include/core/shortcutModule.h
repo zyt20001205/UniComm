@@ -22,6 +22,11 @@ public:
         return m_config;
     }
 
+    void configSet(const QJsonObject &config) {
+        m_config = config;
+        emit configChanged();
+    }
+
     [[nodiscard]] static QVariantHash conflictGet(const QVariantHash &config);
 
     void shortcutConfigSave() const;
