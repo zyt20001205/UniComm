@@ -51,9 +51,13 @@ void SettingModule::open() {
 // private
 void SettingModule::shortcutInit() const {
     auto *shortcuts = new QStandardItem(tr("Shortcuts"));
-    auto *workspace = new QStandardItem(tr("Workspace"));
-    workspace->setData(Shortcut, PageRole);
-    workspace->setData("workspace", GroupRole);
-    shortcuts->appendRow(workspace);
+    const auto addGroup = [shortcuts](const QString &group, const QString &title) {
+        auto *item = new QStandardItem(title);
+        item->setData(Shortcut, PageRole);
+        item->setData(group, GroupRole);
+        shortcuts->appendRow(item);
+    };
+    addGroup("workspace", tr("Workspace"));
+    addGroup("navigation", tr("Navigation"));
     m_model->appendRow(shortcuts);
 }

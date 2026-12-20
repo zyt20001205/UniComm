@@ -594,12 +594,14 @@ MenuBar {
     }
 
     Shortcut {
-        sequence: "Alt+Left"
+        id: navPrevShortcut
+        sequence: global.shortcutModule.config.navigation.prev
         onActivated: navPrevItem.triggered()
     }
 
     Shortcut {
-        sequence: "Alt+Right"
+        id: navNextShortcut
+        sequence: global.shortcutModule.config.navigation.next
         onActivated: navNextItem.triggered()
     }
 
@@ -637,7 +639,7 @@ MenuBar {
                 }
 
                 Label {
-                    text: "Alt+Left"
+                    text: navPrevShortcut.nativeText
                 }
             }
 
@@ -668,7 +670,7 @@ MenuBar {
                 }
 
                 Label {
-                    text: "Alt+Right"
+                    text: navNextShortcut.nativeText
                 }
             }
 

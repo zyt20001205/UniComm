@@ -18,6 +18,10 @@ QJsonObject ShortcutModule::defaultGet() {
             {"saveWorkspaceAs", "Ctrl+Shift+S"},
             {"maximize", "F11"},
             {"debug", "F12"}
+        }},
+        {"navigation", QJsonObject{
+            {"prev", "Alt+Left"},
+            {"next", "Alt+Right"}
         }}
     };
 }

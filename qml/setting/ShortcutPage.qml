@@ -21,6 +21,10 @@ Item {
             { key: "saveWorkspaceAs", title: qsTr("Save Workspace As") },
             { key: "maximize", title: qsTr("Maximize") },
             { key: "debug", title: qsTr("Debug") }
+        ],
+        navigation: [
+            { key: "prev", title: qsTr("Prev") },
+            { key: "next", title: qsTr("Next") }
         ]
     })
 
