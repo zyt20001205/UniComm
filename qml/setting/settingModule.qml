@@ -119,6 +119,7 @@ Item {
                 currentIndex: treeView.page
 
                 ShortcutPage {
+                    settingModule: root.settingModule
                     group: treeView.group
                 }
             }
@@ -132,12 +133,6 @@ Item {
 
         RowLayout {
             Layout.fillWidth: true
-
-            Button {
-                text: qsTr("Restore Defaults")
-                flat: true
-                enabled: false
-            }
 
             Item {
                 Layout.fillWidth: true
@@ -158,7 +153,7 @@ Item {
             Button {
                 text: qsTr("Apply")
                 flat: true
-                enabled: false
+                enabled: root.settingModule.modified
             }
         }
     }

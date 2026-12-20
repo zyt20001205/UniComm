@@ -4,6 +4,7 @@
 #include <QVBoxLayout>
 
 #include "core/globalManager.h"
+#include "core/shortcutModule.h"
 
 // public
 SettingModule::SettingModule(QWidget *parent)
@@ -25,6 +26,16 @@ void SettingModule::frontendInit() {
     m_widget->setInitialProperties({{"settingModule", QVariant::fromValue(this)}});
     m_widget->setResizeMode(QQuickWidget::SizeRootObjectToView);
     m_widget->setSource(QUrl("qrc:/qml/setting/settingModule.qml"));
+}
+
+bool SettingModule::modifiedGet() const {
+    return m_draft != g_globalManager->shortcutModuleGet()->configGet().toVariantHash();
+}
+
+void SettingModule::open() {
+    m_draft = g_globalManager->shortcutModuleGet()->configGet().toVariantHash();
+    emit draftChanged();
+    QDialog::open();
 }
 
 // private

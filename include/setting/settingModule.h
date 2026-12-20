@@ -3,6 +3,7 @@
 
 #include <QDialog>
 #include <QStandardItemModel>
+#include <QVariantHash>
 #include <QtQmlIntegration/qqmlintegration.h>
 
 class QQuickWidget;
@@ -12,6 +13,8 @@ class SettingModule final : public QDialog {
     QML_ELEMENT
     QML_UNCREATABLE("SettingModule is created by C++.")
     Q_PROPERTY(QStandardItemModel* model MEMBER m_model CONSTANT)
+    Q_PROPERTY(QVariantHash draft MEMBER m_draft NOTIFY draftChanged)
+    Q_PROPERTY(bool modified READ modifiedGet NOTIFY draftChanged)
 
 public:
     enum Role { PageRole = Qt::UserRole + 1, GroupRole };
@@ -24,11 +27,20 @@ public:
 
     void frontendInit();
 
+    [[nodiscard]] bool modifiedGet() const;
+
+public slots:
+    void open() override;
+
+signals:
+    void draftChanged();
+
 private:
     void shortcutInit() const;
 
     QStandardItemModel *m_model{};
     QQuickWidget *m_widget{};
+    QVariantHash m_draft{};
 };
 
 #endif //UNICOMM_SETTINGMODULE_H

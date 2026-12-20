@@ -45,25 +45,25 @@ MenuBar {
 
     Shortcut {
         id: openFileShortcut
-        sequence: global.shortcutModule.workspace.openFile
+        sequence: global.shortcutModule.config.workspace.openFile
         onActivated: openFileItem.triggered()
     }
 
     Shortcut {
         id: openWorkspaceShortcut
-        sequence: global.shortcutModule.workspace.openWorkspace
+        sequence: global.shortcutModule.config.workspace.openWorkspace
         onActivated: openWorkspaceItem.triggered()
     }
 
     Shortcut {
         id: saveWorkspaceShortcut
-        sequence: global.shortcutModule.workspace.saveWorkspace
+        sequence: global.shortcutModule.config.workspace.saveWorkspace
         onActivated: saveWorkspaceItem.triggered()
     }
 
     Shortcut {
         id: saveWorkspaceAsShortcut
-        sequence: global.shortcutModule.workspace.saveWorkspaceAs
+        sequence: global.shortcutModule.config.workspace.saveWorkspaceAs
         onActivated: saveWorkspaceAsItem.triggered()
     }
 

@@ -4,10 +4,12 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 
+import UniComm
 import "../quick"
 
 Item {
     id: root
+    required property SettingModule settingModule
     required property string group
     readonly property var actions: ({
         workspace: [
@@ -69,9 +71,9 @@ Item {
                         ShortcutEdit {
                             Layout.preferredWidth: scrollView.availableWidth / 2
                             Accessible.name: row.modelData.title
-                            enabled: false
-                            defaultSequence: global.shortcutModule.defaults[root.group][row.modelData.key]
-                            sequence: global.shortcutModule[root.group][row.modelData.key] ?? ""
+                            defaultSequence: global.shortcutModule.default[root.group][row.modelData.key]
+                            sequence: root.settingModule.draft[root.group]?.[row.modelData.key] ?? ""
+                            onEdited: (value) => root.settingModule.draft[root.group][row.modelData.key] = value
                         }
                     }
                 }

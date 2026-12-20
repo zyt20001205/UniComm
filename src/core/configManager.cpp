@@ -75,7 +75,7 @@ void ConfigManager::workspaceInit() {
         const QJsonDocument jsonDoc = QJsonDocument::fromJson(jsonData);
         if (!jsonDoc.isObject()) return;
         QJsonObject jsonObject = jsonDoc.object();
-        if (newWorkspace) jsonObject["shortcutConfig"] = ShortcutModule::defaultConfig();
+        if (newWorkspace) jsonObject["shortcutConfig"] = ShortcutModule::defaultGet();
         // validation document config
         {
             QJsonObject documentConfig = jsonObject["documentConfig"].toObject();

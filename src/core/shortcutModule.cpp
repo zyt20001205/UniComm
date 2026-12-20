@@ -5,9 +5,9 @@
 // public
 ShortcutModule::ShortcutModule(QObject *parent)
     : QObject(parent),
-      m_workspace(g_workspaceConfig["shortcutConfig"].toObject()["workspace"].toObject()) {}
+      m_config(g_workspaceConfig["shortcutConfig"].toObject()) {}
 
-QJsonObject ShortcutModule::defaultConfig() {
+QJsonObject ShortcutModule::defaultGet() {
     return {
         {"workspace", QJsonObject{
             {"openFile", "Ctrl+P"},
@@ -19,7 +19,5 @@ QJsonObject ShortcutModule::defaultConfig() {
 }
 
 void ShortcutModule::shortcutConfigSave() const {
-    auto config = g_workspaceConfig["shortcutConfig"].toObject();
-    config["workspace"] = m_workspace;
-    g_workspaceConfig["shortcutConfig"] = config;
+    g_workspaceConfig["shortcutConfig"] = m_config;
 }

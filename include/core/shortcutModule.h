@@ -9,25 +9,25 @@ class ShortcutModule final : public QObject {
     Q_OBJECT
     QML_ELEMENT
     QML_UNCREATABLE("ShortcutModule is created by C++.")
-    Q_PROPERTY(QJsonObject defaults READ defaultConfig CONSTANT)
-    Q_PROPERTY(QJsonObject workspace READ workspaceGet NOTIFY workspaceChanged)
+    Q_PROPERTY(QJsonObject default READ defaultGet CONSTANT)
+    Q_PROPERTY(QJsonObject config READ configGet NOTIFY configChanged)
 
 public:
     explicit ShortcutModule(QObject *parent = nullptr);
 
-    [[nodiscard]] static QJsonObject defaultConfig();
+    [[nodiscard]] static QJsonObject defaultGet();
 
-    [[nodiscard]] QJsonObject workspaceGet() const {
-        return m_workspace;
+    [[nodiscard]] QJsonObject configGet() const {
+        return m_config;
     }
 
     void shortcutConfigSave() const;
 
 signals:
-    void workspaceChanged();
+    void configChanged();
 
 private:
-    QJsonObject m_workspace{};
+    QJsonObject m_config{};
 };
 
 #endif //UNICOMM_SHORTCUTMODULE_H
