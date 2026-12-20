@@ -1,5 +1,7 @@
 #include "core/shortcutModule.h"
 
+#include <utility>
+
 #include "globals.h"
 
 // public
@@ -16,6 +18,29 @@ QJsonObject ShortcutModule::defaultGet() {
             {"saveWorkspaceAs", "Ctrl+Shift+S"}
         }}
     };
+}
+
+QVariantHash ShortcutModule::conflictGet(const QVariantHash &config) {
+    QHash<QString, QVariantList> bindings;
+    for (const auto &[group, value]: config.asKeyValueRange()) {
+        const auto actions = value.toMap();
+        for (const auto &[key, sequence]: actions.asKeyValueRange()) {
+            const auto shortcut = sequence.toString();
+            if (shortcut.isEmpty()) continue;
+            bindings[shortcut].append(QVariantHash{{"group", group}, {"key", key}});
+        }
+    }
+
+    QHash<QString, QVariantHash> conflicts;
+    for (const auto &actions: std::as_const(bindings)) {
+        if (actions.size() < 2) continue;
+        for (qsizetype i = 0; i < actions.size(); ++i) {
+            auto others = actions;
+            const auto action = others.takeAt(i).toHash();
+            conflicts[action.value("group").toString()].insert(action.value("key").toString(), others);
+        }
+    }
+    return QVariantHash(conflicts.cbegin(), conflicts.cend());
 }
 
 void ShortcutModule::shortcutConfigSave() const {

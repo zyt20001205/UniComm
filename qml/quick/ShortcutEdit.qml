@@ -15,17 +15,6 @@ TextField {
 
     signal edited(string sequence)
 
-    function modifier(key: int): int {
-        switch (key) {
-        case Qt.Key_Control: return Qt.ControlModifier
-        case Qt.Key_Shift: return Qt.ShiftModifier
-        case Qt.Key_Alt: return Qt.AltModifier
-        case Qt.Key_Meta: return Qt.MetaModifier
-        case Qt.Key_AltGr: return Qt.GroupSwitchModifier
-        default: return Qt.NoModifier
-        }
-    }
-
     readOnly: true
     selectByMouse: false
     focusPolicy: Qt.ClickFocus
@@ -34,31 +23,27 @@ TextField {
     placeholderText: activeFocus ? qsTr("Press shortcut…") : qsTr("Unassigned")
 
     onActiveFocusChanged: {
+        KeySequence.shortcutOverrideSet(control, activeFocus)
         if (!activeFocus) modifiers = Qt.NoModifier
     }
 
-    Keys.onShortcutOverride: (event) => event.accepted = true
     Keys.onPressed: (event) => {
         event.accepted = true
         if (event.isAutoRepeat || event.key === Qt.Key_unknown || !event.key) return
-        const flag = modifier(event.key)
+        const flag = KeySequence.modifier(event.key)
         if (flag) {
             modifiers = event.modifiers | flag
             return
         }
-        if (event.key === Qt.Key_Escape && event.modifiers === Qt.NoModifier) {
-            focus = false
-            return
-        }
-
-        const key = event.key === Qt.Key_Backtab ? Qt.Key_Tab : event.key
-        const value = KeySequence.toString(key | event.modifiers)
-        focus = false
-        edited(value)
+        if (event.key === Qt.Key_Escape && event.modifiers === Qt.NoModifier) return
+        edited(KeySequence.toString(event.key | event.modifiers))
     }
     Keys.onReleased: (event) => {
         event.accepted = true
-        if (!event.isAutoRepeat) modifiers = event.modifiers & ~modifier(event.key)
+        if (event.isAutoRepeat) return
+        const flag = KeySequence.modifier(event.key)
+        if (flag) modifiers = event.modifiers & ~flag
+        else focus = false
     }
 
     RowLayout {

@@ -28,6 +28,10 @@ void SettingModule::frontendInit() {
     m_widget->setSource(QUrl("qrc:/qml/setting/settingModule.qml"));
 }
 
+QVariantHash SettingModule::conflictGet() const {
+    return ShortcutModule::conflictGet(m_draft);
+}
+
 bool SettingModule::modifiedGet() const {
     return m_draft != g_globalManager->shortcutModuleGet()->configGet().toVariantHash();
 }

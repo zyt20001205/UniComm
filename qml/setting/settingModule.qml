@@ -10,6 +10,7 @@ import UniComm
 Item {
     id: root
     required property SettingModule settingModule
+    readonly property bool hasConflict: Object.keys(root.settingModule?.conflict ?? {}).length > 0
 
     Rectangle {
         anchors.fill: parent
@@ -43,7 +44,7 @@ Item {
                 acceptedButtons: Qt.NoButton
                 selectionBehavior: TableView.SelectRows
                 selectionMode: TableView.SingleSelection
-                model: root.settingModule.model
+                model: root.settingModule?.model ?? null
                 property int page: SettingModule.Shortcut
                 property string group
 
@@ -141,6 +142,7 @@ Item {
             Button {
                 text: qsTr("OK")
                 highlighted: true
+                enabled: !root.hasConflict
                 onClicked: root.settingModule.accept()
             }
 
@@ -153,7 +155,7 @@ Item {
             Button {
                 text: qsTr("Apply")
                 flat: true
-                enabled: root.settingModule.modified
+                enabled: !root.hasConflict && (root.settingModule?.modified ?? false)
             }
         }
     }

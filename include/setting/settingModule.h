@@ -13,6 +13,7 @@ class SettingModule final : public QDialog {
     QML_ELEMENT
     QML_UNCREATABLE("SettingModule is created by C++.")
     Q_PROPERTY(QStandardItemModel* model MEMBER m_model CONSTANT)
+    Q_PROPERTY(QVariantHash conflict READ conflictGet NOTIFY draftChanged)
     Q_PROPERTY(QVariantHash draft MEMBER m_draft NOTIFY draftChanged)
     Q_PROPERTY(bool modified READ modifiedGet NOTIFY draftChanged)
 
@@ -26,6 +27,8 @@ public:
     explicit SettingModule(QWidget *parent = nullptr);
 
     void frontendInit();
+
+    [[nodiscard]] QVariantHash conflictGet() const;
 
     [[nodiscard]] bool modifiedGet() const;
 

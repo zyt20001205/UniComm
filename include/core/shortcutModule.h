@@ -3,6 +3,7 @@
 
 #include <QJsonObject>
 #include <QObject>
+#include <QVariantHash>
 #include <QtQmlIntegration/qqmlintegration.h>
 
 class ShortcutModule final : public QObject {
@@ -20,6 +21,8 @@ public:
     [[nodiscard]] QJsonObject configGet() const {
         return m_config;
     }
+
+    [[nodiscard]] static QVariantHash conflictGet(const QVariantHash &config);
 
     void shortcutConfigSave() const;
 

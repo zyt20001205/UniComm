@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Controls
+import QtQuick.Controls.impl
 import QtQuick.Layouts
 
 import UniComm
@@ -11,13 +12,14 @@ Item {
     id: root
     required property SettingModule settingModule
     required property string group
+    readonly property var conflicts: root.settingModule?.conflict[root.group] ?? ({})
     readonly property var actions: ({
-        workspace: [
-            { key: "openFile", title: qsTr("Open File") },
-            { key: "openWorkspace", title: qsTr("Open Workspace") },
-            { key: "saveWorkspace", title: qsTr("Save Workspace") },
-            { key: "saveWorkspaceAs", title: qsTr("Save Workspace As") }
-        ]
+        workspace: {
+            openFile: qsTr("Open File"),
+            openWorkspace: qsTr("Open Workspace"),
+            saveWorkspace: qsTr("Save Workspace"),
+            saveWorkspaceAs: qsTr("Save Workspace As")
+        }
     })
 
     MouseArea {
@@ -55,25 +57,59 @@ Item {
                 width: scrollView.availableWidth
 
                 Repeater {
-                    model: root.actions[root.group] ?? []
+                    model: Object.keys(root.actions[root.group] ?? {})
 
                     delegate: RowLayout {
                         id: row
-                        required property var modelData
+                        required property string modelData
+                        readonly property var conflictTitles: (root.conflicts[row.modelData] ?? [])
+                            .map(action => root.actions[action.group]?.[action.key] ?? action.key)
                         Layout.fillWidth: true
 
                         Label {
+                            id: actionLabel
                             Layout.fillWidth: true
-                            text: row.modelData.title
+                            Layout.alignment: Qt.AlignTop
+                            Layout.preferredHeight: editor.implicitHeight
+                            verticalAlignment: Text.AlignVCenter
+                            text: root.actions[root.group][row.modelData]
                             elide: Text.ElideRight
                         }
 
-                        ShortcutEdit {
+                        ColumnLayout {
+                            Layout.fillWidth: false
                             Layout.preferredWidth: scrollView.availableWidth / 2
-                            Accessible.name: row.modelData.title
-                            defaultSequence: global.shortcutModule.default[root.group][row.modelData.key]
-                            sequence: root.settingModule.draft[root.group]?.[row.modelData.key] ?? ""
-                            onEdited: (value) => root.settingModule.draft[root.group][row.modelData.key] = value
+
+                            ShortcutEdit {
+                                id: editor
+                                Layout.fillWidth: true
+                                Accessible.name: actionLabel.text
+                                Accessible.description: conflictLabel.text
+                                defaultSequence: global.shortcutModule.default[root.group][row.modelData]
+                                sequence: root.settingModule?.draft[root.group]?.[row.modelData] ?? ""
+                                onEdited: (value) => root.settingModule.draft[root.group][row.modelData] = value
+                            }
+
+                            RowLayout {
+                                Layout.fillWidth: true
+                                visible: row.conflictTitles.length > 0
+
+                                IconImage {
+                                    Layout.alignment: Qt.AlignVCenter
+                                    Layout.preferredWidth: editor.iconSize; Layout.preferredHeight: editor.iconSize
+                                    source: "qrc:/icon/error.svg"
+                                    color: global.theme.general.dangerBack3
+                                }
+
+                                Label {
+                                    id: conflictLabel
+                                    Layout.fillWidth: true
+                                    text: row.conflictTitles.length ? qsTr("Already used by %1").arg(row.conflictTitles.join(", ")) : ""
+                                    textFormat: Text.PlainText
+                                    wrapMode: Text.Wrap
+                                    color: global.theme.general.dangerFore3
+                                }
+                            }
                         }
                     }
                 }
