@@ -11,10 +11,10 @@ Item {
     required property string group
     readonly property var actions: ({
         workspace: [
-            { key: "openFile", title: qsTr("Open File"), defaultSequence: "Ctrl+P" },
-            { key: "openWorkspace", title: qsTr("Open Workspace"), defaultSequence: "Ctrl+O" },
-            { key: "saveWorkspace", title: qsTr("Save Workspace"), defaultSequence: "Ctrl+S" },
-            { key: "saveWorkspaceAs", title: qsTr("Save Workspace As"), defaultSequence: "Ctrl+Shift+S" }
+            { key: "openFile", title: qsTr("Open File") },
+            { key: "openWorkspace", title: qsTr("Open Workspace") },
+            { key: "saveWorkspace", title: qsTr("Save Workspace") },
+            { key: "saveWorkspaceAs", title: qsTr("Save Workspace As") }
         ]
     })
 
@@ -70,7 +70,7 @@ Item {
                             Layout.preferredWidth: scrollView.availableWidth / 2
                             Accessible.name: row.modelData.title
                             enabled: false
-                            defaultSequence: row.modelData.defaultSequence
+                            defaultSequence: global.shortcutModule.defaults[root.group][row.modelData.key]
                             sequence: global.shortcutModule[root.group][row.modelData.key] ?? ""
                         }
                     }

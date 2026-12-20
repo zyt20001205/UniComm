@@ -4,6 +4,7 @@
 #include <QFileInfo>
 #include <QStandardPaths>
 
+#include "core/shortcutModule.h"
 #include "globals.h"
 
 // public
@@ -64,25 +65,17 @@ void ConfigManager::workspaceInit() {
     // config.json
     const auto srcConfigPath = ":/config/config.json";
     const auto dstConfigPath = QDir(metadataDirPath).filePath("config.json");
-    // copy if not found
-    if (!QFile::exists(dstConfigPath)) {
-        QFile::copy(srcConfigPath, dstConfigPath);
-        QFile::setPermissions(dstConfigPath, QFileDevice::ReadOwner | QFileDevice::WriteOwner
-                                             | QFileDevice::ReadUser | QFileDevice::WriteUser
-                                             | QFileDevice::ReadGroup | QFileDevice::ReadOther);
-        // logging
-        QString timestamp = QDateTime::currentDateTime().toString("HH:mm:ss.zzz");
-        qDebug() << QString("[%1] .config.json copied").arg(timestamp);
-    }
+    const bool newWorkspace = !QFile::exists(dstConfigPath);
     // validation
     {
-        QFile config(dstConfigPath);
+        QFile config(newWorkspace ? srcConfigPath : dstConfigPath);
         if (!config.open(QIODevice::ReadOnly | QIODevice::Text)) return;
         const QByteArray jsonData = config.readAll();
         config.close();
         const QJsonDocument jsonDoc = QJsonDocument::fromJson(jsonData);
         if (!jsonDoc.isObject()) return;
-        const QJsonObject jsonObject = jsonDoc.object();
+        QJsonObject jsonObject = jsonDoc.object();
+        if (newWorkspace) jsonObject["shortcutConfig"] = ShortcutModule::defaultConfig();
         // validation document config
         {
             QJsonObject documentConfig = jsonObject["documentConfig"].toObject();
@@ -102,6 +95,7 @@ void ConfigManager::workspaceInit() {
         }
         g_workspaceConfig = jsonObject;
         const QJsonDocument doc(jsonObject);
+        config.setFileName(dstConfigPath);
         if (!config.open(QIODevice::WriteOnly | QIODevice::Text | QIODevice::Truncate)) return;
         config.write(doc.toJson(QJsonDocument::Indented));
         config.close();
