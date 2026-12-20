@@ -12,38 +12,43 @@ TextField {
     property int buttonSize: 24
     property int iconSize: 16
     property int modifiers: Qt.NoModifier
+    property int key: 0
 
-    signal edited(string sequence)
+    signal valueCommitted(string sequence)
 
     readOnly: true
     selectByMouse: false
     focusPolicy: Qt.ClickFocus
     rightPadding: padding + actions.implicitWidth
-    text: activeFocus ? KeySequence.toString(modifiers) : sequence
+    text: activeFocus ? KeySequence.toString(modifiers | key) : sequence
     placeholderText: activeFocus ? qsTr("Press shortcut…") : qsTr("Unassigned")
 
     onActiveFocusChanged: {
         KeySequence.shortcutOverrideSet(control, activeFocus)
-        if (!activeFocus) modifiers = Qt.NoModifier
+        if (!activeFocus) {
+            modifiers = Qt.NoModifier
+            key = 0
+        }
     }
 
     Keys.onPressed: (event) => {
         event.accepted = true
-        if (event.isAutoRepeat || event.key === Qt.Key_unknown || !event.key) return
-        const flag = KeySequence.modifier(event.key)
-        if (flag) {
-            modifiers = event.modifiers | flag
-            return
-        }
+        if (event.isAutoRepeat || key || event.key === Qt.Key_unknown || !event.key) return
         if (event.key === Qt.Key_Escape && event.modifiers === Qt.NoModifier) return
-        edited(KeySequence.toString(event.key | event.modifiers))
+        const flag = KeySequence.modifier(event.key)
+        modifiers = event.modifiers | flag
+        if (!flag) key = event.key
     }
     Keys.onReleased: (event) => {
         event.accepted = true
         if (event.isAutoRepeat) return
         const flag = KeySequence.modifier(event.key)
-        if (flag) modifiers = event.modifiers & ~flag
-        else focus = false
+        if (flag) {
+            if (!key) modifiers = event.modifiers & ~flag
+            return
+        }
+        if (key) valueCommitted(control.text)
+        focus = false
     }
 
     RowLayout {
@@ -66,7 +71,7 @@ TextField {
             onClicked: {
                 control.forceActiveFocus()
                 control.focus = false
-                control.edited(control.defaultSequence)
+                control.valueCommitted(control.defaultSequence)
             }
 
             HoverHandler {
@@ -91,7 +96,7 @@ TextField {
             onClicked: {
                 control.forceActiveFocus()
                 control.focus = false
-                control.edited("")
+                control.valueCommitted("")
             }
 
             HoverHandler {
