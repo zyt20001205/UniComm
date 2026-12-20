@@ -23,6 +23,16 @@ LspManager::LspManager(QObject *parent)
         .braces = {'(', ')', '[', ']', '{', '}'}
     });
     serverAdd(LspService::Session{
+        .languageId = "css",
+        .name = tr("CSS Language Server"),
+        .program = rootDir.absoluteFilePath("nodejs/node.exe"),
+        .arguments = {rootDir.absoluteFilePath("langservers/vscode-langservers-extracted/bin/vscode-css-language-server"), "--stdio"},
+        .initializationOptions = {{"provideFormatter", true}},
+        .blockCommentStart = "/*",
+        .blockCommentEnd = "*/",
+        .braces = {'(', ')', '[', ']', '{', '}'}
+    });
+    serverAdd(LspService::Session{
         .languageId = "html",
         .name = tr("HTML Language Server"),
         .program = rootDir.absoluteFilePath("nodejs/node.exe"),
@@ -31,6 +41,14 @@ LspManager::LspManager(QObject *parent)
         .blockCommentStart = "<!--",
         .blockCommentEnd = "-->",
         .braces = {'(', ')', '[', ']', '{', '}', '<', '>'}
+    });
+    serverAdd(LspService::Session{
+        .languageId = "json",
+        .name = tr("JSON Language Server"),
+        .program = rootDir.absoluteFilePath("nodejs/node.exe"),
+        .arguments = {rootDir.absoluteFilePath("langservers/vscode-langservers-extracted/bin/vscode-json-language-server"), "--stdio"},
+        .initializationOptions = {{"provideFormatter", true}},
+        .braces = {'[', ']', '{', '}'}
     });
     serverAdd(LspService::Session{
         .languageId = "typescript",
@@ -103,6 +121,9 @@ void LspManager::serverAdd(const LspService::Session &session) {
 }
 
 LspService *LspManager::serverGet(const QString &languageId) const {
-    // JavaScript and TypeScript share one server but keep their own didOpen language IDs.
-    return m_servers.value(languageId == "javascript" ? QStringLiteral("typescript") : languageId);
+    // Shared servers keep each document's language ID in didOpen.
+    if (languageId == "javascript") return m_servers.value("typescript");
+    if (languageId == "jsonc") return m_servers.value("json");
+    if (languageId == "scss" || languageId == "less") return m_servers.value("css");
+    return m_servers.value(languageId);
 }
