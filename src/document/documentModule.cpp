@@ -120,16 +120,16 @@ void DocumentModule::documentConfigSave() {
     g_workspaceConfig["documentConfig"] = m_config;
 }
 
-void DocumentModule::scriptFontReload(const QJsonObject &fontConfigScript) const {
-    // const auto scriptFont = QFont(fontConfigScript["fontFamily"].toString(), fontConfigScript["fontSize"].toInt());
-    // for (const auto &document: m_documents) {
-    //     if (auto *editor = qobject_cast<EditorWidget *>(document.widget)) editor->setFont(scriptFont);
-    // }
+QJsonObject DocumentModule::configGet() const {
+    return {
+        {"fontFamily", m_config["fontFamily"]},
+        {"fontSize", m_config["fontSize"]}
+    };
 }
 
-void DocumentModule::scriptFontSave(const QJsonObject &fontConfigScript) {
-    m_config["fontFamily"] = fontConfigScript["fontFamily"].toString();
-    m_config["fontSize"] = fontConfigScript["fontSize"].toDouble();
+void DocumentModule::configSet(const QJsonObject &config) {
+    m_config["fontFamily"] = config["fontFamily"];
+    m_config["fontSize"] = config["fontSize"];
 }
 
 // public: directory

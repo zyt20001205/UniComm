@@ -55,9 +55,9 @@ public:
 
     void documentConfigSave();
 
-    void scriptFontReload(const QJsonObject &fontConfigScript) const;
+    [[nodiscard]] QJsonObject configGet() const;
 
-    void scriptFontSave(const QJsonObject &fontConfigScript);
+    void configSet(const QJsonObject &config);
 
     [[nodiscard]] DocumentWidget *widgetConstruct(const QUrl &documentUrl);
 

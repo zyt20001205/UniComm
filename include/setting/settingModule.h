@@ -13,15 +13,18 @@ class SettingModule final : public QDialog {
     QML_ELEMENT
     QML_UNCREATABLE("SettingModule is created by C++.")
     Q_PROPERTY(QStandardItemModel* model MEMBER m_model CONSTANT)
-    Q_PROPERTY(QVariantHash conflict READ conflictGet NOTIFY draftChanged)
-    Q_PROPERTY(QVariantHash draft MEMBER m_draft NOTIFY draftChanged)
-    Q_PROPERTY(bool modified READ modifiedGet NOTIFY draftChanged)
+    Q_PROPERTY(QVariantHash conflict READ conflictGet NOTIFY shortcutDraftChanged)
+    Q_PROPERTY(bool modified READ modifiedGet NOTIFY modifiedChanged)
+    Q_PROPERTY(QVariantHash editorDraft MEMBER m_editorDraft NOTIFY editorDraftChanged)
+    Q_PROPERTY(QVariantHash shortcutDraft MEMBER m_shortcutDraft NOTIFY shortcutDraftChanged)
 
 public:
     enum Role { PageRole = Qt::UserRole + 1, GroupRole };
+
     Q_ENUM(Role)
 
     enum Page { Shortcut };
+
     Q_ENUM(Page)
 
     explicit SettingModule(QWidget *parent = nullptr);
@@ -38,14 +41,23 @@ public slots:
     void open() override;
 
 signals:
-    void draftChanged();
+    void modifiedChanged();
+
+    void editorDraftChanged();
+
+    void shortcutDraftChanged();
 
 private:
     void shortcutInit() const;
 
+    [[nodiscard]] bool editorModified() const;
+
+    [[nodiscard]] bool shortcutModified() const;
+
     QStandardItemModel *m_model{};
     QQuickWidget *m_widget{};
-    QVariantHash m_draft{};
+    QVariantHash m_editorDraft{};
+    QVariantHash m_shortcutDraft{};
 };
 
 #endif //UNICOMM_SETTINGMODULE_H

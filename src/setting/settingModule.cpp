@@ -5,6 +5,7 @@
 
 #include "core/globalManager.h"
 #include "core/shortcutModule.h"
+#include "document/documentModule.h"
 
 // public
 SettingModule::SettingModule(QWidget *parent)
@@ -20,6 +21,9 @@ SettingModule::SettingModule(QWidget *parent)
     auto *layout = new QVBoxLayout(this); // NOLINT
     layout->setContentsMargins(0, 0, 0, 0);
     layout->addWidget(m_widget);
+
+    connect(this, &SettingModule::editorDraftChanged, this, &SettingModule::modifiedChanged);
+    connect(this, &SettingModule::shortcutDraftChanged, this, &SettingModule::modifiedChanged);
 }
 
 void SettingModule::frontendInit() {
@@ -29,22 +33,27 @@ void SettingModule::frontendInit() {
 }
 
 QVariantHash SettingModule::conflictGet() const {
-    return ShortcutModule::conflictGet(m_draft);
+    return ShortcutModule::conflictGet(m_shortcutDraft);
 }
 
 bool SettingModule::modifiedGet() const {
-    return m_draft != g_globalManager->shortcutModuleGet()->configGet().toVariantHash();
+    return editorModified() || shortcutModified();
 }
 
 void SettingModule::apply() {
-    if (!modifiedGet()) return;
-    g_globalManager->shortcutModuleGet()->configSet(QJsonObject::fromVariantHash(m_draft));
-    emit draftChanged();
+    const bool editor = editorModified();
+    const bool shortcut = shortcutModified();
+    if (!editor && !shortcut) return;
+    if (editor) g_globalManager->documentModuleGet()->configSet(QJsonObject::fromVariantHash(m_editorDraft));
+    if (shortcut) g_globalManager->shortcutModuleGet()->configSet(QJsonObject::fromVariantHash(m_shortcutDraft));
+    emit modifiedChanged();
 }
 
 void SettingModule::open() {
-    m_draft = g_globalManager->shortcutModuleGet()->configGet().toVariantHash();
-    emit draftChanged();
+    m_editorDraft = g_globalManager->documentModuleGet()->configGet().toVariantHash();
+    m_shortcutDraft = g_globalManager->shortcutModuleGet()->configGet().toVariantHash();
+    emit editorDraftChanged();
+    emit shortcutDraftChanged();
     QDialog::open();
 }
 
@@ -63,4 +72,12 @@ void SettingModule::shortcutInit() const {
     addGroup("code", tr("Code"));
     addGroup("exec", tr("Execute"));
     m_model->appendRow(shortcuts);
+}
+
+bool SettingModule::editorModified() const {
+    return m_editorDraft != g_globalManager->documentModuleGet()->configGet().toVariantHash();
+}
+
+bool SettingModule::shortcutModified() const {
+    return m_shortcutDraft != g_globalManager->shortcutModuleGet()->configGet().toVariantHash();
 }

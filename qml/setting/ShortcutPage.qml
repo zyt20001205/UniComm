@@ -147,8 +147,8 @@ Item {
                                 Accessible.name: row.modelData.title
                                 Accessible.description: conflictLabel.text
                                 defaultSequence: global.shortcutModule.default[root.group][row.modelData.key]
-                                sequence: root.settingModule?.draft[root.group]?.[row.modelData.key] ?? ""
-                                onValueCommitted: (value) => root.settingModule.draft[root.group][row.modelData.key] = value
+                                sequence: root.settingModule?.shortcutDraft[root.group]?.[row.modelData.key] ?? ""
+                                onValueCommitted: (value) => root.settingModule.shortcutDraft[root.group][row.modelData.key] = value
                             }
 
                             RowLayout {
