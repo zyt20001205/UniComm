@@ -2,6 +2,7 @@
 
 #include <QFileInfo>
 #include <QFile>
+#include <QMouseEvent>
 #include <QSaveFile>
 #include <QSplitter>
 #include <QTimer>
@@ -40,6 +41,7 @@ EditorWidget::EditorWidget(const QJsonObject &documentConfig, const QUrl &docume
 
     if (!documentUrl.isEmpty()) {
         documentOpen();
+        m_scintillaWidget->viewport()->installEventFilter(this);
         connect(m_scintillaWidget, &ScintillaEdit::modifyAttemptReadOnly, this, [this] {
             QMetaObject::invokeMethod(g_globalManager->fileModuleGet()->dialogGet(), "permissionShow", m_documentUrl);
         });
@@ -176,6 +178,18 @@ void EditorWidget::actionSet(const DocumentAction::Value action) {
 }
 
 bool EditorWidget::eventFilter(QObject *watched, QEvent *event) {
+    if (watched == m_scintillaWidget->viewport() && event->type() == QEvent::MouseButtonPress) {
+        const auto *mouseEvent = static_cast<QMouseEvent *>(event);
+        if (mouseEvent->button() != Qt::RightButton || mouseEvent->pos().x() < m_scintillaWidget->marginWidthGet()) return false;
+        const auto *module = g_globalManager->documentModuleGet();
+        if (module->focusedUrlGet() != m_documentUrl) return false;
+        if (!m_scintillaWidget->copiable()) {
+            const auto position = m_scintillaWidget->cast<Scintilla::Position>(ViewportPoint{mouseEvent->pos()});
+            m_scintillaWidget->positionSet(position);
+        }
+        module->contextMenuShow();
+        return true;
+    }
     if (watched == m_scintillaWidget && event->type() == QEvent::ShortcutOverride) {
         auto *keyEvent = static_cast<QKeyEvent *>(event);
         if (keyEvent->matches(QKeySequence::Undo)) {

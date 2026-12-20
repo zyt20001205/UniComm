@@ -12,7 +12,6 @@
 #include "debug/breakpointModule.h"
 #include "debug/debugModule.h"
 #include "debug/watchModule.h"
-#include "document/documentModule.h"
 #include "document/module/scintilla/scintillaWidget.h"
 #include "document/module/symbolWidget.h"
 #include "mainWindow/mainWindow.h"
@@ -44,7 +43,6 @@ CodeWidget::CodeWidget(const QJsonObject &documentConfig, const QUrl &documentUr
         if (event->nmhdr.code == Scintilla::Notification::MarginClick && event->margin == breakpointMargin)
             emit toggleBreakpoint(m_documentUrl, m_scintillaWidget->lineGet(event->position));
     });
-    m_scintillaWidget->viewport()->installEventFilter(this);
     // 500ms debounce for content change
     m_contentTimer->setSingleShot(true);
     m_contentTimer->setInterval(500);
@@ -238,10 +236,8 @@ bool CodeWidget::eventFilter(QObject *watched, QEvent *event) {
             m_dwellTimer->stop();
             const auto *mouseEvent = static_cast<QMouseEvent *>(event);
             const auto modifiers = mouseEvent->modifiers();
-            // margin click
-            if (localPos.x() < m_scintillaWidget->marginWidthGet()) return false;
-            // text area click
             if (mouseEvent->button() == Qt::LeftButton && modifiers == Qt::ControlModifier) {
+                if (localPos.x() < m_scintillaWidget->marginWidthGet()) return false;
                 const auto position = m_scintillaWidget->charPositionFromPointClose(localPos.x(), localPos.y());
                 if (position >= 0 && m_scintillaWidget->wordEndPosition(position, true) > position) {
                     m_scintillaWidget->positionSet(position);
@@ -249,12 +245,6 @@ bool CodeWidget::eventFilter(QObject *watched, QEvent *event) {
                     navigationShow({emit requestDefinition(m_documentUrl, index), emit requestReferences(m_documentUrl, index)});
                 }
                 return false;
-            }
-            if (mouseEvent->button() == Qt::RightButton) {
-                const auto position = m_scintillaWidget->cast<Scintilla::Position>(ViewportPoint{localPos});
-                if (!m_scintillaWidget->copiable()) m_scintillaWidget->positionSet(position);
-                g_globalManager->documentModuleGet()->contextMenuShow();
-                return true;
             }
         } else if (event->type() == QEvent::MouseMove) {
             const auto *mouseEvent = static_cast<QMouseEvent *>(event);

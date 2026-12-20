@@ -157,7 +157,10 @@ Item {
         property url documentUrl
 
         // editor
-        property bool copiable
+        property var cutState
+        property var copyState
+        property var pasteState
+        property var duplicateState
 
         // folding
         property var expandState
@@ -188,7 +191,10 @@ Item {
             documentUrl = root.documentModule.actionGet(DocumentAction.DocumentUrl) ?? ""
 
             // editor
-            copiable = root.documentModule.actionGet(DocumentAction.Copy) === true
+            cutState = root.documentModule.actionGet(DocumentAction.Cut)
+            copyState = root.documentModule.actionGet(DocumentAction.Copy)
+            pasteState = root.documentModule.actionGet(DocumentAction.Paste)
+            duplicateState = root.documentModule.actionGet(DocumentAction.Duplicate)
 
             // folding
             expandState = root.documentModule.actionGet(DocumentAction.Expand)
@@ -208,6 +214,143 @@ Item {
             // debug
             watchState = root.documentModule.actionGet(DocumentAction.Watch)
             runToCursorState = root.documentModule.actionGet(DocumentAction.RunToCursor)
+        }
+
+        MenuItem {
+            id: cutItem
+            visible: contextMenu.cutState != null
+            height: visible ? implicitHeight : 0
+            enabled: contextMenu.cutState === true
+
+            contentItem: RowLayout {
+                anchors.fill: parent
+                anchors.leftMargin: 12; anchors.rightMargin: 12
+
+                IconImage {
+                    source: "qrc:/icon/cut.svg"
+                    sourceSize.width: 16
+                    sourceSize.height: 16
+                    color: cutItem.enabled ? global.theme.general.fore : global.theme.general.foreDisabled
+                }
+
+                Label {
+                    text: qsTr("Cut")
+                }
+
+                Item {
+                    Layout.fillWidth: true
+                }
+
+                Label {
+                    text: "Ctrl+X"
+                }
+            }
+
+            onTriggered: root.documentModule.actionSet(DocumentAction.Cut)
+        }
+
+        MenuItem {
+            id: copyItem
+            visible: contextMenu.copyState != null
+            height: visible ? implicitHeight : 0
+            enabled: contextMenu.copyState === true
+
+            contentItem: RowLayout {
+                anchors.fill: parent
+                anchors.leftMargin: 12; anchors.rightMargin: 12
+
+                IconImage {
+                    source: "qrc:/icon/copy.svg"
+                    sourceSize.width: 16
+                    sourceSize.height: 16
+                    color: copyItem.enabled ? global.theme.general.fore : global.theme.general.foreDisabled
+                }
+
+                Label {
+                    text: qsTr("Copy")
+                }
+
+                Item {
+                    Layout.fillWidth: true
+                }
+
+                Label {
+                    text: "Ctrl+C"
+                }
+            }
+
+            onTriggered: root.documentModule.actionSet(DocumentAction.Copy)
+        }
+
+        MenuItem {
+            id: pasteItem
+            visible: contextMenu.pasteState != null
+            height: visible ? implicitHeight : 0
+            enabled: contextMenu.pasteState === true
+
+            contentItem: RowLayout {
+                anchors.fill: parent
+                anchors.leftMargin: 12; anchors.rightMargin: 12
+
+                IconImage {
+                    source: "qrc:/icon/paste.svg"
+                    sourceSize.width: 16
+                    sourceSize.height: 16
+                    color: pasteItem.enabled ? global.theme.general.fore : global.theme.general.foreDisabled
+                }
+
+                Label {
+                    text: qsTr("Paste")
+                }
+
+                Item {
+                    Layout.fillWidth: true
+                }
+
+                Label {
+                    text: "Ctrl+V"
+                }
+            }
+
+            onTriggered: root.documentModule.actionSet(DocumentAction.Paste)
+        }
+
+        MenuItem {
+            id: duplicateItem
+            visible: contextMenu.duplicateState != null
+            height: visible ? implicitHeight : 0
+            enabled: contextMenu.duplicateState === true
+
+            contentItem: RowLayout {
+                anchors.fill: parent
+                anchors.leftMargin: 12; anchors.rightMargin: 12
+
+                IconImage {
+                    source: "qrc:/icon/documentMultiple.svg"
+                    sourceSize.width: 16
+                    sourceSize.height: 16
+                    color: duplicateItem.enabled ? global.theme.general.fore : global.theme.general.foreDisabled
+                }
+
+                Label {
+                    text: qsTr("Duplicate")
+                }
+
+                Item {
+                    Layout.fillWidth: true
+                }
+
+                Label {
+                    text: KeySequence.nativeText(global.shortcutModule.config.edit.duplicate)
+                }
+            }
+
+            onTriggered: root.documentModule.actionSet(DocumentAction.Duplicate)
+        }
+
+        MenuSeparator {
+            visible: cutItem.visible || copyItem.visible || pasteItem.visible || duplicateItem.visible
+            height: visible ? implicitHeight : 0
         }
 
         MenuItem {
@@ -299,7 +442,7 @@ Item {
                 }
 
                 Label {
-                    text: contextMenu.copiable ? qsTr("Reformat Selected") : qsTr("Reformat")
+                    text: contextMenu.copyState === true ? qsTr("Reformat Selected") : qsTr("Reformat")
                 }
 
                 Item {
