@@ -1,6 +1,5 @@
 #include "document/module/codeWidget.h"
 
-#include <QShortcut>
 #include <QTimer>
 #include <QVBoxLayout>
 #include <QVector>
@@ -84,6 +83,12 @@ QVariant CodeWidget::actionGet(const DocumentAction::Value action) const {
             if (m_scintillaWidget->readonlyGet()) return false;
             method = m_scintillaWidget->copiable() ? "textDocument/rangeFormatting" : "textDocument/formatting";
             break;
+        case DocumentAction::Comment: {
+            if (m_scintillaWidget->readonlyGet()) return false;
+            const auto *session = g_globalManager->serviceModuleGet()->lspManagerGet()->sessionGet(m_languageId, true);
+            if (m_scintillaWidget->copiable()) return !session->blockCommentStart.isEmpty() && !session->blockCommentEnd.isEmpty();
+            return !session->lineComment.isEmpty();
+        }
         case DocumentAction::Rename:
             method = "textDocument/prepareRename";
             break;
@@ -121,6 +126,9 @@ void CodeWidget::actionSet(const DocumentAction::Value action) {
             break;
         case DocumentAction::Reformat:
             formattingRequest();
+            break;
+        case DocumentAction::Comment:
+            commentToggle();
             break;
         case DocumentAction::Rename:
             prepareRenameRequest();
@@ -265,13 +273,6 @@ bool CodeWidget::eventFilter(QObject *watched, QEvent *event) {
 }
 
 // protected
-void CodeWidget::shortcutInit() {
-    EditorWidget::shortcutInit();
-    auto shortcutComment = new QShortcut(QKeySequence(Qt::CTRL | Qt::Key_Slash), this); // NOLINT
-    connect(shortcutComment, &QShortcut::activated, this, &CodeWidget::commentToggle);
-    shortcutComment->setContext(Qt::WidgetWithChildrenShortcut);
-}
-
 void CodeWidget::selectionChange() {
     EditorWidget::selectionChange();
     const auto *session = g_globalManager->serviceModuleGet()->lspManagerGet()->sessionGet(m_languageId);

@@ -37,6 +37,7 @@ namespace DocumentAction {
         // code
         Completion,
         Reformat,
+        Comment,
         Rename,
         Definition,
         References,

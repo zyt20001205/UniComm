@@ -935,13 +935,27 @@ MenuBar {
     }
 
     Shortcut {
-        sequence: "Ctrl+Space"
+        id: codeCompletionShortcut
+        sequence: global.shortcutModule.config.code.completion
         onActivated: global.documentModule.actionSet(DocumentAction.Completion)
     }
 
     Shortcut {
-        sequence: "Ctrl+Alt+L"
+        id: codeReformatShortcut
+        sequence: global.shortcutModule.config.code.reformat
         onActivated: global.documentModule.actionSet(DocumentAction.Reformat)
+    }
+
+    Shortcut {
+        id: codeCommentShortcut
+        sequence: global.shortcutModule.config.code.comment
+        onActivated: global.documentModule.actionSet(DocumentAction.Comment)
+    }
+
+    Shortcut {
+        id: codeRenameShortcut
+        sequence: global.shortcutModule.config.code.rename
+        onActivated: global.documentModule.actionSet(DocumentAction.Rename)
     }
 
     Shortcut {
@@ -989,6 +1003,8 @@ MenuBar {
         // code
         property var completionState
         property var reformatState
+        property var commentState
+        property var renameState
 
         onOpened: contentItem.Window.window.flags |= Qt.WindowDoesNotAcceptFocus
         onAboutToShow: {
@@ -1001,6 +1017,8 @@ MenuBar {
             // code
             completionState = global.documentModule.actionGet(DocumentAction.Completion)
             reformatState = global.documentModule.actionGet(DocumentAction.Reformat)
+            commentState = global.documentModule.actionGet(DocumentAction.Comment)
+            renameState = global.documentModule.actionGet(DocumentAction.Rename)
         }
 
         MenuItem {
@@ -1029,28 +1047,11 @@ MenuBar {
                 }
 
                 Label {
-                    text: "Ctrl+Space"
+                    text: codeCompletionShortcut.nativeText
                 }
             }
 
             onTriggered: global.documentModule.actionSet(DocumentAction.Completion)
-        }
-
-        MenuSeparator {
-            visible: codeCompletionItem.visible
-            height: visible ? implicitHeight : 0
-        }
-
-        FoldingMenu {
-            enabled: codeMenu.expandState === true
-            popupType: Popup.Window
-
-            onOpened: contentItem.Window.window.flags |= Qt.WindowDoesNotAcceptFocus
-        }
-
-        MenuSeparator {
-            visible: codeReformatItem.visible
-            height: visible ? implicitHeight : 0
         }
 
         MenuItem {
@@ -1079,11 +1080,89 @@ MenuBar {
                 }
 
                 Label {
-                    text: "Ctrl+Alt+L"
+                    text: codeReformatShortcut.nativeText
                 }
             }
 
             onTriggered: global.documentModule.actionSet(DocumentAction.Reformat)
+        }
+
+        MenuItem {
+            id: codeCommentItem
+            visible: codeMenu.commentState != null
+            height: visible ? implicitHeight : 0
+            enabled: codeMenu.commentState === true
+
+            contentItem: RowLayout {
+                anchors.fill: parent
+                anchors.leftMargin: 12; anchors.rightMargin: 12
+
+                IconImage {
+                    source: "qrc:/icon/chat.svg"
+                    sourceSize.width: 16
+                    sourceSize.height: 16
+                    color: codeCommentItem.enabled ? global.theme.general.fore : global.theme.general.foreDisabled
+                }
+
+                Label {
+                    text: qsTr("Comment")
+                }
+
+                Item {
+                    Layout.fillWidth: true
+                }
+
+                Label {
+                    text: codeCommentShortcut.nativeText
+                }
+            }
+
+            onTriggered: global.documentModule.actionSet(DocumentAction.Comment)
+        }
+
+        MenuItem {
+            id: codeRenameItem
+            visible: codeMenu.renameState != null
+            height: visible ? implicitHeight : 0
+            enabled: codeMenu.renameState === true
+
+            contentItem: RowLayout {
+                anchors.fill: parent
+                anchors.leftMargin: 12; anchors.rightMargin: 12
+
+                IconImage {
+                    source: "qrc:/icon/rename.svg"
+                    sourceSize.width: 16
+                    sourceSize.height: 16
+                    color: codeRenameItem.enabled ? global.theme.general.fore : global.theme.general.foreDisabled
+                }
+
+                Label {
+                    text: qsTr("Rename")
+                }
+
+                Item {
+                    Layout.fillWidth: true
+                }
+
+                Label {
+                    text: codeRenameShortcut.nativeText
+                }
+            }
+
+            onTriggered: global.documentModule.actionSet(DocumentAction.Rename)
+        }
+
+        MenuSeparator {
+            visible: codeCompletionItem.visible || codeReformatItem.visible || codeCommentItem.visible || codeRenameItem.visible
+            height: visible ? implicitHeight : 0
+        }
+
+        FoldingMenu {
+            enabled: codeMenu.expandState === true
+            popupType: Popup.Window
+
+            onOpened: contentItem.Window.window.flags |= Qt.WindowDoesNotAcceptFocus
         }
     }
 

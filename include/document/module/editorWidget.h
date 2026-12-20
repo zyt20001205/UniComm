@@ -34,8 +34,6 @@ public:
     bool eventFilter(QObject *watched, QEvent *event) override;
 
 protected:
-    virtual void shortcutInit();
-
     virtual void selectionChange();
 
     virtual void charAdd(int) {}
@@ -61,6 +59,8 @@ protected:
     QTimer *m_selectionTimer{};
 
 private:
+    void shortcutInit();
+
     void documentOpen() const;
 
     void previewInit();

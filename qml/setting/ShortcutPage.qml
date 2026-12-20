@@ -36,6 +36,10 @@ Item {
             { key: "typeDefinition", title: qsTr("Type Definition") }
         ],
         code: [
+            { key: "completion", title: qsTr("Completion") },
+            { key: "reformat", title: qsTr("Reformat") },
+            { key: "comment", title: qsTr("Comment") },
+            { key: "rename", title: qsTr("Rename") },
             { key: "expand", title: qsTr("Expand") },
             { key: "expandRecursively", title: qsTr("Expand Recursively") },
             { key: "expandAll", title: qsTr("Expand All") },

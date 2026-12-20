@@ -33,6 +33,10 @@ QJsonObject ShortcutModule::defaultGet() {
             {"typeDefinition", "Ctrl+Shift+F12"}
         }},
         {"code", QJsonObject{
+            {"completion", "Ctrl+Space"},
+            {"reformat", "Ctrl+Alt+L"},
+            {"comment", "Ctrl+/"},
+            {"rename", "F2"},
             {"expand", "Ctrl+Num++"},
             {"expandRecursively", "Ctrl+Alt+Num++"},
             {"expandAll", "Ctrl+Shift+Num++"},

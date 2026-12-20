@@ -81,8 +81,6 @@ signals:
     void showNavigation(const QPoint &position, const QJsonArray &navigations);
 
 protected:
-    void shortcutInit() override;
-
     void selectionChange() override;
 
     void charAdd(int ch) override;

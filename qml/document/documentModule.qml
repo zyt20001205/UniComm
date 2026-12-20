@@ -307,7 +307,7 @@ Item {
                 }
 
                 Label {
-                    text: "Ctrl+Alt+L"
+                    text: KeySequence.nativeText(global.shortcutModule.config.code.reformat)
                 }
             }
 
@@ -316,12 +316,33 @@ Item {
 
         MenuItem {
             id: renameItem
-            text: qsTr("Rename")
             visible: contextMenu.renameState != null
             height: visible ? implicitHeight : 0
             enabled: contextMenu.renameState === true
-            icon.source: "qrc:/icon/rename.svg"
-            icon.width: 16; icon.height: 16
+
+            contentItem: RowLayout {
+                anchors.fill: parent
+                anchors.leftMargin: 12; anchors.rightMargin: 12
+
+                IconImage {
+                    source: "qrc:/icon/rename.svg"
+                    sourceSize.width: 16
+                    sourceSize.height: 16
+                    color: renameItem.enabled ? global.theme.general.fore : global.theme.general.foreDisabled
+                }
+
+                Label {
+                    text: qsTr("Rename")
+                }
+
+                Item {
+                    Layout.fillWidth: true
+                }
+
+                Label {
+                    text: KeySequence.nativeText(global.shortcutModule.config.code.rename)
+                }
+            }
 
             onTriggered: root.documentModule.actionSet(DocumentAction.Rename)
         }
