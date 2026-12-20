@@ -15,7 +15,9 @@ QJsonObject ShortcutModule::defaultGet() {
             {"openFile", "Ctrl+P"},
             {"openWorkspace", "Ctrl+O"},
             {"saveWorkspace", "Ctrl+S"},
-            {"saveWorkspaceAs", "Ctrl+Shift+S"}
+            {"saveWorkspaceAs", "Ctrl+Shift+S"},
+            {"maximize", "F11"},
+            {"debug", "F12"}
         }}
     };
 }

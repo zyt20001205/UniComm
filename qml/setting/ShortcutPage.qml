@@ -18,7 +18,9 @@ Item {
             openFile: qsTr("Open File"),
             openWorkspace: qsTr("Open Workspace"),
             saveWorkspace: qsTr("Save Workspace"),
-            saveWorkspaceAs: qsTr("Save Workspace As")
+            saveWorkspaceAs: qsTr("Save Workspace As"),
+            maximize: qsTr("Maximize"),
+            debug: qsTr("Debug")
         }
     })
 

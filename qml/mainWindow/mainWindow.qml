@@ -28,14 +28,14 @@ Item {
     }
 
     Shortcut {
-        sequence: "F11"
+        sequence: global.shortcutModule.config.workspace.maximize
         context: Qt.ApplicationShortcut
         autoRepeat: false
         onActivated: root.mainWindow.maximizeToggle()
     }
 
     Shortcut {
-        sequence: "F12"
+        sequence: global.shortcutModule.config.workspace.debug
         context: Qt.ApplicationShortcut
         autoRepeat: false
         onActivated: debugConsole.visible = !debugConsole.visible
