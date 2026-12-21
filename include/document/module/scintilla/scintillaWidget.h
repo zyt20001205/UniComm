@@ -284,6 +284,10 @@ public:
     void lineHeightSet(qreal ratio);
 
 signals:
+    void fontChanged(const QString &family, qreal size);
+
+    void lineHeightChanged(qreal ratio);
+
     void searchChanged();
 
     void matchesChanged();

@@ -206,6 +206,7 @@ void ScintillaWidget::lineHeightSet(const qreal ratio) {
     const int extra = qRound(height * ratio) - height;
     setExtraAscent(extra / 2);
     setExtraDescent(extra - extra / 2);
+    emit lineHeightChanged(ratio);
 }
 
 // private: fold

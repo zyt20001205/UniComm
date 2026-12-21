@@ -40,6 +40,8 @@ void ScintillaWidget::documentShare(ScintillaWidget *target) const {
     target->m_marginColors = m_marginColors;
     target->setZoom(zoom());
     target->lineHeightSet(m_documentStyle.lineHeight);
+    connect(this, &ScintillaWidget::fontChanged, target, &ScintillaWidget::fontSet, Qt::UniqueConnection);
+    connect(this, &ScintillaWidget::lineHeightChanged, target, &ScintillaWidget::lineHeightSet, Qt::UniqueConnection);
 }
 
 bool ScintillaWidget::modifyGet() const {

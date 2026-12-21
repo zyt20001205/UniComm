@@ -132,7 +132,8 @@ void DocumentModule::fontSet(const QJsonObject &font) {
     m_config["fontFamily"] = font["fontFamily"];
     m_config["fontSize"] = font["fontSize"];
     m_config["lineHeight"] = font["lineHeight"];
-    emit fontChanged();
+    m_codeAssistant->fontSet(font["fontFamily"].toString(), font["fontSize"].toDouble());
+    emit fontChanged(font);
 }
 
 // public: directory

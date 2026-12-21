@@ -20,7 +20,7 @@ DiffOverlay::DiffOverlay(const QList<ScintillaWidget *> &editors, QWidget *paren
         editor->installEventFilter(this);
         editor->viewport()->installEventFilter(this);
         connect(editor->verticalScrollBar(), &QScrollBar::valueChanged, this, [this] { m_refresh.start(); });
-        connect(editor, &ScintillaEditBase::zoom, this, [this] { m_refresh.start(); });
+        connect(editor, &ScintillaWidget::lineHeightChanged, this, [this] { m_refresh.start(); });
         connect(editor, &ScintillaEdit::updateUi, this, [this](Scintilla::Update flags) {
             if (static_cast<int>(flags) & SC_UPDATE_CONTENT) m_refresh.start();
         });

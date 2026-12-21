@@ -219,7 +219,7 @@ signals:
 
     void eolModeChanged();
 
-    void fontChanged();
+    void fontChanged(const QJsonObject &font);
 
     void appendLog(LogType::Value type, const QString &prefix, const QString &message);
 

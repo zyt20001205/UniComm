@@ -47,6 +47,7 @@ EditorWidget::EditorWidget(const QJsonObject &documentConfig, const QUrl &docume
             QMetaObject::invokeMethod(g_globalManager->fileModuleGet()->dialogGet(), "permissionShow", m_documentUrl);
         });
     }
+    connect(g_globalManager->documentModuleGet(), &DocumentModule::fontChanged, this, &EditorWidget::fontSet);
     connect(m_scintillaWidget, &ScintillaEdit::savePointChanged, this, &EditorWidget::changeSavepoint);
     connect(m_scintillaWidget, &ScintillaEdit::updateUi, this, [this](const Scintilla::Update updated) {
         if (Scintilla::FlagSet(updated, Scintilla::Update::Selection | Scintilla::Update::Text)) m_selectionTimer->start();

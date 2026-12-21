@@ -44,6 +44,7 @@ void ScintillaWidget::fontSet(const QString &family, const qreal size) {
         styleSetFont(type, name.constData());
         styleSetSizeFractional(type, points);
     }
+    emit fontChanged(family, size);
 }
 
 // public: lexer
