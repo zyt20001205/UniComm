@@ -10,6 +10,8 @@ import UniComm
 Item {
     id: root
     required property SettingModule settingModule
+    readonly property int handleWidth: 5
+    implicitWidth: treeView.SplitView.minimumWidth + handleWidth + pages.SplitView.minimumWidth
 
     Rectangle {
         anchors.fill: parent
@@ -21,7 +23,7 @@ Item {
         orientation: Qt.Horizontal
 
         handle: Item {
-            implicitWidth: 5
+            implicitWidth: root.handleWidth
 
             Rectangle {
                 anchors.horizontalCenter: parent.horizontalCenter
@@ -40,22 +42,20 @@ Item {
             selectionBehavior: TableView.SelectRows
             selectionMode: TableView.SingleSelection
             model: root.settingModule?.model ?? null
-            property int page: SettingModule.Shortcut
-            property string group
 
             selectionModel: ItemSelectionModel {
                 model: treeView.model
                 onCurrentChanged: (current, previous) => {
                     if (!current.valid || model.hasChildren(current)) return
-                    treeView.page = model.data(current, SettingModule.PageRole)
-                    treeView.group = model.data(current, SettingModule.GroupRole)
+                    root.settingModule.page = model.data(current, SettingModule.PageRole)
+                    if (root.settingModule.page === SettingModule.Shortcut)
+                        shortcutPage.group = model.data(current, SettingModule.GroupRole)
                 }
             }
 
             Component.onCompleted: {
-                const shortcuts = model.index(0, 0)
                 expand(0)
-                selectionModel.setCurrentIndex(model.index(0, 0, shortcuts), ItemSelectionModel.ClearAndSelect)
+                selectionModel.setCurrentIndex(treeView.index(1, 0), ItemSelectionModel.ClearAndSelect)
             }
 
             ScrollBar.vertical: ScrollBar {
@@ -111,12 +111,15 @@ Item {
         }
 
         StackLayout {
+            id: pages
             SplitView.fillWidth: true; SplitView.minimumWidth: 320
-            currentIndex: treeView.page
+            currentIndex: root.settingModule?.page ?? SettingModule.None
+
+            FontPage {}
 
             ShortcutPage {
+                id: shortcutPage
                 settingModule: root.settingModule
-                group: treeView.group
             }
         }
     }

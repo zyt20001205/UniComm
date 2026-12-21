@@ -7,12 +7,16 @@
 #include <QtQmlIntegration/qqmlintegration.h>
 
 class QQuickWidget;
+class QSplitter;
+
+class EditorWidget;
 
 class SettingModule final : public QDialog {
     Q_OBJECT
     QML_ELEMENT
     QML_UNCREATABLE("SettingModule is created by C++.")
     Q_PROPERTY(QStandardItemModel* model MEMBER m_model CONSTANT)
+    Q_PROPERTY(Page page READ pageGet WRITE pageSet NOTIFY pageChanged)
     Q_PROPERTY(QVariantHash conflict READ conflictGet NOTIFY shortcutDraftChanged)
     Q_PROPERTY(bool modified READ modifiedGet NOTIFY modifiedChanged)
     Q_PROPERTY(QVariantHash editorDraft MEMBER m_editorDraft NOTIFY editorDraftChanged)
@@ -23,13 +27,17 @@ public:
 
     Q_ENUM(Role)
 
-    enum Page { Shortcut };
+    enum Page { None = -1, Font, Shortcut };
 
     Q_ENUM(Page)
 
     explicit SettingModule(QWidget *parent = nullptr);
 
     void frontendInit();
+
+    [[nodiscard]] Page pageGet() const { return m_page; }
+
+    void pageSet(Page page);
 
     [[nodiscard]] QVariantHash conflictGet() const;
 
@@ -41,6 +49,8 @@ public slots:
     void open() override;
 
 signals:
+    void pageChanged();
+
     void modifiedChanged();
 
     void editorDraftChanged();
@@ -48,15 +58,24 @@ signals:
     void shortcutDraftChanged();
 
 private:
-    void shortcutInit() const;
+    // private: editor
+    void editorInit() const;
+
+    void fontInit() const;
 
     [[nodiscard]] bool editorModified() const;
+
+    // private: shortcut
+    void shortcutInit() const;
 
     [[nodiscard]] bool shortcutModified() const;
 
     QStandardItemModel *m_model{};
+    Page m_page{None};
+    QSplitter *m_splitter{};
     QQuickWidget *m_widget{};
     QQuickWidget *m_footer{};
+    EditorWidget *m_editor{};
     QVariantHash m_editorDraft{};
     QVariantHash m_shortcutDraft{};
 };

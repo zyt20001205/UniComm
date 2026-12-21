@@ -11,7 +11,7 @@ import "../quick"
 Item {
     id: root
     required property SettingModule settingModule
-    required property string group
+    property string group
     readonly property var conflicts: root.settingModule?.conflict[root.group] ?? ({})
     readonly property var actions: ({
         workspace: [
