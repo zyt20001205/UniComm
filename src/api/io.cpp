@@ -181,20 +181,23 @@ void IO::stdErr(const QByteArray &data) const {
 void IO::print(const sol::variadic_args &args) const {
     QByteArray data{};
     std::function<void(const QVariant &, int)> printing = [&](const QVariant &value, const int depth) {
-        if (value.typeId() == QMetaType::QVariantMap) {
-            const auto map = value.toMap();
+        if (const auto *list = get_if<QVariantList>(&value)) {
+            data.append('[');
+            for (const auto &item: *list) {
+                data.append('\n').append(QByteArray((depth + 1) * 4, ' '));
+                printing(item, depth + 1);
+            }
+            if (!list->isEmpty()) data.append('\n').append(QByteArray(depth * 4, ' '));
+            data.append(']');
+        } else if (const auto *map = get_if<QVariantMap>(&value)) {
             data.append('{');
-            for (auto it = map.constBegin(); it != map.constEnd(); ++it) {
-                data.append('\n');
-                data.append(QByteArray(" ").repeated((depth + 1) * 4));
-                data.append(it.key().toUtf8());
+            for (const auto &[key, item]: map->asKeyValueRange()) {
+                data.append('\n').append(QByteArray((depth + 1) * 4, ' '));
+                data.append(key.toUtf8());
                 data.append(": ");
-                printing(it.value(), depth + 1);
+                printing(item, depth + 1);
             }
-            if (!map.isEmpty()) {
-                data.append('\n');
-                data.append(QByteArray(" ").repeated(depth * 4));
-            }
+            if (!map->isEmpty()) data.append('\n').append(QByteArray(depth * 4, ' '));
             data.append('}');
         } else data.append(value.toString().toUtf8());
     };
