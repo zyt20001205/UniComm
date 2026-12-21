@@ -120,16 +120,19 @@ void DocumentModule::documentConfigSave() {
     g_workspaceConfig["documentConfig"] = m_config;
 }
 
-QJsonObject DocumentModule::configGet() const {
+QJsonObject DocumentModule::fontGet() const {
     return {
         {"fontFamily", m_config["fontFamily"]},
-        {"fontSize", m_config["fontSize"]}
+        {"fontSize", m_config["fontSize"]},
+        {"lineHeight", m_config["lineHeight"]}
     };
 }
 
-void DocumentModule::configSet(const QJsonObject &config) {
-    m_config["fontFamily"] = config["fontFamily"];
-    m_config["fontSize"] = config["fontSize"];
+void DocumentModule::fontSet(const QJsonObject &font) {
+    m_config["fontFamily"] = font["fontFamily"];
+    m_config["fontSize"] = font["fontSize"];
+    m_config["lineHeight"] = font["lineHeight"];
+    emit fontChanged();
 }
 
 // public: directory

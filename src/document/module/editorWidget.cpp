@@ -54,6 +54,9 @@ EditorWidget::EditorWidget(const QJsonObject &documentConfig, const QUrl &docume
     connect(m_scintillaWidget, &ScintillaEdit::focusChanged, this, [this](const bool focused) {
         if (focused) m_selectionTimer->start();
     });
+    connect(m_scintillaWidget, &ScintillaEditBase::zoom, this, [this] {
+        m_scintillaWidget->lineHeightSet(m_config["lineHeight"].toDouble());
+    });
     m_scintillaWidget->installEventFilter(this);
     // 100ms debounce for selection change
     m_selectionTimer->setSingleShot(true);
@@ -72,6 +75,17 @@ void EditorWidget::frontendInit() {
     markerInit();
     styleInit();
     lexerInit();
+    m_scintillaWidget->lineHeightSet(m_config["lineHeight"].toDouble());
+}
+
+void EditorWidget::fontSet(const QJsonObject &font) {
+    if (m_config["fontFamily"] != font["fontFamily"] || m_config["fontSize"] != font["fontSize"]) {
+        m_config["fontFamily"] = font["fontFamily"];
+        m_config["fontSize"] = font["fontSize"];
+        m_scintillaWidget->fontSet(font["fontFamily"].toString(), font["fontSize"].toDouble());
+    }
+    m_config["lineHeight"] = font["lineHeight"];
+    m_scintillaWidget->lineHeightSet(font["lineHeight"].toDouble());
 }
 
 QString EditorWidget::documentSave() {

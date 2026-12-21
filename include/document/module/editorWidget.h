@@ -23,6 +23,8 @@ public:
 
     [[nodiscard]] ScintillaWidget *handler() const { return m_scintillaWidget; }
 
+    void fontSet(const QJsonObject &font);
+
     [[nodiscard]] QString documentSave() override;
 
     [[nodiscard]] bool documentModified() const override;

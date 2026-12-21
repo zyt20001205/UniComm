@@ -200,6 +200,13 @@ int ScintillaWidget::lineHeightGet() const {
     return static_cast<int>(send(SCI_TEXTHEIGHT, 0));
 }
 
+void ScintillaWidget::lineHeightSet(const qreal ratio) {
+    const int height = lineHeightGet() - static_cast<int>(extraAscent() + extraDescent());
+    const int extra = qRound(height * ratio) - height;
+    setExtraAscent(extra / 2);
+    setExtraDescent(extra - extra / 2);
+}
+
 // private: fold
 int ScintillaWidget::foldHeaderGet() const {
     const int line = lineGet(positionGet());

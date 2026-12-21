@@ -219,6 +219,8 @@ public:
     // scintillaStyle
     void elementDefine(const QVariantHash &session);
 
+    void fontSet(const QString &family, qreal size);
+
     void lexerCreate(const QString &name) const;
 
     void lexerPropertySet(const QString &key, const QString &value) const;
@@ -278,6 +280,8 @@ public:
     void foldAll(ScintillaFoldAction::Value action) const;
 
     [[nodiscard]] int lineHeightGet() const;
+
+    void lineHeightSet(qreal ratio);
 
 signals:
     void searchChanged();

@@ -459,7 +459,6 @@ void MainWindow::frontendInit() {
     m_menuModule->frontendInit();
     m_portModule->frontendInit();
     m_serviceModule->frontendInit();
-    m_settingModule->frontendInit();
     m_statusModule->frontendInit();
     m_structureModule->frontendInit();
     m_fileModule->frontendInit();

@@ -19,14 +19,14 @@ SettingModule::SettingModule(QWidget *parent)
       m_splitter(new QSplitter(Qt::Horizontal, this)),
       m_widget(new QQuickWidget(g_globalManager->engineGet(), this)),
       m_footer(new QQuickWidget(g_globalManager->engineGet(), this)),
-      m_editor(new EditorWidget(g_globalManager->documentModuleGet()->configGet(), {}, this)) {
+      m_editor(new EditorWidget(g_globalManager->documentModuleGet()->fontGet(), {}, this)) {
     m_model->setItemRoleNames({{Qt::DisplayRole, "display"}, {PageRole, "page"}, {GroupRole, "group"}});
     editorInit();
     shortcutInit();
 
     setWindowTitle(tr("Settings"));
     setMinimumSize(600, 400);
-    resize(900, 720);
+    resize(1080, 720);
     m_splitter->setChildrenCollapsible(false);
     m_splitter->addWidget(m_widget);
     m_splitter->addWidget(m_editor);
@@ -37,22 +37,11 @@ SettingModule::SettingModule(QWidget *parent)
     layout->addWidget(m_splitter, 1);
     layout->addWidget(m_footer);
 
-    connect(this, &SettingModule::editorDraftChanged, this, &SettingModule::modifiedChanged);
+    connect(this, &SettingModule::editorFontDraftChanged, this, [this] {
+        m_editor->fontSet(QJsonObject::fromVariantHash(m_editorFontDraft));
+        emit modifiedChanged();
+    });
     connect(this, &SettingModule::shortcutDraftChanged, this, &SettingModule::modifiedChanged);
-}
-
-void SettingModule::frontendInit() {
-    m_editor->frontendInit();
-
-    m_widget->setInitialProperties({{"settingModule", QVariant::fromValue(this)}});
-    m_widget->setResizeMode(QQuickWidget::SizeRootObjectToView);
-    m_widget->setSource(QUrl("qrc:/qml/setting/settingModule.qml"));
-    m_widget->setMinimumWidth(qCeil(m_widget->rootObject()->implicitWidth()));
-
-    m_footer->setInitialProperties({{"settingModule", QVariant::fromValue(this)}});
-    m_footer->setResizeMode(QQuickWidget::SizeRootObjectToView);
-    m_footer->setSource(QUrl("qrc:/qml/setting/settingFooter.qml"));
-    m_footer->setFixedHeight(qCeil(m_footer->rootObject()->implicitHeight()));
 }
 
 void SettingModule::pageSet(const Page page) {
@@ -68,24 +57,40 @@ QVariantHash SettingModule::conflictGet() const {
 }
 
 bool SettingModule::modifiedGet() const {
-    return editorModified() || shortcutModified();
+    return editorFontModified() || shortcutModified();
 }
 
 void SettingModule::apply() {
-    const bool editor = editorModified();
+    const bool editorFont = editorFontModified();
     const bool shortcut = shortcutModified();
-    if (!editor && !shortcut) return;
-    if (editor) g_globalManager->documentModuleGet()->configSet(QJsonObject::fromVariantHash(m_editorDraft));
+    if (!editorFont && !shortcut) return;
+    if (editorFont) g_globalManager->documentModuleGet()->fontSet(QJsonObject::fromVariantHash(m_editorFontDraft));
     if (shortcut) g_globalManager->shortcutModuleGet()->configSet(QJsonObject::fromVariantHash(m_shortcutDraft));
     emit modifiedChanged();
 }
 
 void SettingModule::open() {
-    m_editorDraft = g_globalManager->documentModuleGet()->configGet().toVariantHash();
+    m_editorFontDraft = g_globalManager->documentModuleGet()->fontGet().toVariantHash();
     m_shortcutDraft = g_globalManager->shortcutModuleGet()->configGet().toVariantHash();
-    emit editorDraftChanged();
+    if (!m_widget->rootObject()) frontendInit();
+    emit editorFontDraftChanged();
     emit shortcutDraftChanged();
     QDialog::open();
+}
+
+// private
+void SettingModule::frontendInit() {
+    m_editor->frontendInit();
+
+    m_widget->setInitialProperties({{"settingModule", QVariant::fromValue(this)}});
+    m_widget->setResizeMode(QQuickWidget::SizeRootObjectToView);
+    m_widget->setSource(QUrl("qrc:/qml/setting/settingModule.qml"));
+    m_widget->setMinimumWidth(qCeil(m_widget->rootObject()->implicitWidth()));
+
+    m_footer->setInitialProperties({{"settingModule", QVariant::fromValue(this)}});
+    m_footer->setResizeMode(QQuickWidget::SizeRootObjectToView);
+    m_footer->setSource(QUrl("qrc:/qml/setting/settingFooter.qml"));
+    m_footer->setFixedHeight(qCeil(m_footer->rootObject()->implicitHeight()));
 }
 
 // private: editor
@@ -100,20 +105,23 @@ void SettingModule::editorInit() const {
 void SettingModule::fontInit() const {
     auto *handler = m_editor->handler();
     if (handler->lengthGet() || handler->modifyGet()) return;
-    handler->textAppend(QStringLiteral("UniComm\n"
-                                       "中文字体预览\n\n"
+
+    handler->setWrapMode(SC_WRAP_WORD);
+    handler->textAppend(QStringLiteral("From natural language to working device applications.\n\n"
+                                       "Describe what you want your device to do. "
+                                       "UniComm turns your instructions into Lua code you can review, "
+                                       "run, and debug with real hardware.\n\n"
                                        "abcdefghijklmnopqrstuvwxyz\n"
                                        "ABCDEFGHIJKLMNOPQRSTUVWXYZ\n"
-                                       "0123456789  O0  Il1\n\n"
-                                       "() [] {} <>\n"
-                                       "+ - * / % & | ^ ~\n"
-                                       "!= == === => -> >= <=\n"));
+                                       "0123456789  O0  Il1  () [] {} <>\n"
+                                       "+ - * / % & | ^ ~ ! ? # @\n"
+                                       "!= == === => -> >= <= && || ::\n"));
     handler->undoClear();
     handler->savepointSet();
 }
 
-bool SettingModule::editorModified() const {
-    return m_editorDraft != g_globalManager->documentModuleGet()->configGet().toVariantHash();
+bool SettingModule::editorFontModified() const {
+    return m_editorFontDraft != g_globalManager->documentModuleGet()->fontGet().toVariantHash();
 }
 
 // private: shortcut

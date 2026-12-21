@@ -55,9 +55,9 @@ public:
 
     void documentConfigSave();
 
-    [[nodiscard]] QJsonObject configGet() const;
+    [[nodiscard]] QJsonObject fontGet() const;
 
-    void configSet(const QJsonObject &config);
+    void fontSet(const QJsonObject &font);
 
     [[nodiscard]] DocumentWidget *widgetConstruct(const QUrl &documentUrl);
 
@@ -218,6 +218,8 @@ signals:
     void selectionChanged();
 
     void eolModeChanged();
+
+    void fontChanged();
 
     void appendLog(LogType::Value type, const QString &prefix, const QString &message);
 

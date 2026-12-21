@@ -42,7 +42,7 @@
   "documentConfig": {
     "fontFamily": "Consolas",
     "fontSize": 12,
-    "formatting": "Ctrl+Alt+L",
+    "lineHeight": 1.0,
     "documentFocused": "",
     "documents": {}
   },

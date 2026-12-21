@@ -32,6 +32,20 @@ void ScintillaWidget::elementDefine(const QVariantHash &session) {
     // if (const auto it = session.constFind("hiddenLine"); it != end) send(SCI_SETELEMENTCOLOUR, SC_ELEMENT_HIDDEN_LINE, colorAlphaGet(it->toString())); // NOLINT
 }
 
+// public: font
+void ScintillaWidget::fontSet(const QString &family, const qreal size) {
+    auto &style = m_documentStyle.styles[ScintillaStyle::Default];
+    style["font"] = family;
+    style["size"] = size;
+
+    const auto name = family.toUtf8();
+    const int points = qRound(size * SC_FONT_SIZE_MULTIPLIER);
+    for (int type = 0; type <= STYLE_MAX; ++type) {
+        styleSetFont(type, name.constData());
+        styleSetSizeFractional(type, points);
+    }
+}
+
 // public: lexer
 void ScintillaWidget::lexerCreate(const QString &name) const {
     auto *lexer = CreateLexer(name.toUtf8().constData());

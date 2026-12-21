@@ -115,7 +115,9 @@ Item {
             SplitView.fillWidth: true; SplitView.minimumWidth: 320
             currentIndex: root.settingModule?.page ?? SettingModule.None
 
-            FontPage {}
+            FontPage {
+                settingModule: root.settingModule
+            }
 
             ShortcutPage {
                 id: shortcutPage
