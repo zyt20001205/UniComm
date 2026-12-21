@@ -1,7 +1,9 @@
 #include "setting/settingModule.h"
 
+#include <QQuickItem>
 #include <QQuickWidget>
 #include <QVBoxLayout>
+#include <QtMath>
 
 #include "core/globalManager.h"
 #include "core/shortcutModule.h"
@@ -11,16 +13,20 @@
 SettingModule::SettingModule(QWidget *parent)
     : QDialog(parent),
       m_model(new QStandardItemModel(this)),
-      m_widget(new QQuickWidget(g_globalManager->engineGet(), this)) {
+      m_widget(new QQuickWidget(g_globalManager->engineGet(), this)),
+      m_footer(new QQuickWidget(g_globalManager->engineGet(), this)) {
     m_model->setItemRoleNames({{Qt::DisplayRole, "display"}, {PageRole, "page"}, {GroupRole, "group"}});
     shortcutInit();
 
     setWindowTitle(tr("Settings"));
     setMinimumSize(600, 400);
     resize(900, 720);
+    m_footer->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
     auto *layout = new QVBoxLayout(this); // NOLINT
     layout->setContentsMargins(0, 0, 0, 0);
-    layout->addWidget(m_widget);
+    layout->setSpacing(0);
+    layout->addWidget(m_widget, 1);
+    layout->addWidget(m_footer);
 
     connect(this, &SettingModule::editorDraftChanged, this, &SettingModule::modifiedChanged);
     connect(this, &SettingModule::shortcutDraftChanged, this, &SettingModule::modifiedChanged);
@@ -30,6 +36,11 @@ void SettingModule::frontendInit() {
     m_widget->setInitialProperties({{"settingModule", QVariant::fromValue(this)}});
     m_widget->setResizeMode(QQuickWidget::SizeRootObjectToView);
     m_widget->setSource(QUrl("qrc:/qml/setting/settingModule.qml"));
+
+    m_footer->setInitialProperties({{"settingModule", QVariant::fromValue(this)}});
+    m_footer->setResizeMode(QQuickWidget::SizeRootObjectToView);
+    m_footer->setSource(QUrl("qrc:/qml/setting/settingFooter.qml"));
+    m_footer->setFixedHeight(qCeil(m_footer->rootObject()->implicitHeight()));
 }
 
 QVariantHash SettingModule::conflictGet() const {

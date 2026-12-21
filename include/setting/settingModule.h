@@ -56,6 +56,7 @@ private:
 
     QStandardItemModel *m_model{};
     QQuickWidget *m_widget{};
+    QQuickWidget *m_footer{};
     QVariantHash m_editorDraft{};
     QVariantHash m_shortcutDraft{};
 };
