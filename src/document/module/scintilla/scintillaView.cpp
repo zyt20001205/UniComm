@@ -201,6 +201,7 @@ int ScintillaWidget::lineHeightGet() const {
 }
 
 void ScintillaWidget::lineHeightSet(const qreal ratio) {
+    m_documentStyle.lineHeight = ratio;
     const int height = lineHeightGet() - static_cast<int>(extraAscent() + extraDescent());
     const int extra = qRound(height * ratio) - height;
     setExtraAscent(extra / 2);

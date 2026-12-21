@@ -54,9 +54,6 @@ EditorWidget::EditorWidget(const QJsonObject &documentConfig, const QUrl &docume
     connect(m_scintillaWidget, &ScintillaEdit::focusChanged, this, [this](const bool focused) {
         if (focused) m_selectionTimer->start();
     });
-    connect(m_scintillaWidget, &ScintillaEditBase::zoom, this, [this] {
-        m_scintillaWidget->lineHeightSet(m_config["lineHeight"].toDouble());
-    });
     m_scintillaWidget->installEventFilter(this);
     // 100ms debounce for selection change
     m_selectionTimer->setSingleShot(true);

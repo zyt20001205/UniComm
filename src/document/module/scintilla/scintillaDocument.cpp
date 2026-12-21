@@ -39,8 +39,7 @@ void ScintillaWidget::documentShare(ScintillaWidget *target) const {
     if (const auto history = changeHistory()) target->setChangeHistory(history);
     target->m_marginColors = m_marginColors;
     target->setZoom(zoom());
-    target->setExtraAscent(extraAscent());
-    target->setExtraDescent(extraDescent());
+    target->lineHeightSet(m_documentStyle.lineHeight);
 }
 
 bool ScintillaWidget::modifyGet() const {

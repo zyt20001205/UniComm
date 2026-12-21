@@ -18,6 +18,10 @@ ScintillaWidget::ScintillaWidget(QWidget *parent)
     // layer
     send(SCI_SETSELECTIONLAYER, SC_LAYER_UNDER_TEXT); // NOLINT
     send(SCI_SETCARETLINELAYER, SC_LAYER_UNDER_TEXT); // NOLINT
+    // line height
+    connect(this, &ScintillaEditBase::zoom, this, [this] {
+        lineHeightSet(m_documentStyle.lineHeight);
+    });
     // scrollbar
     scrollBarInit();
     send(SCI_SETSCROLLWIDTH, 1); // NOLINT

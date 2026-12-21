@@ -346,6 +346,7 @@ private:
         QMap<int, QVariantHash> margins{};
         QMap<ScintillaMarker::Value, QVariantHash> markers{};
         QMap<int, QVariantHash> styles{};
+        qreal lineHeight{1.0};
     };
 
     DocumentStyle m_documentStyle{};
