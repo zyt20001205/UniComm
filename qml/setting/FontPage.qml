@@ -42,9 +42,9 @@ Item {
             Layout.fillWidth: true
             Accessible.name: fontLabel.text
             model: Qt.fontFamilies()
-            currentValue: root.settingModule.editorFontDraft.fontFamily
+            currentValue: root.settingModule.editorFontDraft.family
             displayText: currentValue
-            onActivated: root.settingModule.editorFontDraft.fontFamily = currentValue
+            onActivated: root.settingModule.editorFontDraft.family = currentValue
         }
 
         GridLayout {
@@ -65,11 +65,11 @@ Item {
             DoubleSpinBox {
                 Layout.fillWidth: true
                 Accessible.name: sizeLabel.text
-                value: root.settingModule.editorFontDraft.fontSize
+                value: root.settingModule.editorFontDraft.size
                 from: 1; to: 96; stepSize: 1
                 decimals: 1
                 editable: true
-                onValueModified: root.settingModule.editorFontDraft.fontSize = value
+                onValueModified: root.settingModule.editorFontDraft.size = value
             }
 
             DoubleSpinBox {

@@ -40,9 +40,16 @@
   "breakpointConfig": {
   },
   "documentConfig": {
-    "fontFamily": "Consolas",
-    "fontSize": 12,
-    "lineHeight": 1.0,
+    "font": {
+      "family": "Consolas",
+      "size": 12,
+      "lineHeight": 1.0
+    },
+    "indent": {
+      "useTabs": false,
+      "tabWidth": 4,
+      "indentWidth": 4
+    },
     "documentFocused": "",
     "documents": {}
   },

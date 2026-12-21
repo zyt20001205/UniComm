@@ -55,7 +55,9 @@ public:
 
     void documentConfigSave();
 
-    [[nodiscard]] QJsonObject fontGet() const;
+    [[nodiscard]] QJsonObject fontGet() const {
+        return m_config["font"].toObject();
+    }
 
     void fontSet(const QJsonObject &font);
 

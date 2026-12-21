@@ -70,7 +70,8 @@ void DocumentModule::frontendInit() {
     m_welcomePage->setWidget(welcome);
 
     m_codeAssistant->frontendInit();
-    m_codeAssistant->fontSet(m_config["fontFamily"].toString(), m_config["fontSize"].toDouble());
+    const auto font = fontGet();
+    m_codeAssistant->fontSet(font["family"].toString(), font["size"].toDouble());
 }
 
 void DocumentModule::layoutRestore() {
@@ -120,19 +121,9 @@ void DocumentModule::documentConfigSave() {
     g_workspaceConfig["documentConfig"] = m_config;
 }
 
-QJsonObject DocumentModule::fontGet() const {
-    return {
-        {"fontFamily", m_config["fontFamily"]},
-        {"fontSize", m_config["fontSize"]},
-        {"lineHeight", m_config["lineHeight"]}
-    };
-}
-
 void DocumentModule::fontSet(const QJsonObject &font) {
-    m_config["fontFamily"] = font["fontFamily"];
-    m_config["fontSize"] = font["fontSize"];
-    m_config["lineHeight"] = font["lineHeight"];
-    m_codeAssistant->fontSet(font["fontFamily"].toString(), font["fontSize"].toDouble());
+    m_config["font"] = font;
+    m_codeAssistant->fontSet(font["family"].toString(), font["size"].toDouble());
     emit fontChanged(font);
 }
 

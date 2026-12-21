@@ -35,6 +35,7 @@ void ScintillaWidget::elementDefine(const QVariantHash &session) {
 // public: font
 void ScintillaWidget::fontSet(const QString &family, const qreal size) {
     auto &style = m_documentStyle.styles[ScintillaStyle::Default];
+    if (style.value("font") == family && style.value("size") == size) return;
     style["font"] = family;
     style["size"] = size;
 

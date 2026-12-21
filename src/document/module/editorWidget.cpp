@@ -73,16 +73,12 @@ void EditorWidget::frontendInit() {
     markerInit();
     styleInit();
     lexerInit();
-    m_scintillaWidget->lineHeightSet(m_config["lineHeight"].toDouble());
+    m_scintillaWidget->lineHeightSet(m_config["font"].toObject()["lineHeight"].toDouble());
 }
 
 void EditorWidget::fontSet(const QJsonObject &font) {
-    if (m_config["fontFamily"] != font["fontFamily"] || m_config["fontSize"] != font["fontSize"]) {
-        m_config["fontFamily"] = font["fontFamily"];
-        m_config["fontSize"] = font["fontSize"];
-        m_scintillaWidget->fontSet(font["fontFamily"].toString(), font["fontSize"].toDouble());
-    }
-    m_config["lineHeight"] = font["lineHeight"];
+    m_config["font"] = font;
+    m_scintillaWidget->fontSet(font["family"].toString(), font["size"].toDouble());
     m_scintillaWidget->lineHeightSet(font["lineHeight"].toDouble());
 }
 
@@ -419,11 +415,12 @@ void EditorWidget::styleInit() const {
             {"whiteSpace", general["stroke"].toString()}
         });
     // style
+    const auto font = m_config["font"].toObject();
     m_scintillaWidget->styleDefine(
         ScintillaStyle::Default,
         QVariantHash{
-            {"font", m_config["fontFamily"].toString()},
-            {"size", m_config["fontSize"].toDouble()},
+            {"font", font["family"].toString()},
+            {"size", font["size"].toDouble()},
             {"fore", general["fore"].toString()},
             {"back", general["back"].toString()},
             {"checkMonospaced", true}
