@@ -18,7 +18,7 @@ Item {
     TerminalWidget {
         id: terminalWidget
         anchors.fill: parent
-        damage: damageItem.checked
+        damage: mainOverlay.debug
 
         Component.onCompleted: root.terminalPage.terminalWidgetSet(terminalWidget)
 
@@ -76,7 +76,7 @@ Item {
 
         Rectangle {
             id: damageOverlay
-            visible: damageItem.checked
+            visible: mainOverlay.debug
             color: "transparent"
             border.color: "#ff00ff"
             border.width: 1
@@ -164,17 +164,6 @@ Item {
 
                 onTriggered: Qt.openUrlExternally(contextMenu.link)
             }
-        }
-
-        MenuSeparator {
-        }
-
-        MenuItem {
-            id: damageItem
-            text: qsTr("Repaint Region")
-            checkable: true
-            icon.source: "qrc:/icon/squareHint.svg"
-            icon.width: 16; icon.height: 16
         }
     }
 }

@@ -14,6 +14,7 @@ Item {
     anchors.fill: parent
 
     // overlay control
+    property bool debug: false
     property int widgetCount: 0
     property rect mainGeometry: Qt.rect(0, 0, width, height)
 
@@ -38,12 +39,12 @@ Item {
         sequence: global.shortcutModule.config.workspace.debug
         context: Qt.ApplicationShortcut
         autoRepeat: false
-        onActivated: debugConsole.visible = !debugConsole.visible
+        onActivated: root.debug = !root.debug
     }
 
     Rectangle {
         anchors.fill: parent
-        visible: debugConsole.visible
+        visible: root.debug
         color: "transparent"
         border.color: global.theme.general.warningFore3
         border.width: 2
@@ -60,7 +61,7 @@ Item {
             id: debugConsole
             anchors.fill: parent
             anchors.margins: 2
-            visible: false
+            visible: root.debug
             color: "transparent"
             border.color: global.theme.general.brandStroke
             border.width: 2
