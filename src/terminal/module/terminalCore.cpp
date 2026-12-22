@@ -112,37 +112,35 @@ void TerminalCore::resize(const QSize &grid, const QSize &cell) {
     ghostty_mouse_encoder_set(m_mouseEncoder, GHOSTTY_MOUSE_ENCODER_OPT_SIZE, &size);
 }
 
-void TerminalCore::mouseScrolled(const int lines) {
-    if (lines == 0) return;
-    if (m_altScreen) {
-        const int key = lines > 0 ? Qt::Key_Up : Qt::Key_Down;
-        const int steps = qMax(1, qAbs(lines) / 3);
-        for (int step = 0; step < steps; ++step) {
-            keyPressed(key, Qt::NoModifier, QString{});
-        }
-        return;
-    }
-    const int scrollOffset = qBound(0, m_scrollOffset + lines, m_scrollback.size());
-    if (m_scrollOffset == scrollOffset) return;
-    m_scrollOffset = scrollOffset;
-    renderScreen();
-    renderSelection();
-    emit scrollChanged();
+void TerminalCore::vtWrite(const QByteArray &data) const {
+    const auto bytes = uni_cast<GhosttyString>(data);
+    ghostty_terminal_vt_write(m_terminal, bytes.ptr, bytes.len);
 }
 
-void TerminalCore::selectionStart(const int row, const int col) {
-    if (row < 0 || row >= m_rows || col < 0 || col > m_cols) return;
-
-    const qint64 firstRow = m_altScreen ? 0 : m_scrollbackFirstRow + m_scrollback.size() - m_scrollOffset;
-    m_selection.anchorRow = firstRow + row;
-    m_selection.anchorCol = col;
-    m_selection.extentRow = m_selection.anchorRow;
-    m_selection.extentCol = col;
-    renderSelection();
+void TerminalCore::scrollViewport(const GhosttyTerminalScrollViewport behavior) const {
+    ghostty_terminal_scroll_viewport(m_terminal, behavior);
 }
 
-void TerminalCore::selectionUpdate(const int row, const int col) {
-    if (m_selection.anchorRow < 0) return;
+void TerminalCore::paste(const QString &text) const {
+    auto bytes = text.toUtf8();
+    const QByteArray plain = QByteArrayLiteral("text/plain");
+    const auto mime = uni_cast<GhosttyString>(plain);
+    GhosttyPaste paste{sizeof(paste)};
+    paste.source = GHOSTTY_PASTE_SOURCE_CLIPBOARD;
+    paste.mimes = &mime;
+    paste.mimes_len = 1;
+    paste.reader = {
+        [](void *user, GhosttyString, GhosttyWriter writer) {
+            const auto data = uni_cast<GhosttyString>(*static_cast<QByteArray *>(user));
+            return writer.write(writer.userdata, data.ptr, data.len);
+        },
+        &bytes
+    };
+    // Invoked only from an explicit paste action, including multiline input.
+    paste.allow_unsafe = true;
+    bool pasted = false;
+    ghostty_terminal_paste(m_terminal, &paste, &pasted);
+}
 
     const qint64 firstRow = m_altScreen ? 0 : m_scrollbackFirstRow + m_scrollback.size() - m_scrollOffset;
     m_selection.extentRow = firstRow + qBound(0, row, m_rows - 1);

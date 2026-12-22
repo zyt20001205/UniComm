@@ -44,11 +44,14 @@ public:
 
     [[nodiscard]] bool modeGet(GhosttyMode mode) const;
 
-    void selectionStart(int row, int col);
+    // public: terminal
+    void resize(const QSize &grid, const QSize &cell);
 
-    void selectionUpdate(int row, int col);
+    void vtWrite(const QByteArray &data) const;
 
-    void selectionWord(int row, int col);
+    void scrollViewport(GhosttyTerminalScrollViewport behavior) const;
+
+    void paste(const QString &text) const;
 
     [[nodiscard]] QString selectionGet() const;
 
@@ -105,31 +108,11 @@ private:
 
     static void renderHoldCallback(GhosttyTerminal terminal, void *user, bool held);
 
-    int linePush(int cols, const VTermScreenCell *cells, bool continuation);
-
-    int clear();
-
-    int selectionSet(VTermSelectionMask mask, VTermStringFragment frag);
-
-    int selectionQuery(VTermSelectionMask mask);
-
-    int m_rows{};
-    int m_cols{};
-    VTerm *m_vterm{};
-    VTermState *m_state{};
-    VTermScreen *m_screen{};
-    QPoint m_cursorPosition{};
-    bool m_cursorVisible{true};
-    bool m_altScreen{false};
-    QList<TerminalLine> m_scrollback{};
-    int m_scrollbackLines{10000};
-    qint64 m_scrollbackFirstRow{};
-    int m_scrollOffset{};
-    TerminalSelection m_selection{};
-    QRect m_pendingDamage{};
-    // osc52
-    QByteArray m_selectionBuffer{};
-    QString m_pendingSelection{};
+    GhosttyTerminal m_terminal{};
+    GhosttySizeReportSize m_size{24, 80, 1, 1};
+    GhosttyKeyEncoder m_keyEncoder{};
+    GhosttyMouseEncoder m_mouseEncoder{};
+    GhosttySelectionGesture m_gesture{};
 };
 
 #endif //UNICOMM_TERMINALCORE_H
