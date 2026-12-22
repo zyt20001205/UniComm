@@ -85,9 +85,9 @@ QString TerminalCore::titleGet() const {
     return uni_cast<QString>(title);
 }
 
-std::optional<GhosttySelection> TerminalCore::selectionGet() const {
+GhosttySelection TerminalCore::selectionGet() const {
     GhosttySelection selection{};
-    if (ghostty_terminal_get(m_terminal, GHOSTTY_TERMINAL_DATA_SELECTION, &selection) != GHOSTTY_SUCCESS) return std::nullopt;
+    if (ghostty_terminal_get(m_terminal, GHOSTTY_TERMINAL_DATA_SELECTION, &selection) != GHOSTTY_SUCCESS) return {};
     return selection;
 }
 

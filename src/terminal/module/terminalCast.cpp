@@ -14,6 +14,7 @@ GhosttyColorRgb uni_cast<GhosttyColorRgb, QColor>(const QColor &from) {
 // formatter
 template<>
 QString uni_cast<QString>(const GhosttySelection &from, const GhosttyTerminal terminal) {
+    if (!from.start.node || !from.end.node) return {};
     GhosttyFormatter formatter{};
     if (ghostty_formatter_terminal_new(nullptr, &formatter, terminal) != GHOSTTY_SUCCESS) return {};
     const bool unwrap = true;

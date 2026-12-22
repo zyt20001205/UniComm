@@ -1,9 +1,6 @@
 #ifndef UNICOMM_TERMINALCORE_H
 #define UNICOMM_TERMINALCORE_H
 
-#include <QUrl>
-#include <optional>
-
 #include "terminal/module/terminalCast.h"
 
 class TerminalCore : public QObject {
@@ -42,7 +39,7 @@ public:
 
     [[nodiscard]] QString titleGet() const;
 
-    [[nodiscard]] std::optional<GhosttySelection> selectionGet() const;
+    [[nodiscard]] GhosttySelection selectionGet() const;
 
     [[nodiscard]] bool modeGet(GhosttyMode mode) const;
 
@@ -66,10 +63,7 @@ public:
     [[nodiscard]] QByteArray encode(const QSinglePointEvent &event, int wheelLines = 0) const;
 
     // public: selection
-    [[nodiscard]] QString selectionTextGet() const {
-        const auto selection = selectionGet();
-        return selection ? uni_cast<QString>(*selection, m_terminal) : QString{};
-    }
+    [[nodiscard]] QString selectionTextGet() const { return uni_cast<QString>(selectionGet(), m_terminal); }
 
     void selectionGestureEvent(const TerminalSelectionEvent &input) const;
 
