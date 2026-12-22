@@ -11,6 +11,21 @@ GhosttyColorRgb uni_cast<GhosttyColorRgb, QColor>(const QColor &from) {
     return {static_cast<uint8_t>(from.red()), static_cast<uint8_t>(from.green()), static_cast<uint8_t>(from.blue())};
 }
 
+// point
+template<>
+GhosttyPoint uni_cast<GhosttyPoint>(const QPointF &from, const GhosttySizeReportSize &size) {
+    const GhosttyPointCoordinate coordinate{
+        static_cast<uint16_t>(qBound(0, qFloor(from.x() / size.cell_width), size.columns - 1)),
+        static_cast<uint32_t>(qBound(0, qFloor(from.y() / size.cell_height), size.rows - 1))
+    };
+    return {GHOSTTY_POINT_TAG_VIEWPORT, {coordinate}};
+}
+
+template<>
+GhosttySurfacePosition uni_cast<GhosttySurfacePosition, QPointF>(const QPointF &from) {
+    return {from.x(), from.y()};
+}
+
 // string
 template<>
 QString uni_cast<QString, GhosttyString>(const GhosttyString &from) {

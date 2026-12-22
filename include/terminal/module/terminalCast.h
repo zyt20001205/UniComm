@@ -2,6 +2,7 @@
 #define UNICOMM_TERMINALCAST_H
 
 #include <QColor>
+#include <QPointF>
 #include <QSinglePointEvent>
 #include <ghostty/vt.h>
 
@@ -13,6 +14,16 @@ template<>
 
 template<>
 [[nodiscard]] GhosttyColorRgb uni_cast<GhosttyColorRgb, QColor>(const QColor &from);
+
+// point
+template<typename To>
+[[nodiscard]] To uni_cast(const QPointF &from, const GhosttySizeReportSize &size);
+
+template<>
+[[nodiscard]] GhosttyPoint uni_cast<GhosttyPoint>(const QPointF &from, const GhosttySizeReportSize &size);
+
+template<>
+[[nodiscard]] GhosttySurfacePosition uni_cast<GhosttySurfacePosition, QPointF>(const QPointF &from);
 
 // string
 template<>
