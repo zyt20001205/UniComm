@@ -1,6 +1,8 @@
 #ifndef UNICOMM_TERMINALCORE_H
 #define UNICOMM_TERMINALCORE_H
 
+#include <QMimeData>
+
 #include "terminal/module/terminalCast.h"
 
 class TerminalCore : public QObject {
@@ -50,7 +52,7 @@ public:
 
     void scrollViewport(GhosttyTerminalScrollViewport behavior) const;
 
-    void paste(const QString &text) const;
+    void paste(const QMimeData &mime) const;
 
     // public: grid ref
     [[nodiscard]] QUrl hyperlinkUriGet(const QPointF &position) const;

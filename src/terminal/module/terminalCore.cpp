@@ -119,25 +119,38 @@ void TerminalCore::scrollViewport(const GhosttyTerminalScrollViewport behavior) 
     ghostty_terminal_scroll_viewport(m_terminal, behavior);
 }
 
-void TerminalCore::paste(const QString &text) const {
-    auto bytes = text.toUtf8();
-    const QByteArray plain = QByteArrayLiteral("text/plain");
-    const auto mime = uni_cast<GhosttyString>(plain);
+void TerminalCore::paste(const QMimeData &mime) const {
+    auto formats = mime.formats();
+    // Qt can expose a URL list as text without advertising text/plain.
+    if (!formats.contains(QStringLiteral("text/plain")) && mime.hasText()) formats.append(QStringLiteral("text/plain"));
+    if (formats.isEmpty()) return;
+
+    // Ghostty borrows the UTF-8 names until ghostty_terminal_paste returns.
+    QList<QByteArray> names;
+    QList<GhosttyString> mimes;
+    names.reserve(formats.size());
+    mimes.reserve(formats.size());
+    for (const auto &format : formats) {
+        names.append(format.toUtf8());
+        mimes.append(uni_cast<GhosttyString>(names.constLast()));
+    }
+
     GhosttyPaste paste{sizeof(paste)};
     paste.source = GHOSTTY_PASTE_SOURCE_CLIPBOARD;
-    paste.mimes = &mime;
-    paste.mimes_len = 1;
+    paste.mimes = mimes.constData();
+    paste.mimes_len = static_cast<size_t>(mimes.size());
     paste.reader = {
-        [](void *user, GhosttyString, GhosttyWriter writer) {
-            const auto data = uni_cast<GhosttyString>(*static_cast<QByteArray *>(user));
+        [](void *user, const GhosttyString requested, const GhosttyWriter writer) {
+            const auto *clipboard = static_cast<const QMimeData *>(user);
+            const auto bytes = clipboard->data(uni_cast<QString>(requested));
+            const auto data = uni_cast<GhosttyString>(bytes);
             return writer.write(writer.userdata, data.ptr, data.len);
         },
-        &bytes
+        const_cast<QMimeData *>(&mime)
     };
     // Invoked only from an explicit paste action, including multiline input.
     paste.allow_unsafe = true;
-    bool pasted = false;
-    ghostty_terminal_paste(m_terminal, &paste, &pasted);
+    ghostty_terminal_paste(m_terminal, &paste, nullptr);
 }
 
 // public: grid ref
