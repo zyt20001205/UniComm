@@ -31,6 +31,7 @@ find_package(Qt6 REQUIRED COMPONENTS
         Widgets
 )
 
+find_package(ghostty-vt 1.1 CONFIG REQUIRED)
 find_package(ICU REQUIRED COMPONENTS i18n uc)
 find_package(KDDockWidgets-qt6 CONFIG REQUIRED)
 find_package(Nuspell CONFIG REQUIRED)
@@ -264,6 +265,7 @@ target_link_libraries(UniComm PRIVATE
         libcmark-gfm-extensions_static
         libcmark-gfm_static
         ${DRMINGW_LIB}
+        ghostty-vt::ghostty-vt
         ICU::uc
         KDAB::kddockwidgets
         lexilla
@@ -302,6 +304,7 @@ endif()
 
 set(UNICOMM_RUNTIME_DLLS
         ${DRMINGW_DLLS}
+        "$<TARGET_FILE:ghostty-vt::ghostty-vt>"
         ${ICU_DLLS}
         "${KDDW_DLL}"
         "${LUA_DLL}"
