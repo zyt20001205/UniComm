@@ -482,6 +482,47 @@
       "fore": "#f75464"
     }
   },
+  "lua": {
+    "comment": {
+      "fore": "#7a7e85"
+    },
+    "commentLine": {
+      "fore": "#7a7e85"
+    },
+    "commentDoc": {
+      "fore": "#7a7e85"
+    },
+    "number": {
+      "fore": "#2aacb8"
+    },
+    "keyword": {
+      "fore": "#cf8e6d"
+    },
+    "string": {
+      "fore": "#6aab73"
+    },
+    "character": {
+      "fore": "#6aab73"
+    },
+    "literalString": {
+      "fore": "#6aab73"
+    },
+    "preprocessor": {
+      "fore": "#cf8e6d"
+    },
+    "operator": {
+      "fore": "#bcbec4"
+    },
+    "identifier": {
+      "fore": "#bcbec4"
+    },
+    "stringEOL": {
+      "fore": "#f75464"
+    },
+    "label": {
+      "fore": "#9373a5"
+    }
+  },
   "markdown": {
     "strong1": {
       "fore": "#cf8e6d"

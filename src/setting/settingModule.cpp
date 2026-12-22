@@ -29,7 +29,7 @@ SettingModule::SettingModule(QWidget *parent)
 
     setWindowTitle(tr("Settings"));
     setMinimumSize(600, 400);
-    resize(1600, 720);
+    resize(1280, 720);
     m_splitter->setChildrenCollapsible(false);
     m_splitter->addWidget(m_widget);
     m_splitter->addWidget(m_editor);

@@ -216,6 +216,11 @@ inline const QStringList JsonKeywords = {
     "@set @type @value @version @vocab"
 };
 
+inline const QStringList LuaKeywords = {
+    "and break do else elseif end false for function global goto if in local nil "
+    "not or repeat return then true until while"
+};
+
 inline const QStringList TypescriptKeywords = {
     JavascriptKeywords.first() +
         " abstract accessor any asserts bigint boolean constructor declare global implements infer "

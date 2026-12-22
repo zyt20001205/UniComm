@@ -5,9 +5,6 @@
   "runtime": {
     "version" : "Lua 5.5"
   },
-  "semantic": {
-    "keyword": true
-  },
   "workspace": {
     "library": [
       "${3rd}/UniComm/library"

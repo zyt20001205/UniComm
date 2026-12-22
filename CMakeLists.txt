@@ -164,7 +164,7 @@ add_library(lexilla SHARED
         3rd/lexilla/src/LexillaVersion.rc
 )
 target_include_directories(lexilla PUBLIC 3rd/lexilla/include PRIVATE 3rd/lexilla/lexlib 3rd/scintilla/include)
-set_target_properties(lexilla PROPERTIES PREFIX "" AUTOMOC OFF AUTOUIC OFF AUTORCC OFF CXX_STANDARD 17)
+set_target_properties(lexilla PROPERTIES PREFIX "" AUTOMOC OFF AUTOUIC OFF AUTORCC OFF CXX_STANDARD 20)
 
 find_file(LUA_DLL NAMES lua55.dll HINTS "${LUA_PREFIX}/bin" REQUIRED)
 

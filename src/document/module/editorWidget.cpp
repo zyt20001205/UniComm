@@ -592,6 +592,25 @@ void EditorWidget::lexerInit() const {
         m_scintillaWidget->styleDefine(SCE_JSON_LDKEYWORD, jsonTheme["ldKeyword"].toObject().toVariantHash());
         m_scintillaWidget->styleDefine(SCE_JSON_ERROR, jsonTheme["error"].toObject().toVariantHash());
     }
+    // lua
+    else if (m_languageId == "lua") {
+        const auto luaTheme = theme["lua"].toObject();
+        m_scintillaWidget->lexerCreate("lua");
+        m_scintillaWidget->lexerKeywordsSet(LuaKeywords);
+        m_scintillaWidget->styleDefine(SCE_LUA_COMMENT, luaTheme["comment"].toObject().toVariantHash());
+        m_scintillaWidget->styleDefine(SCE_LUA_COMMENTLINE, luaTheme["commentLine"].toObject().toVariantHash());
+        m_scintillaWidget->styleDefine(SCE_LUA_COMMENTDOC, luaTheme["commentDoc"].toObject().toVariantHash());
+        m_scintillaWidget->styleDefine(SCE_LUA_NUMBER, luaTheme["number"].toObject().toVariantHash());
+        m_scintillaWidget->styleDefine(SCE_LUA_WORD, luaTheme["keyword"].toObject().toVariantHash());
+        m_scintillaWidget->styleDefine(SCE_LUA_STRING, luaTheme["string"].toObject().toVariantHash());
+        m_scintillaWidget->styleDefine(SCE_LUA_CHARACTER, luaTheme["character"].toObject().toVariantHash());
+        m_scintillaWidget->styleDefine(SCE_LUA_LITERALSTRING, luaTheme["literalString"].toObject().toVariantHash());
+        m_scintillaWidget->styleDefine(SCE_LUA_PREPROCESSOR, luaTheme["preprocessor"].toObject().toVariantHash());
+        m_scintillaWidget->styleDefine(SCE_LUA_OPERATOR, luaTheme["operator"].toObject().toVariantHash());
+        m_scintillaWidget->styleDefine(SCE_LUA_IDENTIFIER, luaTheme["identifier"].toObject().toVariantHash());
+        m_scintillaWidget->styleDefine(SCE_LUA_STRINGEOL, luaTheme["stringEOL"].toObject().toVariantHash());
+        m_scintillaWidget->styleDefine(SCE_LUA_LABEL, luaTheme["label"].toObject().toVariantHash());
+    }
     // markdown
     else if (m_languageId == "markdown") {
         const auto markdownTheme = theme["markdown"].toObject();
@@ -661,7 +680,7 @@ void EditorWidget::lexerInit() const {
     else {
         return;
     }
-    m_scintillaWidget->lexerPropertySet("fold", "1");
+    m_scintillaWidget->lexerPropertySet("fold", m_languageId == "lua" ? "0" : "1");
     m_scintillaWidget->lexerColourise();
 }
 
