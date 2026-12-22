@@ -91,7 +91,7 @@ protected:
 
     void markerInit() const override;
 
-    void lexerInit() const override;
+    void styleInit() const override;
 
 private:
     [[nodiscard]] Utf16Index selectionIndexGet() const {

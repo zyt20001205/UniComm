@@ -228,11 +228,15 @@ public:
 
     void lexerCreate(const QString &name) const;
 
+    void lexerClear() const;
+
     void lexerPropertySet(const QString &key, const QString &value) const;
 
     void lexerKeywordsSet(const QStringList &keywords, int start = 0) const;
 
     void lexerColourise() const;
+
+    void styleClear();
 
     void styleDefine(int type, const QVariantHash &session);
 

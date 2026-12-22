@@ -73,7 +73,6 @@ void EditorWidget::frontendInit() {
     marginInit();
     markerInit();
     styleInit();
-    lexerInit();
     m_scintillaWidget->lineHeightSet(m_config["font"].toObject()["lineHeight"].toDouble());
     indentSet(m_config["indent"].toObject());
 }
@@ -89,6 +88,13 @@ void EditorWidget::indentSet(const QJsonObject &indent) {
     m_scintillaWidget->useTabsSet(indent["useTabs"].toBool());
     m_scintillaWidget->tabWidthSet(indent["tabWidth"].toInt());
     m_scintillaWidget->indentWidthSet(indent["indentWidth"].toInt());
+}
+
+void EditorWidget::lexerSet(const QString &languageId) {
+    m_languageId = languageId;
+    m_scintillaWidget->lexerClear();
+    m_scintillaWidget->styleClear();
+    styleInit();
 }
 
 QString EditorWidget::documentSave() {
@@ -399,7 +405,8 @@ void EditorWidget::markerInit() const {
 }
 
 void EditorWidget::styleInit() const {
-    const auto general = g_globalManager->themeGet()["general"].toObject();
+    const auto theme = g_globalManager->themeGet();
+    const auto general = theme["general"].toObject();
     // folding
     m_scintillaWidget->foldDefine(
         QVariantHash{
@@ -476,10 +483,7 @@ void EditorWidget::styleInit() const {
             {"fore", general["warningFore2"].toString()},
             {"italic", true}
         });
-}
-
-void EditorWidget::lexerInit() const {
-    const auto theme = g_globalManager->themeGet();
+    // lexer
     const auto javascriptTheme = theme["javascript"].toObject();
     // css, scss and less
     if (m_languageId == "css" || m_languageId == "scss" || m_languageId == "less") {
@@ -676,7 +680,6 @@ void EditorWidget::lexerInit() const {
         m_scintillaWidget->styleDefine(SCE_TOML_DATETIME, tomlTheme["datetime"].toObject().toVariantHash());
         m_scintillaWidget->styleDefine(SCE_TOML_STRINGEOL, tomlTheme["stringEOL"].toObject().toVariantHash());
     }
-    // more to go
     else {
         return;
     }

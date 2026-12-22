@@ -27,6 +27,8 @@ public:
 
     void indentSet(const QJsonObject &indent);
 
+    void lexerSet(const QString &languageId);
+
     [[nodiscard]] QString documentSave() override;
 
     [[nodiscard]] bool documentModified() const override;
@@ -50,11 +52,9 @@ protected:
 
     virtual void markerInit() const;
 
-    void styleInit() const;
+    virtual void styleInit() const;
 
-    virtual void lexerInit() const;
-
-    const QString m_languageId;
+    QString m_languageId;
     QVBoxLayout *m_editorLayout{};
     ScintillaWidget *m_scintillaWidget{};
     SearchWidget *m_searchWidget{};

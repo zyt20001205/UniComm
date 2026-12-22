@@ -55,6 +55,10 @@ void ScintillaWidget::lexerCreate(const QString &name) const {
     send(SCI_SETILEXER, 0, reinterpret_cast<sptr_t>(lexer));
 }
 
+void ScintillaWidget::lexerClear() const {
+    send(SCI_SETILEXER); // NOLINT
+}
+
 void ScintillaWidget::lexerPropertySet(const QString &key, const QString &value) const {
     send(SCI_SETPROPERTY, reinterpret_cast<uptr_t>(key.toUtf8().constData()), reinterpret_cast<sptr_t>(value.toUtf8().constData()));
 }
@@ -69,6 +73,11 @@ void ScintillaWidget::lexerColourise() const {
 }
 
 // public: style
+void ScintillaWidget::styleClear() {
+    send(SCI_CLEARDOCUMENTSTYLE); // NOLINT
+    m_documentStyle.styles.clear();
+}
+
 void ScintillaWidget::styleDefine(const int type, const QVariantHash &session) {
     m_documentStyle.styles[type].insert(session);
     const auto end = session.cend();

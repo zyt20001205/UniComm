@@ -55,8 +55,14 @@ SettingModule::SettingModule(QWidget *parent)
 void SettingModule::pageSet(const Page page) {
     if (m_page == page) return;
     m_page = page;
-    if (page == Font) fontInit();
-    if (page == Indent) indentInit();
+    if (page == Font) {
+        m_editor->lexerSet({});
+        fontInit();
+    }
+    if (page == Indent) {
+        m_editor->lexerSet("lua");
+        indentInit();
+    }
     m_editor->setVisible(page == Font || page == Indent);
     emit pageChanged();
 }

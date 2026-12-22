@@ -443,8 +443,8 @@ void CodeWidget::markerInit() const {
         });
 }
 
-void CodeWidget::lexerInit() const {
-    EditorWidget::lexerInit();
+void CodeWidget::styleInit() const {
+    EditorWidget::styleInit();
     const auto lspTheme = g_globalManager->themeGet()["lsp"].toObject()["semantics"].toObject();
     m_scintillaWidget->styleDefine(ScintillaStyle::Namespace, lspTheme["namespace"].toObject().toVariantHash());
     m_scintillaWidget->styleDefine(ScintillaStyle::Type, lspTheme["type"].toObject().toVariantHash());
