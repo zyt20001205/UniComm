@@ -11,6 +11,14 @@ GhosttyColorRgb uni_cast<GhosttyColorRgb, QColor>(const QColor &from) {
     return {static_cast<uint8_t>(from.red()), static_cast<uint8_t>(from.green()), static_cast<uint8_t>(from.blue())};
 }
 
+// cursor
+template<>
+QRect uni_cast<QRect>(const GhosttyRenderStateCursor &from, const QSize &cellSize) {
+    if (!from.viewport_has_value) return {};
+    const int col = from.viewport_x - (from.wide_tail ? 1 : 0);
+    return {col * cellSize.width(), from.viewport_y * cellSize.height(), cellSize.width(), cellSize.height()};
+}
+
 // formatter
 template<>
 QString uni_cast<QString>(const GhosttySelection &from, const GhosttyTerminal terminal) {

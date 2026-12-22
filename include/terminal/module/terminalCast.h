@@ -14,6 +14,13 @@ template<>
 template<>
 [[nodiscard]] GhosttyColorRgb uni_cast<GhosttyColorRgb, QColor>(const QColor &from);
 
+// cursor
+template<typename To>
+[[nodiscard]] To uni_cast(const GhosttyRenderStateCursor &from, const QSize &cellSize);
+
+template<>
+[[nodiscard]] QRect uni_cast<QRect>(const GhosttyRenderStateCursor &from, const QSize &cellSize);
+
 // formatter
 template<typename To>
 [[nodiscard]] To uni_cast(const GhosttySelection &from, GhosttyTerminal terminal);
