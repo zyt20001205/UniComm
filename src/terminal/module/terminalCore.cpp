@@ -258,20 +258,20 @@ TerminalLine TerminalCore::lineGet(const qint64 row) const {
 
 // private: terminal callback
 void TerminalCore::writePtyCallback(GhosttyTerminal, void *user, const uint8_t *data, const size_t len) {
-    emit static_cast<TerminalCore *>(user)->writePty(QByteArray(reinterpret_cast<const char *>(data), static_cast<qsizetype>(len)));
+    emit static_cast<const TerminalCore *>(user)->writePty(QByteArray(reinterpret_cast<const char *>(data), static_cast<qsizetype>(len)));
 }
 
 void TerminalCore::bellCallback(GhosttyTerminal, void *user) {
-    emit static_cast<TerminalCore *>(user)->bell();
+    emit static_cast<const TerminalCore *>(user)->bell();
 }
 
 void TerminalCore::titleChangedCallback(GhosttyTerminal, void *user) {
-    auto *core = static_cast<TerminalCore *>(user);
+    const auto *core = static_cast<const TerminalCore *>(user);
     emit core->titleChanged(core->titleGet());
 }
 
 bool TerminalCore::sizeCallback(GhosttyTerminal, void *user, GhosttySizeReportSize *size) {
-    *size = static_cast<TerminalCore *>(user)->m_size;
+    *size = static_cast<const TerminalCore *>(user)->m_size;
     return true;
 }
 
@@ -280,7 +280,7 @@ void TerminalCore::clipboardWriteCallback(GhosttyTerminal, void *user, const Gho
     for (size_t i = 0; i < write->contents_len; ++i) {
         const auto &content = write->contents[i];
         if (!uni_cast<QString>(content.mime).startsWith("text/plain")) continue;
-        emit static_cast<TerminalCore *>(user)->clipboardWrite(uni_cast<QString>(content.data), write->location != GHOSTTY_CLIPBOARD_LOCATION_STANDARD);
+        emit static_cast<const TerminalCore *>(user)->clipboardWrite(uni_cast<QString>(content.data), write->location != GHOSTTY_CLIPBOARD_LOCATION_STANDARD);
         reply.result = GHOSTTY_CLIPBOARD_WRITE_RESULT_SUCCESS;
         break;
     }
@@ -288,5 +288,5 @@ void TerminalCore::clipboardWriteCallback(GhosttyTerminal, void *user, const Gho
 }
 
 void TerminalCore::renderHoldCallback(GhosttyTerminal, void *user, const bool held) {
-    emit static_cast<TerminalCore *>(user)->renderHold(held);
+    emit static_cast<const TerminalCore *>(user)->renderHold(held);
 }
