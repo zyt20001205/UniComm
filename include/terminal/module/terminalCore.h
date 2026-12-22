@@ -1,10 +1,10 @@
 #ifndef UNICOMM_TERMINALCORE_H
 #define UNICOMM_TERMINALCORE_H
 
-#include <QSinglePointEvent>
 #include <QUrl>
-#include <ghostty/vt.h>
 #include <optional>
+
+#include "terminal/module/terminalCast.h"
 
 class TerminalCore : public QObject {
     Q_OBJECT
@@ -55,15 +55,25 @@ public:
 
     void paste(const QString &text) const;
 
-    [[nodiscard]] QString selectionGet() const;
+    // public: grid ref
+    [[nodiscard]] QUrl hyperlinkUriGet(const QPointF &position) const;
 
-    [[nodiscard]] QUrl linkGet(int uri) const;
+    // public: encoder
+    [[nodiscard]] QByteArray encode(GhosttyFocusEvent event) const;
 
-    [[nodiscard]] qreal scrollPositionGet() const;
+    [[nodiscard]] QByteArray encode(const QKeyEvent &event) const;
 
-    void scrollPositionSet(qreal position);
+    [[nodiscard]] QByteArray encode(const QSinglePointEvent &event, int wheelLines = 0) const;
 
-    [[nodiscard]] qreal scrollSizeGet() const;
+    // public: selection
+    [[nodiscard]] QString selectionTextGet() const {
+        const auto selection = selectionGet();
+        return selection ? uni_cast<QString>(*selection, m_terminal) : QString{};
+    }
+
+    void selectionGestureEvent(const TerminalSelectionEvent &input) const;
+
+    [[nodiscard]] bool selectionGestureAutoscrollGet() const;
 
 signals:
     void writePty(const QByteArray &data) const;

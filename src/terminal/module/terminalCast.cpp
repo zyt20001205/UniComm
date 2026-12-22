@@ -11,6 +11,34 @@ GhosttyColorRgb uni_cast<GhosttyColorRgb, QColor>(const QColor &from) {
     return {static_cast<uint8_t>(from.red()), static_cast<uint8_t>(from.green()), static_cast<uint8_t>(from.blue())};
 }
 
+// formatter
+template<>
+QString uni_cast<QString>(const GhosttySelection &from, const GhosttyTerminal terminal) {
+    GhosttyFormatter formatter{};
+    if (ghostty_formatter_terminal_new(nullptr, &formatter, terminal) != GHOSTTY_SUCCESS) return {};
+    const bool unwrap = true;
+    uint8_t *data = nullptr;
+    size_t len = 0;
+    QString to;
+    if (ghostty_formatter_set(formatter, GHOSTTY_FORMATTER_OPT_SELECTION, &from) == GHOSTTY_SUCCESS &&
+        ghostty_formatter_set(formatter, GHOSTTY_FORMATTER_OPT_UNWRAP, &unwrap) == GHOSTTY_SUCCESS &&
+        ghostty_formatter_format_alloc(formatter, nullptr, &data, &len) == GHOSTTY_SUCCESS) {
+        to = uni_cast<QString>(GhosttyString{data, len});
+        ghostty_free(nullptr, data, len);
+    }
+    ghostty_formatter_free(formatter);
+    return to;
+}
+
+// grid ref
+template<>
+GhosttyGridRef uni_cast<GhosttyGridRef>(const QPointF &from, const GhosttyTerminal terminal, const GhosttySizeReportSize &size) {
+    const auto point = uni_cast<GhosttyPoint>(from, size);
+    GhosttyGridRef to{};
+    if (ghostty_terminal_grid_ref(terminal, point, &to) != GHOSTTY_SUCCESS) return {};
+    return to;
+}
+
 // point
 template<>
 GhosttyPoint uni_cast<GhosttyPoint>(const QPointF &from, const GhosttySizeReportSize &size) {
@@ -117,7 +145,8 @@ GhosttyMods uni_cast<GhosttyMods, Qt::KeyboardModifiers>(const Qt::KeyboardModif
 template<>
 GhosttyMouseEvent uni_cast<GhosttyMouseEvent>(const QSinglePointEvent &from, const int wheelLines) {
     GhosttyMouseAction action;
-    auto button = uni_cast<GhosttyMouseButton>(from.button());
+    const auto buttons = from.type() == QEvent::MouseMove ? from.buttons() : Qt::MouseButtons(from.button());
+    auto button = uni_cast<GhosttyMouseButton>(buttons);
     switch (from.type()) {
         case QEvent::MouseButtonPress:
         case QEvent::MouseButtonDblClick:
@@ -129,9 +158,6 @@ GhosttyMouseEvent uni_cast<GhosttyMouseEvent>(const QSinglePointEvent &from, con
         case QEvent::MouseMove:
         case QEvent::HoverMove:
             action = GHOSTTY_MOUSE_ACTION_MOTION;
-            if (from.buttons().testFlag(Qt::LeftButton)) button = GHOSTTY_MOUSE_BUTTON_LEFT;
-            else if (from.buttons().testFlag(Qt::RightButton)) button = GHOSTTY_MOUSE_BUTTON_RIGHT;
-            else if (from.buttons().testFlag(Qt::MiddleButton)) button = GHOSTTY_MOUSE_BUTTON_MIDDLE;
             break;
         case QEvent::Wheel:
             if (!wheelLines) return nullptr;
@@ -151,11 +177,43 @@ GhosttyMouseEvent uni_cast<GhosttyMouseEvent>(const QSinglePointEvent &from, con
 }
 
 template<>
-GhosttyMouseButton uni_cast<GhosttyMouseButton, Qt::MouseButton>(const Qt::MouseButton &from) {
-    switch (from) {
-        case Qt::LeftButton: return GHOSTTY_MOUSE_BUTTON_LEFT;
-        case Qt::MiddleButton: return GHOSTTY_MOUSE_BUTTON_MIDDLE;
-        case Qt::RightButton: return GHOSTTY_MOUSE_BUTTON_RIGHT;
-        default: return GHOSTTY_MOUSE_BUTTON_UNKNOWN;
+GhosttyMouseButton uni_cast<GhosttyMouseButton, Qt::MouseButtons>(const Qt::MouseButtons &from) {
+    if (from.testFlag(Qt::LeftButton)) return GHOSTTY_MOUSE_BUTTON_LEFT;
+    if (from.testFlag(Qt::RightButton)) return GHOSTTY_MOUSE_BUTTON_RIGHT;
+    if (from.testFlag(Qt::MiddleButton)) return GHOSTTY_MOUSE_BUTTON_MIDDLE;
+    return GHOSTTY_MOUSE_BUTTON_UNKNOWN;
+}
+
+// selection gesture
+template<>
+GhosttySelectionGestureEvent uni_cast<GhosttySelectionGestureEvent>(const TerminalSelectionEvent &from, const GhosttyTerminal terminal, const GhosttySizeReportSize &size) {
+    const bool tick = from.type == GHOSTTY_SELECTION_GESTURE_EVENT_TYPE_AUTOSCROLL_TICK;
+    GhosttyGridRef ref{};
+    if (!tick) {
+        ref = uni_cast<GhosttyGridRef>(from.position, terminal, size);
+        if (!ref.node) return nullptr;
     }
+
+    GhosttySelectionGestureEvent to{};
+    if (ghostty_selection_gesture_event_new(nullptr, &to, from.type) != GHOSTTY_SUCCESS) return nullptr;
+    if (tick) {
+        const auto point = uni_cast<GhosttyPoint>(from.position, size);
+        ghostty_selection_gesture_event_set(to, GHOSTTY_SELECTION_GESTURE_EVENT_OPT_VIEWPORT, &point.value.coordinate);
+    } else {
+        ghostty_selection_gesture_event_set(to, GHOSTTY_SELECTION_GESTURE_EVENT_OPT_REF, &ref);
+    }
+
+    if (from.type == GHOSTTY_SELECTION_GESTURE_EVENT_TYPE_RELEASE) return to;
+    const auto pos = uni_cast<GhosttySurfacePosition>(from.position);
+    ghostty_selection_gesture_event_set(to, GHOSTTY_SELECTION_GESTURE_EVENT_OPT_POSITION, &pos);
+    if (from.type == GHOSTTY_SELECTION_GESTURE_EVENT_TYPE_PRESS) {
+        ghostty_selection_gesture_event_set(to, GHOSTTY_SELECTION_GESTURE_EVENT_OPT_REPEAT_DISTANCE, &from.distance);
+        ghostty_selection_gesture_event_set(to, GHOSTTY_SELECTION_GESTURE_EVENT_OPT_TIME_NS, &from.timeNs);
+        ghostty_selection_gesture_event_set(to, GHOSTTY_SELECTION_GESTURE_EVENT_OPT_REPEAT_INTERVAL_NS, &from.intervalNs);
+    } else {
+        const GhosttySelectionGestureGeometry geometry{size.columns, size.cell_width, 0, size.cell_height * size.rows};
+        ghostty_selection_gesture_event_set(to, GHOSTTY_SELECTION_GESTURE_EVENT_OPT_GEOMETRY, &geometry);
+        ghostty_selection_gesture_event_set(to, GHOSTTY_SELECTION_GESTURE_EVENT_OPT_RECTANGLE, &from.rectangle);
+    }
+    return to;
 }

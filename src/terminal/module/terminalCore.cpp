@@ -1,7 +1,5 @@
 #include "terminal/module/terminalCore.h"
 
-#include "terminal/module/terminalCast.h"
-
 // public
 TerminalCore::TerminalCore() {
     if (ghostty_terminal_new(nullptr, &m_terminal, m_size.columns, m_size.rows) != GHOSTTY_SUCCESS ||
@@ -142,118 +140,72 @@ void TerminalCore::paste(const QString &text) const {
     ghostty_terminal_paste(m_terminal, &paste, &pasted);
 }
 
-    const qint64 firstRow = m_altScreen ? 0 : m_scrollbackFirstRow + m_scrollback.size() - m_scrollOffset;
-    m_selection.extentRow = firstRow + qBound(0, row, m_rows - 1);
-    m_selection.extentCol = qBound(0, col, m_cols);
-    renderSelection();
+// public: grid ref
+QUrl TerminalCore::hyperlinkUriGet(const QPointF &position) const {
+    if (position.x() < 0 || position.y() < 0 || position.x() >= m_size.columns * m_size.cell_width || position.y() >= m_size.rows * m_size.cell_height) return {};
+    const auto ref = uni_cast<GhosttyGridRef>(position, m_terminal, m_size);
+    size_t len = 0;
+    if (ghostty_grid_ref_hyperlink_uri(&ref, nullptr, 0, &len) != GHOSTTY_OUT_OF_SPACE) return {};
+    QByteArray uri(static_cast<qsizetype>(len), Qt::Uninitialized);
+    if (ghostty_grid_ref_hyperlink_uri(&ref, reinterpret_cast<uint8_t *>(uri.data()), len, &len) != GHOSTTY_SUCCESS) return {};
+    return QUrl::fromEncoded(uri);
 }
 
-void TerminalCore::selectionWord(const int row, const int col) {
-    if (row < 0 || row >= m_rows || col < 0 || col >= m_cols) return;
-    // get line
-    const qint64 firstRow = m_altScreen ? 0 : m_scrollbackFirstRow + m_scrollback.size() - m_scrollOffset;
-    const qint64 lineRow = firstRow + row;
-    const auto line = lineGet(lineRow);
-    const auto &cells = line.cells;
-    const int cellCount = qMin(m_cols, cells.size());
-    if (col >= cellCount) return;
-
-    int startCol = 0;
-    int endCol = 0;
-    while (endCol < cellCount) {
-        const auto &cell = cells.at(endCol);
-        const int nextCol = endCol + qMax(1, cell.width);
-        if (cell.text.trimmed().isEmpty()) {
-            if (endCol > col) break;
-            if (nextCol > col) return;
-            startCol = nextCol;
-        }
-        endCol = nextCol;
-    }
-
-    m_selection = {.anchorRow = lineRow, .anchorCol = startCol, .extentRow = lineRow, .extentCol = qMin(endCol, cellCount)};
-    renderSelection();
+// public: encoder
+QByteArray TerminalCore::encode(const GhosttyFocusEvent event) const {
+    if (!modeGet(GHOSTTY_MODE_FOCUS_EVENT)) return {};
+    uint8_t bytes[16];
+    size_t len = 0;
+    if (ghostty_focus_encode(event, bytes, sizeof(bytes), &len) != GHOSTTY_SUCCESS || !len) return {};
+    return QByteArray(reinterpret_cast<const char *>(bytes), static_cast<qsizetype>(len));
 }
 
-QString TerminalCore::selectionGet() const {
-    if (m_selection.anchorRow < 0) return {};
-    QString text{};
-
-    qint64 startRow = m_selection.anchorRow;
-    int startCol = m_selection.anchorCol;
-    qint64 endRow = m_selection.extentRow;
-    int endCol = m_selection.extentCol;
-    if (startRow > endRow || (startRow == endRow && startCol > endCol)) {
-        qSwap(startRow, endRow);
-        qSwap(startCol, endCol);
-    }
-
-    for (qint64 row = startRow; row <= endRow; ++row) {
-        const auto line = lineGet(row);
-        if (row > startRow && !line.continuation) text += '\n';
-        const int firstCol = row == startRow ? startCol : 0;
-        const int lastCol = row == endRow ? endCol : m_cols;
-        if (firstCol < lastCol) {
-            const int cellCount = qMin(lastCol, line.cells.size());
-            for (int col = 0; col < cellCount; ++col) {
-                const auto &cell = line.cells.at(col);
-                if (cell.width > 0 && col + cell.width > firstCol) text += cell.text;
-            }
-        }
-    }
-    return text;
+QByteArray TerminalCore::encode(const QKeyEvent &event) const {
+    QByteArray text;
+    const auto key = uni_cast<GhosttyKeyEvent>(event, text);
+    if (!key) return {};
+    ghostty_key_encoder_set_from_terminal(m_keyEncoder, m_terminal);
+    QByteArray bytes(qMax<qsizetype>(256, text.size() * 16), Qt::Uninitialized);
+    size_t len = 0;
+    const auto result = ghostty_key_encoder_encode(m_keyEncoder, key, reinterpret_cast<uint8_t *>(bytes.data()), bytes.size(), &len);
+    ghostty_key_event_free(key);
+    if (result != GHOSTTY_SUCCESS || !len) return {};
+    bytes.truncate(static_cast<qsizetype>(len));
+    return bytes;
 }
 
-QUrl TerminalCore::linkGet(const int uri) const {
-    const char *value = vterm_screen_get_uri(m_screen, uri);
-    return value ? QUrl(QString::fromUtf8(value)) : QUrl{};
+QByteArray TerminalCore::encode(const QSinglePointEvent &event, const int wheelLines) const {
+    const auto mouse = uni_cast<GhosttyMouseEvent>(event, wheelLines);
+    if (!mouse) return {};
+    ghostty_mouse_encoder_set_from_terminal(m_mouseEncoder, m_terminal);
+    const bool pressed = event.buttons() != Qt::NoButton || wheelLines != 0;
+    ghostty_mouse_encoder_set(m_mouseEncoder, GHOSTTY_MOUSE_ENCODER_OPT_ANY_BUTTON_PRESSED, &pressed);
+    uint8_t bytes[128];
+    size_t len = 0;
+    const auto result = ghostty_mouse_encoder_encode(m_mouseEncoder, mouse, bytes, sizeof(bytes), &len);
+    ghostty_mouse_event_free(mouse);
+    if (result != GHOSTTY_SUCCESS || !len) return {};
+    return QByteArray(reinterpret_cast<const char *>(bytes), static_cast<qsizetype>(len));
 }
 
-qreal TerminalCore::scrollPositionGet() const {
-    if (m_altScreen) return 0;
-    const int totalRows = m_scrollback.size() + m_rows;
-    if (totalRows < 1) return 0;
-    return static_cast<qreal>(m_scrollback.size() - m_scrollOffset) / totalRows;
+// public: selection
+void TerminalCore::selectionGestureEvent(const TerminalSelectionEvent &input) const {
+    const auto event = uni_cast<GhosttySelectionGestureEvent>(input, m_terminal, m_size);
+    if (!event) return;
+
+    GhosttySelection selection{};
+    const auto result = ghostty_selection_gesture_event(m_gesture, m_terminal, event, &selection);
+    ghostty_selection_gesture_event_free(event);
+    if (result == GHOSTTY_SUCCESS)
+        selectionSet(&selection);
+    else if (result == GHOSTTY_NO_VALUE && input.type == GHOSTTY_SELECTION_GESTURE_EVENT_TYPE_PRESS)
+        selectionSet(nullptr);
 }
 
-void TerminalCore::scrollPositionSet(const qreal position) {
-    if (m_altScreen) return;
-    const int totalRows = m_scrollback.size() + m_rows;
-    if (totalRows < 1) return;
-    const int scrollOffset = qBound(
-        0,
-        m_scrollback.size() - qRound(qBound<qreal>(0, position, 1) * totalRows),
-        m_scrollback.size()
-    );
-    if (m_scrollOffset == scrollOffset) return;
-    m_scrollOffset = scrollOffset;
-    renderScreen();
-    renderSelection();
-    emit scrollChanged();
-}
-
-qreal TerminalCore::scrollSizeGet() const {
-    if (m_altScreen) return 1;
-    const int totalRows = m_scrollback.size() + m_rows;
-    if (totalRows < 1) return 1;
-    return qMin<qreal>(1, static_cast<qreal>(m_rows) / totalRows);
-}
-
-// private
-TerminalLine TerminalCore::lineGet(const qint64 row) const {
-    const qint64 screenFirstRow = m_altScreen ? 0 : m_scrollbackFirstRow + m_scrollback.size();
-    if (row < screenFirstRow) return m_scrollback.at(row - m_scrollbackFirstRow);
-
-    const int screenRow = static_cast<int>(row - screenFirstRow);
-    TerminalLine line{};
-    line.continuation = vterm_state_get_lineinfo(m_state, screenRow)->continuation;
-    line.cells.reserve(m_cols);
-    for (int col = 0; col < m_cols; ++col) {
-        VTermScreenCell cell{};
-        vterm_screen_get_cell(m_screen, VTermPos{screenRow, col}, &cell);
-        line.cells.append(uni_cast<TerminalCell>(m_screen, cell));
-    }
-    return line;
+bool TerminalCore::selectionGestureAutoscrollGet() const {
+    GhosttySelectionGestureAutoscroll direction{};
+    ghostty_selection_gesture_get(m_gesture, m_terminal, GHOSTTY_SELECTION_GESTURE_DATA_AUTOSCROLL, &direction);
+    return direction != GHOSTTY_SELECTION_GESTURE_AUTOSCROLL_NONE;
 }
 
 // private: terminal callback

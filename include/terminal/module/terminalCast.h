@@ -2,7 +2,6 @@
 #define UNICOMM_TERMINALCAST_H
 
 #include <QColor>
-#include <QPointF>
 #include <QSinglePointEvent>
 #include <ghostty/vt.h>
 
@@ -14,6 +13,20 @@ template<>
 
 template<>
 [[nodiscard]] GhosttyColorRgb uni_cast<GhosttyColorRgb, QColor>(const QColor &from);
+
+// formatter
+template<typename To>
+[[nodiscard]] To uni_cast(const GhosttySelection &from, GhosttyTerminal terminal);
+
+template<>
+[[nodiscard]] QString uni_cast<QString>(const GhosttySelection &from, GhosttyTerminal terminal);
+
+// grid ref
+template<typename To>
+[[nodiscard]] To uni_cast(const QPointF &from, GhosttyTerminal terminal, const GhosttySizeReportSize &size);
+
+template<>
+[[nodiscard]] GhosttyGridRef uni_cast<GhosttyGridRef>(const QPointF &from, GhosttyTerminal terminal, const GhosttySizeReportSize &size);
 
 // point
 template<typename To>
@@ -53,6 +66,22 @@ template<>
 [[nodiscard]] GhosttyMouseEvent uni_cast<GhosttyMouseEvent>(const QSinglePointEvent &from, int wheelLines);
 
 template<>
-[[nodiscard]] GhosttyMouseButton uni_cast<GhosttyMouseButton, Qt::MouseButton>(const Qt::MouseButton &from);
+[[nodiscard]] GhosttyMouseButton uni_cast<GhosttyMouseButton, Qt::MouseButtons>(const Qt::MouseButtons &from);
+
+// selection gesture
+struct TerminalSelectionEvent {
+    GhosttySelectionGestureEventType type{};
+    QPointF position;
+    bool rectangle{};
+    uint64_t timeNs{};
+    uint64_t intervalNs{};
+    double distance{};
+};
+
+template<typename To>
+[[nodiscard]] To uni_cast(const TerminalSelectionEvent &from, GhosttyTerminal terminal, const GhosttySizeReportSize &size);
+
+template<>
+[[nodiscard]] GhosttySelectionGestureEvent uni_cast<GhosttySelectionGestureEvent>(const TerminalSelectionEvent &from, GhosttyTerminal terminal, const GhosttySizeReportSize &size);
 
 #endif //UNICOMM_TERMINALCAST_H
