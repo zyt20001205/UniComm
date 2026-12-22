@@ -47,6 +47,7 @@ void ScintillaWidget::textAppend(const QString &text) const {
 
 void ScintillaWidget::textClear() const {
     send(SCI_CLEARALL); // NOLINT
+    send(SCI_SETSCROLLWIDTH, 1); // NOLINT
 }
 
 QString ScintillaWidget::textGet(const Utf16IndexRange &range) const {
