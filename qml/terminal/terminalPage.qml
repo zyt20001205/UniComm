@@ -4,63 +4,23 @@ import QtQuick
 import QtQuick.Controls
 
 import UniComm
+import "../quick"
 
-TerminalItem {
-    id: terminalItem
+Terminal {
+    id: root
+
+    colors {
+        base: global.theme.general.back
+        text: global.theme.general.fore
+        mid: global.theme.general.stroke
+        dark: global.theme.general.strokePressed
+    }
 
     onShowContextMenu: (selection, link, pastable) => {
         contextMenu.selection = selection
         contextMenu.link = link
         contextMenu.pastable = pastable
         contextMenu.popup()
-    }
-
-    Rectangle {
-        visible: terminalItem.activeFocus && preeditInput.length > 0 && height > 0
-        x: Math.min(terminalItem.cursorRect.x, terminalItem.width - width)
-        y: terminalItem.cursorRect.y
-        width: Math.min(preeditInput.implicitWidth, terminalItem.width)
-        height: terminalItem.cursorRect.height
-        clip: true
-        color: global.theme.general.back
-
-        TextInput {
-            id: preeditInput
-            anchors.fill: parent
-            enabled: false
-            readOnly: true
-            rightPadding: 1
-            font: terminalItem.font
-            text: terminalItem.preedit.text
-            verticalAlignment: TextInput.AlignVCenter
-            color: global.theme.general.fore
-            cursorPosition: Math.max(0, terminalItem.preedit.cursor)
-            cursorVisible: terminalItem.preedit.cursor >= 0
-            cursorDelegate: Rectangle {
-                visible: preeditInput.cursorVisible
-                width: 1
-                color: terminalItem.preedit.color.valid ? terminalItem.preedit.color : preeditInput.color
-            }
-        }
-    }
-
-    ScrollBar {
-        minimumSize: Math.min(1, 20 / Math.max(1, height))
-        anchors.top: parent.top
-        anchors.right: parent.right
-        anchors.bottom: parent.bottom
-        z: 10
-
-        palette {
-            mid: global.theme.general.stroke
-            dark: global.theme.general.strokePressed
-        }
-        size: terminalItem.scrollSize
-        position: terminalItem.scrollPosition
-
-        onPositionChanged: {
-            if (pressed && position !== terminalItem.scrollPosition) terminalItem.scrollPosition = position
-        }
     }
 
     Menu {
@@ -92,7 +52,7 @@ TerminalItem {
             icon.source: "qrc:/icon/paste.svg"
             icon.width: 16; icon.height: 16
 
-            onTriggered: terminalItem.paste()
+            onTriggered: root.paste()
         }
 
         Menu {
