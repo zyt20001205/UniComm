@@ -1,149 +1,83 @@
 #include "terminal/module/terminalCast.h"
 
-#include <Qt>
-#include <utility>
-
-#include "terminal/module/terminalCoreTypes.h"
-
-// vterm -> qt
 template<>
-QColor uni_cast<QColor, VTermColor>(const VTermScreen *vts, const VTermColor &s, const int depth) {
-    Q_UNUSED(depth);
-    VTermColor d = s;
-    vterm_screen_convert_color_to_rgb(vts, &d);
-    return {d.rgb.red, d.rgb.green, d.rgb.blue};
+QColor uni_cast<QColor, GhosttyColorRgb>(const GhosttyColorRgb &s, int) {
+    return {s.r, s.g, s.b};
 }
 
 template<>
-TerminalCell uni_cast<TerminalCell, VTermScreenCell>(const VTermScreen *vts, const VTermScreenCell &s, const int depth) {
-    Q_UNUSED(depth);
-    TerminalCell d{};
-    d.width = static_cast<int>(s.width);
-
-    if (s.chars[0] == UINT32_MAX) {
-        d.text = QString{};
-        d.width = 0;
-    } else if (s.chars[0] == 0 || s.chars[0] == ' ') {
-        d.text = ' ';
-    } else {
-        int length = 0;
-        while (length < VTERM_MAX_CHARS_PER_CELL && s.chars[length] != 0 && s.chars[length] != UINT32_MAX) ++length;
-        d.text = QString::fromUcs4(reinterpret_cast<const char32_t *>(s.chars), length);
-    }
-
-    d.bold = s.attrs.bold;
-    d.underline = s.attrs.underline != VTERM_UNDERLINE_OFF;
-    d.italic = s.attrs.italic;
-    d.strike = s.attrs.strike;
-
-    d.foreground = uni_cast<QColor>(vts, s.fg);
-    d.background = uni_cast<QColor>(vts, s.bg);
-
-    d.uri = s.uri;
-    d.dim = s.attrs.dim;
-    d.overline = s.attrs.overline;
-
-    if (s.attrs.reverse) std::swap(d.foreground, d.background);
-    if (d.dim) {
-        d.foreground = QColor(
-            (d.foreground.red() * 55 + d.background.red() * 45) / 100,
-            (d.foreground.green() * 55 + d.background.green() * 45) / 100,
-            (d.foreground.blue() * 55 + d.background.blue() * 45) / 100
-        );
-    }
-    if (s.attrs.conceal) d.foreground = d.background;
-
-    return d;
-}
-
-// qt-> vterm
-template<>
-VTermColor uni_cast<VTermColor, QColor>(const QColor &s, const int depth) {
-    Q_UNUSED(depth);
-    VTermColor d{};
-    vterm_color_rgb(&d, s.red(), s.green(), s.blue());
-    return d;
+GhosttyColorRgb uni_cast<GhosttyColorRgb, QColor>(const QColor &s, int) {
+    return {static_cast<uint8_t>(s.red()), static_cast<uint8_t>(s.green()), static_cast<uint8_t>(s.blue())};
 }
 
 template<>
-VTermButton uni_cast<VTermButton, int>(const int &s, const int depth) {
-    Q_UNUSED(depth);
+QString uni_cast<QString, GhosttyString>(const GhosttyString &s, int) {
+    return QString::fromUtf8(reinterpret_cast<const char *>(s.ptr), static_cast<qsizetype>(s.len));
+}
+
+template<>
+GhosttyString uni_cast<GhosttyString, QByteArray>(const QByteArray &s, int) {
+    return {reinterpret_cast<const uint8_t *>(s.constData()), static_cast<size_t>(s.size())};
+}
+
+template<>
+GhosttyMods uni_cast<GhosttyMods, Qt::KeyboardModifiers>(const Qt::KeyboardModifiers &s, int) {
+    GhosttyMods mods{};
+    if (s & Qt::ShiftModifier) mods |= GHOSTTY_MODS_SHIFT;
+    if (s & Qt::ControlModifier) mods |= GHOSTTY_MODS_CTRL;
+    if (s & Qt::AltModifier) mods |= GHOSTTY_MODS_ALT;
+    if (s & Qt::MetaModifier) mods |= GHOSTTY_MODS_SUPER;
+    return mods;
+}
+
+template<>
+GhosttyMouseButton uni_cast<GhosttyMouseButton, Qt::MouseButton>(const Qt::MouseButton &s, int) {
     switch (s) {
-        case Qt::LeftButton:
-            return 1;
-        case Qt::MiddleButton:
-            return 2;
-        case Qt::RightButton:
-            return 3;
-        default:
-            return 0;
+        case Qt::LeftButton: return GHOSTTY_MOUSE_BUTTON_LEFT;
+        case Qt::MiddleButton: return GHOSTTY_MOUSE_BUTTON_MIDDLE;
+        case Qt::RightButton: return GHOSTTY_MOUSE_BUTTON_RIGHT;
+        default: return GHOSTTY_MOUSE_BUTTON_UNKNOWN;
     }
 }
 
 template<>
-VTermKey uni_cast<VTermKey, int>(const int &s, const int depth) {
-    Q_UNUSED(depth);
-    int d = VTERM_KEY_NONE;
+GhosttyKey uni_cast<GhosttyKey, int>(const int &s, int) {
+    if (s >= Qt::Key_A && s <= Qt::Key_Z) return static_cast<GhosttyKey>(GHOSTTY_KEY_A + s - Qt::Key_A);
+    if (s >= Qt::Key_0 && s <= Qt::Key_9) return static_cast<GhosttyKey>(GHOSTTY_KEY_DIGIT_0 + s - Qt::Key_0);
+    if (s >= Qt::Key_F1 && s <= Qt::Key_F25) return static_cast<GhosttyKey>(GHOSTTY_KEY_F1 + s - Qt::Key_F1);
     switch (s) {
-        case Qt::Key_Return:
-        case Qt::Key_Enter:
-            d = VTERM_KEY_ENTER;
-            break;
-        case Qt::Key_Tab:
-        case Qt::Key_Backtab:
-            d = VTERM_KEY_TAB;
-            break;
-        case Qt::Key_Backspace:
-            d = VTERM_KEY_BACKSPACE;
-            break;
-        case Qt::Key_Escape:
-            d = VTERM_KEY_ESCAPE;
-            break;
-        case Qt::Key_Up:
-            d = VTERM_KEY_UP;
-            break;
-        case Qt::Key_Down:
-            d = VTERM_KEY_DOWN;
-            break;
-        case Qt::Key_Left:
-            d = VTERM_KEY_LEFT;
-            break;
-        case Qt::Key_Right:
-            d = VTERM_KEY_RIGHT;
-            break;
-        case Qt::Key_Insert:
-            d = VTERM_KEY_INS;
-            break;
-        case Qt::Key_Delete:
-            d = VTERM_KEY_DEL;
-            break;
-        case Qt::Key_Home:
-            d = VTERM_KEY_HOME;
-            break;
-        case Qt::Key_End:
-            d = VTERM_KEY_END;
-            break;
-        case Qt::Key_PageUp:
-            d = VTERM_KEY_PAGEUP;
-            break;
-        case Qt::Key_PageDown:
-            d = VTERM_KEY_PAGEDOWN;
-            break;
-        default:
-            if (s >= Qt::Key_F1 && s <= Qt::Key_F35) {
-                d = VTERM_KEY_FUNCTION(s - Qt::Key_F1 + 1);
-            }
-            break;
+        case Qt::Key_Return: return GHOSTTY_KEY_ENTER;
+        case Qt::Key_Enter: return GHOSTTY_KEY_NUMPAD_ENTER;
+        case Qt::Key_Tab: return GHOSTTY_KEY_TAB;
+        case Qt::Key_Backtab: return GHOSTTY_KEY_TAB;
+        case Qt::Key_Escape: return GHOSTTY_KEY_ESCAPE;
+        case Qt::Key_Backspace: return GHOSTTY_KEY_BACKSPACE;
+        case Qt::Key_Delete: return GHOSTTY_KEY_DELETE;
+        case Qt::Key_Insert: return GHOSTTY_KEY_INSERT;
+        case Qt::Key_Home: return GHOSTTY_KEY_HOME;
+        case Qt::Key_End: return GHOSTTY_KEY_END;
+        case Qt::Key_PageUp: return GHOSTTY_KEY_PAGE_UP;
+        case Qt::Key_PageDown: return GHOSTTY_KEY_PAGE_DOWN;
+        case Qt::Key_Up: return GHOSTTY_KEY_ARROW_UP;
+        case Qt::Key_Down: return GHOSTTY_KEY_ARROW_DOWN;
+        case Qt::Key_Left: return GHOSTTY_KEY_ARROW_LEFT;
+        case Qt::Key_Right: return GHOSTTY_KEY_ARROW_RIGHT;
+        case Qt::Key_Space: return GHOSTTY_KEY_SPACE;
+        case Qt::Key_QuoteLeft: return GHOSTTY_KEY_BACKQUOTE;
+        case Qt::Key_Minus: return GHOSTTY_KEY_MINUS;
+        case Qt::Key_Equal: return GHOSTTY_KEY_EQUAL;
+        case Qt::Key_BracketLeft: return GHOSTTY_KEY_BRACKET_LEFT;
+        case Qt::Key_BracketRight: return GHOSTTY_KEY_BRACKET_RIGHT;
+        case Qt::Key_Backslash: return GHOSTTY_KEY_BACKSLASH;
+        case Qt::Key_Semicolon: return GHOSTTY_KEY_SEMICOLON;
+        case Qt::Key_Apostrophe: return GHOSTTY_KEY_QUOTE;
+        case Qt::Key_Comma: return GHOSTTY_KEY_COMMA;
+        case Qt::Key_Period: return GHOSTTY_KEY_PERIOD;
+        case Qt::Key_Slash: return GHOSTTY_KEY_SLASH;
+        case Qt::Key_Control: return GHOSTTY_KEY_CONTROL_LEFT;
+        case Qt::Key_Shift: return GHOSTTY_KEY_SHIFT_LEFT;
+        case Qt::Key_Alt: return GHOSTTY_KEY_ALT_LEFT;
+        case Qt::Key_Meta: return GHOSTTY_KEY_META_LEFT;
+        default: return GHOSTTY_KEY_UNIDENTIFIED;
     }
-    return static_cast<VTermKey>(d);
-}
-
-template<>
-VTermModifier uni_cast<VTermModifier, int>(const int &s, const int depth) {
-    Q_UNUSED(depth);
-    int d = VTERM_MOD_NONE;
-    if (s & Qt::ShiftModifier) d |= VTERM_MOD_SHIFT;
-    if (s & Qt::AltModifier) d |= VTERM_MOD_ALT;
-    if (s & Qt::ControlModifier) d |= VTERM_MOD_CTRL;
-    return static_cast<VTermModifier>(d);
 }
