@@ -249,4 +249,19 @@ namespace ScintillaStyle {
     Q_ENUM_NS(Value)
 }
 
+namespace ScintillaWhiteSpace {
+    Q_NAMESPACE
+
+    QML_ELEMENT
+
+    enum Value {
+        Invisible = SCWS_INVISIBLE,
+        VisibleAlways = SCWS_VISIBLEALWAYS,
+        VisibleAfterIndent = SCWS_VISIBLEAFTERINDENT,
+        VisibleOnlyInIndent = SCWS_VISIBLEONLYININDENT
+    };
+
+    Q_ENUM_NS(Value)
+}
+
 #endif //UNICOMM_SCINTILLATYPE_H

@@ -264,6 +264,10 @@ public:
 
     void eolViewSet(bool status) const;
 
+    [[nodiscard]] ScintillaWhiteSpace::Value whiteSpaceViewGet() const;
+
+    void whiteSpaceViewSet(ScintillaWhiteSpace::Value mode) const;
+
     [[nodiscard]] int firstVisibleLineGet() const;
 
     void firstVisibleLineSet(int line) const;

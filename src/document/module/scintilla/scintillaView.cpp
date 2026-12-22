@@ -137,6 +137,15 @@ void ScintillaWidget::eolViewSet(const bool status) const {
     send(SCI_SETVIEWEOL, status); // NOLINT
 }
 
+// public: white space
+ScintillaWhiteSpace::Value ScintillaWidget::whiteSpaceViewGet() const {
+    return static_cast<ScintillaWhiteSpace::Value>(send(SCI_GETVIEWWS));
+}
+
+void ScintillaWidget::whiteSpaceViewSet(const ScintillaWhiteSpace::Value mode) const {
+    send(SCI_SETVIEWWS, mode); // NOLINT
+}
+
 // public: first visible line
 int ScintillaWidget::firstVisibleLineGet() const {
     return static_cast<int>(send(SCI_GETFIRSTVISIBLELINE));
