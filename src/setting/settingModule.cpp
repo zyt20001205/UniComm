@@ -57,11 +57,11 @@ void SettingModule::pageSet(const Page page) {
     if (m_page == page) return;
     m_page = page;
     if (page == Font) {
-        m_editor->lexerSet({});
+        m_editor->languageSet({});
         fontInit();
     }
     if (page == Indent) {
-        m_editor->lexerSet("lua");
+        m_editor->languageSet("lua");
         indentInit();
     }
     m_editor->setVisible(page == Font || page == Indent);
@@ -106,6 +106,7 @@ void SettingModule::frontendInit() {
     m_widget->setResizeMode(QQuickWidget::SizeRootObjectToView);
     m_widget->setSource(QUrl("qrc:/qml/setting/settingModule.qml"));
     m_widget->setMinimumWidth(qCeil(m_widget->rootObject()->implicitWidth()));
+    m_splitter->setSizes({640, 640});
 
     m_footer->setInitialProperties({{"settingModule", QVariant::fromValue(this)}});
     m_footer->setResizeMode(QQuickWidget::SizeRootObjectToView);
