@@ -90,7 +90,7 @@ void EditorWidget::indentSet(const QJsonObject &indent) {
     m_scintillaWidget->indentWidthSet(indent["indentWidth"].toInt());
 }
 
-void EditorWidget::lexerSet(const QString &languageId) {
+void EditorWidget::languageSet(const QString &languageId) {
     m_languageId = languageId;
     m_scintillaWidget->lexerClear();
     m_scintillaWidget->styleClear();

@@ -27,7 +27,7 @@ public:
 
     void indentSet(const QJsonObject &indent);
 
-    void lexerSet(const QString &languageId);
+    void languageSet(const QString &languageId);
 
     [[nodiscard]] QString documentSave() override;
 

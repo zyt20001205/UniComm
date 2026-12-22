@@ -19,10 +19,11 @@ SettingModule::SettingModule(QWidget *parent)
       m_splitter(new QSplitter(Qt::Horizontal, this)),
       m_widget(new QQuickWidget(g_globalManager->engineGet(), this)),
       m_footer(new QQuickWidget(g_globalManager->engineGet(), this)),
-      m_editor(new EditorWidget({
-          {"font", g_globalManager->documentModuleGet()->fontGet()},
-          {"indent", g_globalManager->documentModuleGet()->indentGet()}
-      }, {}, this)) {
+      m_editor(new EditorWidget(
+          {
+              {"font", g_globalManager->documentModuleGet()->fontGet()},
+              {"indent", g_globalManager->documentModuleGet()->indentGet()}
+          }, {}, this)) {
     m_model->setItemRoleNames({{Qt::DisplayRole, "display"}, {PageRole, "page"}, {GroupRole, "group"}});
     editorInit();
     shortcutInit();
@@ -131,16 +132,18 @@ void SettingModule::fontInit() const {
     handler->setWrapMode(SC_WRAP_WORD);
     handler->textClear();
 
-    handler->textAppend(QStringLiteral("From natural language to working device applications.\n\n"
-                                       "Describe what you want your device to do. "
-                                       "UniComm turns your instructions into Lua code you can review, "
-                                       "run, and debug with real hardware.\n\n"
-                                       "abcdefghijklmnopqrstuvwxyz\n"
-                                       "ABCDEFGHIJKLMNOPQRSTUVWXYZ\n"
-                                       "0123456789  O0  Il1  () [] {} <>\n"
-                                       "+ - * / % & | ^ ~ ! ? # @\n"
-                                       "!= == === => -> >= <= && || ::\n"));
-    
+    handler->textAppend(
+        QStringLiteral(
+            "From natural language to working device applications.\n\n"
+            "Describe what you want your device to do. "
+            "UniComm turns your instructions into Lua code you can review, "
+            "run, and debug with real hardware.\n\n"
+            "abcdefghijklmnopqrstuvwxyz\n"
+            "ABCDEFGHIJKLMNOPQRSTUVWXYZ\n"
+            "0123456789  O0  Il1  () [] {} <>\n"
+            "+ - * / % & | ^ ~ ! ? # @\n"
+            "!= == === => -> >= <= && || ::\n"));
+
     handler->undoClear();
     handler->savepointSet();
 }
@@ -153,16 +156,18 @@ void SettingModule::indentInit() const {
     handler->textClear();
 
     // Each leading space represents one indentation level.
-    handler->textAppend(QStringLiteral("local function monitor(samples)\n"
-                                       " for _, value in ipairs(samples) do\n"
-                                       "  if value > 80 then\n"
-                                       "   print(\"Warning\", value)\n"
-                                       "  else\n"
-                                       "   print(\"Normal\", value)\n"
-                                       "  end\n"
-                                       " end\n"
-                                       "end\n\n"
-                                       "monitor({ 24, 36, 85, 42 })\n"));
+    handler->textAppend(
+        QStringLiteral(
+            "local function monitor(samples)\n"
+            " for _, value in ipairs(samples) do\n"
+            "  if value > 80 then\n"
+            "   print(\"Warning\", value)\n"
+            "  else\n"
+            "   print(\"Normal\", value)\n"
+            "  end\n"
+            " end\n"
+            "end\n\n"
+            "monitor({ 24, 36, 85, 42 })\n"));
     const int width = handler->indentWidthGet();
     const int count = handler->lineCountGet();
     for (int i = 0; i < count; ++i) {
