@@ -206,8 +206,6 @@ endblock()
 set(SOL2_DIR "${CMAKE_SOURCE_DIR}/3rd/sol2")
 set(SOL2_INCLUDE "${SOL2_DIR}/include")
 
-add_subdirectory(3rd/libvterm-enhanced)
-
 find_path(WEBVIEW2_INCLUDE NAMES WebView2.h REQUIRED)
 find_file(WEBVIEW2_DLL NAMES WebView2Loader.dll HINTS "${WEBVIEW2_INCLUDE}/../bin" REQUIRED)
 
@@ -281,7 +279,6 @@ target_link_libraries(UniComm PRIVATE
         Qt6Keychain::Qt6Keychain
         ScintillaEdit
         simpleble::simpleble
-        libvterm-enhanced
         "${WEBVIEW2_DLL}"
         yaml-cpp::yaml-cpp
         ole32

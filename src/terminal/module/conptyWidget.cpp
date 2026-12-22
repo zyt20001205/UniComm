@@ -1,5 +1,6 @@
 #include "terminal/module/conptyWidget.h"
 
+#include <QDir>
 #include <QProcessEnvironment>
 #include <QUrl>
 #include <windows.h>
@@ -78,7 +79,7 @@ bool ConptyWidget::start(const QUrl &program, const QString &arguments, const QU
     startupInfo.StartupInfo.cb = sizeof(startupInfo);
     startupInfo.lpAttributeList = attributeList;
 
-    const auto &_program = program.toLocalFile();
+    const auto _program = QDir::toNativeSeparators(program.toLocalFile());
     const auto &commandLine = QString("\"%1\" %2").arg(_program, arguments);
     const auto &applicationName = _program.toStdWString();
     auto command = commandLine.toStdWString();
