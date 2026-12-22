@@ -125,6 +125,11 @@ public:
 
     void indentWidthSet(int width) const;
 
+    [[nodiscard]] int lineIndentGet(int line) const;
+
+    // -1 selects all lines or preserves each line's current width in columns.
+    void lineIndentSet(int line = -1, int width = -1) const;
+
     void tabIndentsSet(bool status) const;
 
     void backspaceUnindentsSet(bool status) const;

@@ -94,6 +94,35 @@ void ScintillaWidget::indentWidthSet(const int width) const {
     send(SCI_SETINDENT, width); // NOLINT
 }
 
+int ScintillaWidget::lineIndentGet(const int line) const {
+    return static_cast<int>(send(SCI_GETLINEINDENTATION, line));
+}
+
+void ScintillaWidget::lineIndentSet(const int line, const int width) const {
+    const int count = lineCountGet();
+    if (line < -1 || line >= count || width < -1) return;
+    const int first = line == -1 ? 0 : line;
+    const int end = line == -1 ? count : line + 1;
+    const bool useTabs = useTabsGet();
+    const int tabWidth = tabWidthGet();
+
+    undoBegin();
+    for (int i = first; i < end; ++i) {
+        const int current = lineIndentGet(i);
+        const int target = width == -1 ? current : width;
+        if (current == target) {
+            if (!current) continue;
+            const auto indent = textRange(send(SCI_POSITIONFROMLINE, i), lineIndentPosition(i));
+            if (!useTabs && !indent.contains('\t')) continue;
+            if (useTabs && !indent.contains(" \t") && indent.count(' ') < tabWidth) continue;
+            // Scintilla skips equal widths, so clear only lines that need conversion.
+            send(SCI_SETLINEINDENTATION, i, 0); // NOLINT
+        }
+        send(SCI_SETLINEINDENTATION, i, target); // NOLINT
+    }
+    undoEnd();
+}
+
 void ScintillaWidget::tabIndentsSet(const bool status) const {
     send(SCI_SETTABINDENTS, status); // NOLINT
 }
