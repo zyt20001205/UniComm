@@ -1,53 +1,48 @@
 #ifndef UNICOMM_TERMINALCORE_H
 #define UNICOMM_TERMINALCORE_H
 
-#include <QByteArray>
-#include <QClipboard>
-#include <QObject>
-#include <QRect>
+#include <QKeyEvent>
 #include <QUrl>
-#include <QtQmlIntegration/qqmlintegration.h>
-#include <vterm.h>
-
-#include "terminal/module/terminalCoreTypes.h"
+#include <ghostty/vt.h>
+#include <optional>
 
 class TerminalCore : public QObject {
     Q_OBJECT
-    QML_ELEMENT
-    QML_UNCREATABLE("TerminalCore is created by C++.")
-    Q_PROPERTY(qreal scrollPosition READ scrollPositionGet WRITE scrollPositionSet NOTIFY scrollChanged)
-    Q_PROPERTY(qreal scrollSize READ scrollSizeGet NOTIFY scrollChanged)
 
 public:
-    explicit TerminalCore(int rows, int cols, const QColor &foreground, const QColor &background, QObject *parent = nullptr);
+    TerminalCore();
 
     ~TerminalCore() override;
 
-    void defaultColorsSet(const QColor &foreground, const QColor &background) const;
+    [[nodiscard]] GhosttyTerminal terminalGet() const { return m_terminal; }
 
-    void scrollbackLinesSet(int lines);
+    [[nodiscard]] QSize gridSizeGet() const { return {m_size.columns, m_size.rows}; }
 
-    void resize(int rows, int cols);
+    // public: terminal option
+    void colorForegroundSet(const QColor &color) const;
 
-    void reset(bool hard = true);
+    void colorBackgroundSet(const QColor &color) const;
 
-    void renderScreen();
+    void defaultCursorBlinkSet(bool enabled) const;
 
-    void inputWrite(const QByteArray &bytes);
+    void scrollbackMaxBytesSet(size_t bytes) const;
 
-    void keyPressed(int key, int modifiers, const QString &text) const;
+    void modeSet(GhosttyMode mode, bool enabled) const;
 
-    void textPaste(const QString &text) const;
+    void resizePullScrollbackSet(bool enabled) const;
 
-    void mousePressed(int row, int col, int button, int modifiers) const;
+    // public: terminal data
+    [[nodiscard]] GhosttyTerminalScreen activeScreenGet() const;
 
-    void mouseReleased(int row, int col, int button, int modifiers) const;
+    [[nodiscard]] GhosttyTerminalScrollbar scrollbarGet() const;
 
-    void mouseMoved(int row, int col, int button, int modifiers) const;
+    [[nodiscard]] bool mouseTrackingGet() const;
 
-    void mouseWheeled(int row, int col, int lines, int modifiers) const;
+    [[nodiscard]] QString titleGet() const;
 
-    void mouseScrolled(int lines);
+    [[nodiscard]] std::optional<GhosttySelection> selectionGet() const;
+
+    [[nodiscard]] bool modeGet(GhosttyMode mode) const;
 
     void selectionStart(int row, int col);
 
@@ -97,17 +92,18 @@ private:
 
     void scrollbackTrim();
 
-    void renderDamage(const QRect &rect);
+    // private: terminal callback
+    static void writePtyCallback(GhosttyTerminal terminal, void *user, const uint8_t *data, size_t len);
 
-    void renderSelection();
+    static void bellCallback(GhosttyTerminal terminal, void *user);
 
-    int damage(VTermRect rect);
+    static void titleChangedCallback(GhosttyTerminal terminal, void *user);
 
-    int cursorMove(VTermPos pos, VTermPos oldPos, int visible);
+    static bool sizeCallback(GhosttyTerminal terminal, void *user, GhosttySizeReportSize *size);
 
-    int termPropSet(VTermProp prop, const VTermValue *value);
+    static void clipboardWriteCallback(GhosttyTerminal terminal, void *user, const GhosttyClipboardWrite *write);
 
-    int bell();
+    static void renderHoldCallback(GhosttyTerminal terminal, void *user, bool held);
 
     int linePush(int cols, const VTermScreenCell *cells, bool continuation);
 
