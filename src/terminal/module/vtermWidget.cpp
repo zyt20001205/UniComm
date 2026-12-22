@@ -4,7 +4,7 @@
 
 #include "globals.h"
 #include "core/globalManager.h"
-#include "util/uniCast.h"
+#include "terminal/module/terminalCast.h"
 
 VtermWidget::VtermWidget(const int rows, const int cols, QObject *parent)
     : QObject(parent),

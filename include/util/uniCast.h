@@ -9,18 +9,12 @@
 #include <QVariant>
 #include <opencv2/core/mat.hpp>
 #include <sol/object.hpp>
-#include <vterm.h>
-#include <vterm_keycodes.h>
 #include <type_traits>
 
-template<typename D, typename S>
-[[nodiscard]] D uni_cast(const S &s, int depth = 0);
+#include "util/uniCastBase.h"
 
 template<typename D, typename S>
 [[nodiscard]] D uni_cast(sol::this_state ts, const S &s, int depth = 0);
-
-template<typename D, typename S>
-[[nodiscard]] D uni_cast(const VTermScreen *vts, const S &s, int depth = 0);
 
 template<typename D>
 [[nodiscard]] D uni_cast(const cv::Mat &s, QImage::Format format);
@@ -257,36 +251,5 @@ template<>
 // qt -> opencv
 template<>
 [[nodiscard]] cv::Mat uni_cast<cv::Mat, QImage>(const QImage &s, int depth);
-
-// vterm -> qt
-struct TerminalCell;
-
-template<>
-[[nodiscard]] QColor uni_cast<QColor, VTermColor>(const VTermScreen *vts, const VTermColor &s, int depth);
-
-template<>
-[[nodiscard]] TerminalCell uni_cast<TerminalCell, VTermScreenCell>(const VTermScreen *vts, const VTermScreenCell &s, int depth);
-
-// qt-> vterm
-struct VTermButton {
-    int value;
-
-    VTermButton(int s) : value(s) {
-    }
-
-    operator int() const { return value; }
-};
-
-template<>
-[[nodiscard]] VTermColor uni_cast<VTermColor, QColor>(const QColor &s, int depth);
-
-template<>
-[[nodiscard]] VTermButton uni_cast<VTermButton, int>(const int &s, int depth);
-
-template<>
-[[nodiscard]] VTermKey uni_cast<VTermKey, int>(const int &s, int depth);
-
-template<>
-[[nodiscard]] VTermModifier uni_cast<VTermModifier, int>(const int &s, int depth);
 
 #endif //UNICOMM_UNICAST_H
