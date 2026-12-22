@@ -1,9 +1,5 @@
 #include "terminal/module/terminalCore.h"
 
-#include <QGuiApplication>
-#include <QStyleHints>
-#include <chrono>
-
 #include "terminal/module/terminalCast.h"
 
 // public
@@ -43,6 +39,10 @@ void TerminalCore::colorForegroundSet(const QColor &color) const {
 void TerminalCore::colorBackgroundSet(const QColor &color) const {
     const auto bg = uni_cast<GhosttyColorRgb>(color);
     ghostty_terminal_set(m_terminal, GHOSTTY_TERMINAL_OPT_COLOR_BACKGROUND, &bg);
+}
+
+void TerminalCore::selectionSet(const GhosttySelection *selection) const {
+    ghostty_terminal_set(m_terminal, GHOSTTY_TERMINAL_OPT_SELECTION, selection);
 }
 
 void TerminalCore::defaultCursorBlinkSet(const bool enabled) const {

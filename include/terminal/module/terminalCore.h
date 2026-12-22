@@ -1,7 +1,7 @@
 #ifndef UNICOMM_TERMINALCORE_H
 #define UNICOMM_TERMINALCORE_H
 
-#include <QKeyEvent>
+#include <QSinglePointEvent>
 #include <QUrl>
 #include <ghostty/vt.h>
 #include <optional>
@@ -22,6 +22,8 @@ public:
     void colorForegroundSet(const QColor &color) const;
 
     void colorBackgroundSet(const QColor &color) const;
+
+    void selectionSet(const GhosttySelection *selection) const;
 
     void defaultCursorBlinkSet(bool enabled) const;
 
@@ -64,37 +66,17 @@ public:
     [[nodiscard]] qreal scrollSizeGet() const;
 
 signals:
-    void outputWrite(const QByteArray &bytes);
+    void writePty(const QByteArray &data) const;
 
-    void ringBell();
+    void bell() const;
 
-    void setClipboard(const QString &text, QClipboard::Mode mode);
+    void titleChanged(const QString &title) const;
 
-    void setScreen(int rows, int cols, const QList<TerminalCell> &cells, bool atBottom);
+    void clipboardWrite(const QString &text, bool primary) const;
 
-    void setScreenDamage(const QRect &rect, const QList<TerminalCell> &cells);
-
-    void setSelection(int startRow, int startCol, int endRow, int endCol);
-
-    void setCursorPosition(const QPoint &position, const QPoint &oldPosition);
-
-    void setCursorVisible(bool visible);
-
-    void setCursorBlink(bool blink);
-
-    void setTitle(const QString &title);
-
-    void setCursorShape(int shape);
-
-    void setCursorMode(int mode);
-
-    void scrollChanged();
+    void renderHold(bool held) const;
 
 private:
-    [[nodiscard]] TerminalLine lineGet(qint64 row) const;
-
-    void scrollbackTrim();
-
     // private: terminal callback
     static void writePtyCallback(GhosttyTerminal terminal, void *user, const uint8_t *data, size_t len);
 
