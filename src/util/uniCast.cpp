@@ -25,9 +25,8 @@ static bool hasDriveLetter(const QUrl &url, const QString &path) {
 }
 
 template<>
-QUrl uni_cast<QUrl, LspUri>(const LspUri &s, const int depth) {
-    Q_UNUSED(depth);
-    QUrl url(s.value);
+QUrl uni_cast<QUrl, LspUri>(const LspUri &from) {
+    QUrl url(from.value);
     auto path = url.path();
     if (hasDriveLetter(url, path)) {
         path[1] = path[1].toUpper();
@@ -38,9 +37,8 @@ QUrl uni_cast<QUrl, LspUri>(const LspUri &s, const int depth) {
 
 // qt -> lsp
 template<>
-LspUri uni_cast<LspUri, QUrl>(const QUrl &s, const int depth) {
-    Q_UNUSED(depth);
-    auto url = s;
+LspUri uni_cast<LspUri, QUrl>(const QUrl &from) {
+    auto url = from;
     auto path = url.path();
     if (hasDriveLetter(url, path)) {
         path[1] = path[1].toLower();
@@ -51,32 +49,30 @@ LspUri uni_cast<LspUri, QUrl>(const QUrl &s, const int depth) {
 
 // lua -> qt
 template<>
-QUrl uni_cast<QUrl, LPath>(const LPath &s, int depth) {
-    Q_UNUSED(depth);
+QUrl uni_cast<QUrl, LPath>(const LPath &from) {
     const QDir workspaceDir(g_workspaceUrl.toLocalFile());
-    const auto documentPath = workspaceDir.absoluteFilePath(s.value);
+    const auto documentPath = workspaceDir.absoluteFilePath(from.value);
     const auto documentUrl = QUrl::fromLocalFile(documentPath);
     return documentUrl;
 }
 
 // sol -> qt
 template<>
-QString uni_cast<QString, sol::object>(const sol::object &s, const int depth) {
-    Q_UNUSED(depth);
-    switch (s.get_type()) {
+QString uni_cast<QString>(const sol::object &from, int) {
+    switch (from.get_type()) {
         case sol::type::nil:
             return "nil";
         case sol::type::boolean:
-            return s.as<bool>() ? "true" : "false";
+            return from.as<bool>() ? "true" : "false";
         case sol::type::lightuserdata:
             return "lightuserdata";
         case sol::type::number:
-            if (s.is<int>()) {
-                return QString::number(s.as<int>());
+            if (from.is<int>()) {
+                return QString::number(from.as<int>());
             }
-            return QString::number(s.as<double>());
+            return QString::number(from.as<double>());
         case sol::type::string:
-            return QString::fromStdString(s.as<std::string>());
+            return QString::fromStdString(from.as<std::string>());
         case sol::type::table:
             return "{...}";
         case sol::type::function:
@@ -91,31 +87,31 @@ QString uni_cast<QString, sol::object>(const sol::object &s, const int depth) {
 }
 
 template<>
-QVariant uni_cast<QVariant, sol::object>(const sol::object &s, const int depth) {
+QVariant uni_cast<QVariant>(const sol::object &from, const int depth) {
     constexpr int MAX_DEPTH = 100;
     if (depth > MAX_DEPTH) {
         throw sol::error("Maximum recursion depth exceeded");
     }
-    switch (s.get_type()) {
+    switch (from.get_type()) {
         case sol::type::nil: {
             return "nil";
         }
         case sol::type::boolean: {
-            return s.as<bool>();
+            return from.as<bool>();
         }
         case sol::type::number: {
-            if (sol::utility::is_integer(s)) return s.as<lua_Integer>();
-            const auto number = s.as<double>();
+            if (sol::utility::is_integer(from)) return from.as<lua_Integer>();
+            const auto number = from.as<double>();
             if (!qIsFinite(number)) throw sol::error("number must be finite");
             return number;
         }
         case sol::type::string: {
-            const QByteArrayView str(s.as<std::string_view>());
+            const QByteArrayView str(from.as<std::string_view>());
             if (!str.isValidUtf8()) throw sol::error("string must be valid UTF-8");
             return QString::fromUtf8(str);
         }
         case sol::type::table: {
-            const auto table = s.as<sol::table>();
+            const auto table = from.as<sol::table>();
             QMap<lua_Integer, QVariant> indexed{};
             QVariantMap map{};
             sol::state_view lua(table.lua_state());
@@ -140,96 +136,95 @@ QVariant uni_cast<QVariant, sol::object>(const sol::object &s, const int depth) 
             return map;
         }
         case sol::type::userdata: {
-            if (!s.is<QVariantMap *>()) throw sol::error("cannot convert Lua userdata to QVariant");
-            const auto mapPtr = s.as<sol::userdata>().as<QVariantMap *>();
+            if (!from.is<QVariantMap *>()) throw sol::error("cannot convert Lua userdata to QVariant");
+            const auto mapPtr = from.as<sol::userdata>().as<QVariantMap *>();
             return QVariant::fromValue(*mapPtr);
         }
         case sol::type::lightuserdata:
-            if (s.as<void *>() == Json::null()) return QVariant::fromValue(nullptr);
+            if (from.as<void *>() == Json::null()) return QVariant::fromValue(nullptr);
             [[fallthrough]];
         default:
-            throw sol::error(std::string("cannot convert Lua ") + lua_typename(s.lua_state(), static_cast<int>(s.get_type())) + " to QVariant");
+            throw sol::error(std::string("cannot convert Lua ") + lua_typename(from.lua_state(), static_cast<int>(from.get_type())) + " to QVariant");
     }
 }
 
 template<>
-QJsonObject uni_cast<QJsonObject, sol::table>(const sol::table &s, const int depth) {
-    QJsonObject d{};
-    for (const auto &[key, value]: s) {
+QJsonObject uni_cast<QJsonObject>(const sol::table &from, const int depth) {
+    QJsonObject to{};
+    for (const auto &[key, value]: from) {
         if (!key.is<std::string>()) continue;
-        d[QString::fromStdString(key.as<std::string>())] = QJsonValue::fromVariant(uni_cast<QVariant>(value, depth + 1));
+        to[QString::fromStdString(key.as<std::string>())] = QJsonValue::fromVariant(uni_cast<QVariant>(value, depth + 1));
     }
-    return d;
+    return to;
 }
 
 template<>
-QVariantList uni_cast<QVariantList, sol::variadic_args>(const sol::variadic_args &s, const int depth) {
-    Q_UNUSED(depth);
-    QVariantList d{};
-    for (const sol::object &arg: s) {
-        d.append(uni_cast<QVariant>(arg));
+QVariantList uni_cast<QVariantList, sol::variadic_args>(const sol::variadic_args &from) {
+    QVariantList to{};
+    for (const sol::object &arg: from) {
+        to.append(uni_cast<QVariant>(arg));
     }
-    return d;
+    return to;
 }
 
 // qt -> sol
 template<>
-sol::object uni_cast<sol::object, QVariant>(const sol::this_state ts, const QVariant &s, const int depth) {
+sol::object uni_cast<sol::object, QVariant>(const sol::this_state ts, const QVariant &from, const int depth) {
     sol::state_view lua(ts);
     constexpr int MAX_DEPTH = 100;
     if (depth > MAX_DEPTH) {
         throw sol::error("Maximum recursion depth exceeded");
     }
-    if (!s.isValid()) return sol::nil;
-    switch (s.typeId()) {
+    if (!from.isValid()) return sol::nil;
+    switch (from.typeId()) {
         case QMetaType::Nullptr:
             return sol::make_object(lua, Json::null());
         case QMetaType::Bool:
-            return sol::make_object(lua, s.toBool());
+            return sol::make_object(lua, from.toBool());
         case QMetaType::Int:
-            return sol::make_object(lua, s.toInt());
+            return sol::make_object(lua, from.toInt());
         case QMetaType::UInt:
-            return sol::make_object(lua, s.toUInt());
+            return sol::make_object(lua, from.toUInt());
         case QMetaType::LongLong:
-            return sol::make_object(lua, s.toLongLong());
+            return sol::make_object(lua, from.toLongLong());
         case QMetaType::Double:
-            return sol::make_object(lua, s.toDouble());
+            return sol::make_object(lua, from.toDouble());
         case QMetaType::QVariantMap: {
-            const auto _s = s.toMap();
-            sol::table _d = lua.create_table();
-            for (auto it = _s.constBegin(); it != _s.constEnd(); ++it) {
+            const auto map = from.toMap();
+            sol::table to = lua.create_table();
+            for (auto it = map.constBegin(); it != map.constEnd(); ++it) {
                 const QString &key = it.key();
                 const QVariant &value = it.value();
-                _d[key.toStdString()] = uni_cast<sol::object>(ts, value, depth + 1);
+                to[key.toStdString()] = uni_cast<sol::object>(ts, value, depth + 1);
             }
-            return sol::make_object(lua, _d);
+            return sol::make_object(lua, to);
         }
         case QMetaType::QVariantList: {
-            const auto _s = s.toList();
-            sol::table _d = lua.create_table();
-            for (int i = 0; i < _s.size(); ++i) {
-                _d[i + 1] = uni_cast<sol::object>(ts, _s[i], depth + 1);
+            const auto list = from.toList();
+            sol::table to = lua.create_table();
+            for (int i = 0; i < list.size(); ++i) {
+                to[i + 1] = uni_cast<sol::object>(ts, list[i], depth + 1);
             }
-            return sol::make_object(lua, _d);
+            return sol::make_object(lua, to);
         }
         case QMetaType::QString:
-            return sol::make_object(lua, s.toString().toStdString());
+            return sol::make_object(lua, from.toString().toStdString());
         case QMetaType::QByteArray: {
-            const auto ba = s.toByteArray();
+            const auto ba = from.toByteArray();
             return sol::make_object(lua, std::string(ba.constData(), ba.size()));
         }
         case QMetaType::QVariantHash: {
-            const auto _s = s.toHash();
-            sol::table _d = lua.create_table();
-            for (auto it = _s.constBegin(); it != _s.constEnd(); ++it) {
+            const auto hash = from.toHash();
+            sol::table to = lua.create_table();
+            for (auto it = hash.constBegin(); it != hash.constEnd(); ++it) {
                 const QString &key = it.key();
                 const QVariant &value = it.value();
-                _d[key.toStdString()] = uni_cast<sol::object>(ts, value, depth + 1);
+                to[key.toStdString()] = uni_cast<sol::object>(ts, value, depth + 1);
             }
-            return sol::make_object(lua, _d);
+            return sol::make_object(lua, to);
         }
         case QMetaType::Float:
-            return sol::make_object(lua, s.toFloat());
+            return sol::make_object(lua, from.toFloat());
         default:
             return sol::nil;
     }
@@ -244,47 +239,45 @@ sol::object uni_cast<sol::object, QVariant>(const sol::this_state ts, const QVar
 }
 
 template<>
-sol::object uni_cast<sol::object, QVariantMap>(const sol::this_state ts, const QVariantMap &s, const int depth) {
-    return uni_cast<sol::object, QVariant>(ts, QVariant::fromValue(s), depth);
+sol::object uni_cast<sol::object, QVariantMap>(const sol::this_state ts, const QVariantMap &from, const int depth) {
+    return uni_cast<sol::object, QVariant>(ts, QVariant::fromValue(from), depth);
 }
 
 template<>
-sol::object uni_cast<sol::object, QVariantList>(const sol::this_state ts, const QVariantList &s, const int depth) {
-    return uni_cast<sol::object, QVariant>(ts, QVariant::fromValue(s), depth);
+sol::object uni_cast<sol::object, QVariantList>(const sol::this_state ts, const QVariantList &from, const int depth) {
+    return uni_cast<sol::object, QVariant>(ts, QVariant::fromValue(from), depth);
 }
 
 template<>
-sol::object uni_cast<sol::object, QVariantHash>(const sol::this_state ts, const QVariantHash &s, const int depth) {
-    return uni_cast<sol::object, QVariant>(ts, QVariant::fromValue(s), depth);
+sol::object uni_cast<sol::object, QVariantHash>(const sol::this_state ts, const QVariantHash &from, const int depth) {
+    return uni_cast<sol::object, QVariant>(ts, QVariant::fromValue(from), depth);
 }
 
 template<>
-sol::table uni_cast<sol::table, QSet<QString> >(const sol::this_state ts, const QSet<QString> &s, const int depth) {
-    Q_UNUSED(depth);
+sol::table uni_cast<sol::table, QSet<QString> >(const sol::this_state ts, const QSet<QString> &from, int) {
     sol::state_view lua(ts);
     int index = 1;
-    sol::table d = lua.create_table();
-    for (const auto &value: s) {
-        d[index++] = sol::make_object(lua, value.toStdString());
+    sol::table to = lua.create_table();
+    for (const auto &value: from) {
+        to[index++] = sol::make_object(lua, value.toStdString());
     }
-    return d;
+    return to;
 }
 
 template<>
-sol::table uni_cast<sol::table, QList<QVariant> >(const sol::this_state ts, const QList<QVariant> &s, const int depth) {
+sol::table uni_cast<sol::table, QList<QVariant> >(const sol::this_state ts, const QList<QVariant> &from, const int depth) {
     sol::state_view lua(ts);
-    sol::table d = lua.create_table();
-    for (int i = 0; i < s.size(); ++i) {
-        d[i + 1] = uni_cast<sol::object>(ts, s[i], depth + 1);
+    sol::table to = lua.create_table();
+    for (int i = 0; i < from.size(); ++i) {
+        to[i + 1] = uni_cast<sol::object>(ts, from[i], depth + 1);
     }
-    return d;
+    return to;
 }
 
 // qt -> qt
 template<>
-QFileIcon uni_cast<QFileIcon, QUrl>(const QUrl &s, const int depth) {
-    Q_UNUSED(depth);
-    const auto fileInfo = QFileInfo(s.toLocalFile());
+QFileIcon uni_cast<QFileIcon, QUrl>(const QUrl &from) {
+    const auto fileInfo = QFileInfo(from.toLocalFile());
     const auto suffix = fileInfo.suffix().toLower();
     const QStringList libType = {"dll", "so"};
     if (QImageReader::supportedImageFormats().contains(suffix)) return QUrl("qrc:/icon/fileTypeImage.svg");
@@ -312,16 +305,14 @@ QFileIcon uni_cast<QFileIcon, QUrl>(const QUrl &s, const int depth) {
 }
 
 template<>
-QIcon uni_cast<QIcon, QUrl>(const QUrl &s, const int depth) {
-    Q_UNUSED(depth);
-    const auto &source = ':' + uni_cast<QFileIcon>(s).value.path();
+QIcon uni_cast<QIcon, QUrl>(const QUrl &from) {
+    const auto &source = ':' + uni_cast<QFileIcon>(from).value.path();
     return QIcon(source);
 }
 
 template<>
-QList<MarkdownBlock> uni_cast<QList<MarkdownBlock>, QString>(const QString &s, const int depth) {
-    Q_UNUSED(depth);
-    const auto markdown = s.toUtf8();
+QList<MarkdownBlock> uni_cast<QList<MarkdownBlock>, QString>(const QString &from) {
+    const auto markdown = from.toUtf8();
     cmark_gfm_core_extensions_ensure_registered();
     auto *parser = cmark_parser_new(CMARK_OPT_FOOTNOTES);
     cmark_parser_attach_syntax_extension(parser, cmark_find_syntax_extension("table"));
@@ -393,7 +384,7 @@ QList<MarkdownBlock> uni_cast<QList<MarkdownBlock>, QString>(const QString &s, c
     cmark_node_free(document);
     cmark_parser_free(parser);
 
-    const auto lines = s.split('\n', Qt::KeepEmptyParts);
+    const auto lines = from.split('\n', Qt::KeepEmptyParts);
     QList<MarkdownBlock> blocks{};
     qsizetype currentLine{};
     for (auto &parsedBlock: parsedBlocks) {
@@ -411,10 +402,9 @@ QList<MarkdownBlock> uni_cast<QList<MarkdownBlock>, QString>(const QString &s, c
 }
 
 template<>
-QHtmlFragment uni_cast<QHtmlFragment, QString>(const QString &s, const int depth) {
-    Q_UNUSED(depth);
+QHtmlFragment uni_cast<QHtmlFragment, QString>(const QString &from) {
     constexpr int options = CMARK_OPT_UNSAFE | CMARK_OPT_FOOTNOTES;
-    const auto md = s.toUtf8();
+    const auto md = from.toUtf8();
 
     cmark_gfm_core_extensions_ensure_registered();
     cmark_parser *parser = cmark_parser_new(options);
@@ -433,77 +423,71 @@ QHtmlFragment uni_cast<QHtmlFragment, QString>(const QString &s, const int depth
     cmark_node *document = cmark_parser_finish(parser);
     char *htmlChar = cmark_render_html(document, options, cmark_parser_get_syntax_extensions(parser));
 
-    QString d = htmlChar ? QString::fromUtf8(htmlChar) : QString();
+    QString to = htmlChar ? QString::fromUtf8(htmlChar) : QString();
     if (htmlChar) free(htmlChar);
     cmark_node_free(document);
     cmark_parser_free(parser);
-    return d;
+    return to;
 }
 
 template<>
-QStyledHtmlFragment uni_cast<QStyledHtmlFragment, QString>(const QString &s, const int depth) {
-    Q_UNUSED(depth);
-    QString d = uni_cast<QHtmlFragment>(s);
-    if (!g_globalManager) return d;
+QStyledHtmlFragment uni_cast<QStyledHtmlFragment, QString>(const QString &from) {
+    QString to = uni_cast<QHtmlFragment>(from);
+    if (!g_globalManager) return to;
 
-    d.replace("<pre>", R"(<pre style='font-family: Consolas, monospace; background-color: @hover; border: 1px solid @stroke; padding: 8px; white-space: pre-wrap;'>)");
-    d.replace("<pre ", R"(<pre style='font-family: Consolas, monospace; background-color: @hover; border: 1px solid @stroke; padding: 8px; white-space: pre-wrap;' )");
-    d.replace("<code>", R"(<code style='font-family: Consolas, monospace; background-color: @hover; border: 1px solid @stroke; padding: 2px 4px; white-space: pre-wrap;'>)");
-    d.replace("<code ", R"(<code style='font-family: Consolas, monospace; background-color: @hover; border: 1px solid @stroke; padding: 2px 4px; white-space: pre-wrap;' )");
-    d.replace("<table>", R"(<table style='border-collapse: collapse; margin: 8px 0;'>)");
-    d.replace("<table ", R"(<table style='border-collapse: collapse; margin: 8px 0;' )");
-    d.replace("<td>", R"(<td style='border: 1px solid @stroke; padding: 4px 8px;'>)");
-    d.replace("<td ", R"(<td style='border: 1px solid @stroke; padding: 4px 8px;' )");
-    d.replace("<th>", R"(<th style='border: 1px solid @stroke; padding: 4px 8px; background-color: @hover; font-weight: 600;'>)");
-    d.replace("<th ", R"(<th style='border: 1px solid @stroke; padding: 4px 8px; background-color: @hover; font-weight: 600;' )");
-    d.replace("@hover", g_globalManager->themeGet()["general"].toObject()["backHover"].toString());
-    d.replace("@stroke", g_globalManager->themeGet()["general"].toObject()["stroke"].toString());
-    return d;
+    to.replace("<pre>", R"(<pre style='font-family: Consolas, monospace; background-color: @hover; border: 1px solid @stroke; padding: 8px; white-space: pre-wrap;'>)");
+    to.replace("<pre ", R"(<pre style='font-family: Consolas, monospace; background-color: @hover; border: 1px solid @stroke; padding: 8px; white-space: pre-wrap;' )");
+    to.replace("<code>", R"(<code style='font-family: Consolas, monospace; background-color: @hover; border: 1px solid @stroke; padding: 2px 4px; white-space: pre-wrap;'>)");
+    to.replace("<code ", R"(<code style='font-family: Consolas, monospace; background-color: @hover; border: 1px solid @stroke; padding: 2px 4px; white-space: pre-wrap;' )");
+    to.replace("<table>", R"(<table style='border-collapse: collapse; margin: 8px 0;'>)");
+    to.replace("<table ", R"(<table style='border-collapse: collapse; margin: 8px 0;' )");
+    to.replace("<td>", R"(<td style='border: 1px solid @stroke; padding: 4px 8px;'>)");
+    to.replace("<td ", R"(<td style='border: 1px solid @stroke; padding: 4px 8px;' )");
+    to.replace("<th>", R"(<th style='border: 1px solid @stroke; padding: 4px 8px; background-color: @hover; font-weight: 600;'>)");
+    to.replace("<th ", R"(<th style='border: 1px solid @stroke; padding: 4px 8px; background-color: @hover; font-weight: 600;' )");
+    to.replace("@hover", g_globalManager->themeGet()["general"].toObject()["backHover"].toString());
+    to.replace("@stroke", g_globalManager->themeGet()["general"].toObject()["stroke"].toString());
+    return to;
 }
 
 template<>
-QDuration uni_cast<QDuration, qint64>(const qint64 &s, const int depth) {
-    Q_UNUSED(depth);
-    if (s >= 60000) return QStringLiteral("%1m %2s").arg(s / 60000).arg(s % 60000 / 1000);
-    if (s >= 1000) return QStringLiteral("%1s").arg(static_cast<double>(s) / 1000, 0, 'f', 1);
-    return QStringLiteral("%1ms").arg(s);
+QDuration uni_cast<QDuration, qint64>(const qint64 &from) {
+    if (from >= 60000) return QStringLiteral("%1m %2s").arg(from / 60000).arg(from % 60000 / 1000);
+    if (from >= 1000) return QStringLiteral("%1s").arg(static_cast<double>(from) / 1000, 0, 'f', 1);
+    return QStringLiteral("%1ms").arg(from);
 }
 
 template<>
-QCompactNumber uni_cast<QCompactNumber, qint64>(const qint64 &s, const int depth) {
-    Q_UNUSED(depth);
-    if (s >= 1000000) return QStringLiteral("%1m").arg(static_cast<double>(s) / 1000000, 0, 'f', 1);
-    if (s >= 1000) return QStringLiteral("%1k").arg(static_cast<double>(s) / 1000, 0, 'f', 1);
-    return QString::number(s);
+QCompactNumber uni_cast<QCompactNumber, qint64>(const qint64 &from) {
+    if (from >= 1000000) return QStringLiteral("%1m").arg(static_cast<double>(from) / 1000000, 0, 'f', 1);
+    if (from >= 1000) return QStringLiteral("%1k").arg(static_cast<double>(from) / 1000, 0, 'f', 1);
+    return QString::number(from);
 }
 
 template<>
-QBluetoothUuidNormalized uni_cast<QBluetoothUuidNormalized, QString>(const QString &s, const int depth) {
-    Q_UNUSED(depth);
-    if (s.size() == 4 || s.size() == 8) {
+QBluetoothUuidNormalized uni_cast<QBluetoothUuidNormalized, QString>(const QString &from) {
+    if (from.size() == 4 || from.size() == 8) {
         bool valid{};
-        const auto value = s.toUInt(&valid, 16);
-        if (!valid || s.compare(QString::number(value, 16).rightJustified(s.size(), QChar('0')), Qt::CaseInsensitive) != 0) return QStringLiteral("");
+        const auto value = from.toUInt(&valid, 16);
+        if (!valid || from.compare(QString::number(value, 16).rightJustified(from.size(), QChar('0')), Qt::CaseInsensitive) != 0) return QStringLiteral("");
         return QString("%1-0000-1000-8000-00805f9b34fb").arg(value, 8, 16, QChar('0'));
     }
-    const auto uuid = QUuid::fromString(s);
+    const auto uuid = QUuid::fromString(from);
     if (uuid.isNull()) return QStringLiteral("");
     return uuid.toString(QUuid::WithoutBraces);
 }
 
 template<>
-QBluetoothUuidShort uni_cast<QBluetoothUuidShort, QString>(const QString &s, const int depth) {
-    Q_UNUSED(depth);
-    const auto uuid = uni_cast<QBluetoothUuidNormalized>(s).value;
+QBluetoothUuidShort uni_cast<QBluetoothUuidShort, QString>(const QString &from) {
+    const auto uuid = uni_cast<QBluetoothUuidNormalized>(from).value;
     if (!uuid.endsWith("-0000-1000-8000-00805f9b34fb", Qt::CaseInsensitive)) return uuid;
     const auto prefix = uuid.first(8).toUpper();
     return QStringLiteral("0x") + (prefix.startsWith("0000") ? prefix.sliced(4) : prefix);
 }
 
 template<>
-QBluetoothUuidName uni_cast<QBluetoothUuidName, QString>(const QString &s, const int depth) {
-    Q_UNUSED(depth);
-    const auto uuid = QUuid::fromString(uni_cast<QBluetoothUuidNormalized>(s).value);
+QBluetoothUuidName uni_cast<QBluetoothUuidName, QString>(const QString &from) {
+    const auto uuid = QUuid::fromString(uni_cast<QBluetoothUuidNormalized>(from).value);
     const QUuid bluetoothUuid{uuid.data1, 0x0000, 0x1000, 0x80, 0x00, 0x00, 0x80, 0x5f, 0x9b, 0x34, 0xfb};
     if (uuid.data1 > 0xffff || uuid != bluetoothUuid) return QStringLiteral("");
 
@@ -1132,8 +1116,7 @@ QBluetoothUuidName uni_cast<QBluetoothUuidName, QString>(const QString &s, const
 
 // qt -> suffix
 template<>
-ModbusCRC uni_cast<ModbusCRC, QByteArray>(const QByteArray &s, const int depth) {
-    Q_UNUSED(depth);
+ModbusCRC uni_cast<ModbusCRC, QByteArray>(const QByteArray &from) {
     static constexpr quint16 table[256] = {
         0x0000, 0xC0C1, 0xC181, 0x0140, 0xC301, 0x03C0, 0x0280, 0xC241,
         0xC601, 0x06C0, 0x0780, 0xC741, 0x0500, 0xC5C1, 0xC481, 0x0440,
@@ -1170,7 +1153,7 @@ ModbusCRC uni_cast<ModbusCRC, QByteArray>(const QByteArray &s, const int depth) 
     };
 
     quint16 crc = 0xFFFF;
-    for (const unsigned char byte: s) {
+    for (const unsigned char byte: from) {
         const quint8 nTemp = static_cast<quint8>(byte) ^ static_cast<quint8>(crc & 0xFF);
         crc = crc >> 8 ^ table[nTemp];
     }
@@ -1183,12 +1166,11 @@ ModbusCRC uni_cast<ModbusCRC, QByteArray>(const QByteArray &s, const int depth) 
 }
 
 template<>
-ModbusLRC uni_cast<ModbusLRC, QByteArray>(const QByteArray &s, const int depth) {
-    Q_UNUSED(depth);
-    if (s.isEmpty()) return QByteArray{"00\r\n"};
+ModbusLRC uni_cast<ModbusLRC, QByteArray>(const QByteArray &from) {
+    if (from.isEmpty()) return QByteArray{"00\r\n"};
 
     quint8 lrc = 0x00;
-    for (const unsigned char byte: QByteArray::fromHex(s)) {
+    for (const unsigned char byte: QByteArray::fromHex(from)) {
         lrc += byte;
     }
     lrc = static_cast<quint8>(-lrc);
@@ -1203,20 +1185,20 @@ ModbusLRC uni_cast<ModbusLRC, QByteArray>(const QByteArray &s, const int depth) 
 
 // opencv -> qt
 template<>
-QImage uni_cast<QImage>(const cv::Mat &s, const QImage::Format format) {
-    if (s.empty() || s.dims != 2) return {};
-    QImage image(s.cols, s.rows, format);
+QImage uni_cast<QImage>(const cv::Mat &from, const QImage::Format format) {
+    if (from.empty() || from.dims != 2) return {};
+    QImage image(from.cols, from.rows, format);
     auto destination = uni_cast<cv::Mat>(image);
-    if (destination.empty() || destination.type() != s.type()) return {};
-    s.copyTo(destination);
+    if (destination.empty() || destination.type() != from.type()) return {};
+    from.copyTo(destination);
     return image;
 }
 
 // qt -> opencv
 template<>
-cv::Mat uni_cast<cv::Mat, QImage>(const QImage &s, int) {
-    if (s.isNull()) return {};
-    const auto pixel = s.pixelFormat();
-    if (!(pixel.redSize() == 8 && pixel.greenSize() == 8 && pixel.blueSize() == 8) && s.format() != QImage::Format_Grayscale8) return {};
-    return cv::Mat(s.height(), s.width(), CV_8UC(s.depth() / 8), const_cast<uchar *>(s.constBits()), s.bytesPerLine());
+cv::Mat uni_cast<cv::Mat, QImage>(const QImage &from) {
+    if (from.isNull()) return {};
+    const auto pixel = from.pixelFormat();
+    if (!(pixel.redSize() == 8 && pixel.greenSize() == 8 && pixel.blueSize() == 8) && from.format() != QImage::Format_Grayscale8) return {};
+    return cv::Mat(from.height(), from.width(), CV_8UC(from.depth() / 8), const_cast<uchar *>(from.constBits()), from.bytesPerLine());
 }

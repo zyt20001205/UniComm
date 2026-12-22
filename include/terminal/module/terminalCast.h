@@ -2,29 +2,46 @@
 #define UNICOMM_TERMINALCAST_H
 
 #include <QColor>
+#include <QSinglePointEvent>
 #include <ghostty/vt.h>
 
 #include "util/uniCastBase.h"
 
+// color
 template<>
-[[nodiscard]] QColor uni_cast<QColor, GhosttyColorRgb>(const GhosttyColorRgb &s, int depth);
+[[nodiscard]] QColor uni_cast<QColor, GhosttyColorRgb>(const GhosttyColorRgb &from);
 
 template<>
-[[nodiscard]] GhosttyColorRgb uni_cast<GhosttyColorRgb, QColor>(const QColor &s, int depth);
+[[nodiscard]] GhosttyColorRgb uni_cast<GhosttyColorRgb, QColor>(const QColor &from);
+
+// string
+template<>
+[[nodiscard]] QString uni_cast<QString, GhosttyString>(const GhosttyString &from);
 
 template<>
-[[nodiscard]] QString uni_cast<QString, GhosttyString>(const GhosttyString &s, int depth);
+[[nodiscard]] GhosttyString uni_cast<GhosttyString, QByteArray>(const QByteArray &from);
+
+// key
+template<typename To>
+[[nodiscard]] To uni_cast(const QKeyEvent &from, QByteArray &text);
 
 template<>
-[[nodiscard]] GhosttyString uni_cast<GhosttyString, QByteArray>(const QByteArray &s, int depth);
+[[nodiscard]] GhosttyKeyEvent uni_cast<GhosttyKeyEvent>(const QKeyEvent &from, QByteArray &text);
 
 template<>
-[[nodiscard]] GhosttyMods uni_cast<GhosttyMods, Qt::KeyboardModifiers>(const Qt::KeyboardModifiers &s, int depth);
+[[nodiscard]] GhosttyKey uni_cast<GhosttyKey, int>(const int &from);
 
 template<>
-[[nodiscard]] GhosttyMouseButton uni_cast<GhosttyMouseButton, Qt::MouseButton>(const Qt::MouseButton &s, int depth);
+[[nodiscard]] GhosttyMods uni_cast<GhosttyMods, Qt::KeyboardModifiers>(const Qt::KeyboardModifiers &from);
+
+// mouse
+template<typename To>
+[[nodiscard]] To uni_cast(const QSinglePointEvent &from, int wheelLines);
 
 template<>
-[[nodiscard]] GhosttyKey uni_cast<GhosttyKey, int>(const int &s, int depth);
+[[nodiscard]] GhosttyMouseEvent uni_cast<GhosttyMouseEvent>(const QSinglePointEvent &from, int wheelLines);
+
+template<>
+[[nodiscard]] GhosttyMouseButton uni_cast<GhosttyMouseButton, Qt::MouseButton>(const Qt::MouseButton &from);
 
 #endif //UNICOMM_TERMINALCAST_H

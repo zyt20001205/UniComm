@@ -13,77 +13,76 @@
 
 #include "util/uniCastBase.h"
 
-template<typename D, typename S>
-[[nodiscard]] D uni_cast(sol::this_state ts, const S &s, int depth = 0);
-
-template<typename D>
-[[nodiscard]] D uni_cast(const cv::Mat &s, QImage::Format format);
-
-template<typename D, typename S>
-    requires (std::is_same_v<D, cv::Mat> && std::is_same_v<S, QImage>)
-D uni_cast(const S &&, int = 0) = delete;
-
 // lsp -> qt
 struct LspUri {
     QString value;
 
-    LspUri(QString s) : value(std::move(s)) {
+    LspUri(QString from) : value(std::move(from)) {
     }
 
     operator QString() const { return value; }
 };
 
 template<>
-[[nodiscard]] QUrl uni_cast<QUrl, LspUri>(const LspUri &s, int depth);
+[[nodiscard]] QUrl uni_cast<QUrl, LspUri>(const LspUri &from);
 
 // qt -> lsp
 template<>
-[[nodiscard]] LspUri uni_cast<LspUri, QUrl>(const QUrl &s, int depth);
+[[nodiscard]] LspUri uni_cast<LspUri, QUrl>(const QUrl &from);
 
 // lua -> qt
 struct LPath {
     QString value;
 
-    LPath(QString s) : value(std::move(s)) {
+    LPath(QString from) : value(std::move(from)) {
     }
 
     operator QString() const { return value; }
 };
 
 template<>
-[[nodiscard]] QUrl uni_cast<QUrl, LPath>(const LPath &s, int depth);
+[[nodiscard]] QUrl uni_cast<QUrl, LPath>(const LPath &from);
 
 // sol -> qt
-template<>
-[[nodiscard]] QString uni_cast<QString, sol::object>(const sol::object &s, int depth);
+template<typename To>
+[[nodiscard]] To uni_cast(const sol::object &from, int depth = 0);
 
 template<>
-[[nodiscard]] QVariant uni_cast<QVariant, sol::object>(const sol::object &s, int depth);
+[[nodiscard]] QString uni_cast<QString>(const sol::object &from, int depth);
 
 template<>
-[[nodiscard]] QJsonObject uni_cast<QJsonObject, sol::table>(const sol::table &s, int depth);
+[[nodiscard]] QVariant uni_cast<QVariant>(const sol::object &from, int depth);
+
+template<typename To>
+[[nodiscard]] To uni_cast(const sol::table &from, int depth = 0);
 
 template<>
-[[nodiscard]] QVariantList uni_cast<QVariantList, sol::variadic_args>(const sol::variadic_args &s, int depth);
+[[nodiscard]] QJsonObject uni_cast<QJsonObject>(const sol::table &from, int depth);
+
+template<>
+[[nodiscard]] QVariantList uni_cast<QVariantList, sol::variadic_args>(const sol::variadic_args &from);
 
 // qt -> sol
-template<>
-[[nodiscard]] sol::object uni_cast<sol::object, QVariant>(sol::this_state ts, const QVariant &s, int depth);
+template<typename To, typename From>
+[[nodiscard]] To uni_cast(sol::this_state ts, const From &from, int depth = 0);
 
 template<>
-[[nodiscard]] sol::object uni_cast<sol::object, QVariantMap>(sol::this_state ts, const QVariantMap &s, int depth);
+[[nodiscard]] sol::object uni_cast<sol::object, QVariant>(sol::this_state ts, const QVariant &from, int depth);
 
 template<>
-[[nodiscard]] sol::object uni_cast<sol::object, QVariantList>(sol::this_state ts, const QVariantList &s, int depth);
+[[nodiscard]] sol::object uni_cast<sol::object, QVariantMap>(sol::this_state ts, const QVariantMap &from, int depth);
 
 template<>
-[[nodiscard]] sol::object uni_cast<sol::object, QVariantHash>(sol::this_state ts, const QVariantHash &s, int depth);
+[[nodiscard]] sol::object uni_cast<sol::object, QVariantList>(sol::this_state ts, const QVariantList &from, int depth);
 
 template<>
-[[nodiscard]] sol::table uni_cast<sol::table, QSet<QString> >(sol::this_state ts, const QSet<QString> &s, int depth);
+[[nodiscard]] sol::object uni_cast<sol::object, QVariantHash>(sol::this_state ts, const QVariantHash &from, int depth);
 
 template<>
-[[nodiscard]] sol::table uni_cast<sol::table, QList<QVariant> >(sol::this_state ts, const QList<QVariant> &s, int depth);
+[[nodiscard]] sol::table uni_cast<sol::table, QSet<QString> >(sol::this_state ts, const QSet<QString> &from, int depth);
+
+template<>
+[[nodiscard]] sol::table uni_cast<sol::table, QList<QVariant> >(sol::this_state ts, const QList<QVariant> &from, int depth);
 
 // qt -> qt
 struct MarkdownTable {
@@ -120,7 +119,7 @@ struct MarkdownBlock {
 struct QFileIcon {
     QUrl value;
 
-    QFileIcon(QUrl s) : value(std::move(s)) {
+    QFileIcon(QUrl from) : value(std::move(from)) {
     }
 
     operator QUrl() const { return value; }
@@ -129,7 +128,7 @@ struct QFileIcon {
 struct QHtmlFragment {
     QString value;
 
-    QHtmlFragment(QString s) : value(std::move(s)) {
+    QHtmlFragment(QString from) : value(std::move(from)) {
     }
 
     operator QString() const { return value; }
@@ -138,7 +137,7 @@ struct QHtmlFragment {
 struct QStyledHtmlFragment {
     QString value;
 
-    QStyledHtmlFragment(QString s) : value(std::move(s)) {
+    QStyledHtmlFragment(QString from) : value(std::move(from)) {
     }
 
     operator QString() const { return value; }
@@ -147,7 +146,7 @@ struct QStyledHtmlFragment {
 struct QDuration {
     QString value;
 
-    QDuration(QString s) : value(std::move(s)) {
+    QDuration(QString from) : value(std::move(from)) {
     }
 
     operator QString() const { return value; }
@@ -156,7 +155,7 @@ struct QDuration {
 struct QCompactNumber {
     QString value;
 
-    QCompactNumber(QString s) : value(std::move(s)) {
+    QCompactNumber(QString from) : value(std::move(from)) {
     }
 
     operator QString() const { return value; }
@@ -165,7 +164,7 @@ struct QCompactNumber {
 struct QBluetoothUuidNormalized {
     QString value;
 
-    QBluetoothUuidNormalized(QString s) : value(std::move(s)) {
+    QBluetoothUuidNormalized(QString from) : value(std::move(from)) {
     }
 
     operator QString() const { return value; }
@@ -174,7 +173,7 @@ struct QBluetoothUuidNormalized {
 struct QBluetoothUuidShort {
     QString value;
 
-    QBluetoothUuidShort(QString s) : value(std::move(s)) {
+    QBluetoothUuidShort(QString from) : value(std::move(from)) {
     }
 
     operator QString() const { return value; }
@@ -183,73 +182,80 @@ struct QBluetoothUuidShort {
 struct QBluetoothUuidName {
     QString value;
 
-    QBluetoothUuidName(QString s) : value(std::move(s)) {
+    QBluetoothUuidName(QString from) : value(std::move(from)) {
     }
 
     operator QString() const { return value; }
 };
 
 template<>
-[[nodiscard]] QList<MarkdownBlock> uni_cast<QList<MarkdownBlock>, QString>(const QString &s, int depth);
+[[nodiscard]] QList<MarkdownBlock> uni_cast<QList<MarkdownBlock>, QString>(const QString &from);
 
 template<>
-[[nodiscard]] QFileIcon uni_cast<QFileIcon, QUrl>(const QUrl &s, int depth);
+[[nodiscard]] QFileIcon uni_cast<QFileIcon, QUrl>(const QUrl &from);
 
 template<>
-[[nodiscard]] QIcon uni_cast<QIcon, QUrl>(const QUrl &s, int depth);
+[[nodiscard]] QIcon uni_cast<QIcon, QUrl>(const QUrl &from);
 
 template<>
-[[nodiscard]] QHtmlFragment uni_cast<QHtmlFragment, QString>(const QString &s, int depth);
+[[nodiscard]] QHtmlFragment uni_cast<QHtmlFragment, QString>(const QString &from);
 
 template<>
-[[nodiscard]] QStyledHtmlFragment uni_cast<QStyledHtmlFragment, QString>(const QString &s, int depth);
+[[nodiscard]] QStyledHtmlFragment uni_cast<QStyledHtmlFragment, QString>(const QString &from);
 
 template<>
-[[nodiscard]] QDuration uni_cast<QDuration, qint64>(const qint64 &s, int depth);
+[[nodiscard]] QDuration uni_cast<QDuration, qint64>(const qint64 &from);
 
 template<>
-[[nodiscard]] QCompactNumber uni_cast<QCompactNumber, qint64>(const qint64 &s, int depth);
+[[nodiscard]] QCompactNumber uni_cast<QCompactNumber, qint64>(const qint64 &from);
 
 template<>
-[[nodiscard]] QBluetoothUuidNormalized uni_cast<QBluetoothUuidNormalized, QString>(const QString &s, int depth);
+[[nodiscard]] QBluetoothUuidNormalized uni_cast<QBluetoothUuidNormalized, QString>(const QString &from);
 
 template<>
-[[nodiscard]] QBluetoothUuidShort uni_cast<QBluetoothUuidShort, QString>(const QString &s, int depth);
+[[nodiscard]] QBluetoothUuidShort uni_cast<QBluetoothUuidShort, QString>(const QString &from);
 
 template<>
-[[nodiscard]] QBluetoothUuidName uni_cast<QBluetoothUuidName, QString>(const QString &s, int depth);
+[[nodiscard]] QBluetoothUuidName uni_cast<QBluetoothUuidName, QString>(const QString &from);
 
 // qt -> suffix
 struct ModbusCRC {
     QByteArray value;
 
-    ModbusCRC(QByteArray s) : value(std::move(s)) {
+    ModbusCRC(QByteArray from) : value(std::move(from)) {
     }
 
     operator QByteArray() const { return value; }
 };
 
 template<>
-[[nodiscard]] ModbusCRC uni_cast<ModbusCRC, QByteArray>(const QByteArray &s, int depth);
+[[nodiscard]] ModbusCRC uni_cast<ModbusCRC, QByteArray>(const QByteArray &from);
 
 struct ModbusLRC {
     QByteArray value;
 
-    ModbusLRC(QByteArray s) : value(std::move(s)) {
+    ModbusLRC(QByteArray from) : value(std::move(from)) {
     }
 
     operator QByteArray() const { return value; }
 };
 
 template<>
-[[nodiscard]] ModbusLRC uni_cast<ModbusLRC, QByteArray>(const QByteArray &s, int depth);
+[[nodiscard]] ModbusLRC uni_cast<ModbusLRC, QByteArray>(const QByteArray &from);
 
 // opencv -> qt
+template<typename To>
+[[nodiscard]] To uni_cast(const cv::Mat &from, QImage::Format format);
+
 template<>
-[[nodiscard]] QImage uni_cast<QImage>(const cv::Mat &s, QImage::Format format);
+[[nodiscard]] QImage uni_cast<QImage>(const cv::Mat &from, QImage::Format format);
 
 // qt -> opencv
+template<typename To, typename From>
+    requires (std::is_same_v<To, cv::Mat> && std::is_same_v<From, QImage>)
+To uni_cast(const From &&) = delete;
+
 template<>
-[[nodiscard]] cv::Mat uni_cast<cv::Mat, QImage>(const QImage &s, int depth);
+[[nodiscard]] cv::Mat uni_cast<cv::Mat, QImage>(const QImage &from);
 
 #endif //UNICOMM_UNICAST_H

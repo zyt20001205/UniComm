@@ -1,51 +1,57 @@
 #include "terminal/module/terminalCast.h"
 
+// color
 template<>
-QColor uni_cast<QColor, GhosttyColorRgb>(const GhosttyColorRgb &s, int) {
-    return {s.r, s.g, s.b};
+QColor uni_cast<QColor, GhosttyColorRgb>(const GhosttyColorRgb &from) {
+    return {from.r, from.g, from.b};
 }
 
 template<>
-GhosttyColorRgb uni_cast<GhosttyColorRgb, QColor>(const QColor &s, int) {
-    return {static_cast<uint8_t>(s.red()), static_cast<uint8_t>(s.green()), static_cast<uint8_t>(s.blue())};
+GhosttyColorRgb uni_cast<GhosttyColorRgb, QColor>(const QColor &from) {
+    return {static_cast<uint8_t>(from.red()), static_cast<uint8_t>(from.green()), static_cast<uint8_t>(from.blue())};
+}
+
+// string
+template<>
+QString uni_cast<QString, GhosttyString>(const GhosttyString &from) {
+    return QString::fromUtf8(reinterpret_cast<const char *>(from.ptr), static_cast<qsizetype>(from.len));
 }
 
 template<>
-QString uni_cast<QString, GhosttyString>(const GhosttyString &s, int) {
-    return QString::fromUtf8(reinterpret_cast<const char *>(s.ptr), static_cast<qsizetype>(s.len));
+GhosttyString uni_cast<GhosttyString, QByteArray>(const QByteArray &from) {
+    return {reinterpret_cast<const uint8_t *>(from.constData()), static_cast<size_t>(from.size())};
 }
 
+// key
 template<>
-GhosttyString uni_cast<GhosttyString, QByteArray>(const QByteArray &s, int) {
-    return {reinterpret_cast<const uint8_t *>(s.constData()), static_cast<size_t>(s.size())};
-}
+GhosttyKeyEvent uni_cast<GhosttyKeyEvent>(const QKeyEvent &from, QByteArray &text) {
+    GhosttyKeyEvent to{};
+    if (ghostty_key_event_new(nullptr, &to) != GHOSTTY_SUCCESS) return nullptr;
+    const auto action = from.type() == QEvent::KeyRelease ? GHOSTTY_KEY_ACTION_RELEASE : from.isAutoRepeat() ? GHOSTTY_KEY_ACTION_REPEAT : GHOSTTY_KEY_ACTION_PRESS;
+    auto modifiers = from.modifiers();
+    if (from.key() == Qt::Key_Backtab) modifiers |= Qt::ShiftModifier;
+    ghostty_key_event_set_action(to, action);
+    ghostty_key_event_set_key(to, uni_cast<GhosttyKey>(from.key()));
+    ghostty_key_event_set_mods(to, uni_cast<GhosttyMods>(modifiers));
+    if (from.key() >= Qt::Key_Space && from.key() <= Qt::Key_AsciiTilde)
+        ghostty_key_event_set_unshifted_codepoint(to, QChar(from.key()).toLower().unicode());
 
-template<>
-GhosttyMods uni_cast<GhosttyMods, Qt::KeyboardModifiers>(const Qt::KeyboardModifiers &s, int) {
-    GhosttyMods mods{};
-    if (s & Qt::ShiftModifier) mods |= GHOSTTY_MODS_SHIFT;
-    if (s & Qt::ControlModifier) mods |= GHOSTTY_MODS_CTRL;
-    if (s & Qt::AltModifier) mods |= GHOSTTY_MODS_ALT;
-    if (s & Qt::MetaModifier) mods |= GHOSTTY_MODS_SUPER;
-    return mods;
-}
-
-template<>
-GhosttyMouseButton uni_cast<GhosttyMouseButton, Qt::MouseButton>(const Qt::MouseButton &s, int) {
-    switch (s) {
-        case Qt::LeftButton: return GHOSTTY_MOUSE_BUTTON_LEFT;
-        case Qt::MiddleButton: return GHOSTTY_MOUSE_BUTTON_MIDDLE;
-        case Qt::RightButton: return GHOSTTY_MOUSE_BUTTON_RIGHT;
-        default: return GHOSTTY_MOUSE_BUTTON_UNKNOWN;
+    // Windows may already supply a control character. Let the encoder apply Ctrl once.
+    const auto input = from.text();
+    text = input.toUtf8();
+    if (!input.isEmpty() && input.front().unicode() >= 0x20 && input.front().unicode() != 0x7f) {
+        ghostty_key_event_set_utf8(to, uni_cast<GhosttyString>(text));
+        ghostty_key_event_set_consumed_mods(to, GHOSTTY_MODS_SHIFT);
     }
+    return to;
 }
 
 template<>
-GhosttyKey uni_cast<GhosttyKey, int>(const int &s, int) {
-    if (s >= Qt::Key_A && s <= Qt::Key_Z) return static_cast<GhosttyKey>(GHOSTTY_KEY_A + s - Qt::Key_A);
-    if (s >= Qt::Key_0 && s <= Qt::Key_9) return static_cast<GhosttyKey>(GHOSTTY_KEY_DIGIT_0 + s - Qt::Key_0);
-    if (s >= Qt::Key_F1 && s <= Qt::Key_F25) return static_cast<GhosttyKey>(GHOSTTY_KEY_F1 + s - Qt::Key_F1);
-    switch (s) {
+GhosttyKey uni_cast<GhosttyKey, int>(const int &from) {
+    if (from >= Qt::Key_A && from <= Qt::Key_Z) return static_cast<GhosttyKey>(GHOSTTY_KEY_A + from - Qt::Key_A);
+    if (from >= Qt::Key_0 && from <= Qt::Key_9) return static_cast<GhosttyKey>(GHOSTTY_KEY_DIGIT_0 + from - Qt::Key_0);
+    if (from >= Qt::Key_F1 && from <= Qt::Key_F25) return static_cast<GhosttyKey>(GHOSTTY_KEY_F1 + from - Qt::Key_F1);
+    switch (from) {
         case Qt::Key_Return: return GHOSTTY_KEY_ENTER;
         case Qt::Key_Enter: return GHOSTTY_KEY_NUMPAD_ENTER;
         case Qt::Key_Tab: return GHOSTTY_KEY_TAB;
@@ -79,5 +85,62 @@ GhosttyKey uni_cast<GhosttyKey, int>(const int &s, int) {
         case Qt::Key_Alt: return GHOSTTY_KEY_ALT_LEFT;
         case Qt::Key_Meta: return GHOSTTY_KEY_META_LEFT;
         default: return GHOSTTY_KEY_UNIDENTIFIED;
+    }
+}
+
+template<>
+GhosttyMods uni_cast<GhosttyMods, Qt::KeyboardModifiers>(const Qt::KeyboardModifiers &from) {
+    GhosttyMods mods{};
+    if (from & Qt::ShiftModifier) mods |= GHOSTTY_MODS_SHIFT;
+    if (from & Qt::ControlModifier) mods |= GHOSTTY_MODS_CTRL;
+    if (from & Qt::AltModifier) mods |= GHOSTTY_MODS_ALT;
+    if (from & Qt::MetaModifier) mods |= GHOSTTY_MODS_SUPER;
+    return mods;
+}
+
+// mouse
+template<>
+GhosttyMouseEvent uni_cast<GhosttyMouseEvent>(const QSinglePointEvent &from, const int wheelLines) {
+    GhosttyMouseAction action;
+    auto button = uni_cast<GhosttyMouseButton>(from.button());
+    switch (from.type()) {
+        case QEvent::MouseButtonPress:
+        case QEvent::MouseButtonDblClick:
+            action = GHOSTTY_MOUSE_ACTION_PRESS;
+            break;
+        case QEvent::MouseButtonRelease:
+            action = GHOSTTY_MOUSE_ACTION_RELEASE;
+            break;
+        case QEvent::MouseMove:
+        case QEvent::HoverMove:
+            action = GHOSTTY_MOUSE_ACTION_MOTION;
+            if (from.buttons().testFlag(Qt::LeftButton)) button = GHOSTTY_MOUSE_BUTTON_LEFT;
+            else if (from.buttons().testFlag(Qt::RightButton)) button = GHOSTTY_MOUSE_BUTTON_RIGHT;
+            else if (from.buttons().testFlag(Qt::MiddleButton)) button = GHOSTTY_MOUSE_BUTTON_MIDDLE;
+            break;
+        case QEvent::Wheel:
+            if (!wheelLines) return nullptr;
+            action = GHOSTTY_MOUSE_ACTION_PRESS;
+            button = wheelLines > 0 ? GHOSTTY_MOUSE_BUTTON_FOUR : GHOSTTY_MOUSE_BUTTON_FIVE;
+            break;
+        default: return nullptr;
+    }
+
+    GhosttyMouseEvent to{};
+    if (ghostty_mouse_event_new(nullptr, &to) != GHOSTTY_SUCCESS) return nullptr;
+    ghostty_mouse_event_set_action(to, action);
+    if (button != GHOSTTY_MOUSE_BUTTON_UNKNOWN) ghostty_mouse_event_set_button(to, button);
+    ghostty_mouse_event_set_mods(to, uni_cast<GhosttyMods>(from.modifiers()));
+    ghostty_mouse_event_set_position(to, {static_cast<float>(from.position().x()), static_cast<float>(from.position().y())});
+    return to;
+}
+
+template<>
+GhosttyMouseButton uni_cast<GhosttyMouseButton, Qt::MouseButton>(const Qt::MouseButton &from) {
+    switch (from) {
+        case Qt::LeftButton: return GHOSTTY_MOUSE_BUTTON_LEFT;
+        case Qt::MiddleButton: return GHOSTTY_MOUSE_BUTTON_MIDDLE;
+        case Qt::RightButton: return GHOSTTY_MOUSE_BUTTON_RIGHT;
+        default: return GHOSTTY_MOUSE_BUTTON_UNKNOWN;
     }
 }
