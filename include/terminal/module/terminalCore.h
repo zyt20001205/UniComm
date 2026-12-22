@@ -1,31 +1,31 @@
-#ifndef UNICOMM_VTERMWIDGET_H
-#define UNICOMM_VTERMWIDGET_H
+#ifndef UNICOMM_TERMINALCORE_H
+#define UNICOMM_TERMINALCORE_H
 
+#include <QByteArray>
+#include <QClipboard>
 #include <QObject>
 #include <QRect>
 #include <QUrl>
 #include <QtQmlIntegration/qqmlintegration.h>
 #include <vterm.h>
 
-#include "types/terminalTypes.h"
+#include "terminal/module/terminalCoreTypes.h"
 
-extern "C" {
-typedef VTerm VTerm;
-typedef VTermState VTermState;
-typedef VTermScreen VTermScreen;
-}
-
-class VtermWidget : public QObject {
+class TerminalCore : public QObject {
     Q_OBJECT
     QML_ELEMENT
-    QML_UNCREATABLE("VtermWidget is created by C++.")
+    QML_UNCREATABLE("TerminalCore is created by C++.")
     Q_PROPERTY(qreal scrollPosition READ scrollPositionGet WRITE scrollPositionSet NOTIFY scrollChanged)
     Q_PROPERTY(qreal scrollSize READ scrollSizeGet NOTIFY scrollChanged)
 
 public:
-    explicit VtermWidget(int rows = 24, int cols = 80, QObject *parent = nullptr);
+    explicit TerminalCore(int rows, int cols, const QColor &foreground, const QColor &background, QObject *parent = nullptr);
 
-    ~VtermWidget() override;
+    ~TerminalCore() override;
+
+    void defaultColorsSet(const QColor &foreground, const QColor &background) const;
+
+    void scrollbackLinesSet(int lines);
 
     void resize(int rows, int cols);
 
@@ -35,17 +35,17 @@ public:
 
     void inputWrite(const QByteArray &bytes);
 
-    void keyPressed(int key, int modifiers, const QString &text);
+    void keyPressed(int key, int modifiers, const QString &text) const;
 
-    void textPaste(const QString &text);
+    void textPaste(const QString &text) const;
 
-    void mousePressed(int row, int col, int button, int modifiers);
+    void mousePressed(int row, int col, int button, int modifiers) const;
 
-    void mouseReleased(int row, int col, int button, int modifiers);
+    void mouseReleased(int row, int col, int button, int modifiers) const;
 
-    void mouseMoved(int row, int col, int button, int modifiers);
+    void mouseMoved(int row, int col, int button, int modifiers) const;
 
-    void mouseWheeled(int row, int col, int lines, int modifiers);
+    void mouseWheeled(int row, int col, int lines, int modifiers) const;
 
     void mouseScrolled(int lines);
 
@@ -67,6 +67,10 @@ public:
 
 signals:
     void outputWrite(const QByteArray &bytes);
+
+    void ringBell();
+
+    void setClipboard(const QString &text, QClipboard::Mode mode);
 
     void setScreen(int rows, int cols, const QList<TerminalCell> &cells, bool atBottom);
 
@@ -91,11 +95,13 @@ signals:
 private:
     [[nodiscard]] TerminalLine lineGet(qint64 row) const;
 
+    void scrollbackTrim();
+
     void renderDamage(const QRect &rect);
 
     void renderSelection();
 
-    int screenDamage(VTermRect rect);
+    int damage(VTermRect rect);
 
     int cursorMove(VTermPos pos, VTermPos oldPos, int visible);
 
@@ -116,12 +122,11 @@ private:
     VTerm *m_vterm{};
     VTermState *m_state{};
     VTermScreen *m_screen{};
-    VTermScreenCallbacks m_callbacks{};
-    VTermSelectionCallbacks m_selectionCallbacks{};
     QPoint m_cursorPosition{};
     bool m_cursorVisible{true};
     bool m_altScreen{false};
     QList<TerminalLine> m_scrollback{};
+    int m_scrollbackLines{10000};
     qint64 m_scrollbackFirstRow{};
     int m_scrollOffset{};
     TerminalSelection m_selection{};
@@ -131,4 +136,4 @@ private:
     QString m_pendingSelection{};
 };
 
-#endif //UNICOMM_VTERMWIDGET_H
+#endif //UNICOMM_TERMINALCORE_H

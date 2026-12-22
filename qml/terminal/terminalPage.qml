@@ -94,11 +94,11 @@ Item {
                 mid: global.theme.general.stroke
                 dark: global.theme.general.strokePressed
             }
-            size: root.terminalPage.vtermWidget.scrollSize
-            position: root.terminalPage.vtermWidget.scrollPosition
+            size: root.terminalPage.terminalCore.scrollSize
+            position: root.terminalPage.terminalCore.scrollPosition
 
             onPositionChanged: {
-                if (pressed) root.terminalPage.vtermWidget.scrollPosition = position
+                if (pressed) root.terminalPage.terminalCore.scrollPosition = position
             }
         }
     }

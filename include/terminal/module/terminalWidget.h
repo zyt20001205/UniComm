@@ -1,15 +1,15 @@
 #ifndef UNICOMM_TERMINALWIDGET_H
 #define UNICOMM_TERMINALWIDGET_H
 
-#include "terminal/module/vtermWidget.h"
-#include "types/terminalTypes.h"
+#include "terminal/module/terminalCoreTypes.h"
 
-#include <QFont>
 #include <QList>
 #include <QQuickPaintedItem>
 #include <QRect>
+#include <QUrl>
 #include <QVariant>
 #include <QtQmlIntegration/qqmlintegration.h>
+#include <vterm.h>
 
 class TerminalWidget : public QQuickPaintedItem {
     Q_OBJECT

@@ -3,7 +3,7 @@
 #include <Qt>
 #include <utility>
 
-#include "types/terminalTypes.h"
+#include "terminal/module/terminalCoreTypes.h"
 
 // vterm -> qt
 template<>

@@ -10,16 +10,16 @@
 class ConptyWidget;
 class QCloseEvent;
 class QQuickWidget;
+class TerminalCore;
 class TerminalWidget;
-class VtermWidget;
 
 class TerminalPage : public KDDockWidgets::QtWidgets::DockWidget {
     Q_OBJECT
     QML_ELEMENT
     QML_UNCREATABLE("TerminalPage is created by C++.")
+    Q_MOC_INCLUDE("terminal/module/terminalCore.h")
     Q_MOC_INCLUDE("terminal/module/terminalWidget.h")
-    Q_MOC_INCLUDE("terminal/module/vtermWidget.h")
-    Q_PROPERTY(VtermWidget* vtermWidget MEMBER m_vtermWidget CONSTANT)
+    Q_PROPERTY(TerminalCore* terminalCore MEMBER m_terminalCore CONSTANT)
 
 public:
     explicit TerminalPage(const QString &uniqueName, const QVariantHash &session, const QJsonObject &config, TerminalBackend::Value backend = TerminalBackend::Process);
@@ -58,7 +58,7 @@ private:
     QQuickWidget *m_widget{};
     ConptyWidget *m_conptyWidget{};
     TerminalWidget *m_terminalWidget{};
-    VtermWidget *m_vtermWidget{};
+    TerminalCore *m_terminalCore{};
     bool m_recyclable{};
     int m_rows{24};
     int m_cols{80};

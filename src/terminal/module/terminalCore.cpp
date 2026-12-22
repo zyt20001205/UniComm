@@ -1,12 +1,10 @@
-#include "terminal/module/vtermWidget.h"
+#include "terminal/module/terminalCore.h"
 
-#include <QClipboard>
+#include <QDebug>
 
-#include "globals.h"
-#include "core/globalManager.h"
 #include "terminal/module/terminalCast.h"
 
-VtermWidget::VtermWidget(const int rows, const int cols, QObject *parent)
+TerminalCore::TerminalCore(const int rows, const int cols, const QColor &foreground, const QColor &background, QObject *parent)
     : QObject(parent),
       m_rows(rows),
       m_cols(cols),
@@ -16,53 +14,72 @@ VtermWidget::VtermWidget(const int rows, const int cols, QObject *parent)
       m_selectionBuffer(1024 * 1024, '\0') {
     vterm_set_utf8(m_vterm, 1);
     vterm_output_set_callback(m_vterm, [](const char *data, const size_t size, void *user) {
-        emit static_cast<VtermWidget *>(user)->outputWrite(QByteArray(data, static_cast<qsizetype>(size)));
+        emit static_cast<TerminalCore *>(user)->outputWrite(QByteArray(data, static_cast<qsizetype>(size)));
     }, this);
     vterm_state_set_bold_highbright(m_state, 1);
 
-    m_callbacks.damage = [](const VTermRect rect, void *user) -> int {
-        return static_cast<VtermWidget *>(user)->screenDamage(rect);
+    static constexpr VTermScreenCallbacks callbacks{
+        .damage = [](const VTermRect rect, void *user) {
+            return static_cast<TerminalCore *>(user)->damage(rect);
+        },
+        .movecursor = [](const VTermPos pos, const VTermPos oldPos, const int visible, void *user) {
+            return static_cast<TerminalCore *>(user)->cursorMove(pos, oldPos, visible);
+        },
+        .settermprop = [](const VTermProp prop, VTermValue *value, void *user) {
+            return static_cast<TerminalCore *>(user)->termPropSet(prop, value);
+        },
+        .bell = [](void *user) {
+            return static_cast<TerminalCore *>(user)->bell();
+        },
+        .sb_clear = [](void *user) {
+            return static_cast<TerminalCore *>(user)->clear();
+        },
+        .sb_pushline4 = [](const int cols, const VTermScreenCell *cells, const bool continuation, void *user) {
+            return static_cast<TerminalCore *>(user)->linePush(cols, cells, continuation);
+        },
     };
-    m_callbacks.movecursor = [](const VTermPos pos, const VTermPos oldPos, const int visible, void *user) -> int {
-        return static_cast<VtermWidget *>(user)->cursorMove(pos, oldPos, visible);
-    };
-    m_callbacks.settermprop = [](const VTermProp prop, VTermValue *value, void *user) -> int {
-        return static_cast<VtermWidget *>(user)->termPropSet(prop, value);
-    };
-    m_callbacks.bell = [](void *user) -> int {
-        return static_cast<VtermWidget *>(user)->bell();
-    };
-    m_callbacks.sb_pushline4 = [](const int cols, const VTermScreenCell *cells, const bool continuation, void *user) -> int {
-        return static_cast<VtermWidget *>(user)->linePush(cols, cells, continuation);
-    };
-    m_callbacks.sb_clear = [](void *user) -> int {
-        return static_cast<VtermWidget *>(user)->clear();
-    };
-    m_selectionCallbacks.set = [](const VTermSelectionMask mask, const VTermStringFragment frag, void *user) -> int {
-        return static_cast<VtermWidget *>(user)->selectionSet(mask, frag);
-    };
-    m_selectionCallbacks.query = [](const VTermSelectionMask mask, void *user) -> int {
-        return static_cast<VtermWidget *>(user)->selectionQuery(mask);
-    };
-
-    vterm_screen_set_callbacks(m_screen, &m_callbacks, this);
+    vterm_screen_set_callbacks(m_screen, &callbacks, this);
     vterm_screen_callbacks_has_pushline4(m_screen);
-    vterm_state_set_selection_callbacks(m_state, &m_selectionCallbacks, this, m_selectionBuffer.data(), static_cast<size_t>(m_selectionBuffer.size()));
+
+    static constexpr VTermSelectionCallbacks selectionCallbacks{
+        .set = [](const VTermSelectionMask mask, const VTermStringFragment frag, void *user) {
+            return static_cast<TerminalCore *>(user)->selectionSet(mask, frag);
+        },
+        .query = [](const VTermSelectionMask mask, void *user) {
+            return static_cast<TerminalCore *>(user)->selectionQuery(mask);
+        },
+    };
+    vterm_state_set_selection_callbacks(m_state, &selectionCallbacks, this, m_selectionBuffer.data(), static_cast<size_t>(m_selectionBuffer.size()));
+
     vterm_screen_enable_altscreen(m_screen, 1);
 
-    const auto defaultForeground = uni_cast<VTermColor>(QColor(g_globalManager->themeGet()["general"].toObject()["fore"].toString()));
-    const auto defaultBackground = uni_cast<VTermColor>(QColor(g_globalManager->themeGet()["general"].toObject()["back"].toString()));
-    vterm_screen_set_default_colors(m_screen, &defaultForeground, &defaultBackground);
-
+    defaultColorsSet(foreground, background);
     vterm_screen_set_damage_merge(m_screen, VTERM_DAMAGE_SCROLL);
     vterm_screen_reset(m_screen, 1);
 }
 
-VtermWidget::~VtermWidget() {
+TerminalCore::~TerminalCore() {
     if (m_vterm) vterm_free(m_vterm);
 }
 
-void VtermWidget::resize(const int rows, const int cols) {
+void TerminalCore::defaultColorsSet(const QColor &foreground, const QColor &background) const {
+    const auto fg = uni_cast<VTermColor>(foreground);
+    const auto bg = uni_cast<VTermColor>(background);
+    vterm_screen_set_default_colors(m_screen, &fg, &bg);
+}
+
+void TerminalCore::scrollbackLinesSet(const int lines) {
+    m_scrollbackLines = qMax(0, lines);
+    if (m_scrollback.size() <= m_scrollbackLines) return;
+
+    const int offset = m_scrollOffset;
+    scrollbackTrim();
+    if (m_scrollOffset != offset) renderScreen();
+    renderSelection();
+    emit scrollChanged();
+}
+
+void TerminalCore::resize(const int rows, const int cols) {
     m_selection = {};
     m_rows = rows;
     m_cols = cols;
@@ -74,7 +91,7 @@ void VtermWidget::resize(const int rows, const int cols) {
     emit scrollChanged();
 }
 
-void VtermWidget::reset(const bool hard) {
+void TerminalCore::reset(const bool hard) {
     m_selection = {};
     m_pendingDamage = {};
     vterm_screen_reset(m_screen, hard ? 1 : 0);
@@ -85,7 +102,7 @@ void VtermWidget::reset(const bool hard) {
     emit scrollChanged();
 }
 
-void VtermWidget::inputWrite(const QByteArray &bytes) {
+void TerminalCore::inputWrite(const QByteArray &bytes) {
     if (bytes.isEmpty()) return;
     const int scrollbackSize = m_scrollback.size();
     const int scrollOffset = m_scrollOffset;
@@ -102,7 +119,7 @@ void VtermWidget::inputWrite(const QByteArray &bytes) {
     if (scrollbackSize != m_scrollback.size() || scrollOffset != m_scrollOffset || altScreen != m_altScreen) emit scrollChanged();
 }
 
-void VtermWidget::keyPressed(const int key, const int modifiers, const QString &text) {
+void TerminalCore::keyPressed(const int key, const int modifiers, const QString &text) const {
     const auto &vtermModifier = uni_cast<VTermModifier>(modifiers);
     const auto &vtermKey = uni_cast<VTermKey>(key);
     if (vtermKey != VTERM_KEY_NONE) vterm_keyboard_key(m_vterm, vtermKey, vtermModifier);
@@ -115,32 +132,32 @@ void VtermWidget::keyPressed(const int key, const int modifiers, const QString &
     }
 }
 
-void VtermWidget::textPaste(const QString &text) {
+void TerminalCore::textPaste(const QString &text) const {
     vterm_keyboard_start_paste(m_vterm);
     keyPressed(0, Qt::NoModifier, text);
     vterm_keyboard_end_paste(m_vterm);
 }
 
-void VtermWidget::mousePressed(const int row, const int col, const int button, const int modifiers) {
+void TerminalCore::mousePressed(const int row, const int col, const int button, const int modifiers) const {
     const auto &vtermModifier = uni_cast<VTermModifier>(modifiers);
     vterm_mouse_move(m_vterm, row, col, vtermModifier);
     const auto &vtermButton = uni_cast<VTermButton>(button);
     if (vtermButton > 0) vterm_mouse_button(m_vterm, vtermButton, true, vtermModifier);
 }
 
-void VtermWidget::mouseReleased(const int row, const int col, const int button, const int modifiers) {
+void TerminalCore::mouseReleased(const int row, const int col, const int button, const int modifiers) const {
     const auto &vtermModifier = uni_cast<VTermModifier>(modifiers);
     vterm_mouse_move(m_vterm, row, col, vtermModifier);
     const auto &vtermButton = uni_cast<VTermButton>(button);
     if (vtermButton > 0) vterm_mouse_button(m_vterm, vtermButton, false, vtermModifier);
 }
 
-void VtermWidget::mouseMoved(const int row, const int col, const int button, const int modifiers) {
+void TerminalCore::mouseMoved(const int row, const int col, const int button, const int modifiers) const {
     const auto &vtermModifier = uni_cast<VTermModifier>(modifiers);
     vterm_mouse_move(m_vterm, row, col, vtermModifier);
 }
 
-void VtermWidget::mouseWheeled(const int row, const int col, const int lines, const int modifiers) {
+void TerminalCore::mouseWheeled(const int row, const int col, const int lines, const int modifiers) const {
     const auto &vtermModifier = uni_cast<VTermModifier>(modifiers);
     const int button = lines > 0 ? 4 : 5;
     const int steps = qMax(1, qAbs(lines) / 3);
@@ -150,7 +167,7 @@ void VtermWidget::mouseWheeled(const int row, const int col, const int lines, co
     }
 }
 
-void VtermWidget::mouseScrolled(const int lines) {
+void TerminalCore::mouseScrolled(const int lines) {
     if (lines == 0) return;
     if (m_altScreen) {
         const int key = lines > 0 ? Qt::Key_Up : Qt::Key_Down;
@@ -168,7 +185,7 @@ void VtermWidget::mouseScrolled(const int lines) {
     emit scrollChanged();
 }
 
-void VtermWidget::selectionStart(const int row, const int col) {
+void TerminalCore::selectionStart(const int row, const int col) {
     if (row < 0 || row >= m_rows || col < 0 || col > m_cols) return;
 
     const qint64 firstRow = m_altScreen ? 0 : m_scrollbackFirstRow + m_scrollback.size() - m_scrollOffset;
@@ -179,7 +196,7 @@ void VtermWidget::selectionStart(const int row, const int col) {
     renderSelection();
 }
 
-void VtermWidget::selectionUpdate(const int row, const int col) {
+void TerminalCore::selectionUpdate(const int row, const int col) {
     if (m_selection.anchorRow < 0) return;
 
     const qint64 firstRow = m_altScreen ? 0 : m_scrollbackFirstRow + m_scrollback.size() - m_scrollOffset;
@@ -188,7 +205,7 @@ void VtermWidget::selectionUpdate(const int row, const int col) {
     renderSelection();
 }
 
-void VtermWidget::selectionWord(const int row, const int col) {
+void TerminalCore::selectionWord(const int row, const int col) {
     if (row < 0 || row >= m_rows || col < 0 || col >= m_cols) return;
     // get line
     const qint64 firstRow = m_altScreen ? 0 : m_scrollbackFirstRow + m_scrollback.size() - m_scrollOffset;
@@ -215,7 +232,7 @@ void VtermWidget::selectionWord(const int row, const int col) {
     renderSelection();
 }
 
-QString VtermWidget::selectionGet() const {
+QString TerminalCore::selectionGet() const {
     if (m_selection.anchorRow < 0) return {};
     QString text{};
 
@@ -244,19 +261,19 @@ QString VtermWidget::selectionGet() const {
     return text;
 }
 
-QUrl VtermWidget::linkGet(const int uri) const {
+QUrl TerminalCore::linkGet(const int uri) const {
     const char *value = vterm_screen_get_uri(m_screen, uri);
     return value ? QUrl(QString::fromUtf8(value)) : QUrl{};
 }
 
-qreal VtermWidget::scrollPositionGet() const {
+qreal TerminalCore::scrollPositionGet() const {
     if (m_altScreen) return 0;
     const int totalRows = m_scrollback.size() + m_rows;
     if (totalRows < 1) return 0;
     return static_cast<qreal>(m_scrollback.size() - m_scrollOffset) / totalRows;
 }
 
-void VtermWidget::scrollPositionSet(const qreal position) {
+void TerminalCore::scrollPositionSet(const qreal position) {
     if (m_altScreen) return;
     const int totalRows = m_scrollback.size() + m_rows;
     if (totalRows < 1) return;
@@ -272,7 +289,7 @@ void VtermWidget::scrollPositionSet(const qreal position) {
     emit scrollChanged();
 }
 
-qreal VtermWidget::scrollSizeGet() const {
+qreal TerminalCore::scrollSizeGet() const {
     if (m_altScreen) return 1;
     const int totalRows = m_scrollback.size() + m_rows;
     if (totalRows < 1) return 1;
@@ -280,7 +297,7 @@ qreal VtermWidget::scrollSizeGet() const {
 }
 
 // private
-TerminalLine VtermWidget::lineGet(const qint64 row) const {
+TerminalLine TerminalCore::lineGet(const qint64 row) const {
     const qint64 screenFirstRow = m_altScreen ? 0 : m_scrollbackFirstRow + m_scrollback.size();
     if (row < screenFirstRow) return m_scrollback.at(row - m_scrollbackFirstRow);
 
@@ -296,7 +313,17 @@ TerminalLine VtermWidget::lineGet(const qint64 row) const {
     return line;
 }
 
-void VtermWidget::renderScreen() {
+void TerminalCore::scrollbackTrim() {
+    const auto excess = m_scrollback.size() - m_scrollbackLines;
+    if (excess <= 0) return;
+
+    m_scrollback.remove(0, excess);
+    m_scrollbackFirstRow += excess;
+    m_scrollOffset = qMin(m_scrollOffset, m_scrollback.size());
+    if (!m_altScreen && (m_selection.anchorRow < m_scrollbackFirstRow || m_selection.extentRow < m_scrollbackFirstRow)) m_selection = {};
+}
+
+void TerminalCore::renderScreen() {
     m_scrollOffset = qBound(0, m_scrollOffset, m_scrollback.size());
     const qint64 firstRow = m_altScreen ? 0 : m_scrollbackFirstRow + m_scrollback.size() - m_scrollOffset;
 
@@ -313,7 +340,7 @@ void VtermWidget::renderScreen() {
     emit setScreen(m_rows, m_cols, visible, m_scrollOffset == 0);
 }
 
-void VtermWidget::renderDamage(const QRect &rect) {
+void TerminalCore::renderDamage(const QRect &rect) {
     if (m_scrollOffset != 0) {
         renderScreen();
         return;
@@ -335,7 +362,7 @@ void VtermWidget::renderDamage(const QRect &rect) {
     emit setScreenDamage(damage, cells);
 }
 
-void VtermWidget::renderSelection() {
+void TerminalCore::renderSelection() {
     if (m_selection.anchorRow >= 0) {
         qint64 startRow = m_selection.anchorRow;
         int startCol = m_selection.anchorCol;
@@ -361,7 +388,7 @@ void VtermWidget::renderSelection() {
     emit setSelection(-1, 0, -1, 0);
 }
 
-int VtermWidget::screenDamage(const VTermRect rect) {
+int TerminalCore::damage(const VTermRect rect) {
     const QRect damage(
         rect.start_col,
         rect.start_row,
@@ -374,7 +401,7 @@ int VtermWidget::screenDamage(const VTermRect rect) {
     return 1;
 }
 
-int VtermWidget::cursorMove(const VTermPos pos, const VTermPos oldPos, const int visible) {
+int TerminalCore::cursorMove(const VTermPos pos, const VTermPos oldPos, const int visible) {
     Q_UNUSED(visible);
     const QPoint oldPosition{oldPos.row, oldPos.col};
     m_cursorPosition = {pos.row, pos.col};
@@ -382,7 +409,7 @@ int VtermWidget::cursorMove(const VTermPos pos, const VTermPos oldPos, const int
     return 1;
 }
 
-int VtermWidget::termPropSet(const VTermProp prop, const VTermValue *value) {
+int TerminalCore::termPropSet(const VTermProp prop, const VTermValue *value) {
     switch (static_cast<int>(prop)) {
         case VTERM_PROP_CURSORVISIBLE:
             m_cursorVisible = value->boolean;
@@ -416,12 +443,12 @@ int VtermWidget::termPropSet(const VTermProp prop, const VTermValue *value) {
     return 1;
 }
 
-int VtermWidget::bell() {
-    QApplication::beep();
+int TerminalCore::bell() {
+    emit ringBell();
     return 1;
 }
 
-int VtermWidget::linePush(const int cols, const VTermScreenCell *cells, const bool continuation) {
+int TerminalCore::linePush(const int cols, const VTermScreenCell *cells, const bool continuation) {
     TerminalLine line{};
     line.cells.reserve(cols);
     line.continuation = continuation;
@@ -431,19 +458,11 @@ int VtermWidget::linePush(const int cols, const VTermScreenCell *cells, const bo
     }
     if (m_scrollOffset > 0) ++m_scrollOffset;
     m_scrollback.append(line);
-
-    constexpr int maxScrollbackLines = 10000;
-    if (m_scrollback.size() > maxScrollbackLines) {
-        m_scrollback.removeFirst();
-        ++m_scrollbackFirstRow;
-        if (m_selection.anchorRow < m_scrollbackFirstRow || m_selection.extentRow < m_scrollbackFirstRow) m_selection = {};
-    }
-    m_scrollOffset = qMin(m_scrollOffset, m_scrollback.size());
-
+    scrollbackTrim();
     return 1;
 }
 
-int VtermWidget::clear() {
+int TerminalCore::clear() {
     m_selection = {};
     m_scrollbackFirstRow += m_scrollback.size();
     m_scrollback.clear();
@@ -455,26 +474,21 @@ int VtermWidget::clear() {
     return 1;
 }
 
-int VtermWidget::selectionSet(const VTermSelectionMask mask, const VTermStringFragment frag) {
+int TerminalCore::selectionSet(const VTermSelectionMask mask, const VTermStringFragment frag) {
     if (frag.initial) m_pendingSelection.clear();
     m_pendingSelection += QString::fromUtf8(frag.str, static_cast<qsizetype>(frag.len));
 
     if (!frag.final) return 1;
 
     if (!m_pendingSelection.isEmpty()) {
-        auto *clipboard = QApplication::clipboard();
-        if (static_cast<int>(mask) & VTERM_SELECTION_CLIPBOARD) {
-            clipboard->setText(m_pendingSelection, QClipboard::Clipboard);
-        }
-        if (static_cast<int>(mask) & VTERM_SELECTION_PRIMARY && clipboard->supportsSelection()) {
-            clipboard->setText(m_pendingSelection, QClipboard::Selection);
-        }
+        if (static_cast<int>(mask) & VTERM_SELECTION_CLIPBOARD) emit setClipboard(m_pendingSelection, QClipboard::Clipboard);
+        if (static_cast<int>(mask) & VTERM_SELECTION_PRIMARY) emit setClipboard(m_pendingSelection, QClipboard::Selection);
     }
     m_pendingSelection.clear();
     return 1;
 }
 
-int VtermWidget::selectionQuery(const VTermSelectionMask mask) {
+int TerminalCore::selectionQuery(const VTermSelectionMask mask) {
     qDebug() << "OSC 52 selection query:" << mask;
     return 1;
 }
