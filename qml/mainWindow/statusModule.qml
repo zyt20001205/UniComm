@@ -11,6 +11,7 @@ Item {
     id: root
     required property StatusModule statusModule
     required property string workspaceName
+    readonly property bool hasEditor: global.documentModule.codePage !== ScintillaCodePage.None
     readonly property var tasks: statusModule.tasks
     height: 24
 
@@ -99,6 +100,7 @@ Item {
 
         Button {
             id: positionButton
+            visible: root.hasEditor
             flat: true
             text: {
                 const selection = global.documentModule.selection
@@ -117,6 +119,7 @@ Item {
 
         Button {
             id: eolModeButton
+            visible: root.hasEditor
             text: global.documentModule.eolMode === ScintillaEolMode.None ? ""
                 : Qt.enumValueToString(ScintillaEolMode.Value, global.documentModule.eolMode)
             enabled: text.length > 0
@@ -132,8 +135,8 @@ Item {
 
         Button {
             id: codePageButton
-            text: global.documentModule.codePage === ScintillaCodePage.None ? ""
-                : Qt.enumValueToString(ScintillaCodePage.Value, global.documentModule.codePage).replace("_", "-")
+            visible: root.hasEditor
+            text: root.hasEditor ? Qt.enumValueToString(ScintillaCodePage.Value, global.documentModule.codePage).replace("_", "-") : ""
             flat: true
             leftPadding: 0; rightPadding: 0; topPadding: 0; bottomPadding: 0
             Layout.preferredWidth: implicitContentWidth + 8; Layout.preferredHeight: 20
@@ -141,10 +144,11 @@ Item {
 
         Button {
             id: indentationButton
-            visible: global.documentModule.indentWidth > 0
+            visible: root.hasEditor
             text: {
-                if (global.documentModule.useTabs) return qsTr("Tabs")
-                const width = global.documentModule.indentWidth
+                const indent = global.documentModule.indent
+                if (indent.useTabs) return qsTr("Tabs")
+                const width = indent.indentWidth
                 return width === 1 ? qsTr("1 Space") : qsTr("%1 Spaces").arg(width)
             }
             flat: true

@@ -19,7 +19,10 @@ SettingModule::SettingModule(QWidget *parent)
       m_splitter(new QSplitter(Qt::Horizontal, this)),
       m_widget(new QQuickWidget(g_globalManager->engineGet(), this)),
       m_footer(new QQuickWidget(g_globalManager->engineGet(), this)),
-      m_editor(new EditorWidget({{"font", g_globalManager->documentModuleGet()->fontGet()}}, {}, this)) {
+      m_editor(new EditorWidget({
+          {"font", g_globalManager->documentModuleGet()->fontGet()},
+          {"indent", g_globalManager->documentModuleGet()->indentGet()}
+      }, {}, this)) {
     m_model->setItemRoleNames({{Qt::DisplayRole, "display"}, {PageRole, "page"}, {GroupRole, "group"}});
     editorInit();
     shortcutInit();

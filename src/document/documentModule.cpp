@@ -127,6 +127,11 @@ void DocumentModule::fontSet(const QJsonObject &font) {
     emit fontChanged(font);
 }
 
+void DocumentModule::indentSet(const QJsonObject &indent) {
+    m_config["indent"] = indent;
+    emit indentChanged(indent);
+}
+
 // public: directory
 QJsonArray DocumentModule::directoryList(const QUrl &directoryUrl) const {
     QJsonArray entries{};
@@ -544,16 +549,6 @@ bool DocumentModule::eolViewGet(const QUrl &documentUrl) const {
 
 void DocumentModule::eolViewSet(const QUrl &documentUrl, const bool status) const {
     if (const auto *handler = handlerGet(documentUrl)) handler->eolViewSet(status);
-}
-
-bool DocumentModule::useTabsGet() const {
-    if (const auto *handler = handlerGet(m_focusedUrl)) return handler->useTabsGet();
-    return false;
-}
-
-int DocumentModule::indentWidthGet() const {
-    if (const auto *handler = handlerGet(m_focusedUrl)) return handler->indentWidthGet();
-    return 0;
 }
 
 // public: document

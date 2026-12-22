@@ -25,6 +25,8 @@ public:
 
     void fontSet(const QJsonObject &font);
 
+    void indentSet(const QJsonObject &indent);
+
     [[nodiscard]] QString documentSave() override;
 
     [[nodiscard]] bool documentModified() const override;

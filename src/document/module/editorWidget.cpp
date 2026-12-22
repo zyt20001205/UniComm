@@ -48,6 +48,7 @@ EditorWidget::EditorWidget(const QJsonObject &documentConfig, const QUrl &docume
         });
     }
     connect(g_globalManager->documentModuleGet(), &DocumentModule::fontChanged, this, &EditorWidget::fontSet);
+    connect(g_globalManager->documentModuleGet(), &DocumentModule::indentChanged, this, &EditorWidget::indentSet);
     connect(m_scintillaWidget, &ScintillaEdit::savePointChanged, this, &EditorWidget::changeSavepoint);
     connect(m_scintillaWidget, &ScintillaEdit::updateUi, this, [this](const Scintilla::Update updated) {
         if (Scintilla::FlagSet(updated, Scintilla::Update::Selection | Scintilla::Update::Text)) m_selectionTimer->start();
@@ -74,12 +75,20 @@ void EditorWidget::frontendInit() {
     styleInit();
     lexerInit();
     m_scintillaWidget->lineHeightSet(m_config["font"].toObject()["lineHeight"].toDouble());
+    indentSet(m_config["indent"].toObject());
 }
 
 void EditorWidget::fontSet(const QJsonObject &font) {
     m_config["font"] = font;
     m_scintillaWidget->fontSet(font["family"].toString(), font["size"].toDouble());
     m_scintillaWidget->lineHeightSet(font["lineHeight"].toDouble());
+}
+
+void EditorWidget::indentSet(const QJsonObject &indent) {
+    m_config["indent"] = indent;
+    m_scintillaWidget->useTabsSet(indent["useTabs"].toBool());
+    m_scintillaWidget->tabWidthSet(indent["tabWidth"].toInt());
+    m_scintillaWidget->indentWidthSet(indent["indentWidth"].toInt());
 }
 
 QString EditorWidget::documentSave() {

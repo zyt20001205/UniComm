@@ -9,9 +9,6 @@ ScintillaWidget::ScintillaWidget(QWidget *parent)
     send(SCI_ANNOTATIONSETVISIBLE, ANNOTATION_STANDARD); // NOLINT
     send(SCI_EOLANNOTATIONSETVISIBLE, EOLANNOTATION_STANDARD); // NOLINT
     // indentation
-    useTabsSet(false);
-    tabWidthSet(4);
-    indentWidthSet(4);
     tabIndentsSet(true);
     backspaceUnindentsSet(true);
     send(SCI_SETINDENTATIONGUIDES, SC_IV_LOOKBOTH); // NOLINT

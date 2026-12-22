@@ -29,8 +29,7 @@ class DocumentModule : public QObject {
     Q_PROPERTY(QVariantHash selection READ selectionGet NOTIFY selectionChanged)
     Q_PROPERTY(ScintillaCodePage::Value codePage READ codePageGet NOTIFY focusedUrlChanged)
     Q_PROPERTY(ScintillaEolMode::Value eolMode READ eolModeGet NOTIFY eolModeChanged)
-    Q_PROPERTY(bool useTabs READ useTabsGet NOTIFY focusedUrlChanged)
-    Q_PROPERTY(int indentWidth READ indentWidthGet NOTIFY focusedUrlChanged)
+    Q_PROPERTY(QJsonObject indent READ indentGet NOTIFY indentChanged)
 
 public:
     explicit DocumentModule(QWidget *parent = nullptr);
@@ -60,6 +59,12 @@ public:
     }
 
     void fontSet(const QJsonObject &font);
+
+    [[nodiscard]] QJsonObject indentGet() const {
+        return m_config["indent"].toObject();
+    }
+
+    void indentSet(const QJsonObject &indent);
 
     [[nodiscard]] DocumentWidget *widgetConstruct(const QUrl &documentUrl);
 
@@ -110,10 +115,6 @@ public:
     Q_INVOKABLE [[nodiscard]] bool eolViewGet(const QUrl &documentUrl) const;
 
     Q_INVOKABLE void eolViewSet(const QUrl &documentUrl, bool status) const;
-
-    [[nodiscard]] bool useTabsGet() const;
-
-    [[nodiscard]] int indentWidthGet() const;
 
     void focusSet(const QUrl &documentUrl, bool status);
 
@@ -222,6 +223,8 @@ signals:
     void eolModeChanged();
 
     void fontChanged(const QJsonObject &font);
+
+    void indentChanged(const QJsonObject &indent);
 
     void appendLog(LogType::Value type, const QString &prefix, const QString &message);
 
