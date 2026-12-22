@@ -119,6 +119,10 @@ Item {
                 settingModule: root.settingModule
             }
 
+            IndentPage {
+                settingModule: root.settingModule
+            }
+
             ShortcutPage {
                 id: shortcutPage
                 settingModule: root.settingModule

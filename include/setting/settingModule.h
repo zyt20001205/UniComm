@@ -20,6 +20,7 @@ class SettingModule final : public QDialog {
     Q_PROPERTY(QVariantHash conflict READ conflictGet NOTIFY shortcutDraftChanged)
     Q_PROPERTY(bool modified READ modifiedGet NOTIFY modifiedChanged)
     Q_PROPERTY(QVariantHash editorFontDraft MEMBER m_editorFontDraft NOTIFY editorFontDraftChanged)
+    Q_PROPERTY(QVariantHash editorIndentDraft MEMBER m_editorIndentDraft NOTIFY editorIndentDraftChanged)
     Q_PROPERTY(QVariantHash shortcutDraft MEMBER m_shortcutDraft NOTIFY shortcutDraftChanged)
 
 public:
@@ -27,7 +28,12 @@ public:
 
     Q_ENUM(Role)
 
-    enum Page { None = -1, Font, Shortcut };
+    enum Page {
+        None = -1,
+        Font,
+        Indent,
+        Shortcut
+    };
 
     Q_ENUM(Page)
 
@@ -53,6 +59,8 @@ signals:
 
     void editorFontDraftChanged();
 
+    void editorIndentDraftChanged();
+
     void shortcutDraftChanged();
 
 private:
@@ -63,7 +71,11 @@ private:
 
     void fontInit() const;
 
+    void indentInit() const;
+
     [[nodiscard]] bool editorFontModified() const;
+
+    [[nodiscard]] bool editorIndentModified() const;
 
     // private: shortcut
     void shortcutInit() const;
@@ -77,6 +89,7 @@ private:
     QQuickWidget *m_footer{};
     EditorWidget *m_editor{};
     QVariantHash m_editorFontDraft{};
+    QVariantHash m_editorIndentDraft{};
     QVariantHash m_shortcutDraft{};
 };
 

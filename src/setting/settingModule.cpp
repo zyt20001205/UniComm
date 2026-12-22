@@ -29,7 +29,7 @@ SettingModule::SettingModule(QWidget *parent)
 
     setWindowTitle(tr("Settings"));
     setMinimumSize(600, 400);
-    resize(1080, 720);
+    resize(1600, 720);
     m_splitter->setChildrenCollapsible(false);
     m_splitter->addWidget(m_widget);
     m_splitter->addWidget(m_editor);
@@ -44,6 +44,11 @@ SettingModule::SettingModule(QWidget *parent)
         m_editor->fontSet(QJsonObject::fromVariantHash(m_editorFontDraft));
         emit modifiedChanged();
     });
+    connect(this, &SettingModule::editorIndentDraftChanged, this, [this] {
+        m_editor->indentSet(QJsonObject::fromVariantHash(m_editorIndentDraft));
+        if (m_page == Indent) indentInit();
+        emit modifiedChanged();
+    });
     connect(this, &SettingModule::shortcutDraftChanged, this, &SettingModule::modifiedChanged);
 }
 
@@ -51,7 +56,8 @@ void SettingModule::pageSet(const Page page) {
     if (m_page == page) return;
     m_page = page;
     if (page == Font) fontInit();
-    m_editor->setVisible(page == Font);
+    if (page == Indent) indentInit();
+    m_editor->setVisible(page == Font || page == Indent);
     emit pageChanged();
 }
 
@@ -60,23 +66,27 @@ QVariantHash SettingModule::conflictGet() const {
 }
 
 bool SettingModule::modifiedGet() const {
-    return editorFontModified() || shortcutModified();
+    return editorFontModified() || editorIndentModified() || shortcutModified();
 }
 
 void SettingModule::apply() {
     const bool editorFont = editorFontModified();
+    const bool editorIndent = editorIndentModified();
     const bool shortcut = shortcutModified();
-    if (!editorFont && !shortcut) return;
+    if (!editorFont && !editorIndent && !shortcut) return;
     if (editorFont) g_globalManager->documentModuleGet()->fontSet(QJsonObject::fromVariantHash(m_editorFontDraft));
+    if (editorIndent) g_globalManager->documentModuleGet()->indentSet(QJsonObject::fromVariantHash(m_editorIndentDraft));
     if (shortcut) g_globalManager->shortcutModuleGet()->configSet(QJsonObject::fromVariantHash(m_shortcutDraft));
     emit modifiedChanged();
 }
 
 void SettingModule::open() {
     m_editorFontDraft = g_globalManager->documentModuleGet()->fontGet().toVariantHash();
+    m_editorIndentDraft = g_globalManager->documentModuleGet()->indentGet().toVariantHash();
     m_shortcutDraft = g_globalManager->shortcutModuleGet()->configGet().toVariantHash();
     if (!m_widget->rootObject()) frontendInit();
     emit editorFontDraftChanged();
+    emit editorIndentDraftChanged();
     emit shortcutDraftChanged();
     QDialog::open();
 }
@@ -102,14 +112,19 @@ void SettingModule::editorInit() const {
     auto *font = new QStandardItem(tr("Font"));
     font->setData(Font, PageRole);
     editor->appendRow(font);
+    auto *indent = new QStandardItem(tr("Indentation"));
+    indent->setData(Indent, PageRole);
+    editor->appendRow(indent);
     m_model->appendRow(editor);
 }
 
 void SettingModule::fontInit() const {
     auto *handler = m_editor->handler();
-    if (handler->lengthGet() || handler->modifyGet()) return;
-
+    handler->readonlySet(false);
+    handler->whiteSpaceViewSet(ScintillaWhiteSpace::Invisible);
     handler->setWrapMode(SC_WRAP_WORD);
+    handler->textClear();
+
     handler->textAppend(QStringLiteral("From natural language to working device applications.\n\n"
                                        "Describe what you want your device to do. "
                                        "UniComm turns your instructions into Lua code you can review, "
@@ -119,12 +134,46 @@ void SettingModule::fontInit() const {
                                        "0123456789  O0  Il1  () [] {} <>\n"
                                        "+ - * / % & | ^ ~ ! ? # @\n"
                                        "!= == === => -> >= <= && || ::\n"));
+    
     handler->undoClear();
     handler->savepointSet();
 }
 
+void SettingModule::indentInit() const {
+    auto *handler = m_editor->handler();
+    handler->readonlySet(false);
+    handler->whiteSpaceViewSet(ScintillaWhiteSpace::VisibleOnlyInIndent);
+    handler->setWrapMode(SC_WRAP_NONE);
+    handler->textClear();
+
+    // Each leading space represents one indentation level.
+    handler->textAppend(QStringLiteral("local function monitor(samples)\n"
+                                       " for _, value in ipairs(samples) do\n"
+                                       "  if value > 80 then\n"
+                                       "   print(\"Warning\", value)\n"
+                                       "  else\n"
+                                       "   print(\"Normal\", value)\n"
+                                       "  end\n"
+                                       " end\n"
+                                       "end\n\n"
+                                       "monitor({ 24, 36, 85, 42 })\n"));
+    const int width = handler->indentWidthGet();
+    const int count = handler->lineCountGet();
+    for (int i = 0; i < count; ++i) {
+        handler->lineIndentSet(i, handler->lineIndentGet(i) * width);
+    }
+
+    handler->undoClear();
+    handler->savepointSet();
+    handler->readonlySet(true);
+}
+
 bool SettingModule::editorFontModified() const {
     return m_editorFontDraft != g_globalManager->documentModuleGet()->fontGet().toVariantHash();
+}
+
+bool SettingModule::editorIndentModified() const {
+    return m_editorIndentDraft != g_globalManager->documentModuleGet()->indentGet().toVariantHash();
 }
 
 // private: shortcut
