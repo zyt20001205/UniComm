@@ -45,6 +45,9 @@ template<>
 template<>
 [[nodiscard]] GhosttyString uni_cast<GhosttyString, QByteArray>(const QByteArray &from);
 
+template<>
+[[nodiscard]] QString uni_cast<QString, GhosttyRenderStateRowCells>(const GhosttyRenderStateRowCells &from);
+
 // key
 template<typename To>
 [[nodiscard]] To uni_cast(const QKeyEvent &from, QByteArray &text);

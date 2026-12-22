@@ -66,6 +66,21 @@ GhosttyString uni_cast<GhosttyString, QByteArray>(const QByteArray &from) {
     return {reinterpret_cast<const uint8_t *>(from.constData()), static_cast<size_t>(from.size())};
 }
 
+template<>
+QString uni_cast<QString, GhosttyRenderStateRowCells>(const GhosttyRenderStateRowCells &from) {
+    uint8_t bytes[64];
+    GhosttyBuffer buffer{bytes, sizeof(bytes)};
+    const auto result = ghostty_render_state_row_cells_get(from, GHOSTTY_RENDER_STATE_ROW_CELLS_DATA_GRAPHEMES_UTF8, &buffer);
+    if (result == GHOSTTY_SUCCESS)
+        return QString::fromUtf8(reinterpret_cast<const char *>(bytes), static_cast<qsizetype>(buffer.len));
+    if (result != GHOSTTY_OUT_OF_SPACE) return {};
+    QByteArray data(static_cast<qsizetype>(buffer.len), Qt::Uninitialized);
+    buffer.ptr = reinterpret_cast<uint8_t *>(data.data());
+    buffer.cap = buffer.len;
+    if (ghostty_render_state_row_cells_get(from, GHOSTTY_RENDER_STATE_ROW_CELLS_DATA_GRAPHEMES_UTF8, &buffer) != GHOSTTY_SUCCESS) return {};
+    return QString::fromUtf8(data);
+}
+
 // key
 template<>
 GhosttyKeyEvent uni_cast<GhosttyKeyEvent>(const QKeyEvent &from, QByteArray &text) {
