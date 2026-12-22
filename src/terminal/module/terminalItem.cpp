@@ -188,6 +188,7 @@ void TerminalItem::mousePressEvent(QMouseEvent *event) {
     } else if (event->button() == Qt::MiddleButton) {
         paste();
     } else if (event->button() == Qt::RightButton) {
+        emit setToolTip({});
         emit showContextMenu(m_core.selectionTextGet(), m_core.hyperlinkUriGet(pos), !QGuiApplication::clipboard()->text().isEmpty());
     }
     event->accept();
@@ -229,13 +230,13 @@ void TerminalItem::hoverMoveEvent(QHoverEvent *event) {
     const auto link = tracking ? QUrl{} : m_core.hyperlinkUriGet(event->position());
     const bool control = event->modifiers().testFlag(Qt::ControlModifier);
     setCursor(!link.isEmpty() && control ? Qt::PointingHandCursor : Qt::IBeamCursor);
-    emit setToolTip(QCursor::pos(), link.isEmpty() ? QString{} : control ? link.toString() : tr("Ctrl + Click"));
+    emit setToolTip(link.isEmpty() ? QString{} : control ? link.toString() : tr("Ctrl + Click"));
     QQuickPaintedItem::hoverMoveEvent(event);
 }
 
 void TerminalItem::hoverLeaveEvent(QHoverEvent *event) {
     setCursor(Qt::IBeamCursor);
-    emit setToolTip({}, {});
+    emit setToolTip({});
     QQuickPaintedItem::hoverLeaveEvent(event);
 }
 

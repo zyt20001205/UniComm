@@ -73,7 +73,7 @@ signals:
 
     void showContextMenu(const QString &selection, const QUrl &link, bool pastable);
 
-    void setToolTip(const QPoint &position, const QString &text);
+    void setToolTip(const QString &text);
 
 protected:
     // protected: render

@@ -2,18 +2,18 @@
 
 #include <QApplication>
 #include <QCloseEvent>
+#include <QClipboard>
 #include <QDir>
 #include <QFileIconProvider>
 #include <QFileInfo>
 #include <QQuickWidget>
 #include <QQuickWindow>
-#include <QTimer>
 
 #include "globals.h"
 #include "core/globalManager.h"
+#include "mainWindow/mainWindow.h"
 #include "terminal/module/conptyWidget.h"
-#include "terminal/module/terminalCore.h"
-#include "terminal/module/terminalWidget.h"
+#include "terminal/module/terminalItem.h"
 
 // public
 TerminalPage::TerminalPage(const QString &uniqueName, const QVariantHash &session, const QJsonObject &config, const TerminalBackend::Value backend)
@@ -22,15 +22,6 @@ TerminalPage::TerminalPage(const QString &uniqueName, const QVariantHash &sessio
       m_session(session),
       m_widget(new QQuickWidget(g_globalManager->engineGet(), nullptr)),
       m_conptyWidget(backend == TerminalBackend::Process ? new ConptyWidget(this) : nullptr) {
-    const auto general = g_globalManager->themeGet()["general"].toObject();
-    m_terminalCore = new TerminalCore(m_rows, m_cols, QColor(general["fore"].toString()), QColor(general["back"].toString()), this);
-    connect(m_terminalCore, &TerminalCore::ringBell, this, &QApplication::beep);
-    connect(m_terminalCore, &TerminalCore::setClipboard, this, [](const QString &text, const QClipboard::Mode mode) {
-        auto *clipboard = QApplication::clipboard();
-        if (mode == QClipboard::Selection && !clipboard->supportsSelection()) return;
-        clipboard->setText(text, mode);
-    });
-
     setWidget(m_widget);
     m_widget->installEventFilter(this);
 
@@ -48,59 +39,49 @@ TerminalPage::~TerminalPage() {
 }
 
 void TerminalPage::frontendInit() {
-    m_widget->setInitialProperties({{"terminalPage", QVariant::fromValue(this)}});
     m_widget->setResizeMode(QQuickWidget::SizeRootObjectToView);
     m_widget->setSource(QUrl("qrc:/qml/terminal/terminalPage.qml"));
-}
+    m_terminalItem = qobject_cast<TerminalItem *>(m_widget->rootObject());
+    if (!m_terminalItem) return;
 
-void TerminalPage::terminalWidgetSet(TerminalWidget *widget) {
-    m_terminalWidget = widget;
-
-    connect(m_terminalWidget, &TerminalWidget::keyPressed, m_terminalCore, &TerminalCore::keyPressed);
-    connect(m_terminalWidget, &TerminalWidget::pasteText, m_terminalCore, &TerminalCore::textPaste);
-    connect(m_terminalWidget, &TerminalWidget::mousePressed, m_terminalCore, &TerminalCore::mousePressed);
-    connect(m_terminalWidget, &TerminalWidget::mouseReleased, m_terminalCore, &TerminalCore::mouseReleased);
-    connect(m_terminalWidget, &TerminalWidget::mouseMoved, m_terminalCore, &TerminalCore::mouseMoved);
-    connect(m_terminalWidget, &TerminalWidget::mouseWheeled, m_terminalCore, &TerminalCore::mouseWheeled);
-    connect(m_terminalWidget, &TerminalWidget::mouseScrolled, m_terminalCore, &TerminalCore::mouseScrolled);
-    connect(m_terminalWidget, &TerminalWidget::startSelection, m_terminalCore, &TerminalCore::selectionStart);
-    connect(m_terminalWidget, &TerminalWidget::updateSelection, m_terminalCore, &TerminalCore::selectionUpdate);
-    connect(m_terminalWidget, &TerminalWidget::selectWord, m_terminalCore, &TerminalCore::selectionWord);
-    connect(m_terminalWidget, &TerminalWidget::getSelection, m_terminalCore, &TerminalCore::selectionGet);
-    connect(m_terminalWidget, &TerminalWidget::getLink, m_terminalCore, &TerminalCore::linkGet);
-    connect(m_terminalCore, &TerminalCore::setScreen, m_terminalWidget, &TerminalWidget::screenSet);
-    connect(m_terminalCore, &TerminalCore::setScreenDamage, m_terminalWidget, &TerminalWidget::screenDamageSet);
-    connect(m_terminalCore, &TerminalCore::setSelection, m_terminalWidget, &TerminalWidget::selectionSet);
-    connect(m_terminalCore, &TerminalCore::setCursorPosition, m_terminalWidget, &TerminalWidget::cursorPositionSet);
-    connect(m_terminalCore, &TerminalCore::setCursorVisible, m_terminalWidget, &TerminalWidget::cursorVisibleSet);
-    connect(m_terminalCore, &TerminalCore::setCursorBlink, m_terminalWidget, &TerminalWidget::cursorBlinkSet);
-    connect(m_terminalCore, &TerminalCore::setTitle, this, &TerminalPage::titleSet);
-    connect(m_terminalCore, &TerminalCore::setCursorShape, m_terminalWidget, &TerminalWidget::cursorShapeSet);
-    connect(m_terminalCore, &TerminalCore::setCursorMode, m_terminalWidget, &TerminalWidget::cursorModeSet);
-
-    connect(m_terminalWidget, &TerminalWidget::resize, this, &TerminalPage::_resize);
-    m_terminalCore->renderScreen();
+    const auto general = g_globalManager->themeGet()["general"].toObject();
+    QPalette colors;
+    colors.setColor(QPalette::Text, QColor(general["fore"].toString()));
+    colors.setColor(QPalette::Base, QColor(general["back"].toString()));
+    colors.setColor(QPalette::HighlightedText, QColor(general["foreSelected"].toString()));
+    colors.setColor(QPalette::Highlight, QColor(general["backSelected"].toString()));
+    m_terminalItem->colorsSet(colors);
+    connect(m_terminalItem, &TerminalItem::ringBell, this, &QApplication::beep);
+    connect(m_terminalItem, &TerminalItem::setTitle, this, &TerminalPage::titleSet);
+    connect(m_terminalItem, &TerminalItem::setToolTip, g_globalManager->mainWindowGet(), &MainWindow::tooltipSet);
+    connect(m_terminalItem, &TerminalItem::setClipboard, this, [](const QString &text, bool primary) {
+        auto *clipboard = QApplication::clipboard();
+        if (primary && !clipboard->supportsSelection()) return;
+        clipboard->setText(text, primary ? QClipboard::Selection : QClipboard::Clipboard);
+    });
 
     QFont font(m_config["fontFamily"].toString(), m_config["fontSize"].toInt());
     font.setFixedPitch(true);
     font.setStyleHint(QFont::Monospace, QFont::ForceOutline);
-    m_terminalWidget->fontSet(font);
+    m_terminalItem->fontSet(font);
 
     if (m_conptyWidget) {
-        connect(m_terminalCore, &TerminalCore::outputWrite, m_conptyWidget, &ConptyWidget::inputWrite);
-        connect(m_conptyWidget, &ConptyWidget::outputWrite, m_terminalCore, &TerminalCore::inputWrite);
+        m_terminalItem->conptySet(true);
+        connect(m_terminalItem, &TerminalItem::resize, m_conptyWidget, &ConptyWidget::resize);
+        connect(m_terminalItem, &TerminalItem::outputWrite, m_conptyWidget, &ConptyWidget::inputWrite);
+        connect(m_conptyWidget, &ConptyWidget::outputWrite, m_terminalItem, &TerminalItem::inputWrite);
         connect(m_conptyWidget, &ConptyWidget::quit, this, &TerminalPage::close);
         // Start with the grid size of the first rendered frame.
         connect(m_widget->quickWindow(), &QQuickWindow::afterRendering, this, &TerminalPage::start,
                 static_cast<Qt::ConnectionType>(Qt::QueuedConnection | Qt::SingleShotConnection));
     } else {
-        m_terminalCore->inputWrite("\x1b[20h");
-        connect(m_terminalCore, &TerminalCore::outputWrite, this, &TerminalPage::readTerminal);
+        m_terminalItem->inputWrite("\x1b[20h");
+        connect(m_terminalItem, &TerminalItem::outputWrite, this, &TerminalPage::readTerminal);
     }
 }
 
 void TerminalPage::write(const QByteArray &data) const {
-    m_terminalCore->inputWrite(data);
+    if (m_terminalItem) m_terminalItem->inputWrite(data);
 }
 
 bool TerminalPage::eventFilter(QObject *watched, QEvent *event) {
@@ -108,12 +89,12 @@ bool TerminalPage::eventFilter(QObject *watched, QEvent *event) {
         if (event->type() == QEvent::Show) {
             QTimer::singleShot(0, this, [this] {
                 m_widget->setFocus(Qt::OtherFocusReason);
-                m_terminalWidget->forceActiveFocus(Qt::OtherFocusReason);
+                if (m_terminalItem) m_terminalItem->forceActiveFocus(Qt::OtherFocusReason);
             });
         } else if (event->type() == QEvent::KeyPress) {
-            const auto *keyEvent = static_cast<QKeyEvent *>(event);
+            auto *keyEvent = static_cast<QKeyEvent *>(event);
             if (keyEvent->key() == Qt::Key_Tab || keyEvent->key() == Qt::Key_Backtab) {
-                if (m_terminalCore) m_terminalCore->keyPressed(keyEvent->key(), keyEvent->modifiers(), "\t");
+                if (m_terminalItem) m_terminalItem->keyPressEvent(keyEvent);
                 return true;
             }
         }
@@ -130,7 +111,7 @@ void TerminalPage::closeEvent(QCloseEvent *event) {
 
 // private
 void TerminalPage::start() {
-    if (!m_conptyWidget || !m_terminalCore) return;
+    if (!m_conptyWidget || !m_terminalItem) return;
     const auto workingDirectory = m_session["workingDirectory"].toUrl();
 
     const bool started = m_conptyWidget->start(
@@ -138,18 +119,10 @@ void TerminalPage::start() {
         m_session["arguments"].toString(),
         workingDirectory.isEmpty() ? g_workspaceUrl : workingDirectory,
         m_session["environment"].toString(),
-        m_rows,
-        m_cols
+        m_terminalItem->grid().height(),
+        m_terminalItem->grid().width()
     );
     if (!started) close();
-}
-
-void TerminalPage::_resize(const int rows, const int cols) {
-    if (m_rows == rows && m_cols == cols) return;
-    m_rows = rows;
-    m_cols = cols;
-    if (m_terminalCore) m_terminalCore->resize(rows, cols);
-    if (m_conptyWidget) m_conptyWidget->resize(rows, cols);
 }
 
 void TerminalPage::stop() {

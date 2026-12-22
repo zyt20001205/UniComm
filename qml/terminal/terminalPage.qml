@@ -5,101 +5,61 @@ import QtQuick.Controls
 
 import UniComm
 
-Item {
-    id: root
-    required property TerminalPage terminalPage
-    anchors.fill: parent
+TerminalItem {
+    id: terminalItem
 
-    Rectangle {
-        anchors.fill: parent
-        color: global.theme.general.back
+    onShowContextMenu: (selection, link, pastable) => {
+        contextMenu.selection = selection
+        contextMenu.link = link
+        contextMenu.pastable = pastable
+        contextMenu.popup()
     }
 
-    TerminalWidget {
-        id: terminalWidget
-        anchors.fill: parent
-        damage: mainOverlay.debug
+    Rectangle {
+        visible: terminalItem.activeFocus && preeditInput.length > 0 && height > 0
+        x: Math.min(terminalItem.cursorRect.x, terminalItem.width - width)
+        y: terminalItem.cursorRect.y
+        width: Math.min(preeditInput.implicitWidth, terminalItem.width)
+        height: terminalItem.cursorRect.height
+        clip: true
+        color: global.theme.general.back
 
-        Component.onCompleted: root.terminalPage.terminalWidgetSet(terminalWidget)
-
-        onShowContextMenu: (selection, link, pastable) => {
-            mainTooltip.text = ""
-            contextMenu.selection = selection
-            contextMenu.link = link
-            contextMenu.pastable = pastable
-            contextMenu.popup()
-        }
-
-        onSetToolTip: (position, text) => {
-            if (text.length > 0) mainTooltip.position = position
-            mainTooltip.text = text
-        }
-
-        onDebugDamage: rect => {
-            damageOverlay.x = rect.x
-            damageOverlay.y = rect.y
-            damageOverlay.width = rect.width
-            damageOverlay.height = rect.height
-        }
-
-        onPreeditChanged: {
-            preeditInput.text = preedit.text
-            preeditInput.cursorPosition = Math.max(0, preedit.cursor)
-        }
-
-        Rectangle {
-            visible: terminalWidget.activeFocus && preeditInput.length > 0 && height > 0
-            x: Math.min(terminalWidget.cursorRect.x, terminalWidget.width - width)
-            y: terminalWidget.cursorRect.y
-            width: Math.min(preeditInput.implicitWidth, terminalWidget.width)
-            height: terminalWidget.cursorRect.height
-            clip: true
-            color: global.theme.general.back
-
-            TextInput {
-                id: preeditInput
-                anchors.fill: parent
-                enabled: false
-                readOnly: true
-                rightPadding: 1
-                font: terminalWidget.font
-                verticalAlignment: TextInput.AlignVCenter
-                color: global.theme.general.fore
-                cursorVisible: terminalWidget.preedit.cursor >= 0
-                cursorDelegate: Rectangle {
-                    visible: preeditInput.cursorVisible
-                    width: 1
-                    color: terminalWidget.preedit.color.valid ? terminalWidget.preedit.color : preeditInput.color
-                }
+        TextInput {
+            id: preeditInput
+            anchors.fill: parent
+            enabled: false
+            readOnly: true
+            rightPadding: 1
+            font: terminalItem.font
+            text: terminalItem.preedit.text
+            verticalAlignment: TextInput.AlignVCenter
+            color: global.theme.general.fore
+            cursorPosition: Math.max(0, terminalItem.preedit.cursor)
+            cursorVisible: terminalItem.preedit.cursor >= 0
+            cursorDelegate: Rectangle {
+                visible: preeditInput.cursorVisible
+                width: 1
+                color: terminalItem.preedit.color.valid ? terminalItem.preedit.color : preeditInput.color
             }
         }
+    }
 
-        Rectangle {
-            id: damageOverlay
-            visible: mainOverlay.debug
-            color: "transparent"
-            border.color: "#ff00ff"
-            border.width: 1
-            z: 100
+    ScrollBar {
+        minimumSize: Math.min(1, 20 / Math.max(1, height))
+        anchors.top: parent.top
+        anchors.right: parent.right
+        anchors.bottom: parent.bottom
+        z: 10
+
+        palette {
+            mid: global.theme.general.stroke
+            dark: global.theme.general.strokePressed
         }
+        size: terminalItem.scrollSize
+        position: terminalItem.scrollPosition
 
-        ScrollBar {
-            minimumSize: Math.min(1, 20 / Math.max(1, height))
-            anchors.top: parent.top
-            anchors.right: parent.right
-            anchors.bottom: parent.bottom
-            z: 10
-
-            palette {
-                mid: global.theme.general.stroke
-                dark: global.theme.general.strokePressed
-            }
-            size: root.terminalPage.terminalCore.scrollSize
-            position: root.terminalPage.terminalCore.scrollPosition
-
-            onPositionChanged: {
-                if (pressed) root.terminalPage.terminalCore.scrollPosition = position
-            }
+        onPositionChanged: {
+            if (pressed && position !== terminalItem.scrollPosition) terminalItem.scrollPosition = position
         }
     }
 
@@ -132,7 +92,7 @@ Item {
             icon.source: "qrc:/icon/paste.svg"
             icon.width: 16; icon.height: 16
 
-            onTriggered: terminalWidget.paste()
+            onTriggered: terminalItem.paste()
         }
 
         Menu {
