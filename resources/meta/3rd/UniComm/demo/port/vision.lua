@@ -20,8 +20,9 @@ end
 -- Poll without waiting. The preview can advance while recognition is still busy.
 -- local latestResults, latestFrame = vision:read()
 
--- Save the JPEG returned by read, without capturing another frame.
+-- Preview and save the same JPEG without capturing another frame.
 if #frame > 0 then
+    io.image(frame, 60)
     local file <close> = assert(io.open("preview.jpg", "wb"))
     file:write(frame)
 end

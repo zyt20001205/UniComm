@@ -4,6 +4,8 @@
 #include <QJsonObject>
 #include <QMutex>
 #include <QObject>
+#include <optional>
+#include <string>
 
 class LuaInterpreter;
 class QThread;
@@ -29,6 +31,8 @@ public:
     QJsonObject finish();
 
     void print(const sol::variadic_args &args) const;
+
+    void image(const std::string &data, std::optional<int> cols, std::optional<int> rows) const;
 
     void stdIn(const QByteArray &data) const;
 

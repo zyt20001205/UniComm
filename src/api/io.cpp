@@ -2,6 +2,7 @@
 
 #include <fcntl.h>
 #include <io.h>
+#include <QImage>
 #include <QVariant>
 #include <sol/object.hpp>
 #include <sol/variadic_args.hpp>
@@ -15,6 +16,8 @@ IO *IO::bind(LuaInterpreter *interpreter) {
     auto &lua = interpreter->luaGet();
     auto *obj = new IO(interpreter);
     lua.set_function("print", &IO::print, obj);
+    auto io = lua["io"].get<sol::table>();
+    io.set_function("image", &IO::image, obj);
     return obj;
 }
 
@@ -210,6 +213,29 @@ void IO::print(const sol::variadic_args &args) const {
     }
     data.append('\n');
     stdOut(data);
+}
+
+void IO::image(const std::string &data, const std::optional<int> cols, const std::optional<int> rows) const {
+    if ((cols && *cols <= 0) || (rows && *rows <= 0)) throw sol::error("image dimensions must be positive");
+    const auto image = QImage::fromData(QByteArrayView(data)).convertToFormat(QImage::Format_RGBA8888);
+    if (image.isNull()) throw sol::error("failed to decode image");
+
+    QByteArray header = "\x1b_Ga=T,f=32,q=2,s=" + QByteArray::number(image.width()) + ",v=" + QByteArray::number(image.height());
+    if (cols) header += ",c=" + QByteArray::number(*cols);
+    if (rows) header += ",r=" + QByteArray::number(*rows);
+
+    // Kitty allows 4096 Base64 characters per chunk. Only the first carries image metadata.
+    constexpr qsizetype chunkSize = 4096 / 4 * 3;
+    const auto *pixels = reinterpret_cast<const char *>(image.constBits());
+    const auto size = image.sizeInBytes();
+    for (qsizetype offset = 0; offset < size; offset += chunkSize) {
+        const auto length = qMin(chunkSize, size - offset);
+        QByteArray chunk = offset == 0 ? header : QByteArray("\x1b_Gq=2");
+        chunk += offset + length < size ? ",m=1;" : ",m=0;";
+        chunk += QByteArray::fromRawData(pixels + offset, length).toBase64();
+        chunk += "\x1b\\";
+        stdOut(chunk);
+    }
 }
 
 // private
