@@ -1,9 +1,9 @@
 #include "terminal/terminalModule.h"
 
 #include <QJsonArray>
-#include <QQuickView>
 #include <QUuid>
 
+#include "diagnosticsModule.h"
 #include "globals.h"
 #include "mainWindow/mainWindow.h"
 #include "core/globalManager.h"
@@ -113,7 +113,7 @@ TerminalPage *TerminalModule::terminalOpen(const QString &id, const TerminalBack
     auto *terminalPage = terminalConstruct(terminalUrl, backend);
     if (!terminalPage) return nullptr;
     QJSEngine::setObjectOwnership(terminalPage, QJSEngine::CppOwnership);
-    g_globalManager->logModuleGet()->addDockWidgetAsTab(terminalPage);
+    g_globalManager->diagnosticsModuleGet()->addDockWidgetAsTab(terminalPage);
     return terminalPage;
 }
 
