@@ -1,16 +1,20 @@
 #include "terminal/module/terminalRenderer.h"
 
+#include <algorithm>
+#include <QHash>
 #include <QPainter>
 
 // public
 TerminalRenderer::TerminalRenderer() {
     if (ghostty_render_state_new(nullptr, &m_renderState) != GHOSTTY_SUCCESS ||
         ghostty_render_state_row_iterator_new(nullptr, &m_rowIterator) != GHOSTTY_SUCCESS ||
-        ghostty_render_state_row_cells_new(nullptr, &m_rowCells) != GHOSTTY_SUCCESS)
+        ghostty_render_state_row_cells_new(nullptr, &m_rowCells) != GHOSTTY_SUCCESS ||
+        ghostty_render_state_image_iterator_new(nullptr, &m_imageIterator) != GHOSTTY_SUCCESS)
         qFatal("Failed to allocate Ghostty render state");
 }
 
 TerminalRenderer::~TerminalRenderer() {
+    ghostty_render_state_image_iterator_free(m_imageIterator);
     ghostty_render_state_row_cells_free(m_rowCells);
     ghostty_render_state_row_iterator_free(m_rowIterator);
     ghostty_render_state_free(m_renderState);
@@ -22,6 +26,8 @@ void TerminalRenderer::fontSet(const QFont &font) {
     const QFontMetricsF metrics(font);
     m_cellSize = {qMax(1, qCeil(metrics.horizontalAdvance('M'))), qMax(1, qCeil(metrics.lineSpacing()))};
     m_fontAscent = qCeil(metrics.ascent());
+    // Pixel-sized images can keep the same grid position while their origin moves.
+    m_imagesGeneration = 0;
 }
 
 // public: render state
@@ -33,8 +39,9 @@ QRect TerminalRenderer::renderStateUpdate(const GhosttyTerminal terminal) {
 
     const auto grid = gridSizeGet();
     const int width = grid.width() * m_cellSize.width();
-    if (dirty == GHOSTTY_RENDER_STATE_DIRTY_FULL) return {0, 0, width, grid.height() * m_cellSize.height()};
-    QRect damage;
+    const QRect viewport(0, 0, width, grid.height() * m_cellSize.height());
+    QRect damage = imagesUpdate(terminal, viewport);
+    if (dirty == GHOSTTY_RENDER_STATE_DIRTY_FULL) return viewport;
     if (dirty == GHOSTTY_RENDER_STATE_DIRTY_PARTIAL) {
         ghostty_render_state_get(m_renderState, GHOSTTY_RENDER_STATE_DATA_ROW_ITERATOR, &m_rowIterator);
         uint16_t row;
@@ -138,7 +145,51 @@ void TerminalRenderer::paint(QPainter *painter, const QRectF &clip, const QPalet
             }
         }
     }
+    if (!m_images.isEmpty()) {
+        const QRectF visible = clip.intersected(QRectF(0, 0, grid.width() * w, grid.height() * h));
+        painter->save();
+        painter->setClipRect(visible, Qt::IntersectClip);
+        for (const auto &placement: m_images) {
+            if (visible.intersects(placement.target))
+                painter->drawImage(placement.target, placement.image, placement.source);
+        }
+        painter->restore();
+    }
     ghostty_render_state_clean(m_renderState);
+}
+
+// private: image
+QRect TerminalRenderer::imagesUpdate(const GhosttyTerminal terminal, const QRect &viewport) {
+    uint64_t generation{};
+    if (ghostty_render_state_get(m_renderState, GHOSTTY_RENDER_STATE_DATA_IMAGE_PLACEMENTS_GENERATION, &generation) != GHOSTTY_SUCCESS ||
+        generation == m_imagesGeneration) return {};
+
+    GhosttyKittyGraphics graphics{};
+    if (ghostty_terminal_get(terminal, GHOSTTY_TERMINAL_DATA_KITTY_GRAPHICS, &graphics) != GHOSTTY_SUCCESS ||
+        ghostty_render_state_get(m_renderState, GHOSTTY_RENDER_STATE_DATA_IMAGE_ITERATOR, &m_imageIterator) != GHOSTTY_SUCCESS) return {};
+
+    // Placements change on scroll, but the pixel generation stays the same.
+    QHash<uint64_t, QImage> pixels;
+    for (const auto &placement: std::as_const(m_images)) pixels.insert(placement.generation, placement.image);
+    QList<TerminalImage> images;
+    while (ghostty_render_state_image_iterator_next(m_imageIterator)) {
+        auto placement = uni_cast<TerminalImage>(m_imageIterator, m_cellSize);
+        if (!placement.target.intersects(viewport)) continue;
+
+        auto &image = pixels[placement.generation];
+        if (image.isNull()) image = uni_cast<QImage>(ghostty_kitty_graphics_image(graphics, placement.id));
+        if (image.isNull()) continue;
+        placement.image = image;
+        images.append(std::move(placement));
+    }
+    std::ranges::stable_sort(images, {}, &TerminalImage::z);
+
+    QRect damage;
+    for (const auto &placement: std::as_const(m_images)) damage |= placement.target.intersected(viewport).toAlignedRect();
+    for (const auto &placement: std::as_const(images)) damage |= placement.target.intersected(viewport).toAlignedRect();
+    m_images = std::move(images);
+    m_imagesGeneration = generation;
+    return damage;
 }
 
 // private: render state data

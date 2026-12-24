@@ -1,7 +1,7 @@
 #ifndef UNICOMM_TERMINALCAST_H
 #define UNICOMM_TERMINALCAST_H
 
-#include <QColor>
+#include <QImage>
 #include <QSinglePointEvent>
 #include <ghostty/vt.h>
 
@@ -34,6 +34,25 @@ template<typename To>
 
 template<>
 [[nodiscard]] GhosttyGridRef uni_cast<GhosttyGridRef>(const QPointF &from, GhosttyTerminal terminal, const GhosttySizeReportSize &size);
+
+// image
+template<>
+[[nodiscard]] QImage uni_cast<QImage, GhosttyKittyGraphicsImage>(const GhosttyKittyGraphicsImage &from);
+
+struct TerminalImage {
+    uint32_t id{};
+    uint64_t generation{};
+    int32_t z{};
+    QRectF source;
+    QRectF target;
+    QImage image;
+};
+
+template<typename To>
+[[nodiscard]] To uni_cast(const GhosttyRenderStateImageIterator &from, const QSize &cellSize);
+
+template<>
+[[nodiscard]] TerminalImage uni_cast<TerminalImage>(const GhosttyRenderStateImageIterator &from, const QSize &cellSize);
 
 // point
 template<typename To>

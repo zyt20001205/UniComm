@@ -48,6 +48,59 @@ GhosttyGridRef uni_cast<GhosttyGridRef>(const QPointF &from, const GhosttyTermin
     return to;
 }
 
+// image
+template<>
+QImage uni_cast<QImage, GhosttyKittyGraphicsImage>(const GhosttyKittyGraphicsImage &from) {
+    uint32_t width{}, height{};
+    GhosttyKittyImageFormat format{};
+    GhosttyString pixels{};
+    if (!from ||
+        ghostty_kitty_graphics_image_get(from, GHOSTTY_KITTY_GRAPHICS_IMAGE_DATA_WIDTH, &width) != GHOSTTY_SUCCESS ||
+        ghostty_kitty_graphics_image_get(from, GHOSTTY_KITTY_GRAPHICS_IMAGE_DATA_HEIGHT, &height) != GHOSTTY_SUCCESS ||
+        ghostty_kitty_graphics_image_get(from, GHOSTTY_KITTY_GRAPHICS_IMAGE_DATA_FORMAT, &format) != GHOSTTY_SUCCESS ||
+        ghostty_kitty_graphics_image_get(from, GHOSTTY_KITTY_GRAPHICS_IMAGE_DATA_PIXELS, &pixels) != GHOSTTY_SUCCESS) return {};
+
+    QImage::Format imageFormat;
+    switch (format) {
+        case GHOSTTY_KITTY_IMAGE_FORMAT_RGB: imageFormat = QImage::Format_RGB888; break;
+        case GHOSTTY_KITTY_IMAGE_FORMAT_RGBA: imageFormat = QImage::Format_RGBA8888; break;
+        default: return {};
+    }
+    // Ghostty owns tightly packed pixels only until the next terminal mutation.
+    const qsizetype stride = static_cast<qsizetype>(width) * (format == GHOSTTY_KITTY_IMAGE_FORMAT_RGB ? 3 : 4);
+    return QImage(pixels.ptr, width, height, stride, imageFormat).copy();
+}
+
+template<>
+TerminalImage uni_cast<TerminalImage>(const GhosttyRenderStateImageIterator &from, const QSize &cellSize) {
+    GhosttyImageProtocol protocol{};
+    GhosttyImageLayer layer{};
+    ghostty_render_state_image_get(from, GHOSTTY_RENDER_STATE_IMAGE_DATA_PROTOCOL, &protocol);
+    ghostty_render_state_image_get(from, GHOSTTY_RENDER_STATE_IMAGE_DATA_LAYER, &layer);
+    if (protocol != GHOSTTY_IMAGE_PROTOCOL_KITTY || layer != GHOSTTY_IMAGE_LAYER_ABOVE_TEXT) return {};
+
+    uint32_t offsetX{}, offsetY{}, width{}, height{}, x{}, y{}, sourceWidth{}, sourceHeight{};
+    int32_t col{}, row{};
+    TerminalImage to;
+    ghostty_render_state_image_get(from, GHOSTTY_RENDER_STATE_IMAGE_DATA_IMAGE_ID, &to.id);
+    ghostty_render_state_image_get(from, GHOSTTY_RENDER_STATE_IMAGE_DATA_IMAGE_GENERATION, &to.generation);
+    ghostty_render_state_image_get(from, GHOSTTY_RENDER_STATE_IMAGE_DATA_Z, &to.z);
+    ghostty_render_state_image_get(from, GHOSTTY_RENDER_STATE_IMAGE_DATA_VIEWPORT_COL, &col);
+    ghostty_render_state_image_get(from, GHOSTTY_RENDER_STATE_IMAGE_DATA_VIEWPORT_ROW, &row);
+    ghostty_render_state_image_get(from, GHOSTTY_RENDER_STATE_IMAGE_DATA_CELL_OFFSET_X, &offsetX);
+    ghostty_render_state_image_get(from, GHOSTTY_RENDER_STATE_IMAGE_DATA_CELL_OFFSET_Y, &offsetY);
+    ghostty_render_state_image_get(from, GHOSTTY_RENDER_STATE_IMAGE_DATA_PIXEL_WIDTH, &width);
+    ghostty_render_state_image_get(from, GHOSTTY_RENDER_STATE_IMAGE_DATA_PIXEL_HEIGHT, &height);
+    ghostty_render_state_image_get(from, GHOSTTY_RENDER_STATE_IMAGE_DATA_SOURCE_X, &x);
+    ghostty_render_state_image_get(from, GHOSTTY_RENDER_STATE_IMAGE_DATA_SOURCE_Y, &y);
+    ghostty_render_state_image_get(from, GHOSTTY_RENDER_STATE_IMAGE_DATA_SOURCE_WIDTH, &sourceWidth);
+    ghostty_render_state_image_get(from, GHOSTTY_RENDER_STATE_IMAGE_DATA_SOURCE_HEIGHT, &sourceHeight);
+
+    to.source = QRectF(x, y, sourceWidth, sourceHeight);
+    to.target = QRectF(qreal(col) * cellSize.width() + offsetX, qreal(row) * cellSize.height() + offsetY, width, height);
+    return to;
+}
+
 // point
 template<>
 GhosttyPoint uni_cast<GhosttyPoint>(const QPointF &from, const GhosttySizeReportSize &size) {

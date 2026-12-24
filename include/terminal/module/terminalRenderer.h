@@ -35,6 +35,9 @@ public:
     void paint(QPainter *painter, const QRectF &clip, const QPalette &palette, bool focused, bool cursorOn) const;
 
 private:
+    // private: image
+    [[nodiscard]] QRect imagesUpdate(GhosttyTerminal terminal, const QRect &viewport);
+
     // private: render state data
     [[nodiscard]] QSize gridSizeGet() const;
 
@@ -45,6 +48,9 @@ private:
     GhosttyRenderState m_renderState{};
     GhosttyRenderStateRowIterator m_rowIterator{};
     GhosttyRenderStateRowCells m_rowCells{};
+    GhosttyRenderStateImageIterator m_imageIterator{};
+    uint64_t m_imagesGeneration{};
+    QList<TerminalImage> m_images;
     QFont m_font{};
     QSize m_cellSize{};
     int m_fontAscent{};
