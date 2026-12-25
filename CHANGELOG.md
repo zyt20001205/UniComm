@@ -1,3 +1,67 @@
+# v1.0.0 - The Real World Update
+
+**Build software that moves the real world.**
+
+UniComm 1.0 lets you take the same Lua device code from a background task to
+an interactive terminal or a web application. Write it yourself, work with the
+built-in Agent, or connect an external coding assistant through MCP.
+
+[Watch the 1.0 intro](https://www.bilibili.com/video/BV1vMSTz9E2s/): two interfaces
+for one Bambu Lab A1, from live telemetry and camera frames to a 3D light control.
+
+## Highlights
+
+- Build local web interfaces with `ui.web()` and call Lua functions directly from JavaScript.
+- Display images alongside text in the terminal with `io.image()`.
+- Run Lua work concurrently with one-shot tasks, reusable workers, and shared channels.
+- Read network camera streams and use PaddleOCR or YOLO26s on Vision ports.
+- Edit Lua and web projects in the same workspace with new language servers, HTML previews, and customizable shortcuts.
+
+## Web Interfaces
+
+- Open a local HTML page in a UniComm tab. JavaScript calls named Lua handlers through `/handlers.js` and receives a Promise for each call.
+- Pass nested objects and arrays between JavaScript and Lua. A handler can return a task to resolve the Promise when work finishes.
+- Keep a script's thread alive while its pages are open. Close a page explicitly with `web:close()` or let the user close the tab.
+- Preview HTML, reload it on save, and navigate with the new web toolbar. Editor previews do not expose Lua handlers.
+- Optionally share a page on the LAN. **Use trusted networks only:** anyone who can reach the URL can read files under the HTML directory and call its handlers without authentication. Sharing is off by default.
+
+## Lua Runtime and Terminal
+
+- Added `Task.run()` for independent jobs and `Thread.start()` for workers that process queued calls in order and retain state between calls.
+- Added `Channel.new()` for passing messages between threads. Bounded queues can wait for space or replace the oldest message to keep the latest sample.
+- Added `json.encode()`, `json.decode()`, and `json.null` to preserve explicit nulls, handle top-level scalars, and distinguish arrays from objects.
+- Switched terminal emulation to Ghostty VT and added Kitty graphics support for inline images. Lua can display encoded image bytes at the cursor and size them in terminal cells.
+- Moved terminal output next to Diagnostics so scripts and their output can stay visible together.
+
+## Vision
+
+- Added HTTP and HTTPS camera streams, including MJPEG, alongside local cameras and screens.
+- Replaced Tesseract with PaddleOCR for text detection and recognition. Added YOLO26s object detection with class and confidence filters.
+- Separated capture from recognition. Scripts can read the latest cached results immediately or wait for the next recognition pass.
+
+## Editor and Workbench
+
+- Added language servers for HTML, CSS, JSON, and TypeScript. Improved completion snippets, signature help, rename, formatting, and semantic highlighting.
+- Combined hover documentation and diagnostics in a single popup with spelling suggestions. Added technical dictionaries and inline color previews.
+- Added bracket matching, search markers and previews on the scrollbar, and code previews in workspace search results.
+- Restored editor view state and folded lines when reopening documents. Added configurable fonts, indentation, whitespace display, and keyboard shortcuts with conflict detection.
+- Reworked menus and dock controls, added an editor context menu, and fixed overlay flicker and floating web view handling.
+
+## Upgrading from v0.3.3
+
+| Previous API | In v1.0.0 |
+|:-------------|:----------|
+| `ui.message()`, `ui.input()`, `ui.file()`, `ui.image()`, `ui.database()`, `ui.table()`, `ui.plot()` | Rebuild custom interfaces with `ui.web()` and HTML. For terminal images, use `io.image()`. |
+| `thread.start(fn)` | Use `Task.run(fn)` for a single job, or create a worker with `Thread.start()` and call `worker:invoke(fn)`. |
+| `thread.stop(id)`, `thread.sleep(ms)` | Keep the worker handle and call `worker:stop()`. Use `Thread.sleep(ms)` to pause the current thread. |
+| `string.toJson()`, `string.fromJson()` | Use `json.encode()` and `json.decode()`. Check for `json.null` rather than `nil` when a field is explicitly null. |
+| Vision `port:write()` commands | Vision ports are now read-only. Use `local results, frame = port:read(0, timeout)`. The latest JPEG may be newer than the recognition results. |
+| `io.speak()` | Removed from the Lua API. |
+
+For source builds, sync and initialize Git submodules, install the Ghostty VT
+development package, and run `npm ci` in `3rd/npm` before configuring CMake.
+The Windows package includes the Node.js runtime and web language servers.
+
 # v0.3.3 - The Workbench Update
 
 ## Highlights

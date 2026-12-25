@@ -9,13 +9,18 @@ class APIs; source files remain the authority for implementation details.
 ```mermaid
 flowchart TB
     user["User"] --> agent["AgentModule"]
+    user --> document["DocumentModule"]
+    external["External coding assistant"] --> mcp["McpService"]
+    mcp --> tools["ToolsModule"]
     agent --> runtime["RuntimeModule"]
-    runtime --> tools["ToolsModule"]
-    tools --> document["DocumentModule"]
+    runtime --> tools
+    tools --> document
     tools --> ports["PortModule"]
     tools --> lua["ThreadpoolModule and LuaInterpreter"]
+    document --> lua
     lua --> ports
-    lua --> ui["Script-owned UI windows"]
+    lua --> terminal["Interactive terminal"]
+    lua --> web["Local HTML page via ui.web()"]
     document --> lsp["Language services"]
     ports --> device["Devices and services"]
 ```
@@ -73,7 +78,7 @@ name, which separates transport configuration from protocol logic. Port objects
 run on dedicated threads and use ring buffers for communication-oriented reads.
 
 Available port families include serial and network transports, WebSocket,
-Bluetooth LE, and video/OCR workflows. Protocol APIs such as Modbus operate
+Bluetooth LE, and Vision ports. Protocol APIs such as Modbus and MQTT operate
 on top of configured ports.
 
 ## Data and observability
@@ -85,11 +90,13 @@ switching applications.
 
 ## Trust boundary
 
-UniComm keeps model output separate from execution:
+For the built-in Agent, UniComm keeps model output separate from execution:
 
 - Generated Lua remains inspectable source code.
 - Access modes determine which tools can run immediately.
 - Sensitive edits and script execution can require explicit approval.
 - Tool activity and runtime output stay visible in the conversation and workspace.
 
-This is a human-in-the-loop engineering boundary, not a safety certification.
+The local MCP server exposes a subset of tools directly to external clients.
+It does not route calls through the built-in Agent's approval flow. Use a
+trusted client and configure its tool permissions before connecting hardware.

@@ -4,139 +4,156 @@
 
 <h1>UniComm</h1>
 
-<p><strong>An agent-powered workspace for device communication and automation.</strong></p>
+<p><strong>Build software that moves the real world.</strong></p>
 
 <p>
-Describe a device task. UniComm inspects the workspace and its APIs, builds an
-auditable Lua workflow, asks before sensitive actions, runs it against configured
-ports, and brings the results back into the same workspace.
+UniComm is a Windows IDE for building software that talks to physical devices.
+Write Lua yourself, work with the built-in Agent, or connect an external AI coding assistant through MCP.
 </p>
 
 <p>
 <a href="https://github.com/zyt20001205/UniComm/releases"><img src="https://img.shields.io/github/v/release/zyt20001205/UniComm?color=%2334D058&amp;label=Version" alt="GitHub release"></a>
 <a href="LICENSE"><img src="https://img.shields.io/badge/License-GPLv3-blue.svg" alt="License: GPL v3"></a>
-<a href="https://www.qt.io/"><img src="https://img.shields.io/badge/Qt-6.11.1-green" alt="Qt 6.11.1"></a>
+<a href="https://www.qt.io/"><img src="https://img.shields.io/badge/Qt-6-green" alt="Qt 6"></a>
 <a href="https://github.com/zyt20001205/UniComm/releases"><img src="https://img.shields.io/badge/Platform-Windows-lightgrey" alt="Platform: Windows"></a>
 </p>
 
 <p>
-<strong><a href="https://www.bilibili.com/video/BV1oybT64Edo/">Intro</a></strong> |
-<strong><a href="#demos">Watch Demo</a></strong> |
-<strong><a href="https://github.com/zyt20001205/UniComm/releases">Download</a></strong> |
-<strong><a href="CHANGELOG.md">Changelog</a></strong> |
-<strong><a href="#documentation">Documentation</a></strong>
+<strong><a href="https://github.com/zyt20001205/UniComm/releases">Download for Windows</a></strong> |
+<strong><a href="#documentation">Docs</a></strong> |
+<a href="https://www.bilibili.com/video/BV1vMSTz9E2s/">Watch Intro</a> |
+<a href="#see-it-in-action">Demos</a> |
+<a href="CHANGELOG.md">Changelog</a>
 </p>
 
 </div>
 
 <p align="center">
-<a href="docs/assets/screenshot/hero.png"><img src="docs/assets/screenshot/hero.png" alt="UniComm running an Agent-generated Modbus TCP commissioning workflow"></a>
+<a href="docs/assets/screenshot/hero.png"><img src="docs/assets/screenshot/hero.png" alt="Bambu Lab A1 in UniComm: a Lua terminal shows nozzle and bed temperatures and a camera frame, and a 3D printer model has a chamber light control."></a>
 </p>
 
-<p align="center"><sub>An Agent-generated Lua workflow writes Modbus registers, verifies the readback, and records the results in one workspace.</sub></p>
+<p align="center"><sub>Two views of the same Bambu Lab A1, built with UniComm. An interactive Lua terminal shows live telemetry and camera footage, while a 3D web interface controls the chamber light.</sub></p>
 
 ## What is UniComm?
 
-UniComm is a Windows desktop workspace for engineers who need to communicate
-with devices, inspect data, and turn one-off debugging steps into repeatable
-automation.
+Turning on a printer's light takes one command. How do you know it worked?
+Read the next status report and check the camera. In UniComm, you can put
+that sequence in a Lua function and call it from a key in the terminal or
+a button on a 3D model.
 
-Its Agent goes beyond suggesting code. It can inspect the current workspace,
-consult UniComm's Lua API annotations and examples, edit scripts, check
-diagnostics, request approval, execute the result, and report what happened.
-The generated Lua remains visible, editable, debuggable, and reusable without
-the Agent.
+UniComm keeps the device connections, Lua editor, debugger, and Git history
+in one workspace. The code is yours to inspect, change, and run again
+without another model call.
 
-Typical workflows include:
+## From Hardware to Applications
 
-- Bringing up serial and network connections.
-- Reading, writing, and diagnosing Modbus devices.
-- Collecting device data into tables, files, and plots.
-- Repairing a communication script and running it again for verification.
-- Composing multi-step device and software automation in one workspace.
-
-## How it works
+Give each connection a name. If a device moves to a different COM port or
+IP address, update the connection settings without changing your script.
 
 ```mermaid
-flowchart LR
-    task["Device task"] --> agent["Agent"]
-    workspace["Workspace and UniComm APIs"] --> agent
-    agent --> lua["Reviewable Lua workflow"]
-    lua --> approval{"Permission gate"}
-    approval --> runtime["Lua runtime"]
-    runtime --> ports["Ports and devices"]
-    runtime --> results["Logs, tables, files, and plots"]
+flowchart TB
+    devices["Serial · TCP · TLS · UDP · WebSocket · Bluetooth LE · Vision"]
+    devices --> ports["Named ports and common I/O"]
+    ports --> builtins["Modbus · HTTP · MQTT · FTP · SMTP · IMAP"]
+    ports --> custom["Direct I/O and custom protocols"]
+    builtins --> lua["Lua runtime"]
+    custom --> lua
+    lua --> background["Background tasks"]
+    lua --> terminal["Interactive terminal"]
+    lua --> web["Web and 3D interfaces"]
 ```
 
-| Layer           | Responsibility                                                              |
-|:----------------|:----------------------------------------------------------------------------|
-| Agent           | Understands the task, inspects context, and prepares the workflow.          |
-| Lua workflow    | Keeps the proposed automation explicit and reviewable.                      |
-| Permission gate | Leaves sensitive writes and execution under user control.                   |
-| Runtime         | Executes and debugs the workflow against ports, services, and data modules. |
+Use a built-in protocol when it fits. For example, [subscribe to an MQTT topic](resources/meta/3rd/UniComm/demo/mqtt.lua)
+over TCP or TLS, or [read and write Modbus RTU registers](resources/meta/3rd/UniComm/demo/modbusRtu.lua)
+over serial. For a device with its own wire format, use [port I/O](resources/meta/3rd/UniComm/demo/port/common.lua)
+to send bytes and read a reply by length or delimiter. A [Vision port](resources/meta/3rd/UniComm/demo/port/vision.lua)
+can return a JPEG frame alongside recognition results.
 
-Simple tasks can run through a general Agent. Larger tasks can use the Team
-strategy, where a supervisor coordinates hardware and software roles while the
-same permission and runtime boundaries remain in place.
+## Built for AI Agents
 
-## Why Agent + Lua?
+### Built-in Agent
 
-An Agent is useful for discovering APIs and assembling a solution, but device
-automation also needs predictable execution and human control. UniComm uses Lua
-as the boundary between those concerns:
+Give the Agent a protocol document and a task. It can look up Lua APIs,
+inspect configured ports, edit a script, and check diagnostics. Depending
+on the access mode, it asks for approval before editing files or running
+code. You can review the changes and follow the execution trace in the IDE.
 
-- The Agent can create and revise the workflow quickly.
-- The user can inspect exactly what will run.
-- The runtime can execute the same workflow repeatedly without another model call.
-- Existing scripts remain useful as normal source files with completion,
-  diagnostics, debugging, and version control.
+### External assistants via MCP
 
-## Demos
+Connect an MCP client to UniComm's local Model Context Protocol server at
+`http://127.0.0.1:32167/mcp`. The assistant can use its own editor to write
+workspace files and UniComm's tools to configure ports, inspect diagnostics,
+run Lua, set breakpoints, and step through code.
 
-| Workflow                                                                          | Result                                                                                                                                                                                                         |
-|:----------------------------------------------------------------------------------|:---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| [From Protocol to Proof](https://www.bilibili.com/video/BV1oybT64Edo/)            | The Agent reads a custom ESP32 protocol, resolves the serial connection with user input, generates reviewable Lua, requests execution permission, runs on real hardware, and exposes the trace and evaluation. |
-| [Modbus telemetry to FTP](https://www.bilibili.com/video/BV1Jxby6NEVr/)           | The Agent creates the required Modbus RTU and FTP ports, collects register samples in a DataTable, exports them to CSV, uploads the file, and verifies the result.                                             |
-| [ESP protocol to Bark notification](https://www.bilibili.com/video/BV1cZbQ64EYA/) | The Agent reads a custom ESP32 protocol, builds a Lua workflow that blinks and verifies the board LED, requests the Bark key, and sends a completion notification.                                             |
+For the A1 terminal shown above, an external assistant used an existing
+printer driver library to write the Lua script. It configured the connections
+and ran the script through MCP. Pressing **L** toggles the light, and the
+event log shows the printer's confirmation.
 
-## Capabilities
+Connect only trusted clients. The built-in Agent's approval settings do not
+apply to external MCP calls.
 
-| Area                   | Highlights                                                                                                                                                                 |
-|:-----------------------|:---------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Agent                  | Solo and Team strategies, planning, permission gates, user input, steering, context compaction, MCP tools, Lua hooks, workspace changes, execution traces, and evaluation. |
-| Lua runtime            | Embedded execution, language-server support, diagnostics, debugging, multiple threads, and access to UniComm modules.                                                      |
-| Connectivity           | Serial, TCP, UDP, SSL, WebSocket, Bluetooth LE, and video/OCR-oriented port workflows.                                                                                     |
-| Protocols and services | Modbus RTU/ASCII/TCP, HTTP, FTP, SMTP, IMAP, and lower-level port I/O.                                                                                                     |
-| Data and workspace     | Custom QML windows with Lua callbacks, files, terminal sessions, Git tools, and document viewers. |
+## One Runtime, Multiple Interfaces
 
-Some transports and integrations are still experimental in the current pre-1.0 release.
-See the [capability overview](docs/capabilities.md) and
-[changelog](CHANGELOG.md) for more detail.
+The same Lua device code can serve all three uses:
 
-## Getting started
+- **Background tasks:** Collect readings, log events, or send alerts without building a UI.
+- **Interactive terminal:** Read keyboard input, display live values, and draw camera frames at the cursor with [`io.image()`](resources/meta/3rd/UniComm/library/io.d.lua).
+- **Web and 3D interfaces:** Open a local HTML page with [`ui.web()`](resources/meta/3rd/UniComm/library/ui.d.lua). JavaScript calls named Lua handlers and receives their results as promises, so a button or a 3D control can invoke the same device function.
 
-1. Download the latest Windows package from [Releases](https://github.com/zyt20001205/UniComm/releases).
-2. Extract it to a writable directory and run `UniComm.exe`.
-3. Select a workspace directory when prompted.
-4. Configure an OpenAI-compatible provider from the Agent management window.
-5. Configure a port or open an existing Lua workflow.
+<a id="demos"></a>
 
-UniComm is currently distributed as portable pre-1.0 software. Keep the extracted
-runtime directories next to `UniComm.exe`.
+## See It in Action
+
+**[Watch the UniComm 1.0 intro](https://www.bilibili.com/video/BV1vMSTz9E2s/)** to see
+how a Lua terminal and a 3D web interface connect to the same Bambu Lab A1.
+
+### Earlier demos
+
+These recordings show earlier versions of UniComm.
+
+| Demo | What happens |
+|:-----|:-------------|
+| [From Protocol to Proof](https://www.bilibili.com/video/BV1oybT64Edo/) | The Agent reads an ESP32 protocol, asks which serial connection to use, and runs the Lua script on real hardware after approval. The trace shows how it verified the result. |
+| [Modbus telemetry to FTP](https://www.bilibili.com/video/BV1Jxby6NEVr/) | The Agent collects Modbus RTU samples in a DataTable, exports a CSV file, uploads it over FTP, and verifies the upload. |
+| [ESP protocol to Bark notification](https://www.bilibili.com/video/BV1cZbQ64EYA/) | A Lua script blinks an ESP32 LED, checks its state, and sends a Bark notification when the task is complete. |
+
+## Getting Started
+
+1. Download the Windows x64 package from [Releases](https://github.com/zyt20001205/UniComm/releases).
+2. Extract the entire package to a writable folder and run `UniComm.exe`. Keep the runtime folders beside the executable.
+3. Choose **File > Open Workspace** and select a folder for your scripts.
+4. Create `hello.lua` in that folder, save the following code, and choose **Exec > Run hello.lua**.
+
+```lua
+print("Hello from UniComm")
+print("Configured ports:", Port.list())
+```
+
+The terminal shows the greeting and any configured ports. You don't need
+hardware or an AI provider for this first run.
+
+Next, pick a [Lua example](resources/meta/3rd/UniComm/demo) and configure the port it expects.
+Check the commands and addresses before running it: some examples write to the device.
+
+Only the built-in Agent needs an AI provider configured in UniComm. To use it,
+open the Agent management window and add an OpenAI-compatible provider.
 
 ## Documentation
 
-- [Architecture](docs/architecture.md)
+- [Lua API reference](resources/meta/3rd/UniComm/library) and [runnable examples](resources/meta/3rd/UniComm/demo)
 - [Capability overview](docs/capabilities.md)
+- [Architecture](docs/architecture.md)
 - [Changelog](CHANGELOG.md)
 - [Legacy technical matrix and development schedule](docs/README_legacy.md)
-- [Lua API annotations and examples](resources/meta/3rd/UniComm)
 
-## Project status
+## Project Status
 
-The current line is **v0.3.3 - The Workbench Update** for Windows x64. The project is under active
-development, and pre-1.0 releases may contain incomplete or experimental features.
-They should not be treated as a safety-certified control system.
+**v1.0.0 - The Real World Update** is a portable Windows x64 release.
+See the [changelog](CHANGELOG.md) for new features and Lua migration notes.
+
+Some features are experimental. Review scripts before running them on real
+hardware. UniComm is not a safety-certified control system.
 
 ## License
 

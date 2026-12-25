@@ -1,7 +1,7 @@
 # Capability Overview
 
 This page is a compact map of the current UniComm surface. It is not intended to
-replace API annotations or the changelog. Alpha features can still change between
+replace API annotations or the changelog. Experimental features can change between
 releases.
 
 ## Agent
@@ -15,6 +15,7 @@ releases.
 - Workspace search, document reading and editing, diagnostics, and memory search.
 - Port inspection and configuration tools.
 - Lua API discovery, example retrieval, and script execution.
+- Local MCP server for external coding assistants: API lookup, port configuration, diagnostics, Lua execution, and debugging.
 
 ## Lua runtime and editor
 
@@ -34,7 +35,7 @@ Core transports:
 
 Additional or experimental transports:
 
-- SSL client and server.
+- TLS client and server (SSL ports).
 - WebSocket client and server.
 - Bluetooth LE.
 - Video stream with ROI, image processing, and OCR-oriented reads.
@@ -43,7 +44,7 @@ Additional or experimental transports:
 
 - Raw port read, write, open, close, monitoring, and configuration.
 - Modbus RTU, Modbus ASCII, and Modbus TCP helpers.
-- HTTP.
+- HTTP and MQTT.
 - FTP.
 - SMTP and IMAP.
 - Workspace-relative standard Lua file I/O.
@@ -54,7 +55,8 @@ The Lua-facing declarations and examples live under
 
 ## Data and application modules
 
-- Custom QML windows can call Lua via `handlers.name(...)` and update properties from Lua. Calls return a Promise: a single boolean, number or string resolves to that value, nil or no return resolves to undefined, and Lua errors reject.
+- [`ui.web()`](../resources/meta/3rd/UniComm/library/ui.d.lua) opens a local HTML page. Include `/handlers.js` to call named Lua functions from JavaScript. Each call returns a Promise that resolves with the result or rejects on error.
+- Lua threads have interactive terminals for standard input and output. [`io.image()`](../resources/meta/3rd/UniComm/library/io.d.lua) displays encoded image bytes at the cursor.
 - Integrated logs and notifications.
 - Terminal sessions based on ConPTY and libghostty-vt.
 - Git status, history, diff, commit, push, merge/rebase, and conflict workflows.
@@ -62,7 +64,7 @@ The Lua-facing declarations and examples live under
 ## Detailed historical matrix
 
 The previous README contained an exhaustive Passing/WIP matrix and a development
-schedule. It is preserved in [`README_legacy.md`](../README_legacy.md) as a
+schedule. It is preserved in [`README_legacy.md`](README_legacy.md) as a
 historical reference. Some individual statuses may be older than the current
 source; use the current [changelog](../CHANGELOG.md) and implementation when an
 exact feature status matters.
