@@ -20,8 +20,8 @@ Write Lua yourself, work with the built-in Agent, or connect an external AI codi
 
 <p>
 <strong><a href="https://github.com/zyt20001205/UniComm/releases">Download for Windows</a></strong> |
+<strong><a href="https://www.bilibili.com/video/BV1vMSTz9E2s/">Watch Intro</a></strong> |
 <strong><a href="#documentation">Docs</a></strong> |
-<a href="https://www.bilibili.com/video/BV1vMSTz9E2s/">Watch Intro</a> |
 <a href="#see-it-in-action">Demos</a> |
 <a href="CHANGELOG.md">Changelog</a>
 </p>
