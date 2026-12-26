@@ -201,11 +201,77 @@ inline const QStringList CssKeywords = {
     "-webkit-validation-bubble-message -webkit-validation-bubble-text-block"
 };
 
-inline const QStringList JavascriptKeywords = {
+inline const QString EcmascriptDocKeywords =
+    "abstract access alias arg argument async augments author borrows callback category class classdesc "
+    "const constant constructor constructs copyright default defaultvalue deprecated desc description "
+    "emits enum event example exception exports extends external file fileoverview fires func function "
+    "generator global hideconstructor hostevent ignore implements import inheritDoc inheritdoc inner instance "
+    "interface kind lends license link linkcode linkplain listens member memberof method mixes mixin "
+    "module name namespace noalias nocollapse nocompile nosideeffects overload override overview package "
+    "param private prop property protected public pure readonly requires return returns satisfies see "
+    "since static struct summary template this throws todo tutorial type typedef var variation version "
+    "virtual yield yields";
+
+inline const QString EcmascriptKeywords =
     "as async await break case catch class const continue debugger default delete do "
     "else enum export extends false finally for from function if import in instanceof "
     "let new null of return static super switch this throw true try typeof var void "
-    "while with yield"
+    "while with yield";
+
+inline const QStringList HtmlKeywords = {
+    // HTML elements and attributes from vscode-html-languageservice 5.6.2, plus common inline SVG names.
+    "a abbr address area article aside audio b base bdi bdo blockquote body br button canvas caption "
+    "circle cite clippath code col colgroup data datalist dd defs del details dfn dialog div dl dt "
+    "ellipse em embed fencedframe fieldset figcaption figure footer foreignobject form g h1 h2 h3 h4 h5 "
+    "h6 head header hgroup hr html i iframe image img input ins kbd label legend li line lineargradient "
+    "link main map mark mask math menu meta meter nav noscript object ol optgroup option output p param "
+    "path pattern picture polygon polyline pre progress q radialgradient rb rect rp rt ruby s samp script "
+    "search section select selectedcontent slot small source span stop strong style sub summary sup svg "
+    "symbol table tbody td template text textarea tfoot th thead time title tr track tspan u ul use var "
+    "video wbr "
+    // Attributes share the element list. A leading ^ matches a prefix.
+    "accept accept-charset accesskey action align alink allow allowfullscreen allowpaymentrequest alt "
+    "archive as async autocapitalize autocomplete autocorrect autofocus autoplay axis background bgcolor "
+    "blocking border bottommargin charset checked class classid clear closedby codebase codetype color "
+    "cols colspan command commandfor compact content contenteditable contextmenu controls controlslist "
+    "coords credentialless crossorigin csp cx cy d datetime declare decoding default defer dir dirname "
+    "disabled disablepictureinpicture disableremoteplayback download draggable dropzone enctype "
+    "enterkeyhint exportparts fetchpriority fill fill-rule focusable for formaction formenctype "
+    "formmethod formnovalidate formtarget gradientunits headers height hidden high href hreflang "
+    "http-equiv id imagesizes imagesrcset importance inert inputmode integrity intrinsicsize is ismap "
+    "itemid itemprop itemref itemscope itemtype kind lang leftmargin list loading loop low manifest max "
+    "maxlength media mediagroup method min minlength moz-opaque multiple muted name nomodule nonce "
+    "noshade novalidate nowrap offset onabort onafterprint onanimationcancel onanimationend "
+    "onanimationiteration onanimationstart onbeforeinput onbeforeprint onbeforetoggle onbeforeunload "
+    "onblur oncancel oncanplay oncanplaythrough onchange onclick onclose oncontextlost oncontextmenu "
+    "oncontextrestored oncopy oncut ondblclick ondrag ondragend ondragenter ondragleave ondragover "
+    "ondragstart ondrop ondurationchange onemptied onended onerror onfocus onformchange onformdata "
+    "onforminput ongotpointercapture onhashchange oninput oninvalid onkeydown onkeypress onkeyup "
+    "onlanguagechange onload onloadeddata onloadedmetadata onloadstart onlostpointercapture onmessage "
+    "onmessageerror onmousedown onmouseenter onmouseleave onmousemove onmouseout onmouseover onmouseup "
+    "onmousewheel onoffline ononline onpagehide onpageshow onpaste onpause onplay onplaying "
+    "onpointercancel onpointerdown onpointerenter onpointerleave onpointerlockchange onpointerlockerror "
+    "onpointermove onpointerout onpointerover onpointerup onpopstate onprogress onratechange "
+    "onreadystatechange onredo onreset onresize onscroll onscrollend onsecuritypolicyviolation onseeked "
+    "onseeking onselect onselectionchange onselectstart onshow onslotchange onstalled onstorage onsubmit "
+    "onsuspend ontimeupdate ontoggle ontouchcancel ontouchend ontouchmove ontouchstart ontransitioncancel "
+    "ontransitionend ontransitionrun ontransitionstart onundo onunload onvolumechange onwaiting onwheel "
+    "opacity open optimum part ping placeholder points popover popovertarget popovertargetaction poster "
+    "preload preserveaspectratio profile r readonly referrerpolicy rel required reversed rightmargin role "
+    "rows rowspan rx ry sandbox scheme scope scoped seamless selected shadowrootclonable "
+    "shadowrootdelegatesfocus shadowrootmode shadowrootserializable shape size sizes sorted spellcheck "
+    "src srcdoc srclang srcset standby start step stop-color stroke stroke-linecap stroke-linejoin "
+    "stroke-width tabindex target topmargin transform translate type typemustmatch usemap value valuetype "
+    "version viewbox virtualkeyboardpolicy vlink width wrap writingsuggestions x x1 x2 xlink:href xmlns y "
+    "y1 y2 "
+    "^aria- ^data-",
+    EcmascriptKeywords
+};
+
+inline const QStringList JavascriptKeywords = {
+    EcmascriptKeywords,
+    {},
+    EcmascriptDocKeywords
 };
 
 inline const QStringList JsonKeywords = {
@@ -221,11 +287,95 @@ inline const QStringList LuaKeywords = {
     "not or repeat return then true until while"
 };
 
+inline const QStringList PowershellKeywords = {
+    // Commands
+    "assembly base begin break catch class clean command configuration continue data default define do "
+    "dynamicparam else elseif end enum exit filter finally for foreach from function hidden if in "
+    "inlinescript interface module namespace parallel param private process public return sequence static "
+    "switch throw trap try type until using var while workflow",
+    // Cmdlets
+    "add-computer add-content add-history add-member add-type checkpoint-computer clear-content "
+    "clear-eventlog clear-history clear-item clear-itemproperty clear-recyclebin clear-variable "
+    "compare-object complete-transaction connect-pssession connect-wsman convert-path convert-string "
+    "convertfrom-clixml convertfrom-csv convertfrom-json convertfrom-markdown convertfrom-sddlstring "
+    "convertfrom-securestring convertfrom-string convertfrom-stringdata convertto-clixml convertto-csv "
+    "convertto-html convertto-json convertto-securestring convertto-xml copy-item copy-itemproperty "
+    "debug-job debug-process debug-runspace disable-computerrestore disable-experimentalfeature "
+    "disable-psbreakpoint disable-psremoting disable-pssessionconfiguration disable-runspacedebug "
+    "disable-wsmancredssp disconnect-pssession disconnect-wsman enable-computerrestore "
+    "enable-experimentalfeature enable-psbreakpoint enable-psremoting enable-pssessionconfiguration "
+    "enable-runspacedebug enable-wsmancredssp enter-pshostprocess enter-pssession exit-pshostprocess "
+    "exit-pssession export-alias export-binarymilog export-clixml export-counter export-csv "
+    "export-formatdata export-modulemember export-pssession foreach-object format-custom format-hex "
+    "format-list format-table format-wide get-acl get-alias get-authenticodesignature get-childitem "
+    "get-cimassociatedinstance get-cimclass get-ciminstance get-cimsession get-clipboard get-cmsmessage "
+    "get-command get-computerinfo get-computerrestorepoint get-content get-controlpanelitem get-counter "
+    "get-credential get-culture get-date get-error get-event get-eventlog get-eventsubscriber "
+    "get-executionpolicy get-experimentalfeature get-filehash get-formatdata get-help get-history "
+    "get-host get-hotfix get-item get-itemproperty get-itempropertyvalue get-job get-location "
+    "get-markdownoption get-member get-module get-pfxcertificate get-process get-psbreakpoint "
+    "get-pscallstack get-psdrive get-pshostprocessinfo get-psprovider get-pssession "
+    "get-pssessioncapability get-pssessionconfiguration get-pssubsystem get-random get-runspace "
+    "get-runspacedebug get-securerandom get-service get-timezone get-tracesource get-transaction "
+    "get-typedata get-uiculture get-unique get-uptime get-variable get-verb get-winevent get-wmiobject "
+    "get-wsmancredssp get-wsmaninstance group-object import-alias import-binarymilog import-clixml "
+    "import-counter import-csv import-localizeddata import-module import-powershelldatafile "
+    "import-pssession invoke-cimmethod invoke-command invoke-expression invoke-history invoke-item "
+    "invoke-restmethod invoke-webrequest invoke-wmimethod invoke-wsmanaction join-path join-string "
+    "limit-eventlog measure-command measure-object move-item move-itemproperty new-alias new-ciminstance "
+    "new-cimsession new-cimsessionoption new-event new-eventlog new-filecatalog new-guid new-item "
+    "new-itemproperty new-module new-modulemanifest new-object new-psdrive new-psrolecapabilityfile "
+    "new-pssession new-pssessionconfigurationfile new-pssessionoption new-pstransportoption new-service "
+    "new-temporarydirectory new-temporaryfile new-timespan new-variable new-webserviceproxy new-winevent "
+    "new-wsmaninstance new-wsmansessionoption out-default out-file out-gridview out-host out-null "
+    "out-printer out-string pop-location protect-cmsmessage push-location read-host receive-job "
+    "receive-pssession register-argumentcompleter register-cimindicationevent register-engineevent "
+    "register-objectevent register-pssessionconfiguration register-wmievent remove-alias "
+    "remove-ciminstance remove-cimsession remove-computer remove-event remove-eventlog remove-item "
+    "remove-itemproperty remove-job remove-module remove-psbreakpoint remove-psdrive remove-pssession "
+    "remove-service remove-typedata remove-variable remove-wmiobject remove-wsmaninstance rename-computer "
+    "rename-item rename-itemproperty reset-computermachinepassword resolve-path restart-computer "
+    "restart-service restore-computer resume-service save-help select-object select-string select-xml "
+    "send-mailmessage set-acl set-alias set-authenticodesignature set-ciminstance set-clipboard "
+    "set-content set-date set-executionpolicy set-item set-itemproperty set-location set-markdownoption "
+    "set-psbreakpoint set-psdebug set-pssessionconfiguration set-service set-strictmode set-timezone "
+    "set-tracesource set-variable set-wmiinstance set-wsmaninstance set-wsmanquickconfig show-command "
+    "show-controlpanelitem show-eventlog show-markdown sort-object split-path start-job start-process "
+    "start-service start-sleep start-threadjob start-transaction start-transcript stop-computer stop-job "
+    "stop-process stop-service stop-transcript suspend-service tee-object test-computersecurechannel "
+    "test-connection test-filecatalog test-json test-modulemanifest test-path "
+    "test-pssessionconfigurationfile test-wsman trace-command unblock-file undo-transaction "
+    "unprotect-cmsmessage unregister-event unregister-pssessionconfiguration update-formatdata "
+    "update-help update-list update-typedata use-transaction wait-debugger wait-event wait-job "
+    "wait-process where-object write-debug write-error write-eventlog write-host write-information "
+    "write-output write-progress write-verbose write-warning",
+    // Aliases
+    "ac cat cd chdir clc clear clhy cli clp cls clv cnsn compare copy cp cpi cpp cvpa dbp del diff dir "
+    "dnsn ebp echo epal epcsv erase etsn exsn fc fhx fl ft fw gal gbp gc gci gcm gcs gdr gerr ghy gi gjb "
+    "gl gm gmo gp gps gpv group gsn gsv gu gv h history icm iex ihy ii ipal ipcsv ipmo irm iwr kill ls "
+    "man md measure mi mount move mp mv nal ndr ni nmo nsn nv ogv oh popd ps pushd pwd r rbp rcjb rcsn rd "
+    "rdr ren ri rjb rm rmdir rmo rni rnp rp rsn rv rvpa sajb sal saps sasv sbp select set shcm si sl "
+    "sleep sls sort sp spjb spps spsv start sv tee where wjb write",
+    // Functions
+    "clear-host compress-archive expand-archive help mkdir oss pause prompt tabexpansion2",
+    // User1
+    {},
+    // DocComment
+    "component description example externalhelp forwardhelpcategory forwardhelptargetname functionality "
+    "inputs link notes outputs parameter remotehelprunspace role synopsis"
+};
+
+inline const QStringList TomlKeywords = {
+    "false inf nan true"
+};
+
 inline const QStringList TypescriptKeywords = {
-    JavascriptKeywords.first() +
+    EcmascriptKeywords +
         " abstract accessor any asserts bigint boolean constructor declare global implements infer "
         "interface intrinsic is keyof module namespace never number object out override private "
-        "protected public readonly require satisfies string symbol type undefined unique unknown using"
+        "protected public readonly require satisfies string symbol type undefined unique unknown using",
+    {},
+    EcmascriptDocKeywords
 };
 
 #endif //UNICOMM_LEXERKEYWORDS_H

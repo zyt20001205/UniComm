@@ -523,7 +523,7 @@ void EditorWidget::styleInit() const {
         m_scintillaWidget->lexerPropertySet("lexer.html.allow.php", "0");
         m_scintillaWidget->lexerPropertySet("lexer.html.allow.asp", "0");
         m_scintillaWidget->lexerPropertySet("fold.html", "1");
-        m_scintillaWidget->lexerKeywordsSet(JavascriptKeywords, 1);
+        m_scintillaWidget->lexerKeywordsSet(HtmlKeywords);
         m_scintillaWidget->styleDefine(SCE_H_TAG, htmlTheme["tag"].toObject().toVariantHash());
         m_scintillaWidget->styleDefine(SCE_H_TAGUNKNOWN, htmlTheme["tagUnknown"].toObject().toVariantHash());
         m_scintillaWidget->styleDefine(SCE_H_ATTRIBUTE, htmlTheme["attribute"].toObject().toVariantHash());
@@ -570,8 +570,8 @@ void EditorWidget::styleInit() const {
         m_scintillaWidget->styleDefine(SCE_C_STRINGEOL, javascriptTheme["stringEOL"].toObject().toVariantHash());
         m_scintillaWidget->styleDefine(SCE_C_REGEX, javascriptTheme["regex"].toObject().toVariantHash());
         m_scintillaWidget->styleDefine(SCE_C_COMMENTLINEDOC, javascriptTheme["docComment"].toObject().toVariantHash());
-        m_scintillaWidget->styleDefine(SCE_C_COMMENTDOCKEYWORD, javascriptTheme["docComment"].toObject().toVariantHash());
-        m_scintillaWidget->styleDefine(SCE_C_COMMENTDOCKEYWORDERROR, javascriptTheme["docComment"].toObject().toVariantHash());
+        m_scintillaWidget->styleDefine(SCE_C_COMMENTDOCKEYWORD, javascriptTheme["docCommentKeyword"].toObject().toVariantHash());
+        m_scintillaWidget->styleDefine(SCE_C_COMMENTDOCKEYWORDERROR, javascriptTheme["docCommentKeywordError"].toObject().toVariantHash());
         m_scintillaWidget->styleDefine(SCE_C_STRINGRAW, javascriptTheme["templateLiteral"].toObject().toVariantHash());
         m_scintillaWidget->styleDefine(SCE_C_USERLITERAL, javascriptTheme["number"].toObject().toVariantHash());
     }
@@ -643,6 +643,7 @@ void EditorWidget::styleInit() const {
     else if (m_languageId == "powershell") {
         const auto powershellTheme = theme["powershell"].toObject();
         m_scintillaWidget->lexerCreate("powershell");
+        m_scintillaWidget->lexerKeywordsSet(PowershellKeywords);
         m_scintillaWidget->styleDefine(SCE_POWERSHELL_COMMENT, powershellTheme["comment"].toObject().toVariantHash());
         m_scintillaWidget->styleDefine(SCE_POWERSHELL_STRING, powershellTheme["string"].toObject().toVariantHash());
         m_scintillaWidget->styleDefine(SCE_POWERSHELL_CHARACTER, powershellTheme["character"].toObject().toVariantHash());
@@ -664,6 +665,7 @@ void EditorWidget::styleInit() const {
     else if (m_languageId == "toml") {
         const auto tomlTheme = theme["toml"].toObject();
         m_scintillaWidget->lexerCreate("toml");
+        m_scintillaWidget->lexerKeywordsSet(TomlKeywords);
         m_scintillaWidget->styleDefine(SCE_TOML_COMMENT, tomlTheme["comment"].toObject().toVariantHash());
         m_scintillaWidget->styleDefine(SCE_TOML_IDENTIFIER, tomlTheme["identifier"].toObject().toVariantHash());
         m_scintillaWidget->styleDefine(SCE_TOML_KEYWORD, tomlTheme["keyword"].toObject().toVariantHash());

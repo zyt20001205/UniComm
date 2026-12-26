@@ -438,6 +438,15 @@
     "regex": {
       "fore": "#264eff"
     },
+    "docCommentKeyword": {
+      "fore": "#067d17",
+      "bold": true,
+      "italic": true
+    },
+    "docCommentKeywordError": {
+      "fore": "#c50f1f",
+      "italic": true
+    },
     "templateLiteral": {
       "fore": "#067d17"
     }
