@@ -25,7 +25,7 @@ public:
         };
     };
 
-    static void scan(const std::function<void(QVariantHash)> &callback);
+    static QVariantList enumerate(const std::function<void(QVariantHash)> &callback = {});
 
     [[nodiscard]] static QVariantList discoverServices(const QVariant &peripheral);
 

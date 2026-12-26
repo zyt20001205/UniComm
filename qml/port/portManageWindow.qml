@@ -1166,14 +1166,14 @@ Item {
                                 font.pointSize: 12
                                 model: root.portManageWindow.bluetoothPeripherals
                                 textRole: "display"
-                                valueRole: "address"
+                                valueRole: "peripheralAddress"
                                 Layout.fillWidth: true
 
                                 onActivated: {
                                     const device = root.portManageWindow.bluetoothPeripherals[currentIndex]
-                                    root.portManageWindow.config.peripheralAddress = device.address
+                                    root.portManageWindow.config.peripheralAddress = device.peripheralAddress
                                     root.portManageWindow.config.adapterAddress = device.adapterAddress
-                                    root.portManageWindow.config.portName = device.name || device.address
+                                    root.portManageWindow.config.portName = device.name || device.peripheralAddress
                                 }
                             }
 

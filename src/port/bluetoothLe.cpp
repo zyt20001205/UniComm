@@ -11,12 +11,14 @@
 #include "util/uniCast.h"
 
 // public
-void BluetoothLe::scan(const std::function<void(QVariantHash)> &callback) {
+QVariantList BluetoothLe::enumerate(const std::function<void(QVariantHash)> &callback) {
     std::vector<SimpleBLE::Adapter> scanning{};
-    const auto cleanup = qScopeGuard([&scanning] {
+    const auto cleanup = qScopeGuard([&scanning, &callback] {
         for (auto &adapter: scanning) {
-            adapter.set_callback_on_scan_found(nullptr);
-            adapter.set_callback_on_scan_updated(nullptr);
+            if (callback) {
+                adapter.set_callback_on_scan_found(nullptr);
+                adapter.set_callback_on_scan_updated(nullptr);
+            }
             try {
                 if (adapter.scan_is_active()) adapter.scan_stop();
             } catch (const std::exception &exception) {
@@ -28,28 +30,44 @@ void BluetoothLe::scan(const std::function<void(QVariantHash)> &callback) {
     });
     for (auto adapter: SimpleBLE::Adapter::get_adapters()) {
         if (!adapter.is_powered()) continue;
-        const auto adapterAddress = QString::fromStdString(adapter.address());
-        const auto discovered = [callback, adapterAddress](SimpleBLE::Peripheral peripheral) {
-            const auto address = QString::fromStdString(peripheral.address());
-            const auto name = QString::fromStdString(peripheral.identifier());
-            callback(QVariantHash{
-                {"name", name},
-                {"address", address},
-                {"adapterAddress", adapterAddress},
-                {"display", name.isEmpty() ? address : QString("%1 \u00b7 %2").arg(address, name)},
-                {"peripheral", QVariant::fromValue(peripheral)}
-            });
-        };
         scanning.push_back(adapter);
-        adapter.set_callback_on_scan_found(discovered);
-        adapter.set_callback_on_scan_updated(discovered);
+        if (callback) {
+            const auto adapterAddress = QString::fromStdString(adapter.address());
+            const auto discovered = [callback, adapterAddress](SimpleBLE::Peripheral peripheral) {
+                const auto address = QString::fromStdString(peripheral.address());
+                const auto name = QString::fromStdString(peripheral.identifier());
+                callback(QVariantHash{
+                    {"name", name},
+                    {"peripheralAddress", address},
+                    {"adapterAddress", adapterAddress},
+                    {"display", name.isEmpty() ? address : QString("%1 \u00b7 %2").arg(address, name)},
+                    {"peripheral", QVariant::fromValue(peripheral)}
+                });
+            };
+            adapter.set_callback_on_scan_found(discovered);
+            adapter.set_callback_on_scan_updated(discovered);
+        }
         adapter.scan_start();
     }
-    if (scanning.empty()) return;
+    if (scanning.empty()) return {};
 
     QEventLoop loop;
     QTimer::singleShot(5000, &loop, &QEventLoop::quit);
     loop.exec();
+    if (callback) return {};
+
+    QVariantList devices{};
+    for (auto &adapter: scanning) {
+        const auto adapterAddress = QString::fromStdString(adapter.address());
+        for (auto &peripheral: adapter.scan_get_results()) {
+            devices.append(QVariantHash{
+                {"name", QString::fromStdString(peripheral.identifier())},
+                {"peripheralAddress", QString::fromStdString(peripheral.address())},
+                {"adapterAddress", adapterAddress}
+            });
+        }
+    }
+    return devices;
 }
 
 QVariantList BluetoothLe::discoverServices(const QVariant &peripheral) {
@@ -166,8 +184,8 @@ QVariantHash BluetoothLe::info() {
     }
     return {
         {"status", status},
-        {"adapter", m_portConfig["adapterAddress"].toString()},
-        {"peripheral", m_portConfig["peripheralAddress"].toString()},
+        {"adapterAddress", m_portConfig["adapterAddress"].toString()},
+        {"peripheralAddress", m_portConfig["peripheralAddress"].toString()},
         {"services", services},
         {"subscriptions", subscriptions},
         {"mtu", QString::number(m_mtu)},

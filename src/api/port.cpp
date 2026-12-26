@@ -84,6 +84,7 @@ void Port::bind(LuaInterpreter *interpreter) {
     auto port = lua.create_table();
     auto portType = lua.create_table();
     portType["SerialPort"] = PortType::SerialPort;
+    portType["Vision"] = PortType::Vision;
     portType["TcpClient"] = PortType::TcpClient;
     portType["TcpServer"] = PortType::TcpServer;
     portType["SslClient"] = PortType::SslClient;
@@ -95,8 +96,9 @@ void Port::bind(LuaInterpreter *interpreter) {
     portType["Hid"] = PortType::Hid;
     port["Type"] = portType;
     port.set_function("list", &Port::list);
-    port.set_function("create", [interpreter](const sol::table &config) { return Port::create(config, interpreter); });
-    port.set_function("get", [interpreter](const std::string &portName) { return Port::get(portName, interpreter); });
+    port.set_function("enumerate", &Port::enumerate);
+    port.set_function("create", [interpreter](const sol::table &config) { return create(config, interpreter); });
+    port.set_function("get", [interpreter](const std::string &portName) { return get(portName, interpreter); });
     port.set_function("remove", &Port::remove);
     lua["Port"] = port;
 }
@@ -114,6 +116,24 @@ sol::table Port::list(const sol::this_state ts) {
         portSet = g_globalManager->portModuleGet()->portList();
     }, Qt::BlockingQueuedConnection);
     return uni_cast<sol::table>(ts, portSet);
+}
+
+sol::table Port::enumerate(const sol::this_state ts, const PortType::Value portType) {
+    QVariantList devices{};
+    if (portType == PortType::Vision) {
+        QMetaObject::invokeMethod(g_globalManager->portModuleGet(), [] {
+            return PortModule::portEnumerate(PortType::Vision);
+        }, Qt::BlockingQueuedConnection, &devices);
+    } else {
+        try {
+            devices = PortModule::portEnumerate(portType);
+        } catch (const std::exception &error) {
+            throw sol::error(error.what());
+        } catch (...) {
+            throw sol::error("Failed to enumerate devices.");
+        }
+    }
+    return uni_cast<sol::table>(ts, devices);
 }
 
 Port *Port::create(const sol::table &config, QObject *parent) {

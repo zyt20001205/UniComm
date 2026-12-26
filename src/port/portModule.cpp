@@ -1,9 +1,11 @@
 #include "port/portModule.h"
 
 #include <QJsonArray>
+#include <QNetworkInterface>
 #include <QQuickWidget>
 #include <QRegularExpression>
 #include <QUrl>
+#include <stdexcept>
 
 #include "globals.h"
 #include "core/globalManager.h"
@@ -66,12 +68,28 @@ QSet<QString> PortModule::portList() const {
     return keys;
 }
 
+QVariantList PortModule::portEnumerate(const PortType::Value portType) {
+    switch (portType) {
+        case PortType::SerialPort: return SerialPort::enumerate();
+        case PortType::Vision: {
+            QVariantList devices{};
+            for (const auto &source: Vision::screens()) devices.append(QVariantHash{{"source", source}, {"type", "screen"}});
+            for (const auto &source: Vision::cameras()) devices.append(QVariantHash{{"source", source}, {"type", "camera"}});
+            return devices;
+        }
+        case PortType::TcpServer:
+        case PortType::SslServer:
+        case PortType::WebSocketServer:
+        case PortType::UdpSocket: return localHosts();
+        case PortType::BluetoothLe: return BluetoothLe::enumerate();
+        default: throw std::invalid_argument("Device enumeration is not supported for this port type.");
+    }
+}
+
 QJsonObject PortModule::portConfigGet(const PortType::Value portType) {
     QJsonObject portConfig{};
     switch (portType) {
         case PortType::SerialPort: {
-            QJsonArray serialPorts{};
-            for (const auto &port: SerialPort::enumerate()) serialPorts.append(port.toHash().value("deviceName").toString());
             portConfig = {
                 {"type", "object"},
                 {"required", QJsonArray{"portName", "deviceName"}},
@@ -89,7 +107,7 @@ QJsonObject PortModule::portConfigGet(const PortType::Value portType) {
                 {
                     "properties", QJsonObject{
                         {"portName", QJsonObject{{"type", "string"}}},
-                        {"deviceName", QJsonObject{{"type", "string"}, {"enum", serialPorts}}},
+                        {"deviceName", QJsonObject{{"type", "string"}}},
                         {"baudRate", QJsonObject{{"type", "integer"}, {"minimum", 1}, {"maximum", 5000000}}},
                         {"dataBits", QJsonObject{{"enum", QJsonArray{5, 6, 7, 8}}}},
                         {"parity", QJsonObject{{"enum", QJsonArray{0, 2, 3, 4, 5}}, {"description", "0=no, 2=even, 3=odd, 4=space, 5=mark"}}},
@@ -103,24 +121,22 @@ QJsonObject PortModule::portConfigGet(const PortType::Value portType) {
             break;
         }
         case PortType::Vision: {
-            auto devices = Vision::screens();
-            devices.append(Vision::cameras());
-            devices.removeDuplicates();
             portConfig = {
                 {"type", "object"},
                 {"required", QJsonArray{"portName", "source"}},
-                {"defaults", QJsonObject{
-                    {"rois", QJsonArray{}},
-                    {"pipeline", QJsonArray{}},
-                    {"recognition", QJsonObject{{"mode", RecognitionMethod::OCR}, {"detection", false}}}
-                }},
+                {
+                    "defaults", QJsonObject{
+                        {"rois", QJsonArray{}},
+                        {"pipeline", QJsonArray{}},
+                        {"recognition", QJsonObject{{"mode", RecognitionMethod::OCR}, {"detection", false}}}
+                    }
+                },
                 {
                     "properties", QJsonObject{
                         {"portName", QJsonObject{{"type", "string"}}},
                         {
                             "source", QJsonObject{
                                 {"type", "string"},
-                                {"examples", QJsonArray::fromStringList(devices)},
                                 {"description", "Screen or camera name, or an HTTP(S) camera stream URL."}
                             }
                         }
@@ -216,11 +232,34 @@ QJsonObject PortModule::portConfigGet(const PortType::Value portType) {
                         {"portName", QJsonObject{{"type", "string"}}},
                         {"remoteHost", QJsonObject{{"type", "string"}}},
                         {"remotePort", QJsonObject{{"type", "integer"}, {"minimum", 1}, {"maximum", 65535}}},
-                        {"secure", QJsonObject{{"type", "boolean"}, {"description", "Verify the server certificate and enable the optional certificate settings. False skips verification and ignores those settings; SSL always uses TLS."}}},
-                        {"caCertificate", QJsonObject{{"type", "string"}, {"description", "Optional file:// URL of a PEM CA bundle added to the default trust store when secure is true."}}},
-                        {"certificate", QJsonObject{{"type", "string"}, {"description", "Optional file:// URL of a PEM client certificate chain, leaf first. Requires privateKey and secure=true."}}},
-                        {"privateKey", QJsonObject{{"type", "string"}, {"description", "Optional file:// URL of the matching PEM private key. Requires certificate and secure=true."}}},
-                        {"privateKeyPassword", QJsonObject{{"type", "string"}, {"description", "Optional private key passphrase, saved in plaintext. Used only when secure is true."}}},
+                        {
+                            "secure",
+                            QJsonObject{
+                                {"type", "boolean"},
+                                {
+                                    "description",
+                                    "Verify the server certificate and enable the optional certificate settings. False skips verification and ignores those settings; SSL always uses TLS."
+                                }
+                            }
+                        },
+                        {
+                            "caCertificate",
+                            QJsonObject{{"type", "string"}, {"description", "Optional file:// URL of a PEM CA bundle added to the default trust store when secure is true."}}
+                        },
+                        {
+                            "certificate",
+                            QJsonObject{
+                                {"type", "string"}, {"description", "Optional file:// URL of a PEM client certificate chain, leaf first. Requires privateKey and secure=true."}
+                            }
+                        },
+                        {
+                            "privateKey",
+                            QJsonObject{{"type", "string"}, {"description", "Optional file:// URL of the matching PEM private key. Requires certificate and secure=true."}}
+                        },
+                        {
+                            "privateKeyPassword",
+                            QJsonObject{{"type", "string"}, {"description", "Optional private key passphrase, saved in plaintext. Used only when secure is true."}}
+                        },
                         {"logFormat", QJsonObject{{"enum", QJsonArray{"raw", "hex", "ascii", "utf-8"}}}},
                         {"txSuffix", QJsonObject{{"enum", QJsonArray{"null", "crlf", "modbus crc", "modbus lrc"}}}},
                         {"bufferSize", QJsonObject{{"type", "integer"}, {"minimum", 1}, {"maximum", 67108864}}}
@@ -255,10 +294,22 @@ QJsonObject PortModule::portConfigGet(const PortType::Value portType) {
                         {"portName", QJsonObject{{"type", "string"}}},
                         {"localHost", QJsonObject{{"type", "string"}}},
                         {"localPort", QJsonObject{{"type", "integer"}, {"minimum", 1}, {"maximum", 65535}}},
-                        {"certificate", QJsonObject{{"type", "string"}, {"description", "Required file:// URL of a PEM server certificate chain, leaf first. SSL Server always uses TLS."}}},
+                        {
+                            "certificate",
+                            QJsonObject{{"type", "string"}, {"description", "Required file:// URL of a PEM server certificate chain, leaf first. SSL Server always uses TLS."}}
+                        },
                         {"privateKey", QJsonObject{{"type", "string"}, {"description", "Required file:// URL of the matching PEM private key."}}},
                         {"privateKeyPassword", QJsonObject{{"type", "string"}, {"description", "Optional private key passphrase, saved in plaintext."}}},
-                        {"caCertificate", QJsonObject{{"type", "string"}, {"description", "Optional file:// URL of a PEM CA bundle. Empty does not request client certificates; nonempty requires valid client certificates trusted by this bundle only, without the default trust store."}}},
+                        {
+                            "caCertificate",
+                            QJsonObject{
+                                {"type", "string"},
+                                {
+                                    "description",
+                                    "Optional file:// URL of a PEM CA bundle. Empty does not request client certificates; nonempty requires valid client certificates trusted by this bundle only, without the default trust store."
+                                }
+                            }
+                        },
                         {"logFormat", QJsonObject{{"enum", QJsonArray{"raw", "hex", "ascii", "utf-8"}}}},
                         {"txSuffix", QJsonObject{{"enum", QJsonArray{"null", "crlf", "modbus crc", "modbus lrc"}}}},
                         {"bufferSize", QJsonObject{{"type", "integer"}, {"minimum", 1}, {"maximum", 67108864}}}
@@ -286,13 +337,38 @@ QJsonObject PortModule::portConfigGet(const PortType::Value portType) {
                 {
                     "properties", QJsonObject{
                         {"portName", QJsonObject{{"type", "string"}}},
-                        {"remoteHost", QJsonObject{{"type", "string"}, {"description", "Hostname or IP address, optionally followed by path and query, without ws:// or wss://; for example ws.postman-echo.com/raw."}}},
+                        {
+                            "remoteHost",
+                            QJsonObject{
+                                {"type", "string"},
+                                {"description", "Hostname or IP address, optionally followed by path and query, without ws:// or wss://; for example ws.postman-echo.com/raw."}
+                            }
+                        },
                         {"remotePort", QJsonObject{{"type", "integer"}, {"minimum", 1}, {"maximum", 65535}}},
-                        {"secure", QJsonObject{{"type", "boolean"}, {"description", "Use WSS and verify the server certificate. False uses plaintext WS and ignores certificate settings."}}},
-                        {"caCertificate", QJsonObject{{"type", "string"}, {"description", "Optional file:// URL of a PEM CA bundle added to the default trust store when secure is true."}}},
-                        {"certificate", QJsonObject{{"type", "string"}, {"description", "Optional file:// URL of a PEM client certificate chain, leaf first. Requires privateKey and secure=true."}}},
-                        {"privateKey", QJsonObject{{"type", "string"}, {"description", "Optional file:// URL of the matching PEM private key. Requires certificate and secure=true."}}},
-                        {"privateKeyPassword", QJsonObject{{"type", "string"}, {"description", "Optional private key passphrase, saved in plaintext. Used only when secure is true."}}},
+                        {
+                            "secure",
+                            QJsonObject{
+                                {"type", "boolean"}, {"description", "Use WSS and verify the server certificate. False uses plaintext WS and ignores certificate settings."}
+                            }
+                        },
+                        {
+                            "caCertificate",
+                            QJsonObject{{"type", "string"}, {"description", "Optional file:// URL of a PEM CA bundle added to the default trust store when secure is true."}}
+                        },
+                        {
+                            "certificate",
+                            QJsonObject{
+                                {"type", "string"}, {"description", "Optional file:// URL of a PEM client certificate chain, leaf first. Requires privateKey and secure=true."}
+                            }
+                        },
+                        {
+                            "privateKey",
+                            QJsonObject{{"type", "string"}, {"description", "Optional file:// URL of the matching PEM private key. Requires certificate and secure=true."}}
+                        },
+                        {
+                            "privateKeyPassword",
+                            QJsonObject{{"type", "string"}, {"description", "Optional private key passphrase, saved in plaintext. Used only when secure is true."}}
+                        },
                         {"logFormat", QJsonObject{{"enum", QJsonArray{"raw", "hex", "ascii", "utf-8"}}}},
                         {"txSuffix", QJsonObject{{"enum", QJsonArray{"null", "crlf", "modbus crc", "modbus lrc"}}}},
                         {"bufferSize", QJsonObject{{"type", "integer"}, {"minimum", 1}, {"maximum", 67108864}}}
@@ -322,11 +398,28 @@ QJsonObject PortModule::portConfigGet(const PortType::Value portType) {
                         {"portName", QJsonObject{{"type", "string"}}},
                         {"localHost", QJsonObject{{"type", "string"}}},
                         {"localPort", QJsonObject{{"type", "integer"}, {"minimum", 1}, {"maximum", 65535}}},
-                        {"secure", QJsonObject{{"type", "boolean"}, {"description", "Use WSS with the supplied server identity. False uses plaintext WS and ignores certificate settings."}}},
+                        {
+                            "secure",
+                            QJsonObject{
+                                {"type", "boolean"}, {"description", "Use WSS with the supplied server identity. False uses plaintext WS and ignores certificate settings."}
+                            }
+                        },
                         {"certificate", QJsonObject{{"type", "string"}, {"description", "Required when secure=true: file:// URL of a PEM server certificate chain, leaf first."}}},
                         {"privateKey", QJsonObject{{"type", "string"}, {"description", "Required when secure=true: file:// URL of the matching PEM private key."}}},
-                        {"privateKeyPassword", QJsonObject{{"type", "string"}, {"description", "Optional private key passphrase, saved in plaintext. Used only when secure is true."}}},
-                        {"caCertificate", QJsonObject{{"type", "string"}, {"description", "Optional file:// URL of a PEM CA bundle. Empty does not request client certificates; nonempty requires valid client certificates trusted by this bundle only, without the default trust store. Used only when secure is true."}}},
+                        {
+                            "privateKeyPassword",
+                            QJsonObject{{"type", "string"}, {"description", "Optional private key passphrase, saved in plaintext. Used only when secure is true."}}
+                        },
+                        {
+                            "caCertificate",
+                            QJsonObject{
+                                {"type", "string"},
+                                {
+                                    "description",
+                                    "Optional file:// URL of a PEM CA bundle. Empty does not request client certificates; nonempty requires valid client certificates trusted by this bundle only, without the default trust store. Used only when secure is true."
+                                }
+                            }
+                        },
                         {"logFormat", QJsonObject{{"enum", QJsonArray{"raw", "hex", "ascii", "utf-8"}}}},
                         {"txSuffix", QJsonObject{{"enum", QJsonArray{"null", "crlf", "modbus crc", "modbus lrc"}}}},
                         {"bufferSize", QJsonObject{{"type", "integer"}, {"minimum", 1}, {"maximum", 67108864}}}
@@ -666,7 +759,8 @@ void PortModule::portRefresh(const QString &portName, const bool active) {
 
 // private
 void PortModule::portInit() {
-    if (hid_init() != 0) qWarning() << "HID initialization:" << QString::fromWCharArray(hid_error(nullptr));
+    if (hid_init() != 0)
+        qWarning() << "HID initialization:" << QString::fromWCharArray(hid_error(nullptr));
     for (const auto &value: g_workspaceConfig["portConfig"].toArray()) {
         auto portConfig = value.toObject();
         portDefaults(portConfig);
@@ -683,6 +777,12 @@ void PortModule::portDeinit() {
     }
     m_portManageWindow.reset();
     hid_exit();
+}
+
+QVariantList PortModule::localHosts() {
+    QVariantList hosts{};
+    for (const auto &address: QNetworkInterface::allAddresses()) hosts.append(QVariantHash{{"localHost", address.toString()}});
+    return hosts;
 }
 
 void PortModule::portDefaults(QJsonObject &portConfig) {

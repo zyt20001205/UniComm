@@ -30,6 +30,7 @@ BaseAgent::BaseAgent(QString id, QObject *parent)
                   "line_set",
                   "memory_search",
                   "port_list",
+                  "port_enumerate",
                   "port_config_get",
                   "port_create",
                   "port_delete",
@@ -71,6 +72,7 @@ BaseAgent::BaseAgent(QString id, QObject *parent)
               "hardware",
               {
                   "port_list",
+                  "port_enumerate",
                   "port_config_get",
                   "port_create",
                   "port_delete",

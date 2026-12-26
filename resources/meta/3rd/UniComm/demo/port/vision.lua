@@ -1,7 +1,13 @@
--- Configure a Vision port named "Vision" and its ROIs/pipeline in port settings.
--- For an MJPEG camera, choose Network Camera and enter its HTTP(S) stream URL.
--- The same script works for a screen, local camera, or network camera.
+-- List local sources. For an MJPEG camera, use its HTTP(S) stream URL instead.
+for _, device in ipairs(Port.enumerate(Port.Type.Vision)) do
+    print(device.type, device.source)
+end
+
+-- Use a configured port to reuse its ROIs, pipeline and recognition settings.
 local vision = Port.get("Vision")
+
+-- Alternatively, create a port with a source from the list above:
+-- local vision = Port.create({portType = Port.Type.Vision, portName = "Vision", source = "USB Camera"})
 vision:open()
 
 -- Wait for the next recognition. With no ROIs, one result covers the full image.

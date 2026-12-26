@@ -33,6 +33,8 @@ public:
 
     [[nodiscard]] QSet<QString> portList() const;
 
+    [[nodiscard]] static QVariantList portEnumerate(PortType::Value portType);
+
     [[nodiscard]] static QJsonObject portConfigGet(PortType::Value portType);
 
     [[nodiscard]] QString portCheck(const QJsonObject &portConfig, const QString &oldPortName = QString()) const;
@@ -62,6 +64,8 @@ private:
     void portInit();
 
     void portDeinit();
+
+    [[nodiscard]] static QVariantList localHosts();
 
     static void portDefaults(QJsonObject &portConfig);
 

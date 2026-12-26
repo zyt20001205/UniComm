@@ -1,4 +1,9 @@
--- Replace COM4 with your device name. The logical portName can be chosen freely.
+-- Choose the deviceName of your serial device. The logical portName is independent.
+for _, device in ipairs(Port.enumerate(Port.Type.SerialPort)) do
+    print(device.deviceName, device.name)
+end
+
+-- Replace COM4 with the chosen deviceName.
 local serial = Port.create({
     portType = Port.Type.SerialPort,
     portName = "Serial Port",

@@ -1,6 +1,5 @@
 #include "port/portManageWindow.h"
 
-#include <QHostInfo>
 #include <QJsonArray>
 #include <QJsonObject>
 #include <QQmlEngine>
@@ -18,8 +17,7 @@
 #include "port/bluetoothLe.h"
 #include "port/hid.h"
 #include "port/module/visionSource.h"
-#include "port/serialPort.h"
-#include "port/vision.h"
+#include "port/portModule.h"
 
 // public
 PortManageWindow::PortManageWindow()
@@ -83,7 +81,7 @@ void PortManageWindow::open(const QJsonObject &portConfig) {
             bool found = false;
             for (auto &peripheral: m_bluetoothPeripherals) {
                 auto current = peripheral.toHash();
-                const auto currentAddress = current.value("address").toString();
+                const auto currentAddress = current.value("peripheralAddress").toString();
                 if (currentAddress.compare(address, Qt::CaseInsensitive) != 0) continue;
                 address = currentAddress;
                 if (current.value("adapterAddress").toString().compare(adapterAddress, Qt::CaseInsensitive) != 0) {
@@ -96,7 +94,7 @@ void PortManageWindow::open(const QJsonObject &portConfig) {
                 break;
             }
             if (!found) {
-                m_bluetoothPeripherals.append(QVariantHash{{"adapterAddress", adapterAddress}, {"address", address}, {"name", ""}, {"display", address}});
+                m_bluetoothPeripherals.append(QVariantHash{{"adapterAddress", adapterAddress}, {"peripheralAddress", address}, {"name", ""}, {"display", address}});
                 emit bluetoothPeripheralsChanged();
             }
             m_config["peripheralAddress"] = address;
@@ -337,7 +335,13 @@ QAbstractItemModel *PortManageWindow::hidDevicesGet() const {
 }
 
 void PortManageWindow::serialPortRefresh() {
-    const auto serialPorts = SerialPort::enumerate();
+    auto serialPorts = PortModule::portEnumerate(PortType::SerialPort);
+    for (auto &port: serialPorts) {
+        auto &device = get<QVariantHash>(port);
+        const auto deviceName = device.value("deviceName").toString();
+        const auto name = device.value("name").toString();
+        device.insert("display", name.isEmpty() ? deviceName : QString("%1 \u00b7 %2").arg(deviceName, name));
+    }
     if (m_serialPorts == serialPorts) return;
     m_serialPorts = serialPorts;
     emit serialPortsChanged();
@@ -345,18 +349,15 @@ void PortManageWindow::serialPortRefresh() {
 
 void PortManageWindow::localHostRefresh() {
     QStringList localHosts{};
-    for (const QHostAddress &address: QHostInfo::fromName(QHostInfo::localHostName()).addresses()) {
-        if (address.protocol() == QAbstractSocket::IPv4Protocol || address.protocol() == QAbstractSocket::IPv6Protocol) {
-            localHosts.append(address.toString());
-        }
-    }
+    for (const auto &host: PortModule::portEnumerate(PortType::TcpServer)) localHosts.append(host.toHash().value("localHost").toString());
     if (m_localHosts == localHosts) return;
     m_localHosts = localHosts;
     emit localHostsChanged();
 }
 
 void PortManageWindow::visionRefresh() {
-    const auto visionSources = Vision::screens() + Vision::cameras();
+    QStringList visionSources{};
+    for (const auto &device: PortModule::portEnumerate(PortType::Vision)) visionSources.append(device.toHash().value("source").toString());
     if (m_visionSources == visionSources) return;
     m_visionSources = visionSources;
     emit visionSourcesChanged();
@@ -371,17 +372,17 @@ void PortManageWindow::bleRefresh() {
     emit bluetoothPeripheralsChanged();
     m_bleScanFuture = QtConcurrent::run([this] {
         try {
-            BluetoothLe::scan([this](QVariantHash device) {
+            BluetoothLe::enumerate([this](QVariantHash device) {
                 QMetaObject::invokeMethod(this, [this, device = std::move(device)] {
-                    const auto address = device.value("address").toString();
+                    const auto address = device.value("peripheralAddress").toString();
                     for (auto &peripheral: m_bluetoothPeripherals) {
                         auto current = peripheral.toHash();
-                        if (current.value("address").toString().compare(address, Qt::CaseInsensitive) != 0) continue;
+                        if (current.value("peripheralAddress").toString().compare(address, Qt::CaseInsensitive) != 0) continue;
                         if (current.value("adapterAddress").toString().compare(device.value("adapterAddress").toString(), Qt::CaseInsensitive) != 0) return;
                         if (current.value("peripheral").isValid() && (device.value("name").toString().isEmpty() || current.value("name") == device.value("name")))
                             return;
                         auto updated = device;
-                        updated["address"] = current.value("address");
+                        updated["peripheralAddress"] = current.value("peripheralAddress");
                         if (device.value("name").toString().isEmpty()) {
                             updated["name"] = current.value("name");
                             updated["display"] = current.value("display");

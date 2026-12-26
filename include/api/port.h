@@ -26,6 +26,8 @@ public:
 
     [[nodiscard]] static sol::table list(sol::this_state ts);
 
+    [[nodiscard]] static sol::table enumerate(sol::this_state ts, PortType::Value portType);
+
     [[nodiscard]] static Port *create(const sol::table &config, QObject *parent);
 
     [[nodiscard]] static Port *get(const std::string &portName, QObject *parent);

@@ -1,3 +1,8 @@
+-- List available addresses. This demo listens only on loopback.
+for _, host in ipairs(Port.enumerate(Port.Type.TcpServer)) do
+    print(host.localHost)
+end
+
 -- Run this script, then start port/tcpClient in another interpreter.
 -- On later runs, use Port.get("TCP Server") to reuse the saved configuration.
 local server = Port.create({

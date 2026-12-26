@@ -1,17 +1,29 @@
 -- Discover and save a port named "BLE Device" in port settings before running.
 local ble = Port.get("BLE Device")
 
--- Alternatively, create a port using the addresses from discovery:
--- local ble = Port.create({
---     portType = Port.Type.BluetoothLe,
---     portName = "BLE Device",
---     adapterAddress = "00:11:22:33:44:55",
---     peripheralAddress = "AA:BB:CC:DD:EE:FF",
---     logFormat = "hex",
--- })
+-- Alternatively, replace Port.get above with a scan and choose a peripheral by address:
+--[[
+local ble
+for _, device in ipairs(Port.enumerate(Port.Type.BluetoothLe)) do
+    print(device.name, device.adapterAddress, device.peripheralAddress)
+    if device.peripheralAddress:lower() == "aa:bb:cc:dd:ee:ff" then
+        ble = Port.create({
+            portType = Port.Type.BluetoothLe,
+            portName = "BLE Device",
+            adapterAddress = device.adapterAddress,
+            peripheralAddress = device.peripheralAddress,
+            logFormat = "hex",
+        })
+        break
+    end
+end
+if not ble then return end
+]]
 
 ble:open()
-for service, characteristics in pairs(ble:info().services) do
+local info = ble:info()
+print(info.adapterAddress, info.peripheralAddress)
+for service, characteristics in pairs(info.services) do
     for characteristic, details in pairs(characteristics) do
         print(service, characteristic)
         print("Capabilities:", details.capabilities)

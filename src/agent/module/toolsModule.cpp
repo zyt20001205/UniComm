@@ -6,6 +6,7 @@
 #include <QPromise>
 #include <QSharedPointer>
 #include <QUrl>
+#include <QtConcurrentRun>
 
 #include "globals.h"
 #include "core/globalManager.h"
@@ -33,7 +34,8 @@ ToolsModule::ToolsModule(McpModule *mcpModule, SqlModule *sqlModule, QObject *pa
           {"ssl_server", PortType::SslServer},
           {"websocket_client", PortType::WebSocketClient},
           {"websocket_server", PortType::WebSocketServer},
-          {"udp_socket", PortType::UdpSocket}
+          {"udp_socket", PortType::UdpSocket},
+          {"bluetooth_le", PortType::BluetoothLe}
       },
       m_mcpModule(mcpModule),
       m_sqlModule(sqlModule),
@@ -44,6 +46,9 @@ ToolsModule::ToolsModule(McpModule *mcpModule, SqlModule *sqlModule, QObject *pa
 }
 
 void ToolsModule::initialize() {
+    const QJsonArray portTypes{
+        "serial_port", "vision", "tcp_client", "tcp_server", "ssl_client", "ssl_server", "websocket_client", "websocket_server", "udp_socket", "bluetooth_le"
+    };
     m_tools = QJsonArray{
         // apiList
         QJsonObject{
@@ -335,12 +340,38 @@ void ToolsModule::initialize() {
             {
                 "function", QJsonObject{
                     {"name", "port_list"},
-                    {"description", "Get the list of all available ports that can be queried for detailed annotations."},
+                    {"description", "List configured UniComm port names. Use port_enumerate to discover local devices or addresses."},
                     {
                         "parameters", QJsonObject{
                             {"type", "object"},
                             {"properties", QJsonObject{}},
                             {"required", QJsonArray{}}
+                        }
+                    }
+                }
+            }
+        },
+        // portEnumerate
+        QJsonObject{
+            {"type", "function"},
+            {
+                "function", QJsonObject{
+                    {"name", "port_enumerate"},
+                    {"description", "Discover serial devices (deviceName), screens and cameras (source), local addresses for servers and UDP (localHost), or Bluetooth LE peripherals (adapterAddress and peripheralAddress, about 5 seconds). For port_create, copy only the listed fields from one result and choose a separate portName."},
+                    {
+                        "parameters", QJsonObject{
+                            {"type", "object"},
+                            {
+                                "properties", QJsonObject{
+                                    {
+                                        "port_type", QJsonObject{
+                                            {"type", "string"},
+                                            {"enum", QJsonArray{"serial_port", "vision", "tcp_server", "ssl_server", "websocket_server", "udp_socket", "bluetooth_le"}}
+                                        }
+                                    }
+                                }
+                            },
+                            {"required", QJsonArray{"port_type"}}
                         }
                     }
                 }
@@ -352,7 +383,7 @@ void ToolsModule::initialize() {
             {
                 "function", QJsonObject{
                     {"name", "port_config_get"},
-                    {"description", "Get the required fields, defaults, constraints, and available options for creating a port of the specified type."},
+                    {"description", "Get the required fields, defaults and constraints for creating a port. Use port_enumerate separately to discover devices or local addresses."},
                     {
                         "parameters", QJsonObject{
                             {"type", "object"},
@@ -361,13 +392,7 @@ void ToolsModule::initialize() {
                                     {
                                         "port_type", QJsonObject{
                                             {"type", "string"},
-                                            {
-                                                "enum",
-                                                QJsonArray{
-                                                    "serial_port", "vision", "tcp_client", "tcp_server", "ssl_client", "ssl_server", "websocket_client", "websocket_server",
-                                                    "udp_socket"
-                                                }
-                                            },
+                                            {"enum", portTypes},
                                             {"description", "The type of port to configure."}
                                         }
                                     }
@@ -394,13 +419,7 @@ void ToolsModule::initialize() {
                                     {
                                         "port_type", QJsonObject{
                                             {"type", "string"},
-                                            {
-                                                "enum",
-                                                QJsonArray{
-                                                    "serial_port", "vision", "tcp_client", "tcp_server", "ssl_client", "ssl_server", "websocket_client", "websocket_server",
-                                                    "udp_socket"
-                                                }
-                                            },
+                                            {"enum", portTypes},
                                             {"description", "The type of port to create."}
                                         }
                                     },
@@ -1194,7 +1213,9 @@ QString ToolsModule::toolTextGet(const QString &name, const QString &arguments) 
     } else if (name == "user_input_request") {
         chatText = object.value("question").toString();
     } else if (name == "port_list") {
-        chatText = "List available ports";
+        chatText = "List configured ports";
+    } else if (name == "port_enumerate") {
+        chatText = QString("Enumerate %1").arg(object.value("port_type").toString());
     } else if (name == "port_config_get") {
         const auto portType = object.value("port_type").toString();
         chatText = QString("Get %1 port configuration").arg(portType);
@@ -1277,6 +1298,21 @@ QString ToolsModule::toolTextGet(const QString &name, const QString &arguments) 
 QFuture<ToolResult> ToolsModule::toolExecute(const QString &name, const QString &arguments, const QString &runtimeId, const QString &runtimeRole) {
     if (m_mcpModule->toolContains(name)) return m_mcpModule->toolExecute(name, arguments);
     const auto object = argumentsGet(arguments);
+    if (name == "port_enumerate") {
+        const auto portType = m_portTypes.value(object.value("port_type").toString(), static_cast<PortType::Value>(-1));
+        const auto enumerate = [portType]() -> ToolResult {
+            try {
+                const auto devices = PortModule::portEnumerate(portType);
+                return {.content = QString::fromUtf8(QJsonDocument(QJsonArray::fromVariantList(devices)).toJson(QJsonDocument::Compact))};
+            } catch (const std::exception &error) {
+                return {.content = QString::fromUtf8(error.what()), .success = false};
+            } catch (...) {
+                return {.content = "Failed to enumerate devices.", .success = false};
+            }
+        };
+        if (portType == PortType::BluetoothLe) return QtConcurrent::run(enumerate);
+        return QtFuture::makeReadyValueFuture(enumerate());
+    }
     if (name == "vision_analyze") {
         if (runtimeRole != "general") return QtFuture::makeReadyValueFuture(ToolResult{.content = "This agent cannot use the vision agent directly.", .success = false});
         QList<QUrl> attachments{};

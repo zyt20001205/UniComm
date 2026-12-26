@@ -11,6 +11,7 @@ Port = {}
 ---@enum PortType
 Port.Type = {
     SerialPort = 0,
+    Vision = 1,
     TcpClient = 2,
     TcpServer = 3,
     SslClient = 4,
@@ -48,6 +49,22 @@ Port.Type = {
 ---@field portType PortType Port type selected from `Port.Type`.
 ---@field portName string Unique name used to retrieve the configured port with `Port.get`.
 
+---@class SerialPortDevice
+---@field deviceName string System device name for `Port.create`.
+---@field name string Device description, or an empty string if unavailable.
+
+---@class VisionDevice
+---@field source string Screen name or local camera description for `Port.create`.
+---@field type "screen"|"camera"
+
+---@class LocalHost
+---@field localHost string Local IPv4 or IPv6 address for a server or UDP socket.
+
+---@class BluetoothLeDevice
+---@field adapterAddress string Local adapter that detected this peripheral.
+---@field peripheralAddress string Address of the discovered peripheral.
+---@field name string Advertised name, or an empty string if unavailable.
+
 ---@class VisionRecognitionItem
 ---@field x integer Horizontal coordinate in the processed frame.
 ---@field y integer Vertical coordinate in the processed frame.
@@ -72,6 +89,10 @@ Port.Type = {
 ---@field logFormat? PortLogFormat (default: "utf-8") Format used to render both transmitted and received data in the port log.
 ---@field txSuffix? PortSuffix (default: "null")
 ---@field bufferSize? integer (default: 65536) Receive buffer capacity in bytes, from 1 to 67108864.
+
+---[Vision demo](../demo/port/vision.lua)
+---@class VisionPortConfig : PortConfig
+---@field source string Screen name, local camera description or HTTP(S) camera stream URL.
 
 ---[TCP client demo](../demo/port/tcpClient.lua)
 ---@class TcpClientPortConfig : PortConfig
@@ -166,6 +187,7 @@ Port.Type = {
 
 ---@alias PortCreateConfig
 ---| SerialPortConfig
+---| VisionPortConfig
 ---| TcpClientPortConfig
 ---| TcpServerPortConfig
 ---| SslClientPortConfig
@@ -183,6 +205,20 @@ Port.Type = {
 ---
 ---@return portName[] names
 function Port.list() end
+
+---
+---Discovers devices or local addresses without opening a port. Returns an empty array if none are found.
+---
+---For `Port.create`, copy `deviceName` for SerialPort, `source` for Vision, or both addresses
+---from one BluetoothLe result. Choose a separate `portName`. Network camera URLs are not discovered.
+---TcpServer, SslServer, WebSocketServer and UdpSocket return the same list of `localHost` addresses.
+---BLE scans for about five seconds and returns one entry per adapter and peripheral pair.
+---Other port types raise a Lua error.
+---
+---[Serial port demo](../demo/port/serialPort.lua) | [Vision demo](../demo/port/vision.lua) | [TCP server demo](../demo/port/tcpServer.lua) | [Bluetooth LE demo](../demo/port/bluetoothLe.lua)
+---@param portType PortType
+---@return SerialPortDevice[]|VisionDevice[]|LocalHost[]|BluetoothLeDevice[] devices
+function Port.enumerate(portType) end
 
 ---
 ---Creates a configured port.
@@ -228,7 +264,7 @@ port = {}
 ---WebSocket servers also return secure. Their peers include peerIp, protocol, and cipher.
 ---WebSocket peers appear only after the WebSocket handshake completes; protocol and cipher are empty for plaintext WS.
 ---SSL server peers include peerIp, protocol, and cipher; only completed TLS handshakes appear as peers.
----Bluetooth LE ports return `services[serviceUuid][characteristicUuid]` objects:
+---Bluetooth LE ports return `adapterAddress`, `peripheralAddress`, `mtu` and `services[serviceUuid][characteristicUuid]` objects:
 ---`capabilities` is an array of `read`, `write_request`, `write_command`, `notify`, and `indicate` names.
 ---`descriptors` is an array of lowercase, full Descriptor UUID strings, empty when none are discovered.
 ---Descriptor values and access permissions are not read or inferred during discovery.

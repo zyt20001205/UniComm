@@ -55,7 +55,7 @@ QFuture<QHttpServerResponse> McpService::requestHandle(const QHttpServerRequest 
     constexpr auto LegacyVersion = "2025-11-25";
     static const QSet<QString> names{
         "api_list", "api_get", "demo_get",
-        "port_list", "port_config_get", "port_create", "port_delete",
+        "port_list", "port_enumerate", "port_config_get", "port_create", "port_delete",
         "diagnostics_get", "run_script",
         "debug_breakpoint_list", "debug_breakpoint_set", "debug_breakpoint_delete",
         "debug_script", "debug_threads_get", "debug_call_stack_get",

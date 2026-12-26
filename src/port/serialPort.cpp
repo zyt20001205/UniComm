@@ -11,13 +11,7 @@
 QVariantList SerialPort::enumerate() {
     QVariantList devices{};
     for (const auto &port: QSerialPortInfo::availablePorts()) {
-        const auto deviceName = port.portName();
-        const auto name = port.description();
-        devices.append(QVariantHash{
-            {"deviceName", deviceName},
-            {"name", name},
-            {"display", name.isEmpty() ? deviceName : QString("%1 \u00b7 %2").arg(deviceName, name)}
-        });
+        devices.append(QVariantHash{{"deviceName", port.portName()}, {"name", port.description()}});
     }
     return devices;
 }
