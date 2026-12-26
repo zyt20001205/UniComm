@@ -59,6 +59,10 @@ signals:
     void appendLog(LogType::Value type, const QString &prefix, const QString &message);
 
 private:
+    void portInit();
+
+    void portDeinit();
+
     static void portDefaults(QJsonObject &portConfig);
 
     [[nodiscard]] int portIndexGet(const QString &portName) const;

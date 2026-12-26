@@ -8,20 +8,24 @@
 #include <QUuid>
 #include <QVideoFrame>
 #include <QtConcurrentRun>
+#include <algorithm>
 #include <exception>
 #include <utility>
-#include <simpleble/Peripheral.h>
 
 #include "mainWindow/mainWindow.h"
 #include "mainWindow/toastModule.h"
 #include "core/globalManager.h"
-#include "port/module/deviceDiscovery.h"
+#include "port/bluetoothLe.h"
+#include "port/hid.h"
 #include "port/module/visionSource.h"
+#include "port/serialPort.h"
+#include "port/vision.h"
 
 // public
 PortManageWindow::PortManageWindow()
     : QQuickView(g_globalManager->engineGet(), nullptr),
       m_bluetoothServices(new QStandardItemModel(this)),
+      m_hidDevices(new QStandardItemModel(this)),
       m_imageProvider(new ImageProvider()) {
     connect(this, &PortManageWindow::configChanged, this, &PortManageWindow::previewLoad);
     connect(this, &PortManageWindow::previewIndexChanged, this, &PortManageWindow::previewLoad);
@@ -32,6 +36,14 @@ PortManageWindow::PortManageWindow()
         {Qt::UserRole + 2, "name"},
         {Qt::UserRole + 3, "shortUuid"}
     });
+    m_hidDevices->setItemRoleNames({
+        {Qt::DisplayRole, "name"},
+        {Qt::ToolTipRole, "details"},
+        {Qt::UserRole + 1, "path"},
+        {Qt::UserRole + 2, "deviceName"},
+        {Qt::UserRole + 3, "reports"},
+        {Qt::UserRole + 4, "identifier"}
+    });
 }
 
 PortManageWindow::~PortManageWindow() {
@@ -39,6 +51,7 @@ PortManageWindow::~PortManageWindow() {
     m_previewFuture.waitForFinished();
     m_bleScanFuture.waitForFinished();
     m_bleConnectFuture.waitForFinished();
+    m_hidFuture.waitForFinished();
 }
 
 void PortManageWindow::frontendInit() {
@@ -56,6 +69,7 @@ void PortManageWindow::open(const QJsonObject &portConfig) {
     localHostRefresh();
     visionRefresh();
     bleRefresh();
+    hidRefresh();
     m_oldPortName = portConfig["portName"].toString();
     if (portConfig.isEmpty()) {
         m_config.clear();
@@ -141,6 +155,9 @@ void PortManageWindow::typeSelect(const PortType::Value type) {
             m_config.insert("adapterAddress", "");
             m_config.insert("peripheralAddress", "");
             break;
+        case PortType::Hid:
+            m_config.insert("path", "");
+            break;
         default: break;
     }
     emit configChanged();
@@ -194,7 +211,7 @@ void PortManageWindow::bleConnect(const QVariant &peripheral) {
     emit bluetoothServicesChanged();
     m_bleConnectFuture = QtConcurrent::run([peripheral] {
         try {
-            return DeviceDiscovery::Bluetooth::connect(peripheral);
+            return BluetoothLe::discoverServices(peripheral);
         } catch (const std::exception &exception) {
             qWarning("Bluetooth service discovery failed: %s", exception.what());
         } catch (...) {
@@ -315,8 +332,12 @@ QString PortManageWindow::bluetoothServiceAddressGet() const {
     return m_bluetoothServiceAddress;
 }
 
+QAbstractItemModel *PortManageWindow::hidDevicesGet() const {
+    return m_hidDevices;
+}
+
 void PortManageWindow::serialPortRefresh() {
-    const auto serialPorts = DeviceDiscovery::serialPorts();
+    const auto serialPorts = SerialPort::enumerate();
     if (m_serialPorts == serialPorts) return;
     m_serialPorts = serialPorts;
     emit serialPortsChanged();
@@ -335,7 +356,7 @@ void PortManageWindow::localHostRefresh() {
 }
 
 void PortManageWindow::visionRefresh() {
-    const auto visionSources = DeviceDiscovery::screens() + DeviceDiscovery::cameras();
+    const auto visionSources = Vision::screens() + Vision::cameras();
     if (m_visionSources == visionSources) return;
     m_visionSources = visionSources;
     emit visionSourcesChanged();
@@ -350,7 +371,7 @@ void PortManageWindow::bleRefresh() {
     emit bluetoothPeripheralsChanged();
     m_bleScanFuture = QtConcurrent::run([this] {
         try {
-            DeviceDiscovery::Bluetooth::scan([this](QVariantHash device) {
+            BluetoothLe::scan([this](QVariantHash device) {
                 QMetaObject::invokeMethod(this, [this, device = std::move(device)] {
                     const auto address = device.value("address").toString();
                     for (auto &peripheral: m_bluetoothPeripherals) {
@@ -377,6 +398,50 @@ void PortManageWindow::bleRefresh() {
             qWarning("Bluetooth discovery failed: %s", exception.what());
         } catch (...) {
             qWarning("Bluetooth discovery failed");
+        }
+    });
+}
+
+void PortManageWindow::hidRefresh() {
+    if (m_hidFuture.isRunning()) return;
+    m_hidDevices->clear();
+    m_hidFuture = QtConcurrent::run(Hid::enumerate);
+    m_hidFuture.then(this, [this](QVariantList devices) {
+        std::ranges::sort(devices, {}, [](const QVariant &device) { return device.toHash().value("path").toString(); });
+        QHash<QString, QStandardItem *> groups;
+        for (const auto &device: devices) {
+            const auto data = device.toHash();
+            const auto path = data.value("path").toString();
+            const auto container = data.value("containerId").toString();
+            const auto id = QString::asprintf("%04X:%04X", data.value("vendorId").toUInt(), data.value("productId").toUInt());
+            auto *&group = groups[container.isEmpty() ? path : container + '/' + id];
+            if (!group) {
+                auto name = data.value("product").toString().trimmed();
+                const auto manufacturer = data.value("manufacturer").toString().trimmed();
+                if (!name.startsWith(manufacturer, Qt::CaseInsensitive)) name = (manufacturer + ' ' + name).trimmed();
+                group = new QStandardItem(name.isEmpty() ? tr("HID Device") : name);
+                group->setToolTip(container);
+                group->setData(QString{}, Qt::UserRole + 1);
+                group->setData(name.isEmpty() ? id : name, Qt::UserRole + 2);
+                group->setData(QStringList{}, Qt::UserRole + 3);
+                group->setData(id, Qt::UserRole + 4);
+                m_hidDevices->appendRow(group);
+            }
+
+            const auto usageId = QString::asprintf("%04X:%04X", data.value("usagePage").toUInt(), data.value("usage").toUInt());
+            const auto interfaceNumber = data.value("interfaceNumber").toInt();
+            QStringList reports;
+            if (const auto length = data.value("inputReportByteLength").toInt()) reports.append(QString("IN %1").arg(length));
+            if (const auto length = data.value("outputReportByteLength").toInt()) reports.append(QString("OUT %1").arg(length));
+            if (const auto length = data.value("featureReportByteLength").toInt()) reports.append(QString("F %1").arg(length));
+
+            auto *item = new QStandardItem(usageId);
+            item->setToolTip(usageId + '\n' + path);
+            item->setData(path, Qt::UserRole + 1);
+            item->setData(group->data(Qt::UserRole + 2), Qt::UserRole + 2);
+            item->setData(reports, Qt::UserRole + 3);
+            item->setData(interfaceNumber < 0 ? QString{} : QString("IF %1").arg(interfaceNumber), Qt::UserRole + 4);
+            group->appendRow(item);
         }
     });
 }

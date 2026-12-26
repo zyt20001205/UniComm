@@ -19,6 +19,10 @@ public:
         QByteArray frame;
     };
 
+    [[nodiscard]] static QStringList screens();
+
+    [[nodiscard]] static QStringList cameras();
+
     explicit Vision(const QJsonObject &portConfig, QObject *parent = nullptr);
 
     ~Vision() override;

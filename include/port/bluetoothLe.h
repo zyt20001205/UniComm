@@ -3,9 +3,10 @@
 
 #include <QJsonObject>
 #include <QStringList>
+#include <functional>
 #include <memory>
 #include <optional>
-#include <simpleble/SimpleBLE.h>
+#include <simpleble/Adapter.h>
 
 #include "basePort.h"
 #include "port/module/ringBuffer.h"
@@ -23,6 +24,10 @@ public:
             Indicate
         };
     };
+
+    static void scan(const std::function<void(QVariantHash)> &callback);
+
+    [[nodiscard]] static QVariantList discoverServices(const QVariant &peripheral);
 
     explicit BluetoothLe(const QJsonObject &portConfig, QObject *parent = nullptr);
 

@@ -32,6 +32,7 @@ find_package(Qt6 REQUIRED COMPONENTS
 )
 
 find_package(ghostty-vt 1.1 CONFIG REQUIRED)
+find_package(hidapi 0.16 CONFIG REQUIRED)
 find_package(ICU REQUIRED COMPONENTS i18n uc)
 find_package(KDDockWidgets-qt6 CONFIG REQUIRED)
 find_package(Nuspell CONFIG REQUIRED)
@@ -264,6 +265,7 @@ target_link_libraries(UniComm PRIVATE
         libcmark-gfm_static
         ${DRMINGW_LIB}
         ghostty-vt::ghostty-vt
+        hidapi::hidapi
         ICU::uc
         KDAB::kddockwidgets
         lexilla
@@ -281,6 +283,8 @@ target_link_libraries(UniComm PRIVATE
         simpleble::simpleble
         "${WEBVIEW2_DLL}"
         yaml-cpp::yaml-cpp
+        cfgmgr32
+        hid
         ole32
 )
 
@@ -302,6 +306,7 @@ endif()
 set(UNICOMM_RUNTIME_DLLS
         ${DRMINGW_DLLS}
         "$<TARGET_FILE:ghostty-vt::ghostty-vt>"
+        "$<TARGET_FILE:hidapi::winapi>"
         ${ICU_DLLS}
         "${KDDW_DLL}"
         "${LUA_DLL}"

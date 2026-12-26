@@ -29,6 +29,7 @@ class PortManageWindow : public QQuickView {
     Q_PROPERTY(QVariantList bluetoothPeripherals READ bluetoothPeripheralsGet NOTIFY bluetoothPeripheralsChanged)
     Q_PROPERTY(QAbstractItemModel *bluetoothServices READ bluetoothServicesGet CONSTANT)
     Q_PROPERTY(QString bluetoothServiceAddress READ bluetoothServiceAddressGet NOTIFY bluetoothServicesChanged)
+    Q_PROPERTY(QAbstractItemModel *hidDevices READ hidDevicesGet CONSTANT)
 
 public:
     PortManageWindow();
@@ -83,6 +84,8 @@ private:
 
     [[nodiscard]] QString bluetoothServiceAddressGet() const;
 
+    [[nodiscard]] QAbstractItemModel *hidDevicesGet() const;
+
     void serialPortRefresh();
 
     void localHostRefresh();
@@ -93,6 +96,8 @@ private:
 
     void bleRefresh();
 
+    void hidRefresh();
+
     QVariantList m_serialPorts{};
     QStringList m_localHosts{};
     QStringList m_visionSources{};
@@ -101,6 +106,8 @@ private:
     QString m_bluetoothServiceAddress{};
     QFuture<void> m_bleScanFuture{};
     QFuture<QVariantList> m_bleConnectFuture{};
+    QStandardItemModel *m_hidDevices{};
+    QFuture<QVariantList> m_hidFuture{};
     VisionSource *m_source{};
     ImageProvider *m_imageProvider{};
     ImageProcess m_previewProcess{};

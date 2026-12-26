@@ -19,7 +19,8 @@ namespace PortType {
         WebSocketClient,
         WebSocketServer,
         UdpSocket,
-        BluetoothLe
+        BluetoothLe,
+        Hid
     };
 
     Q_ENUM_NS(Value)

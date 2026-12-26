@@ -10,7 +10,7 @@
 #include "core/undoModule.h"
 #include "port/basePort.h"
 #include "port/bluetoothLe.h"
-#include "port/module/deviceDiscovery.h"
+#include "port/hid.h"
 #include "port/portManageWindow.h"
 #include "port/serialPort.h"
 #include "port/tcpClient.h"
@@ -31,20 +31,11 @@ PortModule::PortModule()
     setWidget(m_widget);
     connect(m_portManageWindow.get(), &PortManageWindow::insertPort, this, &PortModule::portInsert);
     connect(m_portManageWindow.get(), &PortManageWindow::editPort, this, &PortModule::portEdit);
-    for (const auto &value: g_workspaceConfig["portConfig"].toArray()) {
-        auto portConfig = value.toObject();
-        portDefaults(portConfig);
-        if (!portCheck(portConfig).isEmpty()) continue;
-        _portInsert(m_ports.size(), portConfig);
-    }
+    portInit();
 }
 
 PortModule::~PortModule() {
-    for (const auto &port: m_portHash) {
-        auto *thread = port->thread();
-        thread->quit();
-        thread->wait();
-    }
+    portDeinit();
     const auto timestamp = QDateTime::currentDateTime().toString("HH:mm:ss.zzz");
     qDebug() << QString("[%1] %2 module destructed").arg(timestamp, uniqueName());
 }
@@ -80,7 +71,7 @@ QJsonObject PortModule::portConfigGet(const PortType::Value portType) {
     switch (portType) {
         case PortType::SerialPort: {
             QJsonArray serialPorts{};
-            for (const auto &port: DeviceDiscovery::serialPorts()) serialPorts.append(port.toHash().value("deviceName").toString());
+            for (const auto &port: SerialPort::enumerate()) serialPorts.append(port.toHash().value("deviceName").toString());
             portConfig = {
                 {"type", "object"},
                 {"required", QJsonArray{"portName", "deviceName"}},
@@ -112,8 +103,8 @@ QJsonObject PortModule::portConfigGet(const PortType::Value portType) {
             break;
         }
         case PortType::Vision: {
-            auto devices = DeviceDiscovery::screens();
-            devices.append(DeviceDiscovery::cameras());
+            auto devices = Vision::screens();
+            devices.append(Vision::cameras());
             devices.removeDuplicates();
             portConfig = {
                 {"type", "object"},
@@ -394,6 +385,29 @@ QJsonObject PortModule::portConfigGet(const PortType::Value portType) {
             };
             break;
         }
+        case PortType::Hid: {
+            portConfig = {
+                {"type", "object"},
+                {"required", QJsonArray{"portName", "path"}},
+                {
+                    "defaults", QJsonObject{
+                        {"logFormat", "utf-8"},
+                        {"txSuffix", "null"},
+                        {"bufferSize", 65536}
+                    }
+                },
+                {
+                    "properties", QJsonObject{
+                        {"portName", QJsonObject{{"type", "string"}}},
+                        {"path", QJsonObject{{"type", "string"}}},
+                        {"logFormat", QJsonObject{{"enum", QJsonArray{"raw", "hex", "ascii", "utf-8"}}}},
+                        {"txSuffix", QJsonObject{{"enum", QJsonArray{"null", "crlf", "modbus crc", "modbus lrc"}}}},
+                        {"bufferSize", QJsonObject{{"type", "integer"}, {"minimum", 1}, {"maximum", 67108864}}}
+                    }
+                }
+            };
+            break;
+        }
         default: break;
     }
     return portConfig;
@@ -487,6 +501,10 @@ QString PortModule::portCheck(const QJsonObject &portConfig, const QString &oldP
         case PortType::BluetoothLe: {
             if (portConfig.value("adapterAddress").toString().trimmed().isEmpty()) return "Port check failed: adapterAddress is empty.";
             if (portConfig.value("peripheralAddress").toString().trimmed().isEmpty()) return "Port check failed: peripheralAddress is empty.";
+            break;
+        }
+        case PortType::Hid: {
+            if (portConfig.value("path").toString().trimmed().isEmpty()) return "Port check failed: path is empty.";
             break;
         }
         default: return QString("Unsupported port type: %1.").arg(portType);
@@ -647,6 +665,26 @@ void PortModule::portRefresh(const QString &portName, const bool active) {
 }
 
 // private
+void PortModule::portInit() {
+    if (hid_init() != 0) qWarning() << "HID initialization:" << QString::fromWCharArray(hid_error(nullptr));
+    for (const auto &value: g_workspaceConfig["portConfig"].toArray()) {
+        auto portConfig = value.toObject();
+        portDefaults(portConfig);
+        if (!portCheck(portConfig).isEmpty()) continue;
+        _portInsert(m_ports.size(), portConfig);
+    }
+}
+
+void PortModule::portDeinit() {
+    for (const auto &port: m_portHash) {
+        auto *thread = port->thread();
+        thread->quit();
+        thread->wait();
+    }
+    m_portManageWindow.reset();
+    hid_exit();
+}
+
 void PortModule::portDefaults(QJsonObject &portConfig) {
     const auto defaults = portConfigGet(static_cast<PortType::Value>(portConfig.value("portType").toInt(-1))).value("defaults").toObject();
     for (auto iterator = defaults.constBegin(); iterator != defaults.constEnd(); ++iterator) {
@@ -703,6 +741,10 @@ void PortModule::_portInsert(const int index, const QJsonObject &portConfig) {
         }
         case PortType::BluetoothLe: {
             port = new BluetoothLe(portConfig);
+            break;
+        }
+        case PortType::Hid: {
+            port = new Hid(portConfig);
             break;
         }
         default: break;

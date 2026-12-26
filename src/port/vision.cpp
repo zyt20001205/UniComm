@@ -1,6 +1,9 @@
 #include "port/vision.h"
 
 #include <QBuffer>
+#include <QCameraDevice>
+#include <QMediaDevices>
+#include <QScreen>
 #include <QTimer>
 #include <QVideoFrame>
 #include <QtConcurrentRun>
@@ -8,6 +11,18 @@
 #include "port/module/visionSource.h"
 
 // public
+QStringList Vision::screens() {
+    QStringList devices{};
+    for (const auto *screen: QGuiApplication::screens()) devices.append(screen->name());
+    return devices;
+}
+
+QStringList Vision::cameras() {
+    QStringList devices{};
+    for (const auto &camera: QMediaDevices::videoInputs()) devices.append(camera.description());
+    return devices;
+}
+
 Vision::Vision(const QJsonObject &portConfig, QObject *parent)
     : BasePort(parent),
       m_portConfig(portConfig) {

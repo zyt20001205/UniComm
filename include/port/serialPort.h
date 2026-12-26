@@ -12,6 +12,8 @@ class SerialPort final : public BasePort {
     Q_OBJECT
 
 public:
+    [[nodiscard]] static QVariantList enumerate();
+
     explicit SerialPort(const QJsonObject &portConfig, QObject *parent = nullptr);
 
     ~SerialPort() override;

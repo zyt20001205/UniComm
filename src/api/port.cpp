@@ -92,6 +92,7 @@ void Port::bind(LuaInterpreter *interpreter) {
     portType["WebSocketServer"] = PortType::WebSocketServer;
     portType["UdpSocket"] = PortType::UdpSocket;
     portType["BluetoothLe"] = PortType::BluetoothLe;
+    portType["Hid"] = PortType::Hid;
     port["Type"] = portType;
     port.set_function("list", &Port::list);
     port.set_function("create", [interpreter](const sol::table &config) { return Port::create(config, interpreter); });

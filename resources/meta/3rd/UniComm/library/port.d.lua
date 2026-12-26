@@ -19,6 +19,7 @@ Port.Type = {
     WebSocketServer = 7,
     UdpSocket = 8,
     BluetoothLe = 9,
+    Hid = 10,
 }
 
 ---@alias PortLogFormat
@@ -157,6 +158,12 @@ Port.Type = {
 ---@field txSuffix? PortSuffix (default: "null")
 ---@field bufferSize? integer (default: 65536) Capacity of each subscribed characteristic's receive buffer, from 1 to 67108864 bytes.
 
+---@class HidPortConfig : PortConfig
+---@field path string System path of one HID collection, as returned by `port:info().path`.
+---@field logFormat? PortLogFormat (default: "utf-8")
+---@field txSuffix? PortSuffix (default: "null")
+---@field bufferSize? integer (default: 65536) From 1 to 67108864 bytes.
+
 ---@alias PortCreateConfig
 ---| SerialPortConfig
 ---| TcpClientPortConfig
@@ -167,6 +174,7 @@ Port.Type = {
 ---| WebSocketServerPortConfig
 ---| UdpSocketPortConfig
 ---| BluetoothLePortConfig
+---| HidPortConfig
 
 ---
 ---Returns the names of all configured ports.
@@ -228,6 +236,9 @@ port = {}
 ---with integer `mode`, string `bufferSize`, and string `bufferUsed` fields.
 ---Top-level `bufferUsed` is the sum across subscriptions; `bufferSize` is the capacity per characteristic.
 ---The UUID keys are lowercase; both tables are empty after disconnecting.
+---HID ports return `status`, `portName`, `path`, and `bufferSize`. While open, device information
+---includes `vendorId`, `productId`, `usagePage`, `usage`, `interfaceNumber`, and, when available,
+---`inputReportByteLength`, `outputReportByteLength`, and `featureReportByteLength`.
 ---@return table<string, any> information
 function port:info() end
 
@@ -245,6 +256,7 @@ function port:info() end
 ---It then connects synchronously and caches the Service/Characteristic capabilities and Descriptor UUIDs for `info()`.
 ---It does not explicitly request pairing or subscribe to notifications.
 ---Use `subscribe` explicitly to start receiving Notify or Indicate updates.
+---HID opens the configured collection by its exact path. Report I/O is not yet supported.
 ---
 ---@return nil
 function port:open() end

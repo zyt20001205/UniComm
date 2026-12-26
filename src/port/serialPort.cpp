@@ -3,11 +3,25 @@
 #include <QDeadlineTimer>
 #include <QScopedValueRollback>
 #include <QSerialPort>
-#include <QThread>
+#include <QSerialPortInfo>
 
 #include "util/uniCast.h"
 
 // public
+QVariantList SerialPort::enumerate() {
+    QVariantList devices{};
+    for (const auto &port: QSerialPortInfo::availablePorts()) {
+        const auto deviceName = port.portName();
+        const auto name = port.description();
+        devices.append(QVariantHash{
+            {"deviceName", deviceName},
+            {"name", name},
+            {"display", name.isEmpty() ? deviceName : QString("%1 \u00b7 %2").arg(deviceName, name)}
+        });
+    }
+    return devices;
+}
+
 SerialPort::SerialPort(const QJsonObject &portConfig, QObject *parent)
     : BasePort(parent),
       m_portConfig(portConfig),

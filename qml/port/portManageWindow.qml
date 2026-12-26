@@ -39,7 +39,7 @@ Item {
                     id: tumbler
                     currentIndex: root.portType
                     delegate: delegateComponent
-                    model: [qsTr("Serial Port"), qsTr("Vision"), qsTr("Tcp Client"), qsTr("Tcp Server"), qsTr("Ssl Client"), qsTr("Ssl Server"), qsTr("WebSocket Client"), qsTr("WebSocket Server"), qsTr("Udp Socket"), qsTr("Bluetooth LE")]
+                    model: [qsTr("Serial Port"), qsTr("Vision"), qsTr("Tcp Client"), qsTr("Tcp Server"), qsTr("Ssl Client"), qsTr("Ssl Server"), qsTr("WebSocket Client"), qsTr("WebSocket Server"), qsTr("Udp Socket"), qsTr("Bluetooth LE"), qsTr("HID")]
                     wrap: false
                     Layout.fillWidth: true; Layout.fillHeight: true
 
@@ -129,6 +129,8 @@ Item {
                                     return qsTr("A device that uses the User Datagram Protocol to send independent, connectionless messages (datagrams) over an IP network.")
                                 case PortType.BluetoothLe:
                                     return qsTr("A Bluetooth Low Energy central that exchanges data through GATT characteristics.")
+                                case PortType.Hid:
+                                    return qsTr("A Human Interface Device (HID) that exchanges data through reports.")
                                 default:
                                     return ""
                             }
@@ -1388,6 +1390,143 @@ Item {
                             }
                         }
                     }
+
+                    // hid
+                    GridLayout {
+                        columns: 2
+                        columnSpacing: 16; rowSpacing: 10
+
+                        Label {
+                            text: qsTr("Port Name")
+                            font.pointSize: 12
+                        }
+
+                        LineEdit {
+                            clearable: true
+                            font.pointSize: 12
+                            placeholderText: qsTr("HID")
+                            Layout.fillWidth: true
+                            Binding on text { value: root.portManageWindow.config.portName ?? "" }
+
+                            onValueCommitted: root.portManageWindow.config.portName = text
+                        }
+
+                        TreeView {
+                            id: hidTreeView
+                            clip: true
+                            boundsBehavior: Flickable.StopAtBounds
+                            acceptedButtons: Qt.NoButton
+                            model: root.portManageWindow.hidDevices
+                            Layout.columnSpan: 2
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: 300
+
+                            delegate: ItemDelegate {
+                                id: hidRow
+                                required property TreeView treeView
+                                required property int row
+                                required property bool expanded
+                                required property bool hasChildren
+                                required property string name
+                                required property string details
+                                required property string path
+                                required property string deviceName
+                                required property string identifier
+                                required property var reports
+                                implicitWidth: hidTreeView.width
+                                implicitHeight: 30
+                                leftPadding: hasChildren ? 11 : 35
+                                rightPadding: 6 + hidScrollBar.width
+                                topPadding: 0; bottomPadding: 0
+                                highlighted: !hasChildren && root.portManageWindow.config.path === path
+
+                                onClicked: {
+                                    if (hasChildren) {
+                                        treeView.toggleExpanded(row)
+                                        return
+                                    }
+                                    root.portManageWindow.config.path = path
+                                    root.portManageWindow.config.portName = deviceName
+                                }
+
+                                contentItem: RowLayout {
+                                    spacing: 6
+
+                                    IconImage {
+                                        visible: hidRow.hasChildren
+                                        source: hidRow.expanded ? "qrc:/icon/arrowExpand.svg" : "qrc:/icon/arrowCollapse.svg"
+                                        color: global.theme.general.fore
+                                        Layout.preferredWidth: 16; Layout.preferredHeight: 16
+                                    }
+
+                                    Label {
+                                        text: hidRow.name
+                                        textFormat: Text.PlainText
+                                        elide: Text.ElideRight
+                                        font.pointSize: 11
+                                        font.weight: hidRow.hasChildren ? Font.DemiBold : Font.Normal
+                                        Layout.fillWidth: true
+                                    }
+
+                                    Label {
+                                        visible: text.length > 0
+                                        text: hidRow.identifier
+                                        font.pointSize: 10
+                                        Layout.minimumWidth: implicitWidth
+                                    }
+
+                                    Repeater {
+                                        model: hidRow.reports
+
+                                        Label {
+                                            required property string modelData
+                                            text: modelData
+                                            font.pointSize: 10
+                                            font.weight: Font.DemiBold
+                                            leftPadding: 6; rightPadding: 6; topPadding: 2; bottomPadding: 2
+                                            Layout.minimumWidth: implicitWidth
+                                            background: Rectangle {
+                                                radius: 4
+                                                color: global.theme.general.backSelected
+                                                border.color: global.theme.general.stroke
+                                            }
+                                        }
+                                    }
+                                }
+
+                                HoverHandler {
+                                    onHoveredChanged: { if (!hovered) mainTooltip.text = "" }
+                                    onPointChanged: {
+                                        mainTooltip.position = parent.mapToGlobal(point.position)
+                                        mainTooltip.text = hidRow.details
+                                    }
+                                }
+                            }
+
+                            ScrollBar.vertical: ScrollBar {
+                                id: hidScrollBar
+                                minimumSize: Math.min(1, 20 / Math.max(1, height))
+                                palette {
+                                    mid: global.theme.general.stroke
+                                    dark: global.theme.general.strokePressed
+                                }
+                            }
+
+                            Connections {
+                                target: hidTreeView.model
+                                function onRowsInserted(parent, first, last) {
+                                    const path = root.portManageWindow.config.path
+                                    if (!parent.valid || !path) return
+                                    const index = hidTreeView.model.index(first, 0, parent)
+                                    if (hidTreeView.model.data(index, Qt.UserRole + 1) !== path) return
+                                    Qt.callLater(() => {
+                                        hidTreeView.expandToIndex(index)
+                                        hidTreeView.positionViewAtIndex(index, TableView.Contain)
+                                    })
+                                }
+                            }
+                        }
+                    }
                 }
 
                 }
@@ -2632,8 +2771,7 @@ Item {
                 function validationError() {
                     const config = root.portManageWindow.config
                     const type = root.portType
-                    if (!config.portName || (type === PortType.BluetoothLe && !config.portName.trim()))
-                        return qsTr("Invalid Port Name")
+                    if (!config.portName?.trim()) return qsTr("Invalid Port Name")
                     switch (type) {
                     case PortType.SerialPort:
                         if (!serialPortDeviceNameComboBox.currentText) return qsTr("Invalid Device Name")
@@ -2662,6 +2800,9 @@ Item {
                         break
                     case PortType.BluetoothLe:
                         if (!config.peripheralAddress) return qsTr("Invalid Address")
+                        break
+                    case PortType.Hid:
+                        if (!config.path) return qsTr("Select a HID collection")
                         break
                     }
                     return ""
