@@ -124,6 +124,8 @@ set(UNICOMM_INCLUDE "${CMAKE_SOURCE_DIR}/include")
 set(THEME_DIR "${CMAKE_SOURCE_DIR}/resources/theme")
 
 #3rd alphabetical order
+include(cmake/FetchResources.cmake)
+
 block()
     set(CMAKE_AUTOMOC OFF)
     set(CMAKE_AUTOUIC OFF)
@@ -168,8 +170,6 @@ target_include_directories(lexilla PUBLIC 3rd/lexilla/include PRIVATE 3rd/lexill
 set_target_properties(lexilla PROPERTIES PREFIX "" AUTOMOC OFF AUTOUIC OFF AUTORCC OFF CXX_STANDARD 20)
 
 find_file(LUA_DLL NAMES lua55.dll HINTS "${LUA_PREFIX}/bin" REQUIRED)
-
-set(LUALS_DIR "${CMAKE_SOURCE_DIR}/3rd/lua-language-server")
 
 set(NUSPELL_DLL "$<TARGET_FILE:Nuspell::nuspell>")
 
@@ -344,7 +344,7 @@ install(FILES "${NODE_MODULES_DIR}/@highlightjs/cdn-assets/styles/github.min.css
         DESTINATION "web" RENAME "highlight-light.min.css" COMPONENT Resources)
 install(FILES "${NODE_MODULES_DIR}/@highlightjs/cdn-assets/styles/github-dark.min.css"
         DESTINATION "web" RENAME "highlight-dark.min.css" COMPONENT Resources)
-install(DIRECTORY "${LUALS_DIR}/" DESTINATION "lua-language-server" COMPONENT Resources)
+install(DIRECTORY "${LUALS_DIR}/" DESTINATION "lua-language-server" COMPONENT Resources PATTERN ".git" EXCLUDE)
 install(CODE [[
     file(REMOVE_RECURSE
         "$ENV{DESTDIR}${CMAKE_INSTALL_PREFIX}/lua-language-server/meta/3rd/UniComm"
@@ -354,11 +354,15 @@ install(DIRECTORY "${CMAKE_SOURCE_DIR}/resources/meta/" DESTINATION "lua-languag
 include(cmake/DeployLangservers.cmake)
 include(cmake/DeployDictionary.cmake)
 install(FILES ${RIPGREP_FILES} DESTINATION "ripgrep" COMPONENT Resources)
-install(FILES "${CMAKE_SOURCE_DIR}/3rd/yolo/yolo26s.onnx" DESTINATION "yolo" COMPONENT Resources)
-install(FILES "${CMAKE_SOURCE_DIR}/3rd/paddleocr/rec/inference.onnx" "${CMAKE_SOURCE_DIR}/3rd/paddleocr/rec/inference.yml" DESTINATION "paddleocr/rec" COMPONENT Resources)
-install(FILES "${CMAKE_SOURCE_DIR}/3rd/paddleocr/det/inference.onnx" "${CMAKE_SOURCE_DIR}/3rd/paddleocr/det/inference.yml" DESTINATION "paddleocr/det" COMPONENT Resources)
+install(FILES "${YOLO_DIR}/yolo26s.onnx" DESTINATION "yolo" COMPONENT Resources)
+foreach(model IN ITEMS det rec)
+    install(FILES "${PADDLEOCR_DIR}/${model}/inference.onnx" "${PADDLEOCR_DIR}/${model}/inference.yml"
+            DESTINATION "paddleocr/${model}" COMPONENT Resources)
+endforeach()
 
-set_property(TARGET UniComm APPEND PROPERTY LINK_DEPENDS "${CMAKE_SOURCE_DIR}/cmake/DeployRuntime.cmake")
+set_property(TARGET UniComm APPEND PROPERTY LINK_DEPENDS
+        "${CMAKE_SOURCE_DIR}/cmake/DeployRuntime.cmake"
+        "${CMAKE_SOURCE_DIR}/cmake/FetchResources.cmake")
 add_custom_command(TARGET UniComm POST_BUILD
         COMMAND ${CMAKE_COMMAND} --install "${CMAKE_BINARY_DIR}" --config "$<CONFIG>"
         --component Runtime --prefix "$<TARGET_FILE_DIR:UniComm>"
