@@ -272,7 +272,7 @@ port = {}
 ---with integer `mode`, string `bufferSize`, and string `bufferUsed` fields.
 ---Top-level `bufferUsed` is the sum across subscriptions; `bufferSize` is the capacity per characteristic.
 ---The UUID keys are lowercase; both tables are empty after disconnecting.
----HID ports return `status`, `portName`, `path`, and `bufferSize`. While open, device information
+---HID ports return `status`, `portName`, `path`, `bufferSize` and `bufferUsed`. While open, device information
 ---includes `vendorId`, `productId`, `usagePage`, `usage`, `interfaceNumber`, and, when available,
 ---`inputReportByteLength`, `outputReportByteLength`, and `featureReportByteLength`.
 ---@return table<string, any> information
@@ -292,7 +292,7 @@ function port:info() end
 ---It then connects synchronously and caches the Service/Characteristic capabilities and Descriptor UUIDs for `info()`.
 ---It does not explicitly request pairing or subscribe to notifications.
 ---Use `subscribe` explicitly to start receiving Notify or Indicate updates.
----HID opens the configured collection by its exact path. Report I/O is not yet supported.
+---HID opens the configured collection by its exact path and buffers incoming Input Reports.
 ---
 ---@return nil
 function port:open() end
@@ -300,7 +300,7 @@ function port:open() end
 ---
 ---Closes or stops this port.
 ---
----Serial, UDP, TCP/SSL clients and WebSocket clients preserve bytes already
+---Serial, HID, UDP, TCP/SSL clients and WebSocket clients preserve bytes already
 ---held in the receive buffer after closing or disconnecting. These bytes remain
 ---readable and peekable until consumed, explicitly cleared, or a fresh open.
 ---Server ports keep their existing behavior and discard disconnected peer buffers.
@@ -329,6 +329,9 @@ function port:clear() end
 ---
 ---WebSocket writes default to binary. Use the messageType overload to send text.
 ---Bluetooth LE requires the characteristic or descriptor write overload instead.
+---HID sends one Output Report per call. Include the Report ID as the first byte
+---(zero for unnumbered reports). The total length including any configured suffix
+---must not exceed `info().outputReportByteLength`. Use `txSuffix = "null"` for raw reports.
 ---A successful write does not confirm that the receiving application processed it.
 ---
 ---Vision ports are read-only. Use `read()` to obtain JPEG bytes.
@@ -443,6 +446,8 @@ function port:unsubscribe(serviceUuid, characteristicUuid) end
 ---
 ---For TCP, SSL, and WebSocket server ports, omitting `peerIp` selects one
 ---unspecified connected peer.
+---HID concatenates Input Reports in arrival order. Numbered reports include the
+---Report ID; unnumbered reports have no leading ID byte. Reads may split or combine reports.
 ---
 ---Vision ignores `length` and returns `results, frame`. Results contain one entry
 ---per ROI, or one for the full image if no ROIs are configured. With zero timeout,
