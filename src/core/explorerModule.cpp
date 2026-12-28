@@ -11,7 +11,8 @@
 ExplorerModule::ExplorerModule()
     : DockWidget("Explorer"),
       m_widget(new QQuickWidget(g_globalManager->engineGet(), nullptr)),
-      m_model(new ExplorerModel(this)) {
+      m_model(new ExplorerModel(this)),
+      m_proxy(new ExplorerProxyModel(this)) {
     setWidget(m_widget);
     m_widget->setAcceptDrops(true);
     auto *git = g_globalManager->serviceModuleGet()->gitServiceGet();
@@ -29,10 +30,12 @@ ExplorerModule::~ExplorerModule() {
 
 void ExplorerModule::frontendInit() const {
     m_model->setFilter(QDir::AllDirs | QDir::Files | QDir::NoDotAndDotDot | QDir::Hidden);
-    const auto modelRootIndex = m_model->setRootPath(g_workspaceUrl.toLocalFile());
+    const auto rootIndex = m_model->setRootPath(g_workspaceUrl.toLocalFile());
+    m_proxy->setSourceModel(m_model);
+    m_proxy->rootIndexSet(rootIndex);
 
     m_widget->setInitialProperties({
-        {"modelRootIndex", QVariant::fromValue(modelRootIndex)},
+        {"modelRootIndex", QVariant::fromValue(m_proxy->mapFromSource(rootIndex))},
         {"modelRootUrl", g_workspaceUrl}
     });
 
@@ -85,9 +88,26 @@ void ExplorerModel::gitStatusSet(const QList<GitStatusResult::Entry> &files) {
     gitStatusNotify(index(rootPath()));
 }
 
+// private
 void ExplorerModel::gitStatusNotify(const QModelIndex &parent) {
     const int rows = rowCount(parent);
     if (!rows) return;
     emit dataChanged(index(0, 0, parent), index(rows - 1, 0, parent), {FileStatusRole});
     for (int row = 0; row < rows; ++row) gitStatusNotify(index(row, 0, parent));
+}
+
+// public
+void ExplorerProxyModel::rootIndexSet(const QModelIndex &rootIndex) {
+    // Qt Quick TreeView can look for the next sibling above its root when appending rows.
+    beginFilterChange();
+    m_rootPath.clear();
+    for (auto child = rootIndex; child.isValid(); child = child.parent()) {
+        m_rootPath.insert(child.parent(), child);
+    }
+    endFilterChange(Direction::Rows);
+}
+
+bool ExplorerProxyModel::filterAcceptsRow(const int sourceRow, const QModelIndex &sourceParent) const {
+    const auto it = m_rootPath.constFind(sourceParent);
+    return it == m_rootPath.cend() || it.value().row() == sourceRow;
 }

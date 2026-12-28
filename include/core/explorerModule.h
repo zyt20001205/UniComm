@@ -3,6 +3,7 @@
 
 #include <kddockwidgets/qtwidgets/views/DockWidget.h>
 #include <QFileSystemModel>
+#include <QSortFilterProxyModel>
 #include <QtQmlIntegration/qqmlintegration.h>
 
 #include "service/git/gitService.h"
@@ -10,12 +11,13 @@
 
 class QQuickWidget;
 class ExplorerModel;
+class ExplorerProxyModel;
 
 class ExplorerModule : public KDDockWidgets::QtWidgets::DockWidget {
     Q_OBJECT
     QML_ELEMENT
     QML_UNCREATABLE("ExplorerModule is created by C++.")
-    Q_PROPERTY(QAbstractItemModel *model MEMBER m_model CONSTANT)
+    Q_PROPERTY(QAbstractItemModel *model MEMBER m_proxyModel CONSTANT)
 
 public:
     explicit ExplorerModule();
@@ -32,6 +34,7 @@ signals:
 private:
     QQuickWidget *m_widget{};
     ExplorerModel *m_model{};
+    ExplorerProxyModel *m_proxy{};
 };
 
 class ExplorerModel final : public QFileSystemModel {
@@ -57,6 +60,19 @@ private:
     void gitStatusNotify(const QModelIndex &parent);
 
     QHash<QUrl, GitFileStatus::Value> m_documentStatus{};
+};
+
+class ExplorerProxyModel final : public QSortFilterProxyModel {
+public:
+    using QSortFilterProxyModel::QSortFilterProxyModel;
+
+    void rootIndexSet(const QModelIndex &rootIndex);
+
+protected:
+    [[nodiscard]] bool filterAcceptsRow(int sourceRow, const QModelIndex &sourceParent) const override;
+
+private:
+    QHash<QPersistentModelIndex, QPersistentModelIndex> m_rootPath{};
 };
 
 #endif //UNICOMM_EXPLORER_H
