@@ -129,7 +129,13 @@ QFuture<QHttpServerResponse> McpService::requestHandle(const QHttpServerRequest 
 }
 
 QHttpServerResponse McpService::responseResult(const QJsonValue &id, const QString &event, QJsonObject result, const bool modern) const {
-    if (modern) result["resultType"] = "complete";
+    if (modern) {
+        result["resultType"] = "complete";
+        if (event == "server/discover" || event == "tools/list") {
+            result["ttlMs"] = 0;
+            result["cacheScope"] = "private";
+        }
+    }
     const QJsonObject response{{"jsonrpc", "2.0"}, {"id", id}, {"result", result}};
     eventAppend(event, !result.value("isError").toBool(), response);
     return {response};
