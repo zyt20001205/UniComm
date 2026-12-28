@@ -56,6 +56,7 @@ QVariantHash Hid::info() {
 
 bool Hid::open() {
     if (m_device) return true;
+    m_buffer.clear();
     const auto portName = m_portConfig["portName"].toString();
     m_device = hid_open_path(m_portConfig["path"].toString().toUtf8().constData());
     if (!m_device) {
@@ -65,7 +66,6 @@ bool Hid::open() {
         return false;
     }
     if (const auto *device = hid_get_device_info(m_device)) m_deviceInfo = deviceInfo(*device);
-    m_buffer.clear();
     m_inputReport.resize(m_deviceInfo.value("inputReportByteLength").toInt());
     if (!m_timer) {
         m_timer = new QTimer(this);
