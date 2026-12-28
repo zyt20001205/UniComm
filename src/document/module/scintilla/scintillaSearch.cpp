@@ -49,7 +49,7 @@ void ScintillaWidget::targetSet(const PositionRange &range) const {
 
 void ScintillaWidget::targetReplace(const QString &text) const {
     const auto utf8 = text.toUtf8();
-    send(SCI_REPLACETARGET, utf8.size(), reinterpret_cast<sptr_t>(utf8.constData()));
+    send(SCI_REPLACETARGETMINIMAL, utf8.size(), reinterpret_cast<sptr_t>(utf8.constData()));
 }
 
 Scintilla::Position ScintillaWidget::targetSearch(const QString &text) const {
