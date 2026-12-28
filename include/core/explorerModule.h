@@ -17,7 +17,7 @@ class ExplorerModule : public KDDockWidgets::QtWidgets::DockWidget {
     Q_OBJECT
     QML_ELEMENT
     QML_UNCREATABLE("ExplorerModule is created by C++.")
-    Q_PROPERTY(QAbstractItemModel *model MEMBER m_proxyModel CONSTANT)
+    Q_PROPERTY(QAbstractItemModel *model MEMBER m_proxy CONSTANT)
 
 public:
     explicit ExplorerModule();
