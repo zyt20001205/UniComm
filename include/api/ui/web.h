@@ -13,6 +13,8 @@
 class DocumentPage;
 class Task;
 class Ui;
+struct WebRequest;
+Q_MOC_INCLUDE("api/ui/server.h")
 
 struct WebOptions {
     bool lan{};
@@ -30,18 +32,18 @@ public:
     void close() const;
 
 signals:
-    void response(int id, const QVariant &value, const QString &error) const;
+    void response(const WebRequest &request, const QVariant &value, const QString &error) const;
 
     void stdOut(const QByteArray &data) const;
 
     void stdErr(const QByteArray &data) const;
 
 private:
-    void request(int id, const QString &name, const QVariantList &args);
+    void request(const WebRequest &request, const QString &name, const QVariantList &args);
 
-    void watch(int id, const QString &name, const Task &task);
+    void watch(const WebRequest &request, const QString &name, const Task &task);
 
-    void reject(int id, const QString &name, const std::exception &error) const;
+    void reject(const WebRequest &request, const QString &name, const std::exception &error) const;
 
     QUrl m_source{};
     QMap<QString, sol::main_protected_function> m_handlers{};

@@ -1,5 +1,6 @@
 #include "api/ui/server.h"
 
+#include <QFile>
 #include <QHttpServerRequest>
 #include <QHttpServerResponse>
 #include <QJsonArray>
@@ -7,6 +8,7 @@
 #include <QJsonObject>
 #include <QNetworkInterface>
 #include <QTcpServer>
+#include <QWebSocket>
 #include <stdexcept>
 
 #include "api/ui/web.h"
@@ -20,8 +22,13 @@ UiServer::UiServer(const QUrl &source, const QStringList &names, const WebOption
 
     if (!m_httpServer.route("/.*", QHttpServerRequest::Method::Get, this, &UiServer::resourceHandle))
         throw std::runtime_error("failed to register web resources");
-    if (!m_httpServer.route("/invoke", QHttpServerRequest::Method::Post, this, &UiServer::invokeHandle))
-        throw std::runtime_error("failed to register web handlers");
+    m_httpServer.addWebSocketUpgradeVerifier(this, [this](const QHttpServerRequest &request) {
+        const auto origin = m_url.adjusted(QUrl::RemovePath).toEncoded();
+        if (request.url().path() != "/bridge" || !accepts(request) || request.headers().value("Origin") != origin)
+            return QHttpServerWebSocketUpgradeResponse::deny();
+        return QHttpServerWebSocketUpgradeResponse::accept();
+    });
+    connect(&m_httpServer, &QHttpServer::newWebSocketConnection, this, &UiServer::handleNewConnection);
 
     auto *listener = new QTcpServer(&m_httpServer);
     if (!listener->listen(addressGet(options.lan), options.port)) throw std::runtime_error(listener->errorString().toStdString());
@@ -30,18 +37,12 @@ UiServer::UiServer(const QUrl &source, const QStringList &names, const WebOption
     if (listener->serverPort() != 80) m_url.setPort(listener->serverPort());
 }
 
-UiServer::~UiServer() {
-    for (auto &[id, responder]: m_pending) responder.write(QHttpServerResponder::StatusCode::ServiceUnavailable);
-}
-
-void UiServer::response(const int id, const QVariant &value, const QString &error) {
-    auto pending = m_pending.extract(id);
-    if (pending.empty()) return;
-    if (!error.isEmpty()) {
-        pending.mapped().write(error.toUtf8(), "text/plain; charset=utf-8", QHttpServerResponder::StatusCode::InternalServerError);
-        return;
-    }
-    pending.mapped().write(QJsonValue::fromVariant(value).toJson(QJsonValue::JsonFormat::Compact), "application/json");
+void UiServer::response(const WebRequest &request, const QVariant &value, const QString &error) {
+    auto *socket = request.socket.data();
+    if (!socket || socket->state() != QAbstractSocket::ConnectedState) return;
+    if (!error.isEmpty()) return handleError(socket, request.id, -32000, error);
+    const QJsonObject message{{"jsonrpc", "2.0"}, {"id", request.id}, {"result", QJsonValue::fromVariant(value)}};
+    socket->sendTextMessage(QString::fromUtf8(QJsonDocument(message).toJson(QJsonDocument::Compact)));
 }
 
 // private
@@ -62,9 +63,7 @@ QHostAddress UiServer::addressGet(const bool lan) {
 }
 
 bool UiServer::accepts(const QHttpServerRequest &request) const {
-    const auto headers = request.headers();
-    if (headers.value("Host") != m_url.authority().toLatin1()) return false;
-    return request.method() == QHttpServerRequest::Method::Get || headers.value("Origin") == m_url.adjusted(QUrl::RemovePath).toEncoded();
+    return request.headers().value("Host") == m_url.authority().toLatin1();
 }
 
 QHttpServerResponse UiServer::resourceHandle(const QHttpServerRequest &request) const {
@@ -79,24 +78,11 @@ QHttpServerResponse UiServer::resourceHandle(const QHttpServerRequest &request) 
 
 QHttpServerResponse UiServer::resourceGet(const QString &path) const {
     using StatusCode = QHttpServerResponse::StatusCode;
-    if (path == "/handlers.js") {
+    if (path == "/bridge.js") {
+        QFile script(":/web/bridge.js");
+        if (!script.open(QIODevice::ReadOnly)) return StatusCode::InternalServerError;
         const auto names = QJsonDocument(QJsonArray::fromStringList(m_names)).toJson(QJsonDocument::Compact);
-        QByteArray script = R"JS(
-            globalThis.handlers = Object.create(null)
-            for (const name of __NAMES__) {
-                handlers[name] = async (...args) => {
-                    const response = await fetch("/invoke", {
-                        method: "POST",
-                        mode: "same-origin",
-                        headers: { "Content-Type": "application/json" },
-                        body: JSON.stringify({ name, args })
-                    })
-                    if (!response.ok) throw new Error((await response.text()) || "HTTP " + response.status)
-                    return (await response.json()) ?? undefined
-                }
-            }
-        )JS";
-        return {"text/javascript; charset=utf-8", script.replace("__NAMES__", names)};
+        return {"text/javascript; charset=utf-8", script.readAll().replace("__NAMES__", names)};
     }
 
     const auto name = path == "/" ? m_source.fileName() : path.sliced(1);
@@ -113,17 +99,33 @@ QHttpServerResponse UiServer::resourceGet(const QString &path) const {
     return QHttpServerResponse::fromFile(file.filePath());
 }
 
-void UiServer::invokeHandle(const QHttpServerRequest &httpRequest, QHttpServerResponder &&responder) {
-    using StatusCode = QHttpServerResponder::StatusCode;
-    if (!accepts(httpRequest)) return responder.write(StatusCode::Forbidden);
-    if (httpRequest.headers().value("Content-Type") != "application/json") return responder.write(StatusCode::UnsupportedMediaType);
+void UiServer::handleNewConnection() {
+    while (auto connection = m_httpServer.nextPendingWebSocketConnection()) {
+        auto *socket = connection.release();
+        socket->setParent(this);
+        connect(socket, &QWebSocket::textMessageReceived, this, [this, socket](const QString &message) {
+            handleTextMessage(socket, message);
+        });
+        connect(socket, &QWebSocket::disconnected, socket, &QObject::deleteLater);
+    }
+}
 
-    const auto message = QJsonDocument::fromJson(httpRequest.body()).object();
-    if (!message["name"].isString() || !message["args"].isArray()) return responder.write(StatusCode::BadRequest);
-    const auto name = message["name"].toString();
-    if (!m_names.contains(name)) return responder.write(StatusCode::NotFound);
+void UiServer::handleTextMessage(QWebSocket *socket, const QString &message) {
+    QJsonParseError error;
+    const auto data = QJsonDocument::fromJson(message.toUtf8(), &error).object();
+    if (error.error != QJsonParseError::NoError) return handleError(socket, {}, -32700, "Parse error");
+    const auto id = data.value("id");
+    if (data["jsonrpc"] != "2.0" || !data["method"].isString() || (!id.isDouble() && !id.isString()))
+        return handleError(socket, {}, -32600, "Invalid request");
+    const auto name = data["method"].toString();
+    if (!m_names.contains(name)) return handleError(socket, id, -32601, "Unknown handler: " + name);
+    if (data.contains("params") && !data["params"].isArray()) return handleError(socket, id, -32602, "Expected positional arguments");
 
-    const int id = ++m_nextId;
-    m_pending.emplace(id, std::move(responder));
-    emit request(id, name, message["args"].toArray().toVariantList());
+    emit request({socket, id}, name, data["params"].toArray().toVariantList());
+}
+
+void UiServer::handleError(QWebSocket *socket, const QJsonValue &id, const int code, const QString &message) {
+    const QJsonObject error{{"code", code}, {"message", message}};
+    const QJsonObject response{{"jsonrpc", "2.0"}, {"id", id}, {"error", error}};
+    socket->sendTextMessage(QString::fromUtf8(QJsonDocument(response).toJson(QJsonDocument::Compact)));
 }

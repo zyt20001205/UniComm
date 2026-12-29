@@ -3,12 +3,17 @@
 
 #include <QFileInfo>
 #include <QHttpServer>
+#include <QJsonValue>
+#include <QPointer>
 #include <QUrl>
-#include <QVariantList>
 
-#include <map>
-
+class QWebSocket;
 struct WebOptions;
+
+struct WebRequest {
+    QPointer<QWebSocket> socket;
+    QJsonValue id;
+};
 
 class UiServer final : public QObject {
     Q_OBJECT
@@ -16,14 +21,12 @@ class UiServer final : public QObject {
 public:
     UiServer(const QUrl &source, const QStringList &names, const WebOptions &options, QObject *parent = nullptr);
 
-    ~UiServer() override;
-
     [[nodiscard]] QUrl url() const { return m_url; }
 
-    void response(int id, const QVariant &value, const QString &error);
+    void response(const WebRequest &request, const QVariant &value, const QString &error);
 
 signals:
-    void request(int id, const QString &name, const QVariantList &args);
+    void request(const WebRequest &request, const QString &name, const QVariantList &args);
 
 private:
     [[nodiscard]] static QHostAddress addressGet(bool lan);
@@ -34,14 +37,16 @@ private:
 
     [[nodiscard]] QHttpServerResponse resourceGet(const QString &path) const;
 
-    void invokeHandle(const QHttpServerRequest &httpRequest, QHttpServerResponder &&responder);
+    void handleNewConnection();
+
+    void handleTextMessage(QWebSocket *socket, const QString &message);
+
+    static void handleError(QWebSocket *socket, const QJsonValue &id, int code, const QString &message);
 
     QHttpServer m_httpServer{};
     QUrl m_url{};
     QFileInfo m_source{};
     QStringList m_names{};
-    int m_nextId{};
-    std::map<int, QHttpServerResponder> m_pending{};
 };
 
 #endif //UNICOMM_UI_SERVER_H
