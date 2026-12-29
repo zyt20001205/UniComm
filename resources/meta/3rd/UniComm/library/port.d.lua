@@ -322,6 +322,22 @@ function port:close() end
 function port:clear() end
 
 ---
+---Register one receive callback on this handle. Pass another function to replace it
+---or nil to stop listening. Closing and reopening the port keeps the listener.
+---Callbacks run in this interpreter's event loop. Call Thread.exec() in a script;
+---a worker already runs its own loop. Returning from a callback does not quit the loop.
+---
+---A notification does not consume data or guarantee a complete message. Read the
+---buffer inside the callback; an earlier read may already have drained it.
+---Servers pass peerIp. Bluetooth LE passes serviceUuid and characteristicUuid
+---for subscribed updates. Other ports pass no arguments.
+---
+---[TCP server demo](../demo/port/tcpServer.lua)
+---
+---@param callback (fun())|(fun(peerIp: string))|(fun(serviceUuid: string, characteristicUuid: string))|nil
+function port:listen(callback) end
+
+---
 ---Writes binary-safe data to this port.
 ---
 ---TCP and SSL servers use `write(data, peerIp?)`. Omitting `peerIp` broadcasts

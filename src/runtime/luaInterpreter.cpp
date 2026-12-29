@@ -26,9 +26,10 @@
 #include "runtime/luaDebugger.h"
 
 // public
-LuaInterpreter::LuaInterpreter(const QVariantMap &luaSession, QObject *parent)
+LuaInterpreter::LuaInterpreter(const QVariantMap &luaSession, const bool resident, QObject *parent)
     : QObject(parent),
       m_luaSession(luaSession),
+      m_resident(resident),
       m_loop(new QEventLoop(this)) {
     m_lua.open_libraries();
     // add workspace to search path
@@ -55,12 +56,8 @@ LuaInterpreter::LuaInterpreter(const QVariantMap &luaSession, QObject *parent)
     String::bind(this);
     Task::bind(this);
     Thread::bind(this);
-    m_ui = Ui::bind(this);
+    Ui::bind(this);
     if (m_luaSession.value("mode").value<RunMode::Value>() == RunMode::Debug) m_debugger = new LuaDebugger(m_io, this);
-
-    connect(m_io, &IO::writeTerminal, this, &LuaInterpreter::writeTerminal, Qt::DirectConnection);
-    connect(m_ui, &Ui::stdOut, m_io, &IO::stdOut);
-    connect(m_ui, &Ui::stdErr, m_io, &IO::stdErr);
 }
 
 QJsonObject LuaInterpreter::start(std::optional<Job> &job) {
@@ -72,11 +69,9 @@ QJsonObject LuaInterpreter::start(std::optional<Job> &job) {
     else lua_sethook(L, &luaRunHook, LUA_MASKCOUNT, 100);
 
     sol::protected_function_result result{};
-    if (job) {
-        connect(m_ui, &Ui::close, m_loop, &QEventLoop::quit);
-        result = taskRun(job.value());
-    } else exec();
-    emit m_ui->exit();
+    if (m_resident) exec();
+    else result = taskRun(job.value());
+    emit exit();
     if (job && !result.valid()) {
         const sol::error err = result;
         m_io->stdErr(QString::fromStdString(err.what()).toUtf8() + '\n');

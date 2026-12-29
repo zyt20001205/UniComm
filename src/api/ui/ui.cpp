@@ -2,11 +2,12 @@
 
 #include <sol/utility/is_integer.hpp>
 
+#include "api/io.h"
 #include "api/ui/web.h"
 #include "runtime/luaInterpreter.h"
 
 // public
-Ui *Ui::bind(LuaInterpreter *interpreter) {
+void Ui::bind(LuaInterpreter *interpreter) {
     auto &lua = interpreter->luaGet();
     auto *obj = new Ui(interpreter);
     auto ui = lua.create_table();
@@ -18,11 +19,14 @@ Ui *Ui::bind(LuaInterpreter *interpreter) {
     );
     ui.set_function("web", &Ui::web, obj);
     lua["ui"] = ui;
-    return obj;
 }
 
-Ui::Ui(QObject *parent)
-    : QObject(parent) {
+Ui::Ui(LuaInterpreter *interpreter)
+    : QObject(interpreter) {
+    connect(this, &Ui::stdOut, interpreter->ioGet(), &IO::stdOut);
+    connect(this, &Ui::stdErr, interpreter->ioGet(), &IO::stdErr);
+    connect(interpreter, &LuaInterpreter::exit, this, &Ui::exit);
+    if (!interpreter->resident()) connect(this, &Ui::close, interpreter, &LuaInterpreter::quit);
 }
 
 UiWeb *Ui::web(const std::string &path, const sol::table &handlers, const std::optional<sol::table> &options) {

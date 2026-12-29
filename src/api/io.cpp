@@ -21,8 +21,9 @@ IO *IO::bind(LuaInterpreter *interpreter) {
     return obj;
 }
 
-IO::IO(QObject *parent)
-    : QObject(parent) {
+IO::IO(LuaInterpreter *interpreter)
+    : QObject(interpreter) {
+    connect(this, &IO::writeTerminal, interpreter, &LuaInterpreter::writeTerminal, Qt::DirectConnection);
 }
 
 IO::~IO() {

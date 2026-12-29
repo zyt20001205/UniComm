@@ -14,9 +14,9 @@ class Ui final : public QObject {
     Q_OBJECT
 
 public:
-    [[nodiscard]] static Ui *bind(LuaInterpreter *interpreter);
+    static void bind(LuaInterpreter *interpreter);
 
-    explicit Ui(QObject *parent = nullptr);
+    explicit Ui(LuaInterpreter *interpreter);
 
     [[nodiscard]] UiWeb *web(const std::string &path, const sol::table &handlers, const std::optional<sol::table> &options);
 

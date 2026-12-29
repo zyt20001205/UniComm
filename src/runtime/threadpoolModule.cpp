@@ -133,7 +133,7 @@ ThreadHandle ThreadpoolModule::threadLaunch(const RunMode::Value mode, std::opti
     luaSession.insert("mode", QVariant::fromValue(mode));
     luaSession.insert("workspaceUrl", g_workspaceUrl);
     if (!documentUrl.isEmpty()) luaSession.insert("documentUrl", documentUrl);
-    auto *interpreter = new LuaInterpreter(luaSession); // NOLINT
+    auto *interpreter = new LuaInterpreter(luaSession, !job.has_value()); // NOLINT
     interpreter->moveToThread(worker);
 
     if (auto *debugger = interpreter->debuggerGet()) {

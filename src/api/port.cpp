@@ -1,11 +1,15 @@
 #include "api/port.h"
 
+#include <QThread>
+#include <sol/as_args.hpp>
 #include <sol/state_view.hpp>
 #include <sol/table_core.hpp>
 #include <exception>
 #include <utility>
+#include <vector>
 
 #include "globals.h"
+#include "api/io.h"
 #include "core/globalManager.h"
 #include "port/basePort.h"
 #include "port/bluetoothLe.h"
@@ -29,6 +33,7 @@ void Port::bind(LuaInterpreter *interpreter) {
         "open", &Port::open,
         "close", &Port::close,
         "clear", &Port::clear,
+        "listen", &Port::listen,
         "write", sol::overload(
             [](const Port &port, const std::string &data, const std::string &serviceUuid, const std::string &characteristicUuid, const std::string &descriptorUuid) {
                 port.write(data, serviceUuid, characteristicUuid, descriptorUuid);
@@ -103,10 +108,13 @@ void Port::bind(LuaInterpreter *interpreter) {
     lua["Port"] = port;
 }
 
-Port::Port(QString portName, QObject *parent)
-    : QObject(parent),
+Port::Port(QString portName, LuaInterpreter *interpreter)
+    : QObject(interpreter),
       m_portName(std::move(portName)),
       m_port(g_globalManager->portModuleGet()->m_portHash.value(m_portName)) {
+    connect(this, &Port::stdErr, interpreter->ioGet(), &IO::stdErr);
+    connect(interpreter, &LuaInterpreter::exit, this, &Port::unlisten);
+    connect(m_port, &QObject::destroyed, this, &Port::unlisten);
 }
 
 sol::table Port::list(const sol::this_state ts) {
@@ -136,20 +144,20 @@ sol::table Port::enumerate(const sol::this_state ts, const PortType::Value portT
     return uni_cast<sol::table>(ts, devices);
 }
 
-Port *Port::create(const sol::table &config, QObject *parent) {
+Port *Port::create(const sol::table &config, LuaInterpreter *interpreter) {
     auto portConfig = uni_cast<QJsonObject>(config);
     QString error{};
     QMetaObject::invokeMethod(g_globalManager->portModuleGet(), [&error, &portConfig] {
         error = g_globalManager->portModuleGet()->portInsert(-1, portConfig);
     }, Qt::BlockingQueuedConnection);
     if (!error.isEmpty()) throw sol::error(error.toStdString());
-    return new Port(portConfig["portName"].toString(), parent); // NOLINT
+    return new Port(portConfig["portName"].toString(), interpreter); // NOLINT
 }
 
-Port *Port::get(const std::string &portName, QObject *parent) {
+Port *Port::get(const std::string &portName, LuaInterpreter *interpreter) {
     const auto name = QString::fromStdString(portName);
     if (!g_globalManager->portModuleGet()->m_portHash.contains(name)) throw sol::error(portName + " does not exist");
-    return new Port(name, parent); // NOLINT
+    return new Port(name, interpreter); // NOLINT
 }
 
 void Port::remove(const std::string &portName) {
@@ -198,6 +206,27 @@ void Port::clear() const {
     QMetaObject::invokeMethod(port, [&port] {
         port->clear();
     }, Qt::BlockingQueuedConnection);
+}
+
+void Port::listen(const sol::object &callback) {
+    if (callback.get_type() == sol::type::nil) return unlisten();
+    if (callback.get_type() != sol::type::function) throw sol::error("port:listen expects a function or nil");
+    if (m_port.isNull()) throw sol::error(m_portName.toStdString() + ": port is no longer available");
+
+    m_listener = sol::protected_function(sol::main_thread(callback.lua_state()), callback);
+    if (m_connection) return;
+    m_connection = connect(m_port, &BasePort::readyRead, this, [this](const QStringList &source) {
+        if (!m_listener.valid() || m_port.isNull() || QThread::currentThread()->isInterruptionRequested()) return;
+        // The callback may replace or unregister itself.
+        const auto fn = m_listener;
+        std::vector<std::string> args;
+        for (const auto &item: source) args.push_back(item.toStdString());
+        const auto result = fn(sol::as_args(args));
+        if (!result.valid()) {
+            const sol::error error = result;
+            emit stdErr("port [" + m_portName.toUtf8() + "]: " + error.what() + '\n');
+        }
+    });
 }
 
 void Port::write(const std::string &data, const std::optional<WebSocketMessageType::Value> messageType, const std::optional<std::string> &peerIp) const {
@@ -534,4 +563,11 @@ void Port::unsubscribe(const std::string &serviceUuid, const std::string &charac
         }
     }, Qt::BlockingQueuedConnection);
     if (!exception.isEmpty()) throw sol::error(m_portName.toStdString() + ": " + exception.toStdString());
+}
+
+// private
+void Port::unlisten() {
+    disconnect(m_connection);
+    m_connection = {};
+    m_listener = sol::protected_function{};
 }

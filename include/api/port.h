@@ -6,6 +6,7 @@
 #include <QString>
 #include <optional>
 #include <sol/object.hpp>
+#include <sol/protected_function.hpp>
 #include <sol/table.hpp>
 #include <sol/variadic_results.hpp>
 
@@ -20,7 +21,7 @@ class Port final : public QObject {
 public:
     static void bind(LuaInterpreter *interpreter);
 
-    explicit Port(QString portName, QObject *parent = nullptr);
+    explicit Port(QString portName, LuaInterpreter *interpreter);
 
     ~Port() override = default;
 
@@ -28,9 +29,9 @@ public:
 
     [[nodiscard]] static sol::table enumerate(sol::this_state ts, PortType::Value portType);
 
-    [[nodiscard]] static Port *create(const sol::table &config, QObject *parent);
+    [[nodiscard]] static Port *create(const sol::table &config, LuaInterpreter *interpreter);
 
-    [[nodiscard]] static Port *get(const std::string &portName, QObject *parent);
+    [[nodiscard]] static Port *get(const std::string &portName, LuaInterpreter *interpreter);
 
     static void remove(const std::string &portName);
 
@@ -41,6 +42,8 @@ public:
     void close() const;
 
     void clear() const;
+
+    void listen(const sol::object &callback);
 
     void write(const std::string &data, std::optional<WebSocketMessageType::Value> messageType, const std::optional<std::string> &peerIp) const;
 
@@ -66,9 +69,16 @@ public:
 
     void unsubscribe(const std::string &serviceUuid, const std::string &characteristicUuid) const;
 
+signals:
+    void stdErr(const QByteArray &data) const;
+
 private:
+    void unlisten();
+
     QString m_portName{};
     QPointer<BasePort> m_port{};
+    sol::protected_function m_listener{};
+    QMetaObject::Connection m_connection{};
 };
 
 #endif //UNICOMM_PORT_H

@@ -43,6 +43,7 @@ Additional or experimental transports:
 ## Protocol and service APIs
 
 - Raw port read, write, open, close, monitoring, and configuration.
+- [`port:listen(fn)`](../resources/meta/3rd/UniComm/demo/port/tcpServer.lua) notifies the current Lua interpreter when data arrives. Use `Thread.exec()` to process events and `port:listen(nil)` to unregister.
 - Modbus RTU, Modbus ASCII, and Modbus TCP helpers.
 - HTTP and MQTT.
 - FTP.

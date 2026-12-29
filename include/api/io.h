@@ -22,7 +22,7 @@ class IO final : public QObject {
 public:
     [[nodiscard]] static IO *bind(LuaInterpreter *interpreter);
 
-    explicit IO(QObject *parent = nullptr);
+    explicit IO(LuaInterpreter *interpreter);
 
     ~IO() override;
 

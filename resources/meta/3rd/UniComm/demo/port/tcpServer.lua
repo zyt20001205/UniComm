@@ -13,25 +13,24 @@ local server = Port.create({
     logFormat = "utf-8",
 })
 
-server:open()
-print(server:info())
-
--- Echo each peer's bytes back to that same peer for about 30 seconds.
-for _ = 1, 300 do
-    for _, peer in pairs(server:info()) do
-        if type(peer) == "table" then
-            local peerIp = peer.peerAddress .. ":" .. peer.peerPort
-            local data = server:read(0, 0, peerIp)
-            ---@cast data string
-            if data ~= "" then
-                print(peerIp, data)
-                server:write(data, peerIp)
-            end
+-- Echo complete lines to the peer that sent them. Send "quit\r\n" to stop.
+local count = 0
+server:listen(function(peerIp)
+    while true do
+        local line = server:readUntil("\r\n", 0, peerIp)
+        if line == "" then return end -- Leave a partial line in the buffer.
+        if line == "quit\r\n" then
+            Thread.quit()
+            return
         end
+        count = count + 1
+        print(peerIp, line)
+        server:write(line, peerIp)
     end
-    Thread.sleep(100)
-end
+end)
 
--- Omitting peerIp from write broadcasts to all connected peers.
--- server:write("Hello everyone\r\n")
+server:open()
+Thread.exec()
+server:listen(nil)
 server:close()
+print("Lines echoed:", count)
