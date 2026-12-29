@@ -77,7 +77,7 @@ private:
 
     QString m_portName{};
     QPointer<BasePort> m_port{};
-    sol::protected_function m_listener{};
+    sol::main_protected_function m_listener{};
     QMetaObject::Connection m_connection{};
 };
 

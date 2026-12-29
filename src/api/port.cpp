@@ -1,6 +1,5 @@
 #include "api/port.h"
 
-#include <QThread>
 #include <sol/as_args.hpp>
 #include <sol/state_view.hpp>
 #include <sol/table_core.hpp>
@@ -213,7 +212,7 @@ void Port::listen(const sol::object &callback) {
     if (callback.get_type() != sol::type::function) throw sol::error("port:listen expects a function or nil");
     if (m_port.isNull()) throw sol::error(m_portName.toStdString() + ": port is no longer available");
 
-    m_listener = sol::protected_function(sol::main_thread(callback.lua_state()), callback);
+    m_listener = callback.as<sol::main_protected_function>();
     if (m_connection) return;
     m_connection = connect(m_port, &BasePort::readyRead, this, [this](const QStringList &source) {
         if (!m_listener.valid() || m_port.isNull() || QThread::currentThread()->isInterruptionRequested()) return;
@@ -569,5 +568,5 @@ void Port::unsubscribe(const std::string &serviceUuid, const std::string &charac
 void Port::unlisten() {
     disconnect(m_connection);
     m_connection = {};
-    m_listener = sol::protected_function{};
+    m_listener = sol::main_protected_function{};
 }

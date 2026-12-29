@@ -23,7 +23,7 @@ UiWeb::UiWeb(const std::string &path, const sol::table &handlers, Ui *owner)
       m_source(uni_cast<QUrl>(LPath(QString::fromStdString(path)))) {
     for (const auto &[name, fn]: handlers) {
         if (name.get_type() != sol::type::string || fn.get_type() != sol::type::function) throw sol::error("ui expects named Lua handlers");
-        m_handlers.insert(QString::fromStdString(name.as<std::string>()), fn.as<sol::protected_function>());
+        m_handlers.insert(QString::fromStdString(name.as<std::string>()), fn.as<sol::main_protected_function>());
     }
     connect(this, &UiWeb::stdOut, owner, &Ui::stdOut);
     connect(this, &UiWeb::stdErr, owner, &Ui::stdErr);

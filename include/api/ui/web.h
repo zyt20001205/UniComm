@@ -44,7 +44,7 @@ private:
     void reject(int id, const QString &name, const std::exception &error) const;
 
     QUrl m_source{};
-    QMap<QString, sol::protected_function> m_handlers{};
+    QMap<QString, sol::main_protected_function> m_handlers{};
     QPointer<DocumentPage> m_page{};
 };
 
