@@ -9,7 +9,7 @@ Task = {}
 ---Supported values: nil, booleans, numbers, strings, channels, Lua functions and plain tables
 ---with string or integer keys. C functions and cyclic references cannot be copied.
 ---The new thread has its own globals. Discarding the task does not stop it.
----Open UI windows keep the thread alive after the function returns.
+---Call Thread.exec() inside the function to process web callbacks before returning.
 ---
 ---[Task demo](../demo/task.lua)
 ---

@@ -3,6 +3,18 @@
 ---@class Thread
 Thread = {}
 
+---
+---Run this thread's event loop until Thread.quit() or the last web tab closes.
+---Execution resumes on the next line. The loop can be started again, but not nested.
+---Workers created by Thread.start() already run their own loop.
+---
+---[Web demo](../demo/ui.lua)
+---
+function Thread.exec() end
+
+---Leave the current event loop after the callback returns. No effect outside a loop.
+function Thread.quit() end
+
 ---Suspends the current thread for a specified amount of time.
 ---@param ms integer The number of milliseconds to sleep.
 ---@return nil
@@ -11,8 +23,8 @@ function Thread.sleep(ms) end
 ---
 ---Start an idle thread in the caller's execution mode. It accepts invoke calls
 ---until stopped or its creator exits. Discarding the handle does not stop it.
----Use local worker <close> to request a stop at scope exit. Omit <close> if
----the thread must remain available to UI callbacks after the script returns.
+---Use local worker <close> to request a stop at scope exit. Keep Thread.exec()
+---inside that scope if web handlers need the worker.
 ---
 ---[Thread demo](../demo/thread.lua)
 ---

@@ -28,7 +28,8 @@
 // public
 LuaInterpreter::LuaInterpreter(const QVariantMap &luaSession, QObject *parent)
     : QObject(parent),
-      m_luaSession(luaSession) {
+      m_luaSession(luaSession),
+      m_loop(new QEventLoop(this)) {
     m_lua.open_libraries();
     // add workspace to search path
     sol::table package = m_lua["package"];
@@ -70,20 +71,20 @@ QJsonObject LuaInterpreter::start(std::optional<Job> &job) {
     if (m_debugger) m_debugger->attach(L);
     else lua_sethook(L, &luaRunHook, LUA_MASKCOUNT, 100);
 
-    const bool resident = !job.has_value();
     sol::protected_function_result result{};
-    if (!resident) result = taskRun(job.value());
-    const bool valid = resident || result.valid();
-    if (valid) wait(resident);
+    if (job) {
+        connect(m_ui, &Ui::close, m_loop, &QEventLoop::quit);
+        result = taskRun(job.value());
+    } else exec();
     emit m_ui->exit();
-    if (!valid) {
+    if (job && !result.valid()) {
         const sol::error err = result;
         m_io->stdErr(QString::fromStdString(err.what()).toUtf8() + '\n');
     }
     // remove terminate hook
     lua_sethook(L, nullptr, 0, 0);
     const auto output = m_io->finish();
-    if (!resident) {
+    if (job) {
         auto &[entry, promise] = job.value();
         if (std::holds_alternative<Closure>(entry)) {
             resultSet(promise, result);
@@ -93,6 +94,15 @@ QJsonObject LuaInterpreter::start(std::optional<Job> &job) {
         }
     }
     return output;
+}
+
+void LuaInterpreter::exec() const {
+    if (m_loop->isRunning()) throw sol::error("Thread.exec: event loop is already running");
+    if (!QThread::currentThread()->isInterruptionRequested()) m_loop->exec();
+}
+
+void LuaInterpreter::quit() const {
+    m_loop->quit();
 }
 
 void LuaInterpreter::invoke(Job job) {
@@ -105,7 +115,7 @@ void LuaInterpreter::invoke(Job job) {
 void LuaInterpreter::stop() {
     thread()->requestInterruption();
     if (m_debugger) m_debugger->wake();
-    QMetaObject::invokeMethod(m_ui, &Ui::exit, Qt::QueuedConnection);
+    QMetaObject::invokeMethod(this, &LuaInterpreter::quit, Qt::QueuedConnection);
 }
 
 void LuaInterpreter::inputWrite(const QByteArray &data) const {
@@ -113,15 +123,6 @@ void LuaInterpreter::inputWrite(const QByteArray &data) const {
 }
 
 // private
-void LuaInterpreter::wait(const bool resident) {
-    const auto *worker = QThread::currentThread();
-    QEventLoop loop{};
-    connect(m_ui, &Ui::close, &loop, &QEventLoop::quit);
-    connect(m_ui, &Ui::exit, &loop, &QEventLoop::quit);
-
-    while (!worker->isInterruptionRequested() && (resident || !m_ui->empty())) loop.exec();
-}
-
 sol::protected_function_result LuaInterpreter::taskRun(const Job &job) {
     if (const auto *script = std::get_if<QString>(&job.entry)) {
         const auto path = m_luaSession.value("documentUrl").toUrl().toLocalFile();

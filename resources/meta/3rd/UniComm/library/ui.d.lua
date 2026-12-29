@@ -1,9 +1,9 @@
 ---@meta
 
 ---
----Open a page without waiting for it to close. After the script returns normally,
----its thread stays alive until all its pages close. Use a local `<close>` variable
----to close a page at scope exit instead.
+---Open a page without waiting for it to close. Call Thread.exec() after opening
+---the pages to process callbacks. Closing the last tab returns from Thread.exec().
+---Pages close when the script ends. Use a local `<close>` variable to close one at scope exit.
 ---
 ---The page calls named Lua functions through `handlers`. Each call returns a
 ---JavaScript Promise. Pass JSON values as arguments. Objects become Lua tables
@@ -18,6 +18,7 @@ ui = {}
 
 ---
 ---Open a local HTML page. The tab follows `document.title`.
+---[Web demo](../demo/ui.lua)
 ---Include `<script src="/handlers.js"></script>` before calling Lua from JavaScript,
 ---e.g. `const value = await handlers.read()`. The editor preview has no Lua handlers.
 ---With `lan = true`, the desktop and other devices use the same printed URL.

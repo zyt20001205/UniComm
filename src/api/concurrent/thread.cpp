@@ -27,6 +27,8 @@ void Thread::bind(LuaInterpreter *interpreter) {
         "stop", &Thread::stop
     );
     auto thread = lua.create_table();
+    thread.set_function("exec", &LuaInterpreter::exec, interpreter);
+    thread.set_function("quit", &LuaInterpreter::quit, interpreter);
     thread.set_function("sleep", &Thread::sleep);
     thread.set_function("start", [interpreter](const sol::variadic_args &args) {
         if (args.size() != 0) throw sol::error("Thread.start() takes no arguments; use Task.run(fn, ...) for a single task");

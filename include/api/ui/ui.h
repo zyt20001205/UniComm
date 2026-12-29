@@ -24,8 +24,6 @@ public:
 
     void closed();
 
-    [[nodiscard]] bool empty() const { return m_windowCount == 0; }
-
 signals:
     void stdOut(const QByteArray &data) const;
 

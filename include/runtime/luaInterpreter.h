@@ -8,6 +8,7 @@
 #include "api/concurrent/task.h"
 #include "types/runtimeTypes.h"
 
+class QEventLoop;
 class QJsonObject;
 class IO;
 class LuaDebugger;
@@ -27,6 +28,10 @@ public:
 
     [[nodiscard]] QJsonObject start(std::optional<Job> &job);
 
+    void exec() const;
+
+    void quit() const;
+
     void invoke(Job job);
 
     void stop();
@@ -37,8 +42,6 @@ signals:
     void writeTerminal(const QString &id, const QByteArray &data);
 
 private:
-    void wait(bool resident);
-
     [[nodiscard]] sol::protected_function_result taskRun(const Job &job);
 
     static void resultSet(QPromise<QVariant> &promise, const sol::protected_function_result &result);
@@ -47,6 +50,7 @@ private:
 
     sol::state m_lua{};
     QVariantMap m_luaSession{};
+    QEventLoop *m_loop{};
     LuaDebugger *m_debugger{};
     IO *m_io{};
     Ui *m_ui{};
