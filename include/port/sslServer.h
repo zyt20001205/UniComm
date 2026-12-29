@@ -64,7 +64,7 @@ private:
 
     [[nodiscard]] QByteArray handleReadUntil(const QByteArray &text, int timeout, const QString &peerIp, bool peek);
 
-    void handleLog(LogType::Value type, const QByteArray &data, const QSslSocket *sslServerPeer);
+    void handleLog(LogType::Value type, const QByteArray &data, const QString &peerIp);
 
     QSslServer *m_sslServer{};
     QJsonObject m_portConfig{};

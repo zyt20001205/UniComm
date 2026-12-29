@@ -366,6 +366,7 @@ void MainWindow::moduleConnect() {
     connect(m_gitModule, &GitModule::refreshBackground, m_statusModule, &StatusModule::backgroundRefresh);
 
     connect(m_portModule, &PortModule::appendLog, m_logModule, &LogModule::logAppend);
+    connect(m_portModule, &PortModule::appendData, m_logModule, &LogModule::dataAppend);
 
     connect(m_structureModule, &StructureModule::setFocus, m_documentModule, &DocumentModule::focusSet);
     connect(m_structureModule, &StructureModule::setIndex, m_documentModule, &DocumentModule::indexSet);

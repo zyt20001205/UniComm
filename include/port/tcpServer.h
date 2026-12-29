@@ -59,7 +59,7 @@ private:
 
     [[nodiscard]] QByteArray handleReadUntil(const QByteArray &text, int timeout, const QString &peerIp, bool peek);
 
-    void handleLog(LogType::Value type, const QByteArray &data, const QTcpSocket *tcpServerPeer);
+    void handleLog(LogType::Value type, const QByteArray &data, const QString &peerIp);
 
     QTcpServer *m_tcpServer{};
     QJsonObject m_portConfig{};

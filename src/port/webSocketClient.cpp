@@ -79,8 +79,8 @@ bool WebSocketClient::open() {
     if (m_webSocketClient == nullptr) {
         m_webSocketClient = new UWebSocket(QString(), QWebSocketProtocol::VersionLatest, this);
         connect(m_webSocketClient, &QWebSocket::stateChanged, this, &WebSocketClient::handleStateChanged);
-        connect(m_webSocketClient, &QWebSocket::binaryMessageReceived, this, [this](const QByteArray &message) { handleMessage(message); });
-        connect(m_webSocketClient, &QWebSocket::textMessageReceived, this, [this](const QString &message) { handleMessage(message.toUtf8()); });
+        connect(m_webSocketClient, &QWebSocket::binaryMessageReceived, this, &WebSocketClient::handleReadyRead);
+        connect(m_webSocketClient, &QWebSocket::textMessageReceived, this, [this](const QString &message) { handleReadyRead(message.toUtf8()); });
         connect(m_webSocketClient, &QWebSocket::errorOccurred, this, &WebSocketClient::handleError);
         connect(m_webSocketClient, &QWebSocket::sslErrors, this, &WebSocketClient::handleErrors);
     }
@@ -222,13 +222,15 @@ void WebSocketClient::handleStateChanged(const QAbstractSocket::SocketState stat
     if (!message.isEmpty()) emit appendLog(LogType::Info, QString("[%1]").arg(m_portConfig["portName"].toString()), message);
 }
 
-void WebSocketClient::handleMessage(const QByteArray &message) {
-    if (m_buffer.write(message) != message.size()) {
+void WebSocketClient::handleReadyRead(const QByteArray &rxData) {
+    if (rxData.isEmpty()) return;
+    if (m_buffer.write(rxData) != rxData.size()) {
         emit appendLog(LogType::Error, QString("[%1]").arg(m_portConfig["portName"].toString()), "buffer overflow");
         close();
         return;
     }
-    handleLog(LogType::Receive, message);
+    handleLog(LogType::Receive, rxData);
+    emit readyRead();
 }
 
 void WebSocketClient::handleError() {
@@ -289,20 +291,8 @@ QByteArray WebSocketClient::handleReadUntil(const QByteArray &text, const int ti
 }
 
 void WebSocketClient::handleLog(const LogType::Value type, const QByteArray &data) {
-    QString message{};
-    const QString logFormat = m_portConfig["logFormat"].toString();
-    if (logFormat == "raw") {
-        message.reserve(data.size() * 4);
-        for (const char c: data) message += QString("\\x%1").arg(static_cast<quint8>(c), 2, 16, QChar('0'));
-    } else if (logFormat == "hex") message = data.toHex(' ').toUpper();
-    else if (logFormat == "ascii") message = QString::fromLatin1(data);
-    else message = QString::fromUtf8(data);
-
-    if (type == LogType::Transmit) {
-        emit appendLog(type, QString("[%1:%2 -&gt; %3]").arg(m_localHost, QString::number(m_localPort), m_url.toString()), message);
-    } else {
-        emit appendLog(type, QString("[%1:%2 &lt;- %3]").arg(m_localHost, QString::number(m_localPort), m_url.toString()), message);
-    }
+    const auto prefix = QString("[%1:%2 %3 %4]").arg(m_localHost, QString::number(m_localPort), type == LogType::Transmit ? "-&gt;" : "&lt;-", m_url.toString());
+    emit appendData(type, prefix, data, m_portConfig["logFormat"].toString());
 }
 
 // public

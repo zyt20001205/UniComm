@@ -2,6 +2,7 @@
 #define UNICOMM_BASEPORT_H
 
 #include <QObject>
+#include <QStringList>
 
 #include "types/logTypes.h"
 #include "types/portTypes.h"
@@ -39,9 +40,11 @@ public:
     }
 
 signals:
-    void readyRead();
+    void readyRead(const QStringList &source = {});
 
     void appendLog(LogType::Value type, const QString &prefix, const QString &message);
+
+    void appendData(LogType::Value type, const QString &prefix, const QByteArray &data, const QString &format);
 
     void refreshPort(const QString &portName, bool active);
 

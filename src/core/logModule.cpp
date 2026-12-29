@@ -10,13 +10,33 @@
 #include "core/globalManager.h"
 #include "mainWindow/toastModule.h"
 
-namespace {
-    struct LogBlockData final : QTextBlockUserData {
-        explicit LogBlockData(const QString &text) : message(text) {}
+struct LogModule::LogBlockData final : QTextBlockUserData {
+    explicit LogBlockData(const QString &text) : message(text) {}
 
-        QString message;
-    };
-}
+    explicit LogBlockData(const QByteArray &bytes, const QString &format) : data(bytes), format(format), isData(true) {}
+
+    [[nodiscard]] QString text() const {
+        if (!isData) return message;
+        if (format == "hex") return QString::fromLatin1(data.toHex(' ').toUpper());
+        if (format == "ascii") return QString::fromLatin1(data);
+        if (format != "raw") return QString::fromUtf8(data);
+        static constexpr char16_t hex[] = u"0123456789abcdef";
+        QString result(data.size() * 4, Qt::Uninitialized);
+        auto *out = result.data();
+        for (const quint8 byte: data) {
+            *out++ = u'\\';
+            *out++ = u'x';
+            *out++ = hex[byte >> 4];
+            *out++ = hex[byte & 0x0F];
+        }
+        return result;
+    }
+
+    QString message;
+    QByteArray data;
+    QString format;
+    bool isData{};
+};
 
 // public
 LogModule::LogModule()
@@ -56,43 +76,11 @@ void LogModule::logConfigSave() const {
 }
 
 void LogModule::logAppend(const LogType::Value type, const QString &prefix, const QString &message) {
-    if (m_pause || !m_textDocument) return;
-    auto _message = message;
-    // check size
-    const bool collapsed = message.size() >= m_collapseThreshold;
-    if (collapsed)
-        _message = QString("<a href='#expand'>[%1 chars collapsed]</a>").arg(message.size());
-    // check type
-    switch (type) {
-        case LogType::Error: {
-            _message = QString("<span style='color:%1'>%2 %3</span>").arg(m_errorFore, prefix, _message);
-        }
-        break;
-        case LogType::Warning: {
-            _message = QString("<span style='color:%1'>%2 %3</span>").arg(m_warningFore, prefix, _message);
-        }
-        break;
-        case LogType::Info: {
-            _message = QString("<span style='color:%1'>%2 %3</span>").arg(m_infoFore, prefix, _message);
-        }
-        break;
-        case LogType::Transmit: {
-            _message = QString("%1 %2").arg(prefix, _message);
-        }
-        break;
-        case LogType::Receive: {
-            _message = QString("%1 %2").arg(prefix, _message);
-        }
-        break;
-        default: break;
-    }
-    // check timestamp
-    if (m_timestamp) {
-        const auto timestamp = QString("[%1] ").arg(QDateTime::currentDateTime().toString("HH:mm:ss.zzz"));
-        _message = timestamp + _message;
-    }
-    emit appendText(_message);
-    if (collapsed) m_textDocument->lastBlock().setUserData(new LogBlockData(message));
+    logRender(type, prefix, LogBlockData(message));
+}
+
+void LogModule::dataAppend(const LogType::Value type, const QString &prefix, const QByteArray &data, const QString &format) {
+    logRender(type, prefix, LogBlockData(data, format));
 }
 
 void LogModule::documentSet(const QQuickTextDocument *document) {
@@ -131,6 +119,25 @@ void LogModule::logSave(const QUrl &fileUrl) const {
 }
 
 QString LogModule::linkTextGet(const int position) const {
-    const auto *data = static_cast<LogBlockData *>(m_textDocument->findBlock(position).userData());
-    return data ? data->message : QString{};
+    const auto *entry = static_cast<const LogBlockData *>(m_textDocument->findBlock(position).userData());
+    return entry ? entry->text() : QString{};
+}
+
+// private
+void LogModule::logRender(const LogType::Value type, const QString &prefix, const LogBlockData &entry) {
+    if (m_pause || !m_textDocument) return;
+    const auto size = entry.isData ? entry.data.size() : entry.message.size();
+    const bool collapsed = size >= m_collapseThreshold;
+    const auto message = collapsed ? QString("<a href='#expand'>[%1 %2 collapsed]</a>").arg(size).arg(entry.isData ? "bytes" : "chars") : entry.text();
+    auto line = QString("%1 %2").arg(prefix, message);
+    switch (type) {
+        case LogType::Error: line = QString("<span style='color:%1'>%2</span>").arg(m_errorFore, line); break;
+        case LogType::Warning: line = QString("<span style='color:%1'>%2</span>").arg(m_warningFore, line); break;
+        case LogType::Info: line = QString("<span style='color:%1'>%2</span>").arg(m_infoFore, line); break;
+        case LogType::Transmit:
+        case LogType::Receive: break;
+    }
+    if (m_timestamp) line.prepend(QString("[%1] ").arg(QDateTime::currentDateTime().toString("HH:mm:ss.zzz")));
+    emit appendText(line);
+    if (collapsed) m_textDocument->lastBlock().setUserData(new LogBlockData(entry));
 }

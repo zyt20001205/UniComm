@@ -43,7 +43,7 @@ private:
 
     void handleStateChanged(QAbstractSocket::SocketState state);
 
-    void handleMessage(const QByteArray &message);
+    void handleReadyRead(const QByteArray &rxData);
 
     void handleError();
 

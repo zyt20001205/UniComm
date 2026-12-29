@@ -192,6 +192,7 @@ void TcpServer::handleNewConnection() {
 void TcpServer::handleReadyRead(QTcpSocket *tcpServerPeer) {
     const QString peerIp = tcpServerPeer->property("peerIp").toString();
     const auto rxData = tcpServerPeer->readAll();
+    if (rxData.isEmpty()) return;
     auto *buffer = m_bufferHash.value(peerIp, nullptr);
     if (buffer == nullptr) return;
     if (buffer->write(rxData) != rxData.size()) {
@@ -199,7 +200,8 @@ void TcpServer::handleReadyRead(QTcpSocket *tcpServerPeer) {
         tcpServerPeer->disconnectFromHost();
         return;
     }
-    handleLog(LogType::Receive, rxData, tcpServerPeer);
+    handleLog(LogType::Receive, rxData, peerIp);
+    emit readyRead({peerIp});
 }
 
 void TcpServer::handleServerError(const QAbstractSocket::SocketError error) {
@@ -226,7 +228,7 @@ bool TcpServer::handleWrite(const QByteArray &f_txData, const QString &peerIp) {
     if (peerIp.isEmpty()) {
         for (QTcpSocket *tcpServerPeer: m_peerHash) {
             tcpServerPeer->write(f_txData);
-            handleLog(LogType::Transmit, f_txData, tcpServerPeer);
+            handleLog(LogType::Transmit, f_txData, tcpServerPeer->property("peerIp").toString());
         }
     } else {
         const auto peer = m_peerHash.constFind(peerIp);
@@ -236,7 +238,7 @@ bool TcpServer::handleWrite(const QByteArray &f_txData, const QString &peerIp) {
         }
         QTcpSocket *tcpServerPeer = peer.value();
         tcpServerPeer->write(f_txData);
-        handleLog(LogType::Transmit, f_txData, tcpServerPeer);
+        handleLog(LogType::Transmit, f_txData, peerIp);
     }
     return true;
 }
@@ -291,20 +293,8 @@ QByteArray TcpServer::handleReadUntil(const QByteArray &text, const int timeout,
     return data;
 }
 
-void TcpServer::handleLog(const LogType::Value type, const QByteArray &data, const QTcpSocket *tcpServerPeer) {
-    QString message{};
-    const QString logFormat = m_portConfig["logFormat"].toString();
-    if (logFormat == "raw") {
-        message.reserve(data.size() * 4);
-        for (const char c: data) message += QString("\\x%1").arg(static_cast<quint8>(c), 2, 16, QChar('0'));
-    } else if (logFormat == "hex") message = data.toHex(' ').toUpper();
-    else if (logFormat == "ascii") message = QString::fromLatin1(data);
-    else message = QString::fromUtf8(data);
-
-    const QString peerIp = tcpServerPeer->property("peerIp").toString();
-    if (type == LogType::Transmit) {
-        emit appendLog(type, QString("[%1:%2 -&gt; %3]").arg(m_portConfig["localHost"].toString(), QString::number(m_portConfig["localPort"].toInt()), peerIp), message);
-    } else {
-        emit appendLog(type, QString("[%1:%2 &lt;- %3]").arg(m_portConfig["localHost"].toString(), QString::number(m_portConfig["localPort"].toInt()), peerIp), message);
-    }
+void TcpServer::handleLog(const LogType::Value type, const QByteArray &data, const QString &peerIp) {
+    const auto prefix = QString("[%1:%2 %3 %4]").arg(m_portConfig["localHost"].toString(), QString::number(m_portConfig["localPort"].toInt()),
+                                                     type == LogType::Transmit ? "-&gt;" : "&lt;-", peerIp);
+    emit appendData(type, prefix, data, m_portConfig["logFormat"].toString());
 }

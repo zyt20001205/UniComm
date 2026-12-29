@@ -493,9 +493,9 @@ void BluetoothLe::handleStateChanged(const int state) {
     if (!message.isEmpty()) emit appendLog(LogType::Info, QString("[%1]").arg(m_portConfig["portName"].toString()), message);
 }
 
-void BluetoothLe::handleReadyRead(Subscription *subscription, const QByteArray &data, const QString &serviceUuid, const QString &characteristicUuid) {
-    if (m_state != State::Connected || !subscription->active) return;
-    if (subscription->buffer.write(data) != data.size()) {
+void BluetoothLe::handleReadyRead(Subscription *subscription, const QByteArray &rxData, const QString &serviceUuid, const QString &characteristicUuid) {
+    if (m_state != State::Connected || !subscription->active || rxData.isEmpty()) return;
+    if (subscription->buffer.write(rxData) != rxData.size()) {
         const auto source = QString("[%1/%2/%3]").arg(m_portConfig["portName"].toString(), uni_cast<QBluetoothUuidShort>(serviceUuid).value,
                                                       uni_cast<QBluetoothUuidShort>(characteristicUuid).value);
         emit appendLog(LogType::Error, source, "buffer overflow");
@@ -508,25 +508,14 @@ void BluetoothLe::handleReadyRead(Subscription *subscription, const QByteArray &
         }
         return;
     }
-    handleLog(LogType::Receive, data, serviceUuid, characteristicUuid);
+    handleLog(LogType::Receive, rxData, serviceUuid, characteristicUuid);
+    emit readyRead({serviceUuid, characteristicUuid});
 }
 
-void BluetoothLe::handleLog(const LogType::Value type, const QByteArray &data, const QString &serviceUuid, const QString &characteristicUuid, const std::optional<QString> descriptorUuid) {
-    QString message{};
-    const auto format = m_portConfig["logFormat"].toString();
-    if (format == "raw") {
-        message.reserve(data.size() * 4);
-        for (const char c: data) message += QString("\\x%1").arg(static_cast<quint8>(c), 2, 16, QChar('0'));
-    } else if (format == "hex") message = data.toHex(' ').toUpper();
-    else if (format == "ascii") message = QString::fromLatin1(data);
-    else message = QString::fromUtf8(data);
-
+void BluetoothLe::handleLog(const LogType::Value type, const QByteArray &data, const QString &serviceUuid, const QString &characteristicUuid, const std::optional<QString> &descriptorUuid) {
     auto endpoint = QString("%1/%2/%3").arg(m_portConfig["peripheralAddress"].toString(), uni_cast<QBluetoothUuidShort>(serviceUuid).value,
                                             uni_cast<QBluetoothUuidShort>(characteristicUuid).value);
     if (descriptorUuid) endpoint += '/' + uni_cast<QBluetoothUuidShort>(*descriptorUuid).value;
-    if (type == LogType::Transmit) {
-        emit appendLog(type, QString("[%1 -&gt; %2]").arg(m_portConfig["adapterAddress"].toString(), endpoint), message);
-    } else {
-        emit appendLog(type, QString("[%1 &lt;- %2]").arg(m_portConfig["adapterAddress"].toString(), endpoint), message);
-    }
+    const auto prefix = QString("[%1 %2 %3]").arg(m_portConfig["adapterAddress"].toString(), type == LogType::Transmit ? "-&gt;" : "&lt;-", endpoint);
+    emit appendData(type, prefix, data, m_portConfig["logFormat"].toString());
 }

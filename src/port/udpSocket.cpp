@@ -130,11 +130,14 @@ void UdpSocket::handleStateChanged(const QAbstractSocket::SocketState state) {
 
 void UdpSocket::handleReadyRead() {
     const auto rxData = m_udpSocket->readAll();
+    if (rxData.isEmpty()) return;
     if (m_buffer.write(rxData) != rxData.size()) {
         emit appendLog(LogType::Error, QString("[%1]").arg(m_portConfig["portName"].toString()), "buffer overflow");
         close();
+        return;
     }
     handleLog(LogType::Receive, rxData);
+    emit readyRead();
 }
 
 void UdpSocket::handleError() {
@@ -179,18 +182,8 @@ QByteArray UdpSocket::handleReadUntil(const QByteArray &text, const int timeout,
 }
 
 void UdpSocket::handleLog(const LogType::Value type, const QByteArray &data) {
-    QString message{};
-    const QString logFormat = m_portConfig["logFormat"].toString();
-    if (logFormat == "raw") {
-        message.reserve(data.size() * 4);
-        for (const char c: data) message += QString("\\x%1").arg(static_cast<quint8>(c), 2, 16, QChar('0'));
-    } else if (logFormat == "hex") message = data.toHex(' ').toUpper();
-    else if (logFormat == "ascii") message = QString::fromLatin1(data);
-    else message = QString::fromUtf8(data);
-
-    if (type == LogType::Transmit) {
-        emit appendLog(type, QString("[%1:%2 -&gt; %3:%4]").arg(m_portConfig["localHost"].toString(), QString::number(m_udpSocket->localPort()), m_portConfig["remoteHost"].toString(), QString::number(m_portConfig["remotePort"].toInt())), message);
-    } else {
-        emit appendLog(type, QString("[%1:%2 &lt;- %3:%4] ").arg(m_portConfig["localHost"].toString(), QString::number(m_udpSocket->localPort()), m_portConfig["remoteHost"].toString(), QString::number(m_portConfig["remotePort"].toInt())), message);
-    }
+    const auto prefix = QString("[%1:%2 %3 %4:%5]").arg(
+        m_portConfig["localHost"].toString(), QString::number(m_udpSocket->localPort()), type == LogType::Transmit ? "-&gt;" : "&lt;-",
+        m_portConfig["remoteHost"].toString(), QString::number(m_portConfig["remotePort"].toInt()));
+    emit appendData(type, prefix, data, m_portConfig["logFormat"].toString());
 }

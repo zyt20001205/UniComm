@@ -221,24 +221,26 @@ void WebSocketServer::handleNewConnection() {
         peer->setParent(this);
         const QString peerIp = peer->peerAddress().toString() + ":" + QString::number(peer->peerPort());
         peer->setProperty("peerIp", peerIp);
-        connect(peer, &QWebSocket::binaryMessageReceived, this, [this, peer](const QByteArray &message) { handleMessage(peer, message); });
-        connect(peer, &QWebSocket::textMessageReceived, this, [this, peer](const QString &message) { handleMessage(peer, message.toUtf8()); });
+        connect(peer, &QWebSocket::binaryMessageReceived, this, [this, peer](const QByteArray &rxData) { handleReadyRead(peer, rxData); });
+        connect(peer, &QWebSocket::textMessageReceived, this, [this, peer](const QString &message) { handleReadyRead(peer, message.toUtf8()); });
         connect(peer, &QWebSocket::stateChanged, this, [this, peer](QAbstractSocket::SocketState state) { handleStateChanged(peer, state); });
         connect(peer, &QWebSocket::errorOccurred, this, [this, peer](QAbstractSocket::SocketError error) { handleSocketError(peer, error); });
         handleStateChanged(peer, peer->state());
     }
 }
 
-void WebSocketServer::handleMessage(QWebSocket *webSocketServerPeer, const QByteArray &message) {
+void WebSocketServer::handleReadyRead(QWebSocket *webSocketServerPeer, const QByteArray &rxData) {
+    if (rxData.isEmpty()) return;
     const QString peerIp = webSocketServerPeer->property("peerIp").toString();
     auto *buffer = m_bufferHash.value(peerIp, nullptr);
     if (buffer == nullptr) return;
-    if (buffer->write(message) != message.size()) {
+    if (buffer->write(rxData) != rxData.size()) {
         emit appendLog(LogType::Error, QString("[%1]").arg(peerIp), "buffer overflow");
         webSocketServerPeer->close();
         return;
     }
-    handleLog(LogType::Receive, message, webSocketServerPeer);
+    handleLog(LogType::Receive, rxData, peerIp);
+    emit readyRead({peerIp});
 }
 
 void WebSocketServer::handleServerError() {
@@ -277,7 +279,7 @@ bool WebSocketServer::handleWrite(const QByteArray &f_txData, const WebSocketMes
             emit appendLog(LogType::Error, QString("[%1]").arg(peer->property("peerIp").toString()), "write failed");
             return false;
         }
-        handleLog(LogType::Transmit, f_txData, peer);
+        handleLog(LogType::Transmit, f_txData, peer->property("peerIp").toString());
         return true;
     };
     if (peerIp.isEmpty()) {
@@ -341,20 +343,8 @@ QByteArray WebSocketServer::handleReadUntil(const QByteArray &text, const int ti
     return data;
 }
 
-void WebSocketServer::handleLog(const LogType::Value type, const QByteArray &data, const QWebSocket *webSocketServerPeer) {
-    QString message{};
-    const QString logFormat = m_portConfig["logFormat"].toString();
-    if (logFormat == "raw") {
-        message.reserve(data.size() * 4);
-        for (const char c: data) message += QString("\\x%1").arg(static_cast<quint8>(c), 2, 16, QChar('0'));
-    } else if (logFormat == "hex") message = data.toHex(' ').toUpper();
-    else if (logFormat == "ascii") message = QString::fromLatin1(data);
-    else message = QString::fromUtf8(data);
-
-    const QString peerIp = webSocketServerPeer->property("peerIp").toString();
-    if (type == LogType::Transmit) {
-        emit appendLog(type, QString("[%1:%2 -&gt; %3]").arg(m_portConfig["localHost"].toString(), QString::number(m_portConfig["localPort"].toInt()), peerIp), message);
-    } else {
-        emit appendLog(type, QString("[%1:%2 &lt;- %3]").arg(m_portConfig["localHost"].toString(), QString::number(m_portConfig["localPort"].toInt()), peerIp), message);
-    }
+void WebSocketServer::handleLog(const LogType::Value type, const QByteArray &data, const QString &peerIp) {
+    const auto prefix = QString("[%1:%2 %3 %4]").arg(m_portConfig["localHost"].toString(), QString::number(m_portConfig["localPort"].toInt()),
+                                                     type == LogType::Transmit ? "-&gt;" : "&lt;-", peerIp);
+    emit appendData(type, prefix, data, m_portConfig["logFormat"].toString());
 }

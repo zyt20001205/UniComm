@@ -136,11 +136,14 @@ QByteArray SerialPort::readUntil(const QByteArray &text, const int timeout, cons
 // private
 void SerialPort::handleReadyRead() {
     const auto rxData = m_serialPort->readAll();
+    if (rxData.isEmpty()) return;
     if (m_buffer.write(rxData) != rxData.size()) {
         emit appendLog(LogType::Error, QString("[%1]").arg(m_portConfig["portName"].toString()), "buffer overflow");
         close();
+        return;
     }
     handleLog(LogType::Receive, rxData);
+    emit readyRead();
 }
 
 void SerialPort::handleError() {
@@ -186,18 +189,6 @@ QByteArray SerialPort::handleReadUntil(const QByteArray &text, const int timeout
 }
 
 void SerialPort::handleLog(const LogType::Value type, const QByteArray &data) {
-    QString message{};
-    const QString logFormat = m_portConfig["logFormat"].toString();
-    if (logFormat == "raw") {
-        message.reserve(data.size() * 4);
-        for (const char c: data) message += QString("\\x%1").arg(static_cast<quint8>(c), 2, 16, QChar('0'));
-    } else if (logFormat == "hex") message = data.toHex(' ').toUpper();
-    else if (logFormat == "ascii") message = QString::fromLatin1(data);
-    else message = QString::fromUtf8(data);
-
-    if (type == LogType::Transmit) {
-        emit appendLog(type, QString("[%1] -&gt;").arg(m_serialPort->portName()), message);
-    } else {
-        emit appendLog(type, QString("[%1] &lt;-").arg(m_serialPort->portName()), message);
-    }
+    const auto prefix = QString("[%1] %2").arg(m_serialPort->portName(), type == LogType::Transmit ? "-&gt;" : "&lt;-");
+    emit appendData(type, prefix, data, m_portConfig["logFormat"].toString());
 }

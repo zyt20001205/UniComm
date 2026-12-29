@@ -51,7 +51,7 @@ private:
 
     void handleNewConnection();
 
-    void handleMessage(QWebSocket *webSocketServerPeer, const QByteArray &message);
+    void handleReadyRead(QWebSocket *webSocketServerPeer, const QByteArray &rxData);
 
     void handleServerError();
 
@@ -65,7 +65,7 @@ private:
 
     [[nodiscard]] QByteArray handleReadUntil(const QByteArray &text, int timeout, const QString &peerIp, bool peek);
 
-    void handleLog(LogType::Value type, const QByteArray &data, const QWebSocket *webSocketServerPeer);
+    void handleLog(LogType::Value type, const QByteArray &data, const QString &peerIp);
 
     QWebSocketServer *m_webSocketServer{};
     QJsonObject m_portConfig{};

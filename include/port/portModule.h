@@ -60,6 +60,8 @@ signals:
 
     void appendLog(LogType::Value type, const QString &prefix, const QString &message);
 
+    void appendData(LogType::Value type, const QString &prefix, const QByteArray &data, const QString &format);
+
 private:
     void portInit();
 

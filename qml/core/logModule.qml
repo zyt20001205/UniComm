@@ -245,7 +245,7 @@ Item {
                 model: [100, 200, 500, 1000]
                 delegate: MenuItem {
                     required property int modelData
-                    text: qsTr("%1 characters").arg(modelData)
+                    text: qsTr("%1 bytes / chars").arg(modelData)
                     checkable: true
                     checked: root.logModule.collapseThreshold === modelData
                     ButtonGroup.group: collapseThresholdGroup

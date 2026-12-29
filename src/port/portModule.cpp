@@ -850,6 +850,7 @@ void PortModule::_portInsert(const int index, const QJsonObject &portConfig) {
         default: break;
     }
     connect(port, &BasePort::appendLog, this, &PortModule::appendLog);
+    connect(port, &BasePort::appendData, this, &PortModule::appendData);
     connect(port, &BasePort::refreshPort, this, &PortModule::portRefresh);
     m_portHash.insert(portName, port);
     m_ports.insert(index, QVariantHash{{"name", portName}, {"active", false}});

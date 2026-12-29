@@ -206,28 +206,18 @@ bool Hid::handleReadyRead(const int timeout, const QString &logFormat) {
         close();
         return false;
     }
-    const auto data = QByteArray::fromRawData(m_inputReport.constData(), size);
-    if (m_buffer.write(data) != size) {
+    const QByteArray rxData(m_inputReport.constData(), size);
+    if (m_buffer.write(rxData) != size) {
         emit appendLog(LogType::Error, QString("[%1]").arg(m_portConfig["portName"].toString()), "buffer overflow");
         close();
         return false;
     }
-    handleLog(LogType::Receive, data, logFormat);
+    handleLog(LogType::Receive, rxData, logFormat);
     emit readyRead();
     return true;
 }
 
 void Hid::handleLog(const LogType::Value type, const QByteArray &data, const QString &logFormat) {
-    QString message{};
-    const auto format = logFormat.isEmpty() ? m_portConfig["logFormat"].toString() : logFormat;
-    if (format == "raw") {
-        message.reserve(data.size() * 4);
-        for (const char c: data) message += QString("\\x%1").arg(static_cast<quint8>(c), 2, 16, QChar('0'));
-    } else if (format == "hex") message = data.toHex(' ').toUpper();
-    else if (format == "ascii") message = QString::fromLatin1(data);
-    else message = QString::fromUtf8(data);
-
-    const auto portName = m_portConfig["portName"].toString();
-    if (type == LogType::Transmit) emit appendLog(type, QString("[%1] -&gt;").arg(portName), message);
-    else emit appendLog(type, QString("[%1] &lt;-").arg(portName), message);
+    const auto prefix = QString("[%1] %2").arg(m_portConfig["portName"].toString(), type == LogType::Transmit ? "-&gt;" : "&lt;-");
+    emit appendData(type, prefix, data, logFormat.isEmpty() ? m_portConfig["logFormat"].toString() : logFormat);
 }

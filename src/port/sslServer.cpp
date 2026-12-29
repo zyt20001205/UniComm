@@ -233,6 +233,7 @@ void SslServer::handleNewConnection() {
 void SslServer::handleReadyRead(QSslSocket *sslServerPeer) {
     const QString peerIp = sslServerPeer->property("peerIp").toString();
     const auto rxData = sslServerPeer->readAll();
+    if (rxData.isEmpty()) return;
     auto *buffer = m_bufferHash.value(peerIp, nullptr);
     if (buffer == nullptr) return;
     if (buffer->write(rxData) != rxData.size()) {
@@ -240,7 +241,8 @@ void SslServer::handleReadyRead(QSslSocket *sslServerPeer) {
         sslServerPeer->disconnectFromHost();
         return;
     }
-    handleLog(LogType::Receive, rxData, sslServerPeer);
+    handleLog(LogType::Receive, rxData, peerIp);
+    emit readyRead({peerIp});
 }
 
 void SslServer::handleServerError(const QAbstractSocket::SocketError error) {
@@ -271,7 +273,7 @@ bool SslServer::handleWrite(const QByteArray &f_txData, const QString &peerIp) {
     if (peerIp.isEmpty()) {
         for (auto *peer: m_peerHash) {
             peer->write(f_txData);
-            handleLog(LogType::Transmit, f_txData, peer);
+            handleLog(LogType::Transmit, f_txData, peer->property("peerIp").toString());
         }
     } else {
         const auto peer = m_peerHash.constFind(peerIp);
@@ -280,7 +282,7 @@ bool SslServer::handleWrite(const QByteArray &f_txData, const QString &peerIp) {
             return false;
         }
         peer.value()->write(f_txData);
-        handleLog(LogType::Transmit, f_txData, peer.value());
+        handleLog(LogType::Transmit, f_txData, peerIp);
     }
     return true;
 }
@@ -333,20 +335,8 @@ QByteArray SslServer::handleReadUntil(const QByteArray &text, const int timeout,
     return data;
 }
 
-void SslServer::handleLog(const LogType::Value type, const QByteArray &data, const QSslSocket *sslServerPeer) {
-    QString message{};
-    const QString logFormat = m_portConfig["logFormat"].toString();
-    if (logFormat == "raw") {
-        message.reserve(data.size() * 4);
-        for (const char c: data) message += QString("\\x%1").arg(static_cast<quint8>(c), 2, 16, QChar('0'));
-    } else if (logFormat == "hex") message = data.toHex(' ').toUpper();
-    else if (logFormat == "ascii") message = QString::fromLatin1(data);
-    else message = QString::fromUtf8(data);
-
-    const QString peerIp = sslServerPeer->property("peerIp").toString();
-    if (type == LogType::Transmit) {
-        emit appendLog(type, QString("[%1:%2 -&gt; %3]").arg(m_portConfig["localHost"].toString(), QString::number(m_portConfig["localPort"].toInt()), peerIp), message);
-    } else {
-        emit appendLog(type, QString("[%1:%2 &lt;- %3]").arg(m_portConfig["localHost"].toString(), QString::number(m_portConfig["localPort"].toInt()), peerIp), message);
-    }
+void SslServer::handleLog(const LogType::Value type, const QByteArray &data, const QString &peerIp) {
+    const auto prefix = QString("[%1:%2 %3 %4]").arg(m_portConfig["localHost"].toString(), QString::number(m_portConfig["localPort"].toInt()),
+                                                     type == LogType::Transmit ? "-&gt;" : "&lt;-", peerIp);
+    emit appendData(type, prefix, data, m_portConfig["logFormat"].toString());
 }

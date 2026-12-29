@@ -32,6 +32,8 @@ public:
 
     void logAppend(LogType::Value type, const QString &prefix, const QString &message);
 
+    void dataAppend(LogType::Value type, const QString &prefix, const QByteArray &data, const QString &format);
+
     Q_INVOKABLE void documentSet(const QQuickTextDocument *document);
 
     Q_INVOKABLE void logSave(const QUrl &fileUrl) const;
@@ -52,6 +54,10 @@ signals:
     void appendText(const QString &text);
 
 private:
+    struct LogBlockData;
+
+    void logRender(LogType::Value type, const QString &prefix, const LogBlockData &entry);
+
     bool m_timestamp{};
     bool m_wrap{};
     bool m_pause{};

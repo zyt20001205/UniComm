@@ -76,9 +76,9 @@ private:
         RingBuffer buffer;
     };
 
-    void handleReadyRead(Subscription *subscription, const QByteArray &data, const QString &serviceUuid, const QString &characteristicUuid);
+    void handleReadyRead(Subscription *subscription, const QByteArray &rxData, const QString &serviceUuid, const QString &characteristicUuid);
 
-    void handleLog(LogType::Value type, const QByteArray &data, const QString &serviceUuid, const QString &characteristicUuid, std::optional<QString> descriptorUuid = std::nullopt);
+    void handleLog(LogType::Value type, const QByteArray &data, const QString &serviceUuid, const QString &characteristicUuid, const std::optional<QString> &descriptorUuid = std::nullopt);
 
     struct Characteristic {
         int capabilities{};
