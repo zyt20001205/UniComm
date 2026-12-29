@@ -70,27 +70,32 @@ void ScintillaWidget::snippetInsert(const Utf16TextEdit &snippetEdit, const QLis
         }
     }
     selectionSet(snippet.stops.first().ranges);
-    if (snippet.stops.size() > 1) m_snippet = std::move(snippet);
+    if (snippet.stops.size() == 1) return;
+    m_snippet = std::move(snippet);
+    snippetHighlight();
 }
 
 bool ScintillaWidget::snippetNext() {
     if (!snippetActive()) return false;
-    ++m_snippet.index;
+    m_snippet.index = (m_snippet.index + 1) % m_snippet.stops.size();
     selectionSet(m_snippet.stops.at(m_snippet.index).ranges);
-    if (m_snippet.index == m_snippet.stops.size() - 1) snippetCancel();
+    snippetHighlight();
     return true;
 }
 
 bool ScintillaWidget::snippetPrev() {
     if (!snippetActive()) return false;
-    if (m_snippet.index > 0) --m_snippet.index;
+    const auto count = m_snippet.stops.size();
+    m_snippet.index = (m_snippet.index + count - 1) % count;
     selectionSet(m_snippet.stops.at(m_snippet.index).ranges);
+    snippetHighlight();
     return true;
 }
 
 void ScintillaWidget::snippetCancel() {
     if (!snippetActive()) return;
     m_snippet = {};
+    snippetHighlight();
     if (send(SCI_GETSELECTIONS) > 1) send(SCI_SETSELECTION, positionGet(), send(SCI_GETANCHOR)); // NOLINT
 }
 
@@ -224,6 +229,17 @@ QString ScintillaWidget::snippetParse(const QString &text, Snippet &snippet) {
     return QString::fromUtf8(utf8);
 }
 
+void ScintillaWidget::snippetHighlight() const {
+    indicatorClear(ScintillaIndicator::Placeholder);
+    indicatorClear(ScintillaIndicator::PlaceholderCurrent);
+    for (qsizetype i = 0; i < m_snippet.stops.size(); ++i) {
+        for (const auto &range : m_snippet.stops.at(i).ranges) {
+            indicatorFillRange(ScintillaIndicator::Placeholder, range);
+            if (i == m_snippet.index) indicatorFillRange(ScintillaIndicator::PlaceholderCurrent, range);
+        }
+    }
+}
+
 void ScintillaWidget::snippetUpdate(const Scintilla::Update updated) {
     if (!snippetActive() || !Scintilla::FlagSet(updated, Scintilla::Update::Selection)) return;
     const auto &ranges = m_snippet.stops.at(m_snippet.index).ranges;
@@ -267,4 +283,5 @@ void ScintillaWidget::snippetModified(const Scintilla::ModificationFlags type, c
         }
     }
     active->end += delta;
+    snippetHighlight();
 }

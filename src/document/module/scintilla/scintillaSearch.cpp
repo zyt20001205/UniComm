@@ -98,7 +98,7 @@ void ScintillaWidget::searchSelect(const int index) {
     if (!m_matches.isEmpty()) {
         const auto &range = m_matches.at(index);
         positionSet(range.start);
-        indicatorFill(ScintillaIndicator::Current, cast<Utf16Index>(range));
+        indicatorFillRange(ScintillaIndicator::Current, range);
     }
     emit matchesChanged();
 }

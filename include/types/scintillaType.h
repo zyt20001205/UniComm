@@ -154,7 +154,9 @@ namespace ScintillaIndicator {
         Write,
         Hyperlink,
         Result,
-        Current
+        Current,
+        Placeholder,
+        PlaceholderCurrent
     };
 
     Q_ENUM_NS(Value)

@@ -316,6 +316,25 @@ void EditorWidget::indicatorInit() const {
             {"outlineAlpha", 255},
             {"under", false}
         });
+    m_scintillaWidget->indicatorDefine(
+        ScintillaIndicator::Placeholder,
+        QVariantHash{
+            {"style", INDIC_STRAIGHTBOX},
+            {"fore", general["brandBack"].toString()},
+            {"alpha", 128},
+            {"outlineAlpha", 128},
+            {"under", true}
+        });
+    m_scintillaWidget->indicatorDefine(
+        ScintillaIndicator::PlaceholderCurrent,
+        QVariantHash{
+            {"style", INDIC_STRAIGHTBOX},
+            {"fore", general["fore"].toString()},
+            {"strokeWidth", 2},
+            {"alpha", 0},
+            {"outlineAlpha", 255},
+            {"under", false}
+        });
 }
 
 void EditorWidget::marginInit() const {

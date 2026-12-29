@@ -65,13 +65,9 @@ void ScintillaWidget::indicatorDefine(const ScintillaIndicator::Value type, cons
 }
 
 void ScintillaWidget::indicatorFill(const ScintillaIndicator::Value type, const Utf16IndexRange &range, const int time) const {
-    const Scintilla::Position start = positionGet(range.start);
-    const Scintilla::Position end = positionGet(range.end);
-    const Scintilla::Position length = end - start;
-    if (length <= 0) return;
-    send(SCI_SETINDICATORCURRENT, type); // NOLINT
-    send(SCI_INDICATORFILLRANGE, start, length); // NOLINT
-    if (time == -1) return;
+    const PositionRange positions{positionGet(range.start), positionGet(range.end)};
+    indicatorFillRange(type, positions);
+    if (time == -1 || positions.start >= positions.end) return;
     QTimer::singleShot(time, this, [this, type, range] { indicatorClear(type, range); });
 }
 
@@ -90,4 +86,12 @@ void ScintillaWidget::indicatorClear(const ScintillaIndicator::Value type, const
 
 int ScintillaWidget::indicatorGet(const Scintilla::Position position) const {
     return static_cast<int>(send(SCI_INDICATORALLONFOR, position));
+}
+
+// private: indicator
+void ScintillaWidget::indicatorFillRange(const ScintillaIndicator::Value type, const PositionRange &range) const {
+    const auto length = range.end - range.start;
+    if (length <= 0) return;
+    send(SCI_SETINDICATORCURRENT, type); // NOLINT
+    send(SCI_INDICATORFILLRANGE, range.start, length); // NOLINT
 }

@@ -353,6 +353,8 @@ private:
     [[nodiscard]] ViewportPoint viewportPointFrom(Scintilla::Position position) const;
 
     // scintillaDecoration
+    void indicatorFillRange(ScintillaIndicator::Value type, const PositionRange &range) const;
+
     QList<ScintillaIndicator::Value> m_stripes;
 
     // scintillaDocument
@@ -400,10 +402,12 @@ private:
         };
 
         QList<Stop> stops{};
-        int index{};
+        qsizetype index{};
     };
 
     [[nodiscard]] static QString snippetParse(const QString &text, Snippet &snippet);
+
+    void snippetHighlight() const;
 
     void snippetUpdate(Scintilla::Update updated);
 
