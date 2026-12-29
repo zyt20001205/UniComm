@@ -765,7 +765,7 @@ void EditorWidget::previewInit() {
 }
 
 void EditorWidget::templateLoad() const {
-    QFile file(":/html/markup.html");
+    QFile file(":/web/markup.html");
     if (!file.open(QIODevice::ReadOnly)) {
         qWarning() << "Cannot open markup template:" << file.errorString();
         return;

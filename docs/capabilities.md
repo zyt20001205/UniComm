@@ -56,7 +56,7 @@ The Lua-facing declarations and examples live under
 
 ## Data and application modules
 
-- [`ui.web()`](../resources/meta/3rd/UniComm/library/ui.d.lua) opens a local HTML page. Call [`Thread.exec()`](../resources/meta/3rd/UniComm/demo/ui.lua) to process callbacks until the last tab closes or a handler calls `Thread.quit()`. Include `/handlers.js` to call named Lua functions from JavaScript. Each call returns a Promise that resolves with the result or rejects on error.
+- [`ui.web()`](../resources/meta/3rd/UniComm/library/ui.d.lua) opens a local HTML page. Call [`Thread.exec()`](../resources/meta/3rd/UniComm/demo/ui.lua) to process callbacks until the last tab closes or a handler calls `Thread.quit()`. Include `/bridge.js` to call named Lua functions through `backend` over WebSocket. Each call returns a Promise that resolves with the result or rejects on error. Saving the Lua entry generates the `Backend` interface in `bridge.d.ts` beside the HTML file.
 - Lua threads have interactive terminals for standard input and output. [`io.image()`](../resources/meta/3rd/UniComm/library/io.d.lua) displays encoded image bytes at the cursor.
 - Integrated logs and notifications.
 - Terminal sessions based on ConPTY and libghostty-vt.

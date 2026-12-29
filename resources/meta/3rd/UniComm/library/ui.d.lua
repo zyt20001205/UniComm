@@ -5,7 +5,7 @@
 ---the pages to process callbacks. Closing the last tab returns from Thread.exec().
 ---Pages close when the script ends. Use a local `<close>` variable to close one at scope exit.
 ---
----The page calls named Lua functions through `handlers`. Each call returns a
+---The page calls named Lua functions through `backend`. Each call returns a
 ---JavaScript Promise. Pass JSON values as arguments. Objects become Lua tables
 ---with string keys, and arrays become tables with one-based integer keys.
 ---Explicit null and undefined arguments become json.null. Omitted parameters remain nil.
@@ -19,8 +19,10 @@ ui = {}
 ---
 ---Open a local HTML page. The tab follows `document.title`.
 ---[Web demo](../demo/ui.lua)
----Include `<script src="/handlers.js"></script>` before calling Lua from JavaScript,
----e.g. `const value = await handlers.read()`. The editor preview has no Lua handlers.
+---Include `<script src="/bridge.js"></script>` before calling Lua from JavaScript,
+---e.g. `const value = await backend.read()`. The editor preview has no Lua bridge.
+---Calls wait for the WebSocket to open. Disconnecting rejects outstanding calls
+---without replaying them. The next call opens a new connection.
 ---With `lan = true`, the desktop and other devices use the same printed URL.
 ---Any device that can reach it can read files under the HTML directory and call
 ---all handlers without authentication. Use only on a trusted network.

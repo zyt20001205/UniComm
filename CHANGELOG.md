@@ -19,7 +19,7 @@ for one Bambu Lab A1, from live telemetry and camera frames to a 3D light contro
 
 ## Web Interfaces
 
-- Open a local HTML page in a UniComm tab. JavaScript calls named Lua handlers through `/handlers.js` and receives a Promise for each call.
+- Open a local HTML page in a UniComm tab. Include `/bridge.js` and call named Lua functions through `backend` over WebSocket. Each call returns a Promise. The generated TypeScript interface is now `Backend` in `bridge.d.ts`.
 - Pass nested objects and arrays between JavaScript and Lua. A handler can return a task to resolve the Promise when work finishes.
 - Keep a script's thread alive while its pages are open. Close a page explicitly with `web:close()` or let the user close the tab.
 - Preview HTML, reload it on save, and navigate with the new web toolbar. Editor previews do not expose Lua handlers.

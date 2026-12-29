@@ -113,12 +113,13 @@ qt_add_resources(UniComm "config_resources"
         "resources/config/api.json"
 )
 
-qt_add_resources(UniComm "html_resources"
-        PREFIX "/html"
-        BASE "resources/html"
+qt_add_resources(UniComm "web_resources"
+        PREFIX "/web"
+        BASE "resources/web"
         FILES
-        "resources/html/markup.html"
-        "resources/html/preview.html"
+        "resources/web/bridge.js"
+        "resources/web/markup.html"
+        "resources/web/preview.html"
 )
 
 set(UNICOMM_INCLUDE "${CMAKE_SOURCE_DIR}/include")

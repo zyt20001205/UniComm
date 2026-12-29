@@ -80,10 +80,10 @@ function export.makeDocs(pages)
         local relative = fs.relative(directory, workspace)
         assert(relative:is_relative() and relative:string() ~= ".." and not relative:string():match("^%.%.[/\\]"),
             "page outside workspace: " .. page.path)
-        local path = (directory / "handlers.d.ts"):string()
+        local path = (directory / "bridge.d.ts"):string()
         assert(docs[path] == nil, "duplicate declaration path: " .. path)
 
-        local lines = {header .. "export interface Handlers {"}
+        local lines = {header .. "export interface Backend {"}
         for _, field in ipairs(page.handlers) do
             lines[#lines + 1] = signature(field)
         end

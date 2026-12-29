@@ -93,7 +93,7 @@ void PreviewWidget::hideEvent(QHideEvent *event) {
 
 // private
 void PreviewWidget::templateLoad() const {
-    QFile file(":/html/preview.html");
+    QFile file(":/web/preview.html");
     if (!file.open(QIODevice::ReadOnly)) {
         qWarning() << "Cannot open preview template:" << file.errorString();
         return;

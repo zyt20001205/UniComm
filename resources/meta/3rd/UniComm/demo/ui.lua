@@ -1,8 +1,8 @@
 -- Save this HTML as counter.html in the workspace root:
 -- <title>Counter</title>
--- <script src="/handlers.js"></script>
--- <button onclick="handlers.increment().then(n => this.textContent = n)">0</button>
--- <button onclick="handlers.finish()">Finish</button>
+-- <script src="/bridge.js"></script>
+-- <button onclick="backend.increment().then(n => this.textContent = n)">0</button>
+-- <button onclick="backend.finish()">Finish</button>
 
 local count = 0
 ui.web("counter.html", {
