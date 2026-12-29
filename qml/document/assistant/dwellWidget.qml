@@ -37,7 +37,7 @@ Item {
         MenuItem {
             text: qsTr("No fixes available")
             visible: codeActions.count === 0
-            height: visible ? implicitHeight : -ListView.view.spacing
+            height: visible ? implicitHeight : -(ListView.view?.spacing ?? 0)
             enabled: false
         }
 
