@@ -23,10 +23,14 @@ public:
 
     [[nodiscard]] QUrl url() const { return m_url; }
 
-    void response(const WebRequest &request, const QVariant &value, const QString &error);
+    void handleResponse(const WebRequest &request, const QVariant &value, const QString &error);
+
+    void handleNotification(const QString &name, const QVariantList &args);
 
 signals:
     void request(const WebRequest &request, const QString &name, const QVariantList &args);
+
+    void broadcast(const QString &message);
 
 private:
     [[nodiscard]] static QHostAddress addressGet(bool lan);

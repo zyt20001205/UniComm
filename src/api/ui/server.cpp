@@ -37,12 +37,17 @@ UiServer::UiServer(const QUrl &source, const QStringList &names, const WebOption
     if (listener->serverPort() != 80) m_url.setPort(listener->serverPort());
 }
 
-void UiServer::response(const WebRequest &request, const QVariant &value, const QString &error) {
+void UiServer::handleResponse(const WebRequest &request, const QVariant &value, const QString &error) {
     auto *socket = request.socket.data();
     if (!socket || socket->state() != QAbstractSocket::ConnectedState) return;
     if (!error.isEmpty()) return handleError(socket, request.id, -32000, error);
     const QJsonObject message{{"jsonrpc", "2.0"}, {"id", request.id}, {"result", QJsonValue::fromVariant(value)}};
     socket->sendTextMessage(QString::fromUtf8(QJsonDocument(message).toJson(QJsonDocument::Compact)));
+}
+
+void UiServer::handleNotification(const QString &name, const QVariantList &args) {
+    const QJsonObject message{{"jsonrpc", "2.0"}, {"method", name}, {"params", QJsonArray::fromVariantList(args)}};
+    emit broadcast(QString::fromUtf8(QJsonDocument(message).toJson(QJsonDocument::Compact)));
 }
 
 // private
@@ -103,6 +108,7 @@ void UiServer::handleNewConnection() {
     while (auto connection = m_httpServer.nextPendingWebSocketConnection()) {
         auto *socket = connection.release();
         socket->setParent(this);
+        connect(this, &UiServer::broadcast, socket, &QWebSocket::sendTextMessage);
         connect(socket, &QWebSocket::textMessageReceived, this, [this, socket](const QString &message) {
             handleTextMessage(socket, message);
         });
