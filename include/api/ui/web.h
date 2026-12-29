@@ -31,15 +31,19 @@ public:
 
     void close() const;
 
+    void notify(const std::string &name, const sol::variadic_args &args) const;
+
 signals:
     void response(const WebRequest &request, const QVariant &value, const QString &error) const;
+
+    void notification(const QString &name, const QVariantList &args) const;
 
     void stdOut(const QByteArray &data) const;
 
     void stdErr(const QByteArray &data) const;
 
 private:
-    void request(const WebRequest &request, const QString &name, const QVariantList &args);
+    void handleRequest(const WebRequest &request, const QString &name, const QVariantList &args);
 
     void watch(const WebRequest &request, const QString &name, const Task &task);
 

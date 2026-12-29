@@ -1,6 +1,7 @@
 #include "api/ui/ui.h"
 
 #include <sol/utility/is_integer.hpp>
+#include <sol/variadic_args.hpp>
 
 #include "api/io.h"
 #include "api/ui/web.h"
@@ -15,7 +16,8 @@ void Ui::bind(LuaInterpreter *interpreter) {
         "Web",
         sol::no_constructor,
         "__close", [](const UiWeb &web, const sol::object &) { web.close(); },
-        "close", &UiWeb::close
+        "close", &UiWeb::close,
+        "notify", &UiWeb::notify
     );
     ui.set_function("web", &Ui::web, obj);
     lua["ui"] = ui;

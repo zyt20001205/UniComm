@@ -41,8 +41,9 @@ void UiWeb::open(const WebOptions &options) {
         UiServer *server;
         try {
             server = new UiServer(m_source, names, options);
-            connect(server, &UiServer::request, this, &UiWeb::request);
-            connect(this, &UiWeb::response, server, &UiServer::response);
+            connect(server, &UiServer::request, this, &UiWeb::handleRequest);
+            connect(this, &UiWeb::response, server, &UiServer::handleResponse);
+            connect(this, &UiWeb::notification, server, &UiServer::handleNotification);
         } catch (const std::exception &error) {
             return QString::fromUtf8(error.what());
         }
@@ -69,8 +70,14 @@ void UiWeb::close() const {
     QMetaObject::invokeMethod(qApp, [this] { if (m_page) m_page->close(); }, Qt::BlockingQueuedConnection);
 }
 
+void UiWeb::notify(const std::string &name, const sol::variadic_args &args) const {
+    QVariantList values;
+    for (const sol::object &arg: args) values.append(arg.valid() ? uni_cast<QVariant>(arg) : QVariant::fromValue(nullptr));
+    emit notification(QString::fromStdString(name), values);
+}
+
 // private
-void UiWeb::request(const WebRequest &request, const QString &name, const QVariantList &args) {
+void UiWeb::handleRequest(const WebRequest &request, const QString &name, const QVariantList &args) {
     const auto it = m_handlers.constFind(name);
     if (it == m_handlers.cend()) {
         emit response(request, {}, "unknown handler: " + name);

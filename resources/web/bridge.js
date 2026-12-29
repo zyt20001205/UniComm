@@ -5,8 +5,18 @@
 
     function connect() {
         const socket = new WebSocket("ws://" + location.host + "/bridge")
-        socket.onmessage = ({data}) => {
-            const {id, result, error} = JSON.parse(data)
+        socket.onmessage = async ({data}) => {
+            const {id, method, params, result, error} = JSON.parse(data)
+            if (method !== undefined) {
+                try {
+                    if (typeof frontend[method] !== "function") throw new Error("Unknown frontend handler: " + method)
+                    await frontend[method](...params)
+                } catch (err) {
+                    console.error(err)
+                }
+                return
+            }
+
             const call = pending.get(id)
             if (!call) return
             pending.delete(id)

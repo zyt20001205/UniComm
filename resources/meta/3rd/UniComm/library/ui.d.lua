@@ -44,3 +44,13 @@ local web = {}
 
 ---Close the web page. Calling close again has no effect.
 function web:close() end
+
+---
+---Call `frontend[name](...)` on every connected client of this page, including LAN clients.
+---Does not wait for a result. JavaScript errors are logged in the receiving browser.
+---Notifications are not replayed. On load, register the function first, then
+---read the current state through `backend`. See the [counter demo](../demo/ui.lua).
+---
+---@param name string Function name on frontend.
+---@param ... any JSON-compatible arguments. Both nil and json.null become null.
+function web:notify(name, ...) end
