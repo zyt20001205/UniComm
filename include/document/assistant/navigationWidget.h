@@ -3,6 +3,7 @@
 
 #include <QFont>
 #include <QSizeF>
+#include <QUrl>
 #include <QVariant>
 #include <QtQmlIntegration/qqmlintegration.h>
 
@@ -15,7 +16,7 @@ class NavigationWidget final : public QObject {
     Q_PROPERTY(QVariantList model READ modelGet NOTIFY modelChanged)
     Q_PROPERTY(QFont font MEMBER m_font NOTIFY fontChanged)
     Q_PROPERTY(bool visible MEMBER m_visible)
-    Q_PROPERTY(QString detailText READ detailTextGet NOTIFY detailTextChanged)
+    Q_PROPERTY(QString previewText READ previewTextGet NOTIFY previewTextChanged)
     Q_PROPERTY(qreal rowHeight READ rowHeightGet NOTIFY sizesChanged)
     Q_PROPERTY(QSizeF contentSize READ contentSizeGet NOTIFY sizesChanged)
 
@@ -30,8 +31,8 @@ public:
         return m_model;
     }
 
-    [[nodiscard]] QString detailTextGet() const {
-        return m_detailText;
+    [[nodiscard]] QString previewTextGet() const {
+        return m_previewText;
     }
 
     [[nodiscard]] qreal rowHeightGet() const {
@@ -46,34 +47,30 @@ public:
 
     [[nodiscard]] bool isVisible() const { return m_visible; }
 
-    void navigationShow(const QPoint &position, const QJsonArray &navigations);
+    void show(const QPoint &position, const QJsonArray &navigations);
 
-    Q_INVOKABLE void navigationHide();
+    Q_INVOKABLE void hide();
 
-    void navigationPrev() const { QMetaObject::invokeMethod(m_popup, "selectPrevious"); }
+    void prev() const { QMetaObject::invokeMethod(m_popup, "prev"); }
 
-    void navigationNext() const { QMetaObject::invokeMethod(m_popup, "selectNext"); }
+    void next() const { QMetaObject::invokeMethod(m_popup, "next"); }
 
-    void navigationAccept() const { QMetaObject::invokeMethod(m_popup, "acceptSelection"); }
+    void accept() const { QMetaObject::invokeMethod(m_popup, "accept"); }
 
-    Q_INVOKABLE void detailReload(int index);
+    Q_INVOKABLE void accept(int index);
 
-    Q_INVOKABLE void indicatorInsert(int index);
+    Q_INVOKABLE void previewRequest(int index);
 
 signals:
     void fontChanged();
 
     void modelChanged();
 
-    void detailTextChanged();
+    void previewTextChanged();
 
     void sizesChanged();
 
-    void setIndex(const QUrl &documentUrl, const Utf16Index &index);
-
-    void insertIndicator(const QUrl &documentUrl, ScintillaIndicator::Value type, const Utf16IndexRange &range, int time);
-
-    void recordNavigation(const QUrl &documentUrl, const Utf16Index &index);
+    void navigate(const QUrl &documentUrl, const Utf16IndexRange &range);
 
 private:
     void sizesRefresh();
@@ -81,7 +78,7 @@ private:
     QObject *m_popup{};
     bool m_visible{};
     QVariantList m_model{};
-    QString m_detailText{};
+    QString m_previewText{};
     QFont m_font{};
     qreal m_rowHeight{28};
     QSizeF m_contentSize{0, 0};

@@ -43,9 +43,7 @@ signals:
 
     void modelChanged();
 
-    void setIndex(const QUrl &documentUrl, const Utf16Index &index);
-
-    void addMarker(const QUrl &documentUrl, ScintillaMarker::Value type, int line, int time);
+    void navigate(const QUrl &documentUrl, const Utf16IndexRange &range);
 
 protected:
     void hideEvent(QHideEvent *event) override;

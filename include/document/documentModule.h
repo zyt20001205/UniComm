@@ -118,6 +118,8 @@ public:
 
     void focusSet(const QUrl &documentUrl, bool status);
 
+    void navigate(const QUrl &documentUrl, const Utf16IndexRange &range);
+
     Q_INVOKABLE void indexSet(const QUrl &documentUrl, const Utf16Index &index);
 
     void transactionBegin(const QString &undoGroupId);
@@ -261,6 +263,8 @@ private:
     struct NavigationEntry {
         QUrl documentUrl{};
         Utf16Index index{};
+
+        bool operator==(const NavigationEntry &) const = default;
     };
 
     struct DocumentTextState {
@@ -331,8 +335,6 @@ private:
     void documentClose(const QUrl &documentUrl);
 
     void snippetInsert(const QUrl &documentUrl, const Utf16TextEdit &snippetEdit, const QList<Utf16TextEdit> &additionalEdits) const;
-
-    void navigationRecord(const QUrl &documentUrl, const Utf16Index &index);
 
     void didCreateFilesNotification(const QUrl &documentUrl);
 

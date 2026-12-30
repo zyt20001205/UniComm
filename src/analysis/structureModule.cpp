@@ -53,7 +53,7 @@ void StructureModule::documentSymbolResponse(const QUrl &documentUrl, const QJso
             {KindRole, "kind"},
             {Qt::DisplayRole, "display"},
             {DetailRole, "detail"},
-            {PositionRole, "position"}
+            {RangeRole, "range"}
         });
         m_documentSymbolModelHash.insert(documentUrl, model);
     }
@@ -74,12 +74,17 @@ void StructureModule::documentSymbolSet(const QJsonArray &result, QStandardItem 
         kinds.insert(kind);
         const auto detail = symbol["detail"].toString().trimmed();
         const auto name = symbol["name"].toString();
-        const auto range = symbol["range"].toObject();
-        const auto start = range["start"].toObject();
+        const auto selection = symbol["selectionRange"].toObject(symbol["range"].toObject());
+        const auto start = selection["start"];
+        const auto end = selection["end"];
+        const Utf16IndexRange range{
+            {start["line"].toInt(), start["character"].toInt()},
+            {end["line"].toInt(), end["character"].toInt()}
+        };
         auto *item = new QStandardItem(name); // NOLINT
         item->setData(kind, KindRole);
         item->setData(detail, DetailRole);
-        item->setData(QVariant::fromValue(Utf16Index{start["line"].toInt(), start["character"].toInt()}), PositionRole);
+        item->setData(QVariant::fromValue(range), RangeRole);
         parentItem->appendRow(item);
         if (symbol.contains("children")) {
             QJsonArray children = symbol["children"].toArray();

@@ -33,9 +33,7 @@ signals:
 
     void setFocus(const QUrl &documentUrl, bool status);
 
-    void setIndex(const QUrl &documentUrl, const Utf16Index &index);
-
-    void addMarker(const QUrl &documentUrl, ScintillaMarker::Value type, int line, int time);
+    void navigate(const QUrl &documentUrl, const Utf16IndexRange &range);
 
 private:
     void documentSymbolSet(const QJsonArray &result, QStandardItem *parentItem, std::set<int> &kinds);
@@ -43,7 +41,7 @@ private:
     enum Role {
         KindRole = Qt::UserRole + 1,
         DetailRole,
-        PositionRole
+        RangeRole
     };
 
     QQuickWidget *m_widget{};

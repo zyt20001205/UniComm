@@ -240,7 +240,7 @@ Item {
                 required property bool current
                 required property string detail
                 required property int kind
-                required property utf16Index position
+                required property utf16IndexRange range
 
                 leftPadding: 11; rightPadding: 6 + treeScrollBar.width
                 topPadding: 0; bottomPadding: 0
@@ -316,8 +316,7 @@ Item {
                     treeView.selectionModel.setCurrentIndex(treeView.index(node.row, 0), ItemSelectionModel.ClearAndSelect)
                     const documentUrl = global.documentModule.focusedUrl
                     root.structureModule.setFocus(documentUrl, true)
-                    root.structureModule.setIndex(documentUrl, node.position)
-                    root.structureModule.addMarker(documentUrl, ScintillaMarker.Hint, node.position.line, 1000)
+                    root.structureModule.navigate(documentUrl, node.range)
                 }
 
                 TapHandler {

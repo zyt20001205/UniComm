@@ -33,7 +33,7 @@ void NavigationWidget::fontSet(const QString &family, const qreal pointSize) {
     sizesRefresh();
 }
 
-void NavigationWidget::navigationShow(const QPoint &position, const QJsonArray &navigations) {
+void NavigationWidget::show(const QPoint &position, const QJsonArray &navigations) {
     QVariantList model;
     for (const auto &value: navigations) {
         const QJsonObject navigation = value.toObject();
@@ -58,23 +58,32 @@ void NavigationWidget::navigationShow(const QPoint &position, const QJsonArray &
         emit modelChanged();
     }
     if (!m_model.isEmpty()) QMetaObject::invokeMethod(m_popup, "popupShow", QPointF(position));
-    else navigationHide();
+    else hide();
 }
 
-void NavigationWidget::navigationHide() {
+void NavigationWidget::hide() {
     if (!m_model.isEmpty()) {
         m_model.clear();
         sizesRefresh();
         emit modelChanged();
     }
-    if (!m_detailText.isEmpty()) {
-        m_detailText.clear();
-        emit detailTextChanged();
+    if (!m_previewText.isEmpty()) {
+        m_previewText.clear();
+        emit previewTextChanged();
     }
     if (m_visible) QMetaObject::invokeMethod(m_popup, "close");
 }
 
-void NavigationWidget::detailReload(const int index) {
+void NavigationWidget::accept(const int index) {
+    if (index < 0 || index >= m_model.size()) return;
+    const auto item = m_model[index].toHash();
+    const auto documentUrl = item["documentUrl"].toUrl();
+    const auto range = item["range"].value<Utf16IndexRange>();
+    emit navigate(documentUrl, range);
+    hide();
+}
+
+void NavigationWidget::previewRequest(const int index) {
     if (index < 0 || index >= m_model.size()) return;
     const auto item = m_model[index].toHash();
     const auto range = item["range"].value<Utf16IndexRange>();
@@ -106,21 +115,9 @@ void NavigationWidget::detailReload(const int index) {
         }
         hintText = QString("<span style='white-space: pre;'>%1</span>").arg(lines.join("<br>"));
     }
-    if (m_detailText == hintText) return;
-    m_detailText = hintText;
-    emit detailTextChanged();
-}
-
-void NavigationWidget::indicatorInsert(const int index) {
-    if (index < 0 || index >= m_model.size()) return;
-    const auto item = m_model[index].toHash();
-    const auto documentUrl = item["documentUrl"].toUrl();
-    const auto range = item["range"].value<Utf16IndexRange>();
-    emit recordNavigation({}, {});
-    emit recordNavigation(documentUrl, range.start);
-    emit setIndex(documentUrl, range.start);
-    emit insertIndicator(documentUrl, ScintillaIndicator::Current, range, 1000);
-    navigationHide();
+    if (m_previewText == hintText) return;
+    m_previewText = hintText;
+    emit previewTextChanged();
 }
 
 void NavigationWidget::sizesRefresh() {

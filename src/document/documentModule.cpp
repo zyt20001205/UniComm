@@ -52,12 +52,9 @@ DocumentModule::DocumentModule(QWidget *parent)
     connect(m_codeAssistant->completionWidgetGet(), &CompletionWidget::insertSnippet, this, &DocumentModule::snippetInsert);
     connect(m_codeAssistant->completionWidgetGet(), &CompletionWidget::requestCompletionResolve, this, &DocumentModule::completionResolveRequest);
     connect(m_codeAssistant->dwellWidgetGet(), &DwellWidget::setText, this, &DocumentModule::textSet);
-    connect(m_codeAssistant->navigationWidgetGet(), &NavigationWidget::setIndex, this, &DocumentModule::indexSet);
-    connect(m_codeAssistant->navigationWidgetGet(), &NavigationWidget::insertIndicator, this, &DocumentModule::indicatorFill);
-    connect(m_codeAssistant->navigationWidgetGet(), &NavigationWidget::recordNavigation, this, &DocumentModule::navigationRecord);
+    connect(m_codeAssistant->navigationWidgetGet(), &NavigationWidget::navigate, this, &DocumentModule::navigate);
     connect(m_codeAssistant->positionWidgetGet(), &PositionWidget::setText, this, &DocumentModule::textSet);
-    connect(m_codeAssistant->searchWindowGet(), &SearchWindow::setIndex, this, &DocumentModule::indexSet);
-    connect(m_codeAssistant->searchWindowGet(), &SearchWindow::addMarker, this, &DocumentModule::markerAdd);
+    connect(m_codeAssistant->searchWindowGet(), &SearchWindow::navigate, this, &DocumentModule::navigate);
 }
 
 DocumentModule::~DocumentModule() {
@@ -563,6 +560,19 @@ void DocumentModule::eolViewSet(const QUrl &documentUrl, const bool status) cons
 void DocumentModule::focusSet(const QUrl &documentUrl, const bool status) {
     if (!pageGet(documentUrl)) documentOpen(documentUrl);
     if (const auto *handler = handlerGet(documentUrl)) handler->focusSet(status);
+}
+
+void DocumentModule::navigate(const QUrl &documentUrl, const Utf16IndexRange &range) {
+    m_navigationHistory.resize(m_navigationIndex + 1);
+    const auto append = [this](const NavigationEntry &entry) {
+        if (m_navigationHistory.isEmpty() || m_navigationHistory.constLast() != entry) m_navigationHistory.append(entry);
+    };
+    if (const auto *handler = handlerGet(m_focusedUrl)) append({m_focusedUrl, handler->indexGet()});
+    append({documentUrl, range.start});
+    m_navigationIndex = m_navigationHistory.size() - 1;
+
+    indexSet(documentUrl, range.start);
+    indicatorFill(documentUrl, ScintillaIndicator::Current, range, 1000);
 }
 
 void DocumentModule::indexSet(const QUrl &documentUrl, const Utf16Index &index) {
@@ -1660,15 +1670,6 @@ void DocumentModule::documentClose(const QUrl &documentUrl) {
 
 void DocumentModule::snippetInsert(const QUrl &documentUrl, const Utf16TextEdit &snippetEdit, const QList<Utf16TextEdit> &additionalEdits) const {
     if (auto *handler = handlerGet(documentUrl)) handler->snippetInsert(snippetEdit, additionalEdits);
-}
-
-void DocumentModule::navigationRecord(const QUrl &documentUrl, const Utf16Index &index) {
-    const auto *handler = documentUrl.isEmpty() ? handlerGet(m_focusedUrl) : nullptr;
-    if (documentUrl.isEmpty() && !handler) return;
-    m_navigationHistory.resize(m_navigationIndex + 1);
-    if (handler) m_navigationHistory.append({m_focusedUrl, handler->indexGet()});
-    else m_navigationHistory.append({documentUrl, index});
-    ++m_navigationIndex;
 }
 
 void DocumentModule::didCreateFilesNotification(const QUrl &documentUrl) {

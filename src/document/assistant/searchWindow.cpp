@@ -135,9 +135,8 @@ void SearchWindow::searchNavigate(const int index) {
     const auto item = m_model.at(index).toHash();
     const auto documentUrl = item["documentUrl"].toUrl();
     const auto range = item["ranges"].toList().first().value<Utf16IndexRange>();
-    emit setIndex(documentUrl, range.start);
+    emit navigate(documentUrl, range);
     hide();
-    emit addMarker(documentUrl, ScintillaMarker::Hint, range.start.line, 1000);
 }
 
 // protected

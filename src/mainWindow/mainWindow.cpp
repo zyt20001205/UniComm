@@ -369,8 +369,7 @@ void MainWindow::moduleConnect() {
     connect(m_portModule, &PortModule::appendData, m_logModule, &LogModule::dataAppend);
 
     connect(m_structureModule, &StructureModule::setFocus, m_documentModule, &DocumentModule::focusSet);
-    connect(m_structureModule, &StructureModule::setIndex, m_documentModule, &DocumentModule::indexSet);
-    connect(m_structureModule, &StructureModule::addMarker, m_documentModule, &DocumentModule::markerAdd);
+    connect(m_structureModule, &StructureModule::navigate, m_documentModule, &DocumentModule::navigate);
 
     connect(m_threadpoolModule, &ThreadpoolModule::trackQuit, this, &MainWindow::quitTrack);
     connect(m_threadpoolModule, &ThreadpoolModule::setCallStack, m_debugModule, &DebugModule::callStackSet);

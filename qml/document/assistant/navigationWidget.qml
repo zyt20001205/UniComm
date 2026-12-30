@@ -24,13 +24,13 @@ ToolTip {
         root.open()
     }
 
-    function selectPrevious(): void { listView.decrementCurrentIndex() }
-    function selectNext(): void { listView.incrementCurrentIndex() }
-    function acceptSelection(): void { navigationWidget.indicatorInsert(listView.currentIndex) }
+    function prev(): void { listView.decrementCurrentIndex() }
+    function next(): void { listView.incrementCurrentIndex() }
+    function accept(): void { navigationWidget.accept(listView.currentIndex) }
 
     onVisibleChanged: {
         navigationWidget.visible = visible
-        if (!visible && navigationWidget.model.length > 0) navigationWidget.navigationHide()
+        if (!visible && navigationWidget.model.length > 0) navigationWidget.hide()
     }
 
     onOpened: {
@@ -39,10 +39,10 @@ ToolTip {
     }
     onClosed: {
         mainOverlay.widgetCount -= 1
-        detailTimer.stop()
-        detailTooltip.close()
+        previewTimer.stop()
+        previewTooltip.close()
     }
-    onAboutToShow: detailTimer.restart()
+    onAboutToShow: previewTimer.restart()
 
     contentItem: ListView {
         id: listView
@@ -97,38 +97,38 @@ ToolTip {
             onClicked: listView.currentIndex = index
             onDoubleClicked: {
                 listView.currentIndex = index
-                root.navigationWidget.indicatorInsert(index)
+                root.navigationWidget.accept(index)
             }
         }
 
         onModelChanged: {
             hoveredIndex = -1
             positionViewAtBeginning()
-            if (root.visible) detailTimer.restart()
+            if (root.visible) previewTimer.restart()
         }
         onHoveredIndexChanged: {
-            if (root.visible) detailTimer.restart()
+            if (root.visible) previewTimer.restart()
         }
         onCurrentIndexChanged: {
-            if (root.visible) detailTimer.restart()
+            if (root.visible) previewTimer.restart()
         }
 
         Timer {
-            id: detailTimer
+            id: previewTimer
             interval: 150
 
             onTriggered: {
                 if (!root.visible) return
                 if (listView.previewIndex < 0 || listView.previewIndex >= listView.count) return
-                root.navigationWidget.detailReload(listView.previewIndex)
-                if (root.navigationWidget.detailText.length > 0) detailTooltip.open()
-                else detailTooltip.close()
+                root.navigationWidget.previewRequest(listView.previewIndex)
+                if (root.navigationWidget.previewText.length > 0) previewTooltip.open()
+                else previewTooltip.close()
             }
         }
     }
 
     ToolTip {
-        id: detailTooltip
+        id: previewTooltip
         parent: listView
         x: root.width - root.leftPadding
         y: -root.topPadding
@@ -136,18 +136,18 @@ ToolTip {
         height: implicitHeight
 
         Behavior on width {
-            enabled: detailTooltip.opened
+            enabled: previewTooltip.opened
             NumberAnimation { duration: AnimationStyle.follow; easing.type: Easing.OutCubic }
         }
         Behavior on height {
-            enabled: detailTooltip.opened
+            enabled: previewTooltip.opened
             NumberAnimation { duration: AnimationStyle.follow; easing.type: Easing.OutCubic }
         }
 
         contentItem: Label {
             clip: true
             font: root.font
-            text: root.navigationWidget.detailText
+            text: root.navigationWidget.previewText
             textFormat: Text.RichText
         }
     }
