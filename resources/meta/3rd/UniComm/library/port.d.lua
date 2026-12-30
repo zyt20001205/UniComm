@@ -65,6 +65,23 @@ Port.Type = {
 ---@field peripheralAddress string Address of the discovered peripheral.
 ---@field name string Advertised name, or an empty string if unavailable.
 
+---@class HidDevice
+---@field path string System path of this HID collection. Copy it unchanged into `Port.create`.
+---@field containerId? string Windows container ID shared by collections of the same physical device.
+---@field vendorId integer
+---@field productId integer
+---@field serialNumber string
+---@field manufacturer string
+---@field product string
+---@field releaseNumber integer
+---@field usagePage integer
+---@field usage integer
+---@field interfaceNumber integer
+---@field busType integer HIDAPI bus type.
+---@field inputReportByteLength? integer
+---@field outputReportByteLength? integer
+---@field featureReportByteLength? integer
+
 ---@class VisionRecognitionItem
 ---@field x integer Horizontal coordinate in the processed frame.
 ---@field y integer Vertical coordinate in the processed frame.
@@ -180,7 +197,7 @@ Port.Type = {
 ---@field bufferSize? integer (default: 65536) Capacity of each subscribed characteristic's receive buffer, from 1 to 67108864 bytes.
 
 ---@class HidPortConfig : PortConfig
----@field path string System path of one HID collection, as returned by `port:info().path`.
+---@field path string System path of one HID collection from `Port.enumerate(Port.Type.Hid)`.
 ---@field logFormat? PortLogFormat (default: "utf-8")
 ---@field txSuffix? PortSuffix (default: "null")
 ---@field bufferSize? integer (default: 65536) From 1 to 67108864 bytes.
@@ -213,11 +230,13 @@ function Port.list() end
 ---from one BluetoothLe result. Choose a separate `portName`. Network camera URLs are not discovered.
 ---TcpServer, SslServer, WebSocketServer and UdpSocket return the same list of `localHost` addresses.
 ---BLE scans for about five seconds and returns one entry per adapter and peripheral pair.
+---HID returns one entry per collection. A device can expose multiple collections with the same
+---vendorId and productId. Check usagePage and usage before passing the selected path to `Port.create`.
 ---Other port types raise a Lua error.
 ---
 ---[Serial port demo](../demo/port/serialPort.lua) | [Vision demo](../demo/port/vision.lua) | [TCP server demo](../demo/port/tcpServer.lua) | [Bluetooth LE demo](../demo/port/bluetoothLe.lua)
 ---@param portType PortType
----@return SerialPortDevice[]|VisionDevice[]|LocalHost[]|BluetoothLeDevice[] devices
+---@return SerialPortDevice[]|VisionDevice[]|LocalHost[]|BluetoothLeDevice[]|HidDevice[] devices
 function Port.enumerate(portType) end
 
 ---

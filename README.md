@@ -52,7 +52,7 @@ IP address, update the connection settings without changing your script.
 
 ```mermaid
 flowchart TB
-    devices["Serial · TCP · TLS · UDP · WebSocket · Bluetooth LE · Vision"]
+    devices["Serial · HID · TCP · TLS · UDP · WebSocket · Bluetooth LE · Vision"]
     devices --> ports["Named ports and common I/O"]
     ports --> builtins["Modbus · HTTP · MQTT · FTP · SMTP · IMAP"]
     ports --> custom["Direct I/O and custom protocols"]
@@ -82,8 +82,11 @@ code. You can review the changes and follow the execution trace in the IDE.
 
 Connect an MCP client to UniComm's local Model Context Protocol server at
 `http://127.0.0.1:32167/mcp`. The assistant can use its own editor to write
-workspace files and UniComm's tools to configure ports, inspect diagnostics,
+workspace files and UniComm's tools to discover devices, configure ports, inspect diagnostics,
 run Lua, set breakpoints, and step through code.
+
+The [UniComm skill](skills/unicomm/SKILL.md) includes a [connection guide](skills/unicomm/references/setup.md)
+and a [first run without hardware](skills/unicomm/examples/terminal.md).
 
 For the A1 terminal shown above, an external assistant used an existing
 printer driver library to write the Lua script. It configured the connections
@@ -99,7 +102,7 @@ The same Lua device code can serve all three uses:
 
 - **Background tasks:** Collect readings, log events, or send alerts without building a UI.
 - **Interactive terminal:** Read keyboard input, display live values, and draw camera frames at the cursor with [`io.image()`](resources/meta/3rd/UniComm/library/io.d.lua).
-- **Web and 3D interfaces:** Open a local HTML page with [`ui.web()`](resources/meta/3rd/UniComm/library/ui.d.lua). JavaScript calls named Lua handlers and receives their results as promises, so a button or a 3D control can invoke the same device function.
+- **Web and 3D interfaces:** Open a local HTML page with [`ui.web()`](resources/meta/3rd/UniComm/library/ui.d.lua) and call `Thread.exec()` to handle events. JavaScript can call Lua functions, and Lua can push readings to connected pages. See the [two-way counter example](resources/meta/3rd/UniComm/demo/ui.lua).
 
 <a id="demos"></a>
 
@@ -149,8 +152,8 @@ open the Agent management window and add an OpenAI-compatible provider.
 
 ## Project Status
 
-**v1.0.0 - The Real World Update** is a portable Windows x64 release.
-See the [changelog](CHANGELOG.md) for new features and Lua migration notes.
+**v1.0.1** is a portable Windows x64 release.
+See the [changelog](CHANGELOG.md) for new features and Web API migration notes.
 
 Some features are experimental. Review scripts before running them on real
 hardware. UniComm is not a safety-certified control system.

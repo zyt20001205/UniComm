@@ -1,3 +1,35 @@
+# v1.0.1
+
+## Devices and MCP
+
+- Added HID ports for reading Input Reports and sending Output Reports. Each port targets a specific HID collection by its system path.
+- Added `Port.enumerate()` in Lua and `port_enumerate` for the built-in Agent and external MCP clients. Discover serial devices, HID collections, Bluetooth LE peripherals, screens, cameras, and local network addresses before configuring a port.
+- Added `hid` to `port_config_get` and `port_create`. Use the selected collection's `path` and a separate `portName`. HID discovery runs in the background.
+- Fixed missing cache metadata in MCP discovery and tool-list responses for newer clients.
+- Added a [UniComm skill](skills/unicomm/SKILL.md) with examples for a simulated terminal, an ESP32 serial exchange, and Modbus RTU logging to CSV.
+
+## Lua and Web Interfaces
+
+- Added `port:listen(callback)` for receive notifications and `Thread.exec()` / `Thread.quit()` to control the Lua event loop. A notification does not consume data or guarantee a complete message.
+- Switched the web bridge to WebSocket. JavaScript can call Lua through `backend`, and Lua can call a named `frontend` function on every connected client with `page:notify()`.
+- Added `bridge.d.ts` generation for the JavaScript-to-Lua interface when saving the Lua entry file.
+
+## Editor and Build
+
+- Updated code navigation and completion, highlighted snippet ranges, and added PowerShell and TOML keywords.
+- Moved Lua Language Server, Node.js, PaddleOCR, and YOLO assets out of the source tree. CMake fetches pinned versions into `.deps` and verifies their SHA-256 checksums. These resources still ship in the Windows package.
+- Source builds now require HIDAPI 0.16 or later.
+
+## Upgrading from v1.0.0
+
+**Existing web interfaces need changes.** See the [counter example](resources/meta/3rd/UniComm/demo/ui.lua) for both sides of the bridge.
+
+1. In HTML, replace `/handlers.js` with `/bridge.js`.
+2. In JavaScript, replace calls such as `await handlers.read()` with `await backend.read()`.
+3. In Lua, call `Thread.exec()` after opening your pages with `ui.web()`. Pages close when the script ends. Closing the last page or calling `Thread.quit()` lets execution continue after `Thread.exec()`.
+
+Reconnect external MCP clients after upgrading to refresh the tool list and port schemas.
+
 # v1.0.0 - The Real World Update
 
 **Build software that moves the real world.**

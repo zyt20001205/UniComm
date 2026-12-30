@@ -38,10 +38,13 @@ Additional or experimental transports:
 - TLS client and server (SSL ports).
 - WebSocket client and server.
 - Bluetooth LE.
+- HID collections with Input and Output Reports.
 - Video stream with ROI, image processing, and OCR-oriented reads.
 
 ## Protocol and service APIs
 
+- [`Port.enumerate()`](../resources/meta/3rd/UniComm/library/port.d.lua) discovers serial devices, HID collections, Bluetooth LE peripherals, local cameras, screens, and local network addresses. Agent and MCP clients use `port_enumerate` for the same discovery.
+- For HID, match the collection by vendor ID, product ID, usage page, and usage. Pass its exact `path` and a separate `portName` when creating the port. One device can expose several collections.
 - Raw port read, write, open, close, monitoring, and configuration.
 - [`port:listen(fn)`](../resources/meta/3rd/UniComm/demo/port/tcpServer.lua) notifies the current Lua interpreter when data arrives. Use `Thread.exec()` to process events and `port:listen(nil)` to unregister.
 - Modbus RTU, Modbus ASCII, and Modbus TCP helpers.

@@ -35,7 +35,8 @@ ToolsModule::ToolsModule(McpModule *mcpModule, SqlModule *sqlModule, QObject *pa
           {"websocket_client", PortType::WebSocketClient},
           {"websocket_server", PortType::WebSocketServer},
           {"udp_socket", PortType::UdpSocket},
-          {"bluetooth_le", PortType::BluetoothLe}
+          {"bluetooth_le", PortType::BluetoothLe},
+          {"hid", PortType::Hid}
       },
       m_mcpModule(mcpModule),
       m_sqlModule(sqlModule),
@@ -47,7 +48,7 @@ ToolsModule::ToolsModule(McpModule *mcpModule, SqlModule *sqlModule, QObject *pa
 
 void ToolsModule::initialize() {
     const QJsonArray portTypes{
-        "serial_port", "vision", "tcp_client", "tcp_server", "ssl_client", "ssl_server", "websocket_client", "websocket_server", "udp_socket", "bluetooth_le"
+        "serial_port", "vision", "tcp_client", "tcp_server", "ssl_client", "ssl_server", "websocket_client", "websocket_server", "udp_socket", "bluetooth_le", "hid"
     };
     m_tools = QJsonArray{
         // apiList
@@ -357,7 +358,10 @@ void ToolsModule::initialize() {
             {
                 "function", QJsonObject{
                     {"name", "port_enumerate"},
-                    {"description", "Discover serial devices (deviceName), screens and cameras (source), local addresses for servers and UDP (localHost), or Bluetooth LE peripherals (adapterAddress and peripheralAddress, about 5 seconds). For port_create, copy only the listed fields from one result and choose a separate portName."},
+                    {"description", "Discover serial devices (deviceName), screens and cameras (source), local addresses for servers and UDP (localHost), "
+                                    "Bluetooth LE peripherals (adapterAddress and peripheralAddress, about 5 seconds), or HID collections (path). "
+                                    "For HID, match the intended collection by vendorId, productId, usagePage and usage. "
+                                    "For port_create, copy only the fields in parentheses from one result and choose a separate portName."},
                     {
                         "parameters", QJsonObject{
                             {"type", "object"},
@@ -366,7 +370,7 @@ void ToolsModule::initialize() {
                                     {
                                         "port_type", QJsonObject{
                                             {"type", "string"},
-                                            {"enum", QJsonArray{"serial_port", "vision", "tcp_server", "ssl_server", "websocket_server", "udp_socket", "bluetooth_le"}}
+                                            {"enum", QJsonArray{"serial_port", "vision", "tcp_server", "ssl_server", "websocket_server", "udp_socket", "bluetooth_le", "hid"}}
                                         }
                                     }
                                 }
@@ -1310,7 +1314,7 @@ QFuture<ToolResult> ToolsModule::toolExecute(const QString &name, const QString 
                 return {.content = "Failed to enumerate devices.", .success = false};
             }
         };
-        if (portType == PortType::BluetoothLe) return QtConcurrent::run(enumerate);
+        if (portType == PortType::BluetoothLe || portType == PortType::Hid) return QtConcurrent::run(enumerate);
         return QtFuture::makeReadyValueFuture(enumerate());
     }
     if (name == "vision_analyze") {

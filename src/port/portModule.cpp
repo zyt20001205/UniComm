@@ -82,6 +82,7 @@ QVariantList PortModule::portEnumerate(const PortType::Value portType) {
         case PortType::WebSocketServer:
         case PortType::UdpSocket: return localHosts();
         case PortType::BluetoothLe: return BluetoothLe::enumerate();
+        case PortType::Hid: return Hid::enumerate();
         default: throw std::invalid_argument("Device enumeration is not supported for this port type.");
     }
 }

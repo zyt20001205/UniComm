@@ -77,9 +77,10 @@ script is executed.
 name, which separates transport configuration from protocol logic. Port objects
 run on dedicated threads and use ring buffers for communication-oriented reads.
 
-Available port families include serial and network transports, WebSocket,
-Bluetooth LE, and Vision ports. Protocol APIs such as Modbus and MQTT operate
-on top of configured ports.
+Available port families include serial and network transports, HID, WebSocket,
+Bluetooth LE, and Vision ports. Lua's `Port.enumerate()` and the Agent and MCP
+tool `port_enumerate` share device discovery through `PortModule`. Protocol APIs
+such as Modbus and MQTT operate on top of configured ports.
 
 ## Data and observability
 
