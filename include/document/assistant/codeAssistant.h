@@ -1,11 +1,7 @@
 #ifndef UNICOMM_CODEASSISTANT_H
 #define UNICOMM_CODEASSISTANT_H
 
-#include <QFuture>
-#include <QJsonObject>
 #include <QObject>
-
-#include "types/scintillaType.h"
 
 class CompletionWidget;
 class DwellWidget;
@@ -26,38 +22,31 @@ public:
 
     void fontSet(const QString &family, qreal pointSize) const;
 
-    void completionShow(const QUrl &documentUrl, const QPoint &position, const Utf16IndexRange &range, const QString &prefix, const QJsonArray &items) const;
+    [[nodiscard]] CompletionWidget *completionWidgetGet() const {
+        return m_completionWidget;
+    }
 
-    void completionHide() const;
+    [[nodiscard]] DwellWidget *dwellWidgetGet() const {
+        return m_dwellWidget;
+    }
 
-    void diagnosticShow(const QUrl &documentUrl, const QPoint &position, const QString &message) const;
+    [[nodiscard]] NavigationWidget *navigationWidgetGet() const {
+        return m_navigationWidget;
+    }
 
-    void hoverShow(const QUrl &documentUrl, const QJsonValue &contents) const;
+    [[nodiscard]] PositionWidget *positionWidgetGet() const {
+        return m_positionWidget;
+    }
 
-    void dwellHide() const;
+    [[nodiscard]] SearchWindow *searchWindowGet() const {
+        return m_searchWindow;
+    }
 
-    void navigationShow(const QPoint &position, const QJsonArray &navigations) const;
-
-    void searchShow() const;
-
-    void signatureShow(const QPoint &position, const QJsonObject &result) const;
+    [[nodiscard]] SignatureWidget *signatureWidgetGet() const {
+        return m_signatureWidget;
+    }
 
     bool eventFilter(QObject *watched, QEvent *event) override;
-
-signals:
-    void setIndex(const QUrl &documentUrl, const Utf16Index &index);
-
-    void setText(const QUrl &documentUrl, const Utf16TextEdit &edit);
-
-    void insertSnippet(const QUrl &documentUrl, const Utf16TextEdit &snippetEdit, const QList<Utf16TextEdit> &additionalEdits);
-
-    void addMarker(const QUrl &documentUrl, ScintillaMarker::Value type, int line, int time);
-
-    void insertIndicator(const QUrl &documentUrl, ScintillaIndicator::Value type, const Utf16IndexRange &range, int time);
-
-    void recordNavigation(const QUrl &documentUrl, const Utf16Index &index);
-
-    QFuture<QJsonObject> requestCompletionResolve(const QUrl &documentUrl, const QJsonObject &item);
 
 private:
     CompletionWidget *m_completionWidget{};

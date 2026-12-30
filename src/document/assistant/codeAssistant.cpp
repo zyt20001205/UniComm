@@ -18,17 +18,8 @@ CodeAssistant::CodeAssistant(QWidget *parent)
       m_positionWidget(new PositionWidget(parent)),
       m_searchWindow(new SearchWindow(parent)),
       m_signatureWidget(new SignatureWidget(parent)) {
-    connect(m_completionWidget, &CompletionWidget::insertSnippet, this, &CodeAssistant::insertSnippet);
     connect(m_completionWidget, &CompletionWidget::hideSignature, m_signatureWidget, &SignatureWidget::signatureHide);
     connect(m_completionWidget, &CompletionWidget::showPosition, m_positionWidget, &PositionWidget::positionShow);
-    connect(m_completionWidget, &CompletionWidget::requestCompletionResolve, this, &CodeAssistant::requestCompletionResolve);
-    connect(m_dwellWidget, &DwellWidget::setText, this, &CodeAssistant::setText);
-    connect(m_navigationWidget, &NavigationWidget::setIndex, this, &CodeAssistant::setIndex);
-    connect(m_navigationWidget, &NavigationWidget::insertIndicator, this, &CodeAssistant::insertIndicator);
-    connect(m_navigationWidget, &NavigationWidget::recordNavigation, this, &CodeAssistant::recordNavigation);
-    connect(m_positionWidget, &PositionWidget::setText, this, &CodeAssistant::setText);
-    connect(m_searchWindow, &SearchWindow::setIndex, this, &CodeAssistant::setIndex);
-    connect(m_searchWindow, &SearchWindow::addMarker, this, &CodeAssistant::addMarker);
 }
 
 void CodeAssistant::frontendInit() const {
@@ -43,39 +34,6 @@ void CodeAssistant::frontendInit() const {
 void CodeAssistant::fontSet(const QString &family, const qreal pointSize) const {
     m_completionWidget->fontSet(family, pointSize);
     m_navigationWidget->fontSet(family, pointSize);
-}
-
-void CodeAssistant::completionShow(const QUrl &documentUrl, const QPoint &position, const Utf16IndexRange &range,
-                                   const QString &prefix, const QJsonArray &items) const {
-    m_completionWidget->completionShow(documentUrl, position, range, prefix, items);
-}
-
-void CodeAssistant::completionHide() const {
-    m_completionWidget->completionHide();
-}
-
-void CodeAssistant::diagnosticShow(const QUrl &documentUrl, const QPoint &position, const QString &message) const {
-    m_dwellWidget->diagnosticShow(documentUrl, position, message);
-}
-
-void CodeAssistant::hoverShow(const QUrl &documentUrl, const QJsonValue &contents) const {
-    m_dwellWidget->hoverShow(documentUrl, contents);
-}
-
-void CodeAssistant::dwellHide() const {
-    m_dwellWidget->dwellHide();
-}
-
-void CodeAssistant::navigationShow(const QPoint &position, const QJsonArray &navigations) const {
-    m_navigationWidget->navigationShow(position, navigations);
-}
-
-void CodeAssistant::searchShow() const {
-    m_searchWindow->open();
-}
-
-void CodeAssistant::signatureShow(const QPoint &position, const QJsonObject &result) const {
-    m_signatureWidget->signatureShow(position, result);
 }
 
 bool CodeAssistant::eventFilter(QObject *watched, QEvent *event) {

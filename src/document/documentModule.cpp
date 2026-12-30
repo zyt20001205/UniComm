@@ -17,6 +17,12 @@
 #include "core/globalManager.h"
 #include "core/undoModule.h"
 #include "document/assistant/codeAssistant.h"
+#include "document/assistant/completionWidget.h"
+#include "document/assistant/dwellWidget.h"
+#include "document/assistant/navigationWidget.h"
+#include "document/assistant/positionWidget.h"
+#include "document/assistant/searchWindow.h"
+#include "document/assistant/signatureWidget.h"
 #include "document/documentPage.h"
 #include "document/module/codeWidget.h"
 #include "document/module/conflictWidget.h"
@@ -43,13 +49,15 @@ DocumentModule::DocumentModule(QWidget *parent)
       m_codeAssistant(new CodeAssistant(parent)) {
     connect(m_watcher, &QFileSystemWatcher::fileChanged, this, &DocumentModule::documentReload);
     qApp->installEventFilter(m_codeAssistant);
-    connect(m_codeAssistant, &CodeAssistant::setIndex, this, &DocumentModule::indexSet);
-    connect(m_codeAssistant, &CodeAssistant::setText, this, &DocumentModule::textSet);
-    connect(m_codeAssistant, &CodeAssistant::insertSnippet, this, &DocumentModule::snippetInsert);
-    connect(m_codeAssistant, &CodeAssistant::addMarker, this, &DocumentModule::markerAdd);
-    connect(m_codeAssistant, &CodeAssistant::insertIndicator, this, &DocumentModule::indicatorFill);
-    connect(m_codeAssistant, &CodeAssistant::recordNavigation, this, &DocumentModule::navigationRecord);
-    connect(m_codeAssistant, &CodeAssistant::requestCompletionResolve, this, &DocumentModule::completionResolveRequest);
+    connect(m_codeAssistant->completionWidgetGet(), &CompletionWidget::insertSnippet, this, &DocumentModule::snippetInsert);
+    connect(m_codeAssistant->completionWidgetGet(), &CompletionWidget::requestCompletionResolve, this, &DocumentModule::completionResolveRequest);
+    connect(m_codeAssistant->dwellWidgetGet(), &DwellWidget::setText, this, &DocumentModule::textSet);
+    connect(m_codeAssistant->navigationWidgetGet(), &NavigationWidget::setIndex, this, &DocumentModule::indexSet);
+    connect(m_codeAssistant->navigationWidgetGet(), &NavigationWidget::insertIndicator, this, &DocumentModule::indicatorFill);
+    connect(m_codeAssistant->navigationWidgetGet(), &NavigationWidget::recordNavigation, this, &DocumentModule::navigationRecord);
+    connect(m_codeAssistant->positionWidgetGet(), &PositionWidget::setText, this, &DocumentModule::textSet);
+    connect(m_codeAssistant->searchWindowGet(), &SearchWindow::setIndex, this, &DocumentModule::indexSet);
+    connect(m_codeAssistant->searchWindowGet(), &SearchWindow::addMarker, this, &DocumentModule::markerAdd);
 }
 
 DocumentModule::~DocumentModule() {
@@ -340,8 +348,8 @@ DocumentWidget *DocumentModule::widgetConstruct(const QUrl &documentUrl) {
         connect(codeWidget, &CodeWidget::requestSemanticTokens, this, &DocumentModule::semanticTokensRequest);
         connect(codeWidget, &CodeWidget::requestSignatureHelp, this, &DocumentModule::signatureHelpRequest);
         connect(codeWidget, &CodeWidget::requestTypeDefinition, this, &DocumentModule::typeDefinitionRequest);
-        connect(codeWidget, &CodeWidget::showDiagnostic, m_codeAssistant, &CodeAssistant::diagnosticShow);
-        connect(codeWidget, &CodeWidget::showNavigation, m_codeAssistant, &CodeAssistant::navigationShow);
+        connect(codeWidget, &CodeWidget::showDiagnostic, m_codeAssistant->dwellWidgetGet(), &DwellWidget::diagnosticShow);
+        connect(codeWidget, &CodeWidget::showNavigation, m_codeAssistant->navigationWidgetGet(), &NavigationWidget::navigationShow);
     }
     widget->frontendInit();
     if (codeWidget) codeWidget->diagnosticsNotification(m_diagnosticsHash.value(documentUrl));
@@ -504,7 +512,7 @@ void DocumentModule::actionSet(const DocumentAction::Value action) {
 
     switch (action) {
         case DocumentAction::SearchWorkspace:
-            m_codeAssistant->searchShow();
+            m_codeAssistant->searchWindowGet()->open();
             break;
         case DocumentAction::Goto:
             QMetaObject::invokeMethod(m_root, "gotoShow", m_focusedUrl, handlerGet(m_focusedUrl)->indexGet());
@@ -810,7 +818,7 @@ void DocumentModule::completionResponse(const QUrl &documentUrl, const QJsonObje
         auto position = scintilla->cast<GlobalPoint>(wordRange.start).value;
         position.ry() += height;
         // call completion show
-        m_codeAssistant->completionShow(documentUrl, position, wordRange, prefix, items);
+        m_codeAssistant->completionWidgetGet()->completionShow(documentUrl, position, wordRange, prefix, items);
     }
 }
 
@@ -970,7 +978,7 @@ void DocumentModule::hoverRequest(const QUrl &documentUrl, const Utf16Index &ind
 }
 
 void DocumentModule::hoverResponse(const QUrl &documentUrl, const QJsonObject &response) const {
-    m_codeAssistant->hoverShow(documentUrl, response["result"]["contents"]);
+    m_codeAssistant->dwellWidgetGet()->hoverShow(documentUrl, response["result"]["contents"]);
 }
 
 QFuture<QJsonObject> DocumentModule::implementationRequest(const QUrl &documentUrl, const Utf16Index &index) {
@@ -1245,7 +1253,7 @@ void DocumentModule::signatureHelpResponse(const QUrl &documentUrl, const QJsonO
         --index.character;
         const auto position = scintilla->cast<GlobalPoint>(index).value;
         // call signature show
-        m_codeAssistant->signatureShow(position, response["result"].toObject());
+        m_codeAssistant->signatureWidgetGet()->signatureShow(position, response["result"].toObject());
     }
 }
 
