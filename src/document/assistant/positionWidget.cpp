@@ -12,7 +12,7 @@ PositionWidget::PositionWidget(QObject *parent)
     : QObject(parent),
       m_timer(new QTimer(this)) {
     m_timer->setInterval(8);
-    connect(m_timer, &QTimer::timeout, this, &PositionWidget::positionUpdate);
+    connect(m_timer, &QTimer::timeout, this, &PositionWidget::update);
     connect(this, &PositionWidget::visibleChanged, this, [this] {
         if (m_visible) m_timer->start();
         else m_timer->stop();
@@ -30,24 +30,24 @@ void PositionWidget::frontendInit() {
     else qWarning().noquote() << component.errorString();
 }
 
-void PositionWidget::positionShow(const QUrl &documentUrl, const Utf16Index &index) {
+void PositionWidget::show(const QUrl &documentUrl, const Utf16Index &index) {
     m_documentUrl = documentUrl;
     m_index = index;
-    positionUpdate();
+    update();
     QMetaObject::invokeMethod(m_popup, "open");
 }
 
-void PositionWidget::positionHide() const {
+void PositionWidget::hide() const {
     if (m_visible) QMetaObject::invokeMethod(m_popup, "close");
 }
 
-void PositionWidget::textReplace() {
+void PositionWidget::accept() {
     emit setText(m_documentUrl, {{m_index, m_index}, m_text});
-    positionHide();
+    hide();
 }
 
 // private
-void PositionWidget::positionUpdate() {
+void PositionWidget::update() {
     if (g_terminating) {
         m_timer->stop();
         return;

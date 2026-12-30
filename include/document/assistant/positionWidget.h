@@ -24,11 +24,11 @@ public:
 
     [[nodiscard]] bool isVisible() const { return m_visible; }
 
-    void positionShow(const QUrl &documentUrl, const Utf16Index &index);
+    void show(const QUrl &documentUrl, const Utf16Index &index);
 
-    void positionHide() const;
+    void hide() const;
 
-    void textReplace();
+    void accept();
 
 signals:
     void visibleChanged();
@@ -36,7 +36,7 @@ signals:
     void setText(const QUrl &documentUrl, const Utf16TextEdit &edit);
 
 private:
-    void positionUpdate();
+    void update();
 
     QObject *m_popup{};
     bool m_visible{};

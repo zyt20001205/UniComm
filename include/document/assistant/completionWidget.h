@@ -1,5 +1,5 @@
-#ifndef UNICOMM_COMPLETIONPOPUP_H
-#define UNICOMM_COMPLETIONPOPUP_H
+#ifndef UNICOMM_COMPLETIONWIDGET_H
+#define UNICOMM_COMPLETIONWIDGET_H
 
 #include <QFont>
 #include <QFuture>
@@ -7,7 +7,6 @@
 #include <QObject>
 #include <QSizeF>
 #include <QUrl>
-#include <QVariant>
 #include <QtQmlIntegration/qqmlintegration.h>
 
 #include "types/scintillaType.h"
@@ -47,23 +46,21 @@ public:
 
     [[nodiscard]] bool isVisible() const { return m_visible; }
 
-    void completionShow(const QUrl &documentUrl, const QPoint &position, const Utf16IndexRange &range, const QString &prefix, const QJsonArray &items);
+    void show(const QUrl &documentUrl, const QPoint &position, const Utf16IndexRange &range, const QString &prefix, const QJsonArray &items);
 
-    Q_INVOKABLE void completionHide();
+    Q_INVOKABLE void hide();
+
+    void prev() const { QMetaObject::invokeMethod(m_popup, "prev"); }
+
+    void next() const { QMetaObject::invokeMethod(m_popup, "next"); }
+
+    void accept() const { QMetaObject::invokeMethod(m_popup, "accept"); }
+
+    Q_INVOKABLE void accept(int index);
+
+    Q_INVOKABLE void previewRequest(int index, const QPointF &position);
 
     Q_INVOKABLE void previewHide();
-
-    Q_INVOKABLE void completionResolveRequest(int index, const QPointF &position);
-
-    void completionResolveResponse(const QJsonObject &result, const QPointF &position) const;
-
-    void completionPrev() const { QMetaObject::invokeMethod(m_popup, "selectPrevious"); }
-
-    void completionNext() const { QMetaObject::invokeMethod(m_popup, "selectNext"); }
-
-    void completionAccept() const { QMetaObject::invokeMethod(m_popup, "acceptSelection"); }
-
-    Q_INVOKABLE void textReplace(int index);
 
     bool eventFilter(QObject *watched, QEvent *event) override;
 
@@ -83,6 +80,8 @@ signals:
     QFuture<QJsonObject> requestCompletionResolve(const QUrl &documentUrl, const QJsonObject &item);
 
 private:
+    void previewShow(const QJsonObject &result, const QPointF &position) const;
+
     static void candidateAppend(QVariantList &model, const QJsonObject &item, const QString &prefix, bool resolve = true);
 
     void snippetInsert(const Utf16TextEdit &snippetEdit, const QJsonArray &additionalEdits);
@@ -106,4 +105,4 @@ private:
     };
 };
 
-#endif //UNICOMM_COMPLETIONPOPUP_H
+#endif //UNICOMM_COMPLETIONWIDGET_H

@@ -32,7 +32,7 @@ void CompletionWidget::frontendInit() {
 
     m_preview = new PreviewWidget(qobject_cast<QWidget *>(parent()));
     m_preview->frontendInit();
-    connect(m_preview, &PreviewWidget::hideRequested, this, &CompletionWidget::completionHide);
+    connect(m_preview, &PreviewWidget::hideRequested, this, &CompletionWidget::hide);
     qApp->installEventFilter(this);
 }
 
@@ -44,8 +44,7 @@ void CompletionWidget::fontSet(const QString &family, const qreal pointSize) {
     if (!m_model.isEmpty()) emit modelChanged();
 }
 
-void CompletionWidget::completionShow(const QUrl &documentUrl, const QPoint &position, const Utf16IndexRange &range,
-                                      const QString &prefix, const QJsonArray &items) {
+void CompletionWidget::show(const QUrl &documentUrl, const QPoint &position, const Utf16IndexRange &range, const QString &prefix, const QJsonArray &items) {
     previewHide();
     m_documentUrl = documentUrl;
     m_range = range;
@@ -78,7 +77,7 @@ void CompletionWidget::completionShow(const QUrl &documentUrl, const QPoint &pos
         candidateAppend(model, item, prefix);
     }
     if (model.isEmpty()) {
-        completionHide();
+        hide();
         return;
     }
     m_model = model;
@@ -87,7 +86,7 @@ void CompletionWidget::completionShow(const QUrl &documentUrl, const QPoint &pos
     QMetaObject::invokeMethod(m_popup, "popupShow", QPointF(position));
 }
 
-void CompletionWidget::completionHide() {
+void CompletionWidget::hide() {
     if (!m_model.isEmpty()) {
         previewHide();
         m_model.clear();
@@ -97,52 +96,7 @@ void CompletionWidget::completionHide() {
     if (m_visible) QMetaObject::invokeMethod(m_popup, "close");
 }
 
-void CompletionWidget::previewHide() {
-    ++m_resolveId;
-    m_preview->hide();
-}
-
-void CompletionWidget::completionResolveRequest(const int index, const QPointF &position) {
-    if (index < 0 || index >= m_model.size()) return;
-    const auto &candidate = get<QVariantHash>(m_model.at(index));
-    const auto item = candidate.value("item").toJsonObject();
-    if (item.isEmpty()) return;
-    if (candidate.contains("resolved")) return completionResolveResponse(candidate.value("resolved").toJsonObject(), position);
-    completionResolveResponse(item, position);
-    if (item.contains("documentation") && item.contains("additionalTextEdits")) return;
-
-    const auto id = m_resolveId;
-    auto future = emit requestCompletionResolve(m_documentUrl, item);
-    if (!future.isValid()) return;
-    future.then(this, [this, id, index, position](const QJsonObject &response) {
-        if (!m_visible || id != m_resolveId || !response["result"].isObject()) return;
-        const auto result = response["result"].toObject();
-        get<QVariantHash>(m_model[index]).insert("resolved", result);
-        completionResolveResponse(result, position);
-    });
-}
-
-void CompletionWidget::completionResolveResponse(const QJsonObject &result, const QPointF &position) const {
-    if (m_preview->isMenuActive()) return;
-    const auto detail = result["detail"].toString();
-    const auto documentation = result["documentation"];
-    const auto text = documentation.toString(documentation["value"].toString());
-    QString content;
-    if (!detail.isEmpty())
-        content += QStringLiteral("<pre><code>%1</code></pre>").arg(detail.toHtmlEscaped());
-    if (!text.isEmpty()) {
-        if (documentation["kind"].toString() == "markdown")
-            content += uni_cast<QHtmlFragment>(text);
-        else
-            content += QStringLiteral("<p>%1</p>").arg(text.toHtmlEscaped().replace('\n', "<br>"));
-    }
-    if (content.isEmpty()) return;
-    m_preview->move(position.toPoint());
-    m_preview->contentSet(QStringLiteral("<section class=\"hover\">%1</section>").arg(content));
-    m_preview->show();
-}
-
-void CompletionWidget::textReplace(const int index) {
+void CompletionWidget::accept(const int index) {
     if (index < 0 || index >= m_model.size()) return;
     const auto item = m_model[index].toHash();
     auto text = item["text"].toString();
@@ -153,7 +107,7 @@ void CompletionWidget::textReplace(const int index) {
         if (item["kind"].toInt() == LspCompletionKind::EnumMember) {
             if (text == "\"__PLACEHOLDER__GETPOSITION__\"") {
                 emit showPosition(m_documentUrl, m_range.start);
-                completionHide();
+                hide();
                 return;
             }
             // Escape Lua string literals only when the server supplied no edit.
@@ -187,6 +141,31 @@ void CompletionWidget::textReplace(const int index) {
     });
 }
 
+void CompletionWidget::previewRequest(const int index, const QPointF &position) {
+    if (index < 0 || index >= m_model.size()) return;
+    const auto &candidate = get<QVariantHash>(m_model.at(index));
+    const auto item = candidate.value("item").toJsonObject();
+    if (item.isEmpty()) return;
+    if (candidate.contains("resolved")) return previewShow(candidate.value("resolved").toJsonObject(), position);
+    previewShow(item, position);
+    if (item.contains("documentation") && item.contains("additionalTextEdits")) return;
+
+    const auto id = m_resolveId;
+    auto future = emit requestCompletionResolve(m_documentUrl, item);
+    if (!future.isValid()) return;
+    future.then(this, [this, id, index, position](const QJsonObject &response) {
+        if (!m_visible || id != m_resolveId || !response["result"].isObject()) return;
+        const auto result = response["result"].toObject();
+        get<QVariantHash>(m_model[index]).insert("resolved", result);
+        previewShow(result, position);
+    });
+}
+
+void CompletionWidget::previewHide() {
+    ++m_resolveId;
+    m_preview->hide();
+}
+
 bool CompletionWidget::eventFilter(QObject *watched, QEvent *event) {
     if (g_terminating || !m_visible || event->type() != QEvent::MouseButtonPress || m_preview->isMenuActive())
         return QObject::eventFilter(watched, event);
@@ -195,11 +174,31 @@ bool CompletionWidget::eventFilter(QObject *watched, QEvent *event) {
     if (m_preview->isVisible() && m_preview->frameGeometry().contains(position.toPoint())) return false;
     const auto *content = m_popup->property("contentItem").value<QQuickItem *>();
     const auto *popup = content ? content->parentItem() : nullptr;
-    if (!popup || !popup->contains(popup->mapFromGlobal(position))) completionHide();
+    if (!popup || !popup->contains(popup->mapFromGlobal(position))) hide();
     return QObject::eventFilter(watched, event);
 }
 
 // private
+void CompletionWidget::previewShow(const QJsonObject &result, const QPointF &position) const {
+    if (m_preview->isMenuActive()) return;
+    const auto detail = result["detail"].toString();
+    const auto documentation = result["documentation"];
+    const auto text = documentation.toString(documentation["value"].toString());
+    QString content;
+    if (!detail.isEmpty())
+        content += QStringLiteral("<pre><code>%1</code></pre>").arg(detail.toHtmlEscaped());
+    if (!text.isEmpty()) {
+        if (documentation["kind"].toString() == "markdown")
+            content += uni_cast<QHtmlFragment>(text);
+        else
+            content += QStringLiteral("<p>%1</p>").arg(text.toHtmlEscaped().replace('\n', "<br>"));
+    }
+    if (content.isEmpty()) return;
+    m_preview->move(position.toPoint());
+    m_preview->contentSet(QStringLiteral("<section class=\"hover\">%1</section>").arg(content));
+    m_preview->show();
+}
+
 void CompletionWidget::candidateAppend(QVariantList &model, const QJsonObject &item, const QString &prefix, const bool resolve) {
     const auto label = item["label"].toString();
     if (!item["filterText"].toString(label).startsWith(prefix, Qt::CaseInsensitive)) return;
@@ -239,7 +238,7 @@ void CompletionWidget::snippetInsert(const Utf16TextEdit &snippetEdit, const QJs
         edits.append({range, edit["newText"].toString()});
     }
     emit insertSnippet(m_documentUrl, snippetEdit, edits);
-    completionHide();
+    hide();
 }
 
 void CompletionWidget::sizesRefresh() {

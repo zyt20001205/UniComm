@@ -348,8 +348,8 @@ DocumentWidget *DocumentModule::widgetConstruct(const QUrl &documentUrl) {
         connect(codeWidget, &CodeWidget::requestSemanticTokens, this, &DocumentModule::semanticTokensRequest);
         connect(codeWidget, &CodeWidget::requestSignatureHelp, this, &DocumentModule::signatureHelpRequest);
         connect(codeWidget, &CodeWidget::requestTypeDefinition, this, &DocumentModule::typeDefinitionRequest);
-        connect(codeWidget, &CodeWidget::showDiagnostic, m_codeAssistant->dwellWidgetGet(), &DwellWidget::diagnosticShow);
-        connect(codeWidget, &CodeWidget::showNavigation, m_codeAssistant->navigationWidgetGet(), &NavigationWidget::navigationShow);
+        connect(codeWidget, &CodeWidget::showDiagnostic, m_codeAssistant->dwellWidgetGet(), &DwellWidget::diagnosticSet);
+        connect(codeWidget, &CodeWidget::showNavigation, m_codeAssistant->navigationWidgetGet(), &NavigationWidget::show);
     }
     widget->frontendInit();
     if (codeWidget) codeWidget->diagnosticsNotification(m_diagnosticsHash.value(documentUrl));
@@ -818,7 +818,7 @@ void DocumentModule::completionResponse(const QUrl &documentUrl, const QJsonObje
         auto position = scintilla->cast<GlobalPoint>(wordRange.start).value;
         position.ry() += height;
         // call completion show
-        m_codeAssistant->completionWidgetGet()->completionShow(documentUrl, position, wordRange, prefix, items);
+        m_codeAssistant->completionWidgetGet()->show(documentUrl, position, wordRange, prefix, items);
     }
 }
 
@@ -978,7 +978,7 @@ void DocumentModule::hoverRequest(const QUrl &documentUrl, const Utf16Index &ind
 }
 
 void DocumentModule::hoverResponse(const QUrl &documentUrl, const QJsonObject &response) const {
-    m_codeAssistant->dwellWidgetGet()->hoverShow(documentUrl, response["result"]["contents"]);
+    m_codeAssistant->dwellWidgetGet()->hoverSet(documentUrl, response["result"]["contents"]);
 }
 
 QFuture<QJsonObject> DocumentModule::implementationRequest(const QUrl &documentUrl, const Utf16Index &index) {
@@ -1253,7 +1253,7 @@ void DocumentModule::signatureHelpResponse(const QUrl &documentUrl, const QJsonO
         --index.character;
         const auto position = scintilla->cast<GlobalPoint>(index).value;
         // call signature show
-        m_codeAssistant->signatureWidgetGet()->signatureShow(position, response["result"].toObject());
+        m_codeAssistant->signatureWidgetGet()->show(position, response["result"].toObject());
     }
 }
 

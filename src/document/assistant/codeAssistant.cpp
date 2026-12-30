@@ -18,8 +18,8 @@ CodeAssistant::CodeAssistant(QWidget *parent)
       m_positionWidget(new PositionWidget(parent)),
       m_searchWindow(new SearchWindow(parent)),
       m_signatureWidget(new SignatureWidget(parent)) {
-    connect(m_completionWidget, &CompletionWidget::hideSignature, m_signatureWidget, &SignatureWidget::signatureHide);
-    connect(m_completionWidget, &CompletionWidget::showPosition, m_positionWidget, &PositionWidget::positionShow);
+    connect(m_completionWidget, &CompletionWidget::hideSignature, m_signatureWidget, &SignatureWidget::hide);
+    connect(m_completionWidget, &CompletionWidget::showPosition, m_positionWidget, &PositionWidget::show);
 }
 
 void CodeAssistant::frontendInit() const {
@@ -44,45 +44,45 @@ bool CodeAssistant::eventFilter(QObject *watched, QEvent *event) {
         switch (keyEvent->key()) {
             // hide keys
             case Qt::Key_Escape:
-                m_navigationWidget->navigationHide();
-                m_positionWidget->positionHide();
+                m_navigationWidget->hide();
+                m_positionWidget->hide();
                 [[fallthrough]];
             case Qt::Key_Backspace:
             case Qt::Key_Left:
             case Qt::Key_Right: {
-                m_completionWidget->completionHide();
-                m_signatureWidget->signatureHide();
+                m_completionWidget->hide();
+                m_signatureWidget->hide();
             }
                 return false;
             // selection keys
             case Qt::Key_Up: {
                 if (m_completionWidget->isVisible()) {
-                    m_completionWidget->completionPrev();
+                    m_completionWidget->prev();
                     return true;
                 }
                 if (m_navigationWidget->isVisible()) {
-                    m_navigationWidget->navigationPrev();
+                    m_navigationWidget->prev();
                     return true;
                 }
-                m_signatureWidget->signatureHide();
+                m_signatureWidget->hide();
                 return false;
             }
             case Qt::Key_Down: {
                 if (m_completionWidget->isVisible()) {
-                    m_completionWidget->completionNext();
+                    m_completionWidget->next();
                     return true;
                 }
                 if (m_navigationWidget->isVisible()) {
-                    m_navigationWidget->navigationNext();
+                    m_navigationWidget->next();
                     return true;
                 }
-                m_signatureWidget->signatureHide();
+                m_signatureWidget->hide();
                 return false;
             }
             // completion keys
             case Qt::Key_Tab: {
                 if (m_completionWidget->isVisible()) {
-                    m_completionWidget->completionAccept();
+                    m_completionWidget->accept();
                     return true;
                 }
                 return false;
@@ -91,7 +91,7 @@ bool CodeAssistant::eventFilter(QObject *watched, QEvent *event) {
             case Qt::Key_Return:
             case Qt::Key_Enter: {
                 if (m_navigationWidget->isVisible()) {
-                    m_navigationWidget->navigationAccept();
+                    m_navigationWidget->accept();
                     return true;
                 }
                 return false;
@@ -104,9 +104,9 @@ bool CodeAssistant::eventFilter(QObject *watched, QEvent *event) {
         if (event->type() == QEvent::MouseButtonPress) {
             const QMouseEvent *mouseEvent = static_cast<QMouseEvent *>(event);
             if (mouseEvent->button() == Qt::LeftButton) {
-                m_positionWidget->textReplace();
-                m_completionWidget->completionHide();
-                m_signatureWidget->signatureHide();
+                m_positionWidget->accept();
+                m_completionWidget->hide();
+                m_signatureWidget->hide();
                 return true;
             }
         }

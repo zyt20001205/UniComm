@@ -28,21 +28,21 @@ void DwellWidget::frontendInit() {
     m_preview = new PreviewWidget(qobject_cast<QWidget *>(parent()));
     m_preview->frontendInit();
     connect(m_preview, &PreviewWidget::handleLink, this, &DwellWidget::linkHandle);
-    connect(m_preview, &PreviewWidget::hideRequested, this, &DwellWidget::dwellHide);
+    connect(m_preview, &PreviewWidget::hideRequested, this, &DwellWidget::hide);
     qApp->installEventFilter(this);
 }
 
-void DwellWidget::diagnosticShow(const QUrl &documentUrl, const QPoint &position, const QString &message) {
+void DwellWidget::diagnosticSet(const QUrl &documentUrl, const QPoint &position, const QString &message) {
     if (m_preview->isMenuActive()) return;
     if (m_preview->isVisible() && m_preview->frameGeometry().contains(position)) return;
-    if (documentUrl != m_documentUrl || position != m_position) dwellHide();
+    if (documentUrl != m_documentUrl || position != m_position) hide();
     m_documentUrl = documentUrl;
     m_position = position;
     m_diagnosticHtml = message;
     previewUpdate();
 }
 
-void DwellWidget::hoverShow(const QUrl &documentUrl, const QJsonValue &contents) {
+void DwellWidget::hoverSet(const QUrl &documentUrl, const QJsonValue &contents) {
     if (m_preview->isMenuActive() || m_documentUrl.isEmpty() || documentUrl != m_documentUrl || QCursor::pos() != m_position) return;
     const auto text = contents.toString(contents["value"].toString());
     if (contents["kind"].toString() == "plaintext")
@@ -52,7 +52,7 @@ void DwellWidget::hoverShow(const QUrl &documentUrl, const QJsonValue &contents)
     previewUpdate();
 }
 
-void DwellWidget::dwellHide() {
+void DwellWidget::hide() {
     m_preview->hide();
     m_documentUrl.clear();
     m_diagnosticHtml.clear();
@@ -88,9 +88,9 @@ bool DwellWidget::eventFilter(QObject *watched, QEvent *event) {
     if (g_terminating || m_preview->isMenuActive()) return QObject::eventFilter(watched, event);
     if (event->type() == QEvent::MouseButtonPress) {
         const auto position = static_cast<QMouseEvent *>(event)->globalPosition().toPoint();
-        if (!m_preview->isVisible() || !m_preview->frameGeometry().contains(position)) dwellHide();
+        if (!m_preview->isVisible() || !m_preview->frameGeometry().contains(position)) hide();
     } else if (event->type() == QEvent::KeyPress && static_cast<QKeyEvent *>(event)->key() == Qt::Key_Escape) {
-        dwellHide();
+        hide();
     }
     return QObject::eventFilter(watched, event);
 }

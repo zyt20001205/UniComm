@@ -27,13 +27,13 @@ ToolTip {
         resolveTimer.restart()
     }
 
-    function selectPrevious(): void { listView.decrementCurrentIndex() }
-    function selectNext(): void { listView.incrementCurrentIndex() }
-    function acceptSelection(): void { completionWidget.textReplace(listView.currentIndex) }
+    function prev(): void { listView.decrementCurrentIndex() }
+    function next(): void { listView.incrementCurrentIndex() }
+    function accept(): void { completionWidget.accept(listView.currentIndex) }
 
     onVisibleChanged: {
         completionWidget.visible = visible
-        if (!visible && completionWidget.model.length > 0) completionWidget.completionHide()
+        if (!visible && completionWidget.model.length > 0) completionWidget.hide()
     }
 
     onOpened: {
@@ -107,7 +107,7 @@ ToolTip {
             onClicked: listView.currentIndex = index
             onDoubleClicked: {
                 listView.currentIndex = index
-                root.completionWidget.textReplace(index)
+                root.completionWidget.accept(index)
             }
         }
 
@@ -127,7 +127,7 @@ ToolTip {
             onTriggered: {
                 if (!root.visible) return
                 const position = listView.mapToGlobal(root.width - root.leftPadding, -root.topPadding)
-                root.completionWidget.completionResolveRequest(listView.currentIndex, position)
+                root.completionWidget.previewRequest(listView.currentIndex, position)
             }
         }
     }

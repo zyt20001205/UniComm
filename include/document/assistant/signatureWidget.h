@@ -17,16 +17,16 @@ public:
 
     void frontendInit();
 
-    void signatureShow(const QPoint &position, const QJsonObject &result);
+    void show(const QPoint &position, const QJsonObject &result);
 
-    void signatureHide() const;
+    void hide() const;
 
     bool eventFilter(QObject *watched, QEvent *event) override;
 
 private:
-    bool signaturePrev();
+    bool prev();
 
-    bool signatureNext();
+    bool next();
 
     void previewUpdate() const;
 

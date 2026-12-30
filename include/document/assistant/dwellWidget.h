@@ -19,11 +19,11 @@ public:
 
     void frontendInit();
 
-    void diagnosticShow(const QUrl &documentUrl, const QPoint &position, const QString &message);
+    void diagnosticSet(const QUrl &documentUrl, const QPoint &position, const QString &message);
 
-    void hoverShow(const QUrl &documentUrl, const QJsonValue &contents);
+    void hoverSet(const QUrl &documentUrl, const QJsonValue &contents);
 
-    void dwellHide();
+    void hide();
 
     Q_INVOKABLE bool codeActionEnabled(const QJsonObject &action) const;
 

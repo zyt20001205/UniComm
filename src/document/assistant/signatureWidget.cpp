@@ -17,14 +17,14 @@ void SignatureWidget::frontendInit() {
     m_preview = new PreviewWidget(qobject_cast<QWidget *>(parent()));
     m_preview->frontendInit();
     connect(m_preview, &PreviewWidget::handleLink, this, &SignatureWidget::linkHandle);
-    connect(m_preview, &PreviewWidget::hideRequested, this, &SignatureWidget::signatureHide);
+    connect(m_preview, &PreviewWidget::hideRequested, this, &SignatureWidget::hide);
     qApp->installEventFilter(this);
 }
 
-void SignatureWidget::signatureShow(const QPoint &position, const QJsonObject &result) {
+void SignatureWidget::show(const QPoint &position, const QJsonObject &result) {
     if (m_preview->isMenuActive()) return;
     m_signatures = result["signatures"].toArray();
-    if (m_signatures.isEmpty()) return signatureHide();
+    if (m_signatures.isEmpty()) return hide();
     m_index = result["activeSignature"].toInt();
     if (m_index < 0 || m_index >= m_signatures.size()) m_index = 0;
     m_activeParameter = result["activeParameter"].toInt();
@@ -34,7 +34,7 @@ void SignatureWidget::signatureShow(const QPoint &position, const QJsonObject &r
     m_preview->show();
 }
 
-void SignatureWidget::signatureHide() const {
+void SignatureWidget::hide() const {
     m_preview->hide();
 }
 
@@ -44,18 +44,18 @@ bool SignatureWidget::eventFilter(QObject *watched, QEvent *event) {
         m_preview->move(m_position - QPoint(0, m_preview->height()));
     } else if (event->type() == QEvent::MouseButtonPress && !m_preview->isMenuActive()) {
         const auto position = static_cast<QMouseEvent *>(event)->globalPosition().toPoint();
-        if (!m_preview->frameGeometry().contains(position)) signatureHide();
+        if (!m_preview->frameGeometry().contains(position)) hide();
     } else if (event->type() == QEvent::KeyPress && qobject_cast<ScintillaWidget *>(QApplication::focusWidget())) {
         const auto *keyEvent = static_cast<QKeyEvent *>(event);
         if (keyEvent->modifiers() != Qt::AltModifier) return false;
-        if (keyEvent->key() == Qt::Key_Up) return signaturePrev();
-        if (keyEvent->key() == Qt::Key_Down) return signatureNext();
+        if (keyEvent->key() == Qt::Key_Up) return prev();
+        if (keyEvent->key() == Qt::Key_Down) return next();
     }
     return QObject::eventFilter(watched, event);
 }
 
 // private
-bool SignatureWidget::signaturePrev() {
+bool SignatureWidget::prev() {
     const auto count = m_signatures.size();
     if (count < 2) return false;
     m_index = (m_index + count - 1) % count;
@@ -63,7 +63,7 @@ bool SignatureWidget::signaturePrev() {
     return true;
 }
 
-bool SignatureWidget::signatureNext() {
+bool SignatureWidget::next() {
     const auto count = m_signatures.size();
     if (count < 2) return false;
     m_index = (m_index + 1) % count;
@@ -139,6 +139,6 @@ void SignatureWidget::previewUpdate() const {
 
 void SignatureWidget::linkHandle(const QUrl &url) {
     const auto host = url.host();
-    if (host == "signature.prev") signaturePrev();
-    else if (host == "signature.next") signatureNext();
+    if (host == "signature.prev") prev();
+    else if (host == "signature.next") next();
 }
