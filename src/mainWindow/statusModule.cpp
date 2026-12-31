@@ -1,6 +1,7 @@
 #include "mainWindow/statusModule.h"
 
 #include <QDir>
+#include <utility>
 
 #include "globals.h"
 #include "core/globalManager.h"
@@ -21,17 +22,29 @@ void StatusModule::frontendInit() {
     setSource(QUrl("qrc:/qml/mainWindow/statusModule.qml"));
 }
 
+QVariantList StatusModule::tasksGet() const {
+    QVariantList tasks{};
+    tasks.reserve(m_tasks.size());
+    for (const auto &task: m_tasks) {
+        tasks.append(QVariantHash{
+            {"taskId", task.taskId},
+            {"message", task.message},
+            {"abortable", static_cast<bool>(task.abort)},
+            {"triggerable", static_cast<bool>(task.trigger)}
+        });
+    }
+    return tasks;
+}
+
 QStringList StatusModule::documentPathGet(const QUrl &documentUrl) const {
     if (!documentUrl.isLocalFile()) return {};
     return QDir(g_workspaceUrl.toLocalFile()).relativeFilePath(documentUrl.toLocalFile()).split('/');
 }
 
-int StatusModule::backgroundAppend(const std::function<void()> &abort, const std::function<void()> &info) {
+int StatusModule::backgroundAppend(BackgroundTask task) {
     const int taskId = m_taskId++;
-    if (!abort && !info) return taskId;
-    if (abort) m_abortCallbacks.insert(taskId, abort);
-    if (info) m_infoCallbacks.insert(taskId, info);
-    m_tasks.append(QVariantHash{{"taskId", taskId}, {"message", QString{}}});
+    task.taskId = taskId;
+    m_tasks.append(std::move(task));
     emit tasksChanged();
     return taskId;
 }
@@ -40,34 +53,35 @@ void StatusModule::backgroundRemove(const int taskId) {
     const auto index = taskIndexGet(taskId);
     if (index < 0) return;
     m_tasks.removeAt(index);
-    m_abortCallbacks.remove(taskId);
-    m_infoCallbacks.remove(taskId);
     emit tasksChanged();
 }
 
 void StatusModule::backgroundRefresh(const int taskId, const QString &message) {
     const auto index = taskIndexGet(taskId);
     if (index < 0) return;
-    auto &task = get<QVariantHash>(m_tasks[index]);
-    if (task.value("message").toString() == message) return;
-    task.insert("message", message);
+    auto &task = m_tasks[index];
+    if (task.message == message) return;
+    task.message = message;
     emit tasksChanged();
 }
 
-void StatusModule::backgroundAbort(const int taskId) {
-    const auto callback = m_abortCallbacks.take(taskId);
-    backgroundRemove(taskId);
+void StatusModule::backgroundAbort(const int taskId) const {
+    const auto index = taskIndexGet(taskId);
+    if (index < 0) return;
+    const auto callback = m_tasks.at(index).abort;
     if (callback) callback();
 }
 
-void StatusModule::backgroundInfo(const int taskId) const {
-    const auto callback = m_infoCallbacks.value(taskId);
+void StatusModule::backgroundTrigger(const int taskId) const {
+    const auto index = taskIndexGet(taskId);
+    if (index < 0) return;
+    const auto callback = m_tasks.at(index).trigger;
     if (callback) callback();
 }
 
 // private
 qsizetype StatusModule::taskIndexGet(const int taskId) const {
     for (qsizetype i = 0; i < m_tasks.size(); ++i)
-        if (get<QVariantHash>(m_tasks.at(i)).value("taskId").toInt() == taskId) return i;
+        if (m_tasks.at(i).taskId == taskId) return i;
     return -1;
 }

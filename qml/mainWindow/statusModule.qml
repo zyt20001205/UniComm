@@ -70,11 +70,12 @@ Item {
             Button {
                 id: backgroundButton
                 text: root.tasks.length === 1 ? root.tasks[0].message : qsTr("%1 tasks running.").arg(root.tasks.length)
+                enabled: root.tasks.length > 1 || (root.tasks.length === 1 && root.tasks[0].triggerable)
                 flat: true
                 Layout.preferredHeight: 24
 
                 onClicked: {
-                    if (root.tasks.length === 1) root.statusModule.backgroundInfo(root.tasks[0].taskId)
+                    if (root.tasks.length === 1) root.statusModule.backgroundTrigger(root.tasks[0].taskId)
                     else backgroundTooltip.openAboveButton()
                 }
             }
@@ -85,6 +86,7 @@ Item {
             }
 
             Button {
+                visible: root.tasks.length > 1 || (root.tasks.length === 1 && root.tasks[0].abortable)
                 leftPadding: 0; rightPadding: 0; topPadding: 0; bottomPadding: 0
                 flat: true
                 icon.source: root.tasks.length > 1 ? "qrc:/icon/moreHorizontal.svg" : "qrc:/icon/dismiss.svg"
@@ -196,11 +198,12 @@ Item {
         popupType: Popup.Item
         closePolicy: Popup.CloseOnPressOutside | Popup.CloseOnReleaseOutside
         padding: 6
+        property point position
+        x: position.x
+        y: position.y - implicitHeight
 
         function openAboveButton() {
-            const position = mainOverlay.mapFromGlobal(backgroundButton.mapToGlobal(0, 0))
-            x = position.x
-            y = position.y - implicitHeight
+            position = mainOverlay.mapFromGlobal(backgroundButton.mapToGlobal(0, 0))
             open()
         }
 
@@ -212,7 +215,9 @@ Item {
 
         contentItem: ListView {
             id: taskView
-            implicitWidth: 400; implicitHeight: 300
+            readonly property int rowHeight: 48
+            implicitWidth: 400
+            implicitHeight: Math.min(300, count * rowHeight + Math.max(0, count - 1) * spacing)
             clip: true
             spacing: 1
             model: root.tasks
@@ -230,7 +235,7 @@ Item {
             delegate: Rectangle {
                 id: task
                 required property var modelData
-                width: taskView.width; height: 48
+                width: taskView.width; height: taskView.rowHeight
                 color: global.theme.general.back
 
                 ColumnLayout {
@@ -245,9 +250,26 @@ Item {
                             text: task.modelData.message
                             elide: Text.ElideRight
                             Layout.fillWidth: true
+                            Layout.fillHeight: true
+                            verticalAlignment: Text.AlignVCenter
+
+                            TapHandler {
+                                enabled: task.modelData.triggerable
+                                onTapped: {
+                                    const taskId = task.modelData.taskId
+                                    backgroundTooltip.close()
+                                    root.statusModule.backgroundTrigger(taskId)
+                                }
+                            }
+
+                            HoverHandler {
+                                enabled: task.modelData.triggerable
+                                cursorShape: Qt.PointingHandCursor
+                            }
                         }
 
                         Button {
+                            visible: task.modelData.abortable
                             leftPadding: 0; rightPadding: 0; topPadding: 0; bottomPadding: 0
                             flat: true
                             icon.source: "qrc:/icon/dismiss.svg"

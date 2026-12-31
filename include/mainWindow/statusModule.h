@@ -5,6 +5,13 @@
 #include <QtQmlIntegration/qqmlintegration.h>
 #include <functional>
 
+struct BackgroundTask {
+    QString message{};
+    std::function<void()> abort{};
+    std::function<void()> trigger{};
+    int taskId{};
+};
+
 class StatusModule : public QQuickWidget {
     Q_OBJECT
     QML_ELEMENT
@@ -18,19 +25,19 @@ public:
 
     void frontendInit();
 
-    [[nodiscard]] const QVariantList &tasksGet() const { return m_tasks; }
+    [[nodiscard]] QVariantList tasksGet() const;
 
     Q_INVOKABLE [[nodiscard]] QStringList documentPathGet(const QUrl &documentUrl) const;
 
-    int backgroundAppend(const std::function<void()> &abort, const std::function<void()> &info);
+    [[nodiscard]] int backgroundAppend(BackgroundTask task);
 
     void backgroundRemove(int taskId);
 
     void backgroundRefresh(int taskId, const QString &message);
 
-    Q_INVOKABLE void backgroundAbort(int taskId);
+    Q_INVOKABLE void backgroundAbort(int taskId) const;
 
-    Q_INVOKABLE void backgroundInfo(int taskId) const;
+    Q_INVOKABLE void backgroundTrigger(int taskId) const;
 
 signals:
     void tasksChanged();
@@ -39,9 +46,7 @@ private:
     [[nodiscard]] qsizetype taskIndexGet(int taskId) const;
 
     int m_taskId{};
-    QVariantList m_tasks{};
-    QHash<int, std::function<void()>> m_abortCallbacks{};
-    QHash<int, std::function<void()>> m_infoCallbacks{};
+    QList<BackgroundTask> m_tasks{};
 };
 
 #endif //UNICOMM_STATUSMODULE_H

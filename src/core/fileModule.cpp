@@ -10,6 +10,7 @@
 
 #include "core/globalManager.h"
 #include "document/documentModule.h"
+#include "mainWindow/statusModule.h"
 #include "mainWindow/toastModule.h"
 #include "util/uniCast.h"
 
@@ -37,22 +38,7 @@ void FileModule::fileOpenInExplorer(const QUrl &fileUrl) {
         args << QDir::toNativeSeparators(filePath);
     }
 #endif
-    auto *process = new QProcess(this); // NOLINT
-    connect(process, &QProcess::started, this, [this, process] {
-        const int taskId = emit appendBackground(
-            [process] { if (process->state() != QProcess::NotRunning) process->terminate(); },
-            {});
-        process->setProperty("taskId", taskId);
-        emit refreshBackground(taskId, tr("Waiting for explorer..."));
-    });
-    connect(process, &QProcess::finished, this, [this, process] {
-        emit removeBackground(process->property("taskId").toInt());
-        process->deleteLater();
-    });
-    connect(process, &QProcess::errorOccurred, this, [process](const QProcess::ProcessError error) {
-        if (error == QProcess::FailedToStart) process->deleteLater();
-    });
-    process->start(command, args);
+    processStart(command, args, tr("Waiting for explorer..."));
 }
 
 void FileModule::fileOpenInApplication(const QUrl &fileUrl) {
@@ -62,22 +48,7 @@ void FileModule::fileOpenInApplication(const QUrl &fileUrl) {
     const QString command = "explorer.exe";
     args << QDir::toNativeSeparators(filePath);
 #endif
-    auto *process = new QProcess(this); // NOLINT
-    connect(process, &QProcess::started, this, [this, process] {
-        const int taskId = emit appendBackground(
-            [process] { if (process->state() != QProcess::NotRunning) process->terminate(); },
-            {});
-        process->setProperty("taskId", taskId);
-        emit refreshBackground(taskId, tr("Waiting for application..."));
-    });
-    connect(process, &QProcess::finished, this, [this, process] {
-        emit removeBackground(process->property("taskId").toInt());
-        process->deleteLater();
-    });
-    connect(process, &QProcess::errorOccurred, this, [process](const QProcess::ProcessError error) {
-        if (error == QProcess::FailedToStart) process->deleteLater();
-    });
-    process->start(command, args);
+    processStart(command, args, tr("Waiting for application..."));
 }
 
 QVariantHash FileModule::fileInfo(const QUrl &fileUrl) {
@@ -201,4 +172,22 @@ QString FileModule::textGet(const QUrl &documentUrl, const Utf16IndexRange &rang
     }
     if (range.start.line < 0 || range.start.line >= lines.size() || range.end.line < range.start.line) return {};
     return lines.mid(range.start.line, qMin(range.end.line, static_cast<int>(lines.size() - 1)) - range.start.line + 1).join('\n');
+}
+
+// private
+void FileModule::processStart(const QString &command, const QStringList &args, const QString &message) {
+    auto *process = new QProcess(this); // NOLINT
+    auto *statusModule = g_globalManager->statusModuleGet();
+    connect(process, &QProcess::started, statusModule, [process, statusModule, message] {
+        const int taskId = statusModule->backgroundAppend({
+            .message = message,
+            .abort = [process] { if (process->state() != QProcess::NotRunning) process->terminate(); }
+        });
+        connect(process, &QProcess::finished, statusModule, [statusModule, taskId] { statusModule->backgroundRemove(taskId); });
+    });
+    connect(process, &QProcess::finished, process, &QObject::deleteLater);
+    connect(process, &QProcess::errorOccurred, this, [process](const QProcess::ProcessError error) {
+        if (error == QProcess::FailedToStart) process->deleteLater();
+    });
+    process->start(command, args);
 }

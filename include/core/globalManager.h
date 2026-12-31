@@ -22,6 +22,7 @@ class PortModule;
 class ServiceModule;
 class SettingModule;
 class ShortcutModule;
+class StatusModule;
 class StructureModule;
 class TerminalModule;
 class ThemeManager;
@@ -43,6 +44,7 @@ Q_MOC_INCLUDE("debug/breakpointModule.h")
 Q_MOC_INCLUDE("debug/debugModule.h")
 Q_MOC_INCLUDE("debug/watchModule.h")
 Q_MOC_INCLUDE("document/documentModule.h")
+Q_MOC_INCLUDE("mainWindow/statusModule.h")
 Q_MOC_INCLUDE("mainWindow/toastModule.h")
 Q_MOC_INCLUDE("port/portModule.h")
 Q_MOC_INCLUDE("runtime/threadpoolModule.h")
@@ -73,6 +75,7 @@ class GlobalManager final : public QObject {
     Q_PROPERTY(ServiceModule* serviceModule READ serviceModuleGet CONSTANT)
     Q_PROPERTY(SettingModule* settingModule READ settingModuleGet CONSTANT)
     Q_PROPERTY(ShortcutModule* shortcutModule READ shortcutModuleGet CONSTANT)
+    Q_PROPERTY(StatusModule* statusModule READ statusModuleGet CONSTANT)
     Q_PROPERTY(StructureModule* structureModule READ structureModuleGet CONSTANT)
     Q_PROPERTY(TerminalModule* terminalModule READ terminalModuleGet CONSTANT)
     Q_PROPERTY(ThreadpoolModule* threadpoolModule READ threadpoolModuleGet CONSTANT)
@@ -185,6 +188,14 @@ public:
 
     void shortcutModuleSet(ShortcutModule *module) {
         m_shortcutModule = module;
+    }
+
+    [[nodiscard]] StatusModule *statusModuleGet() const {
+        return m_statusModule;
+    }
+
+    void statusModuleSet(StatusModule *module) {
+        m_statusModule = module;
     }
 
     [[nodiscard]] StructureModule *structureModuleGet() const {
@@ -305,6 +316,7 @@ private:
     PortModule *m_portModule{};
     SettingModule *m_settingModule{};
     ShortcutModule *m_shortcutModule{};
+    StatusModule *m_statusModule{};
     StructureModule *m_structureModule{};
     TerminalModule *m_terminalModule{};
     ThreadpoolModule *m_threadpoolModule{};

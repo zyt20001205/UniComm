@@ -142,12 +142,6 @@ signals:
 
     void openDocument(const QUrl &documentUrl);
 
-    int appendBackground(const std::function<void()> &abort, const std::function<void()> &info);
-
-    void removeBackground(int taskId);
-
-    void refreshBackground(int taskId, const QString &message);
-
 private:
     void operationRefresh();
 

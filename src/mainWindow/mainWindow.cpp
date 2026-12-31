@@ -308,6 +308,7 @@ void MainWindow::moduleInit() {
     m_shortcutModule = new ShortcutModule(this);
     g_globalManager->shortcutModuleSet(m_shortcutModule);
     m_statusModule = new StatusModule(this);
+    g_globalManager->statusModuleSet(m_statusModule);
     m_structureModule = new StructureModule();
     g_globalManager->structureModuleSet(m_structureModule);
     m_terminalModule = new TerminalModule(this);
@@ -356,14 +357,8 @@ void MainWindow::moduleConnect() {
     connect(m_explorerModule, &ExplorerModule::appendLog, m_logModule, &LogModule::logAppend);
 
     connect(m_fileModule, &FileModule::permissionChanged, m_documentModule, &DocumentModule::iconUpdate);
-    connect(m_fileModule, &FileModule::appendBackground, m_statusModule, &StatusModule::backgroundAppend);
-    connect(m_fileModule, &FileModule::removeBackground, m_statusModule, &StatusModule::backgroundRemove);
-    connect(m_fileModule, &FileModule::refreshBackground, m_statusModule, &StatusModule::backgroundRefresh);
 
     connect(m_gitModule, &GitModule::openDocument, m_documentModule, &DocumentModule::documentOpen);
-    connect(m_gitModule, &GitModule::appendBackground, m_statusModule, &StatusModule::backgroundAppend);
-    connect(m_gitModule, &GitModule::removeBackground, m_statusModule, &StatusModule::backgroundRemove);
-    connect(m_gitModule, &GitModule::refreshBackground, m_statusModule, &StatusModule::backgroundRefresh);
 
     connect(m_portModule, &PortModule::appendLog, m_logModule, &LogModule::logAppend);
     connect(m_portModule, &PortModule::appendData, m_logModule, &LogModule::dataAppend);

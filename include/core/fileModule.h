@@ -49,13 +49,9 @@ public:
 signals:
     void permissionChanged(const QUrl &documentUrl);
 
-    int appendBackground(const std::function<void()> &abort, const std::function<void()> &info);
-
-    void removeBackground(int taskId);
-
-    void refreshBackground(int taskId, const QString &message);
-
 private:
+    void processStart(const QString &command, const QStringList &args, const QString &message);
+
     QObject *m_dialog{};
 };
 

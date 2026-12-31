@@ -8,6 +8,7 @@
 
 #include "core/globalManager.h"
 #include "document/documentModule.h"
+#include "mainWindow/statusModule.h"
 #include "mainWindow/toastModule.h"
 #include "service/git/gitFileModel.h"
 #include "service/git/gitLogModel.h"
@@ -98,9 +99,15 @@ void GitModule::gitRepo() {
     else if (gitDir.exists("CHERRY_PICK_HEAD")) state = GitOperationState::CherryPick;
     else if (gitDir.exists("REVERT_HEAD")) state = GitOperationState::Revert;
     if (state != m_gitStatus) {
-        if (m_gitStatus != GitOperationState::Idle) emit removeBackground(m_taskId);
-        if (state != GitOperationState::Idle)
-            m_taskId = emit appendBackground([this] { operationAbort(); }, [this] { operationRefresh(); });
+        auto *statusModule = g_globalManager->statusModuleGet();
+        if (m_gitStatus != GitOperationState::Idle) statusModule->backgroundRemove(m_taskId);
+        if (state != GitOperationState::Idle) {
+            m_taskId = statusModule->backgroundAppend({
+                .message = tr("Checking Git operation..."),
+                .abort = [this] { operationAbort(); },
+                .trigger = [this] { operationRefresh(); }
+            });
+        }
         gitStatusSet(state);
     }
     if (state != GitOperationState::Idle) operationRefresh();
@@ -111,13 +118,16 @@ void GitModule::fetch() {
     if (m_gitStatus != GitOperationState::Idle) return;
     gitStatusSet(GitOperationState::Transfer);
     auto future = m_gitService->fetch();
-    const int taskId = emit appendBackground([this] { m_gitService->transferCancel(); }, {});
-    emit refreshBackground(taskId, tr("Fetching from remote..."));
+    auto *statusModule = g_globalManager->statusModuleGet();
+    const int taskId = statusModule->backgroundAppend({
+        .message = tr("Fetching from remote..."),
+        .abort = [this] { m_gitService->transferCancel(); }
+    });
     future.then(this, [this](const GitResult &result) {
         if (!result.success) emit showErrorDialog(tr("Fetch Failed"), result.text());
     }).onCanceled(this, [] {
-    }).then(this, [this, taskId] {
-        emit removeBackground(taskId);
+    }).then(this, [this, statusModule, taskId] {
+        statusModule->backgroundRemove(taskId);
         gitStatusSet(GitOperationState::Idle);
     });
 }
@@ -143,13 +153,16 @@ void GitModule::push() {
     m_pushWindow->close();
     gitStatusSet(GitOperationState::Transfer);
     auto future = m_gitService->push();
-    const int taskId = emit appendBackground([this] { m_gitService->transferCancel(); }, {});
-    emit refreshBackground(taskId, tr("Pushing to remote..."));
+    auto *statusModule = g_globalManager->statusModuleGet();
+    const int taskId = statusModule->backgroundAppend({
+        .message = tr("Pushing to remote..."),
+        .abort = [this] { m_gitService->transferCancel(); }
+    });
     future.then(this, [this](const GitResult &result) {
         if (!result.success) emit showErrorDialog(tr("Push Failed"), result.text());
     }).onCanceled(this, [] {
-    }).then(this, [this, taskId] {
-        emit removeBackground(taskId);
+    }).then(this, [this, statusModule, taskId] {
+        statusModule->backgroundRemove(taskId);
         gitStatusSet(GitOperationState::Idle);
     });
 }
@@ -376,6 +389,7 @@ void GitModule::unignore(const QUrl &url) {
 // private
 void GitModule::operationRefresh() {
     m_gitService->diffGet().then(this, [this](const GitStagedDiffResult &result) {
+        auto *statusModule = g_globalManager->statusModuleGet();
         QString operation{};
         switch (m_gitStatus) {
             case GitOperationState::Merge: operation = tr("Merging: ");
@@ -392,11 +406,11 @@ void GitModule::operationRefresh() {
             emit showErrorDialog(tr("Git command failed"), result.text());
         } else if (!result.conflicts.isEmpty()) {
             emit openDocument(result.conflicts.first());
-            emit refreshBackground(m_taskId, operation + tr("%1 file(s) left").arg(result.conflicts.size()));
+            statusModule->backgroundRefresh(m_taskId, operation + tr("%1 file(s) left").arg(result.conflicts.size()));
         } else if ((m_gitStatus == GitOperationState::CherryPick || m_gitStatus == GitOperationState::Revert) && !result.hasChanges) {
-            emit refreshBackground(m_taskId, operation + tr("no changes to commit"));
+            statusModule->backgroundRefresh(m_taskId, operation + tr("no changes to commit"));
         } else {
-            emit refreshBackground(m_taskId, operation + tr("ready to commit"));
+            statusModule->backgroundRefresh(m_taskId, operation + tr("ready to commit"));
             emit showContinueDialog();
         }
     });
