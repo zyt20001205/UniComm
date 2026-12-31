@@ -36,6 +36,7 @@ CodeWidget::CodeWidget(const QJsonObject &documentConfig, const QUrl &documentUr
     connect(m_symbolWidget, &SymbolWidget::fillIndicator, m_scintillaWidget, &ScintillaWidget::indicatorFill);
 
     connect(m_scintillaWidget, &ScintillaEdit::charAdded, this, &CodeWidget::charAdd);
+    connect(m_scintillaWidget, &ScintillaEdit::modified, this, &CodeWidget::modified);
     connect(m_scintillaWidget, &ScintillaEdit::updateUi, this, [this](const Scintilla::Update updated) {
         if (Scintilla::FlagSet(updated, Scintilla::Update::Text)) m_contentTimer->start();
         if (Scintilla::FlagSet(updated, Scintilla::Update::Text | Scintilla::Update::VScroll | Scintilla::Update::HScroll)) hoverClear();
@@ -291,6 +292,24 @@ void CodeWidget::selectionChange() {
     }
 }
 
+void CodeWidget::charAdd(const int ch) {
+    m_contentTimer->start();
+    m_dwellTimer->stop();
+    selectionChange();
+    if (m_scintillaWidget->snippetActive()) return;
+    const QChar character(ch);
+    const auto *session = g_globalManager->serviceModuleGet()->lspManagerGet()->sessionGet(m_languageId);
+    if (!session) return;
+    const bool completion = character.isLetter() || session->completionTrigger.contains(character);
+    const bool signatureHelp = session->signatureHelpTrigger.contains(character);
+    const bool formatting = session->formattingTrigger.contains(character);
+    if (!completion && !signatureHelp && !formatting) return;
+    didChangeNotification();
+    if (completion) completionRequest();
+    if (signatureHelp) signatureHelpRequest();
+    if (formatting) onTypeFormattingRequest(character);
+}
+
 void CodeWidget::indicatorInit() const {
     const auto general = g_globalManager->themeGet()["general"].toObject();
     EditorWidget::indicatorInit();
@@ -486,25 +505,6 @@ void CodeWidget::styleInit() const {
     m_scintillaWidget->styleDefine(ScintillaStyle::Label, lspTheme["label"].toObject().toVariantHash());
 }
 
-// private
-void CodeWidget::charAdd(const int ch) {
-    m_contentTimer->start();
-    m_dwellTimer->stop();
-    selectionChange();
-    if (m_scintillaWidget->snippetActive()) return;
-    const QChar character(ch);
-    const auto *session = g_globalManager->serviceModuleGet()->lspManagerGet()->sessionGet(m_languageId);
-    if (!session) return;
-    const bool completion = character.isLetter() || session->completionTrigger.contains(character);
-    const bool signatureHelp = session->signatureHelpTrigger.contains(character);
-    const bool formatting = session->formattingTrigger.contains(character);
-    if (!completion && !signatureHelp && !formatting) return;
-    didChangeNotification();
-    if (completion) completionRequest();
-    if (signatureHelp) signatureHelpRequest();
-    if (formatting) onTypeFormattingRequest(character);
-}
-
 // private: slot
 void CodeWidget::contentChange() {
     // status refresh
@@ -519,6 +519,27 @@ void CodeWidget::contentChange() {
     semanticTokensRequest();
     // nuspell check
     spellCheck();
+}
+
+void CodeWidget::modified(const Scintilla::ModificationFlags type, const Scintilla::Position position, const Scintilla::Position length,
+                          Scintilla::Position, const QByteArray &text) {
+    if (!Scintilla::FlagSet(type, Scintilla::ModificationFlags::InsertText | Scintilla::ModificationFlags::BeforeDelete)) return;
+    const auto *session = g_globalManager->serviceModuleGet()->lspManagerGet()->sessionGet(m_languageId, true);
+    if (session->syncKind != LspTextDocumentSyncKind::Incremental) return;
+
+    // Resolve the deleted range while both endpoints still exist.
+    const bool inserted = Scintilla::FlagSet(type, Scintilla::ModificationFlags::InsertText);
+    const auto start = m_scintillaWidget->cast<Utf16Index>(position);
+    const auto end = inserted ? start : m_scintillaWidget->cast<Utf16Index>(position + length);
+    m_changes.append(QJsonObject{
+        {
+            "range", QJsonObject{
+                {"start", QJsonObject{{"line", start.line}, {"character", start.character}}},
+                {"end", QJsonObject{{"line", end.line}, {"character", end.character}}}
+            }
+        },
+        {"text", inserted ? QString::fromUtf8(text) : QString{}}
+    });
 }
 
 void CodeWidget::hoverClear() {
@@ -544,6 +565,7 @@ void CodeWidget::breakpointLoad() const {
 // private: lsp
 void CodeWidget::didOpenNotification() {
     // did open notification to lsp service
+    m_changes = {};
     const QJsonObject didOpenParams{
         {
             "textDocument", QJsonObject{
@@ -559,7 +581,19 @@ void CodeWidget::didOpenNotification() {
 
 void CodeWidget::didChangeNotification() {
     // did change notification to lsp service
-    const auto content = m_scintillaWidget->textGet();
+    const auto *session = g_globalManager->serviceModuleGet()->lspManagerGet()->sessionGet(m_languageId, true);
+    QJsonArray changes;
+    switch (session->syncKind) {
+        case LspTextDocumentSyncKind::None:
+            return;
+        case LspTextDocumentSyncKind::Full:
+            changes.append(QJsonObject{{"text", m_scintillaWidget->textGet()}});
+            break;
+        case LspTextDocumentSyncKind::Incremental:
+            if (m_changes.isEmpty()) return;
+            changes = std::exchange(m_changes, QJsonArray{});
+            break;
+    }
     const QJsonObject didChangeParams{
         {
             "textDocument", QJsonObject{
@@ -567,19 +601,14 @@ void CodeWidget::didChangeNotification() {
                 {"version", m_version++}
             }
         },
-        {
-            "contentChanges", QJsonArray{
-                QJsonObject{
-                    {"text", content}
-                }
-            }
-        }
+        {"contentChanges", changes}
     };
     emit notificationJson("textDocument/didChange", didChangeParams);
 }
 
 void CodeWidget::didSaveNotification() {
     // did save notification to lsp service
+    didChangeNotification();
     const QJsonObject didSaveParams{
         {
             "textDocument", QJsonObject{

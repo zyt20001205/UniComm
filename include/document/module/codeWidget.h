@@ -105,6 +105,8 @@ private:
 
     void contentChange();
 
+    void modified(Scintilla::ModificationFlags type, Scintilla::Position position, Scintilla::Position length, Scintilla::Position linesAdded, const QByteArray &text);
+
     void hoverClear();
 
     // private: file
@@ -165,7 +167,7 @@ private:
     // private: misc
     void commentToggle();
 
-    void navigationShow(QList<QFuture<QJsonObject>> requests);
+    void navigationShow(QList<QFuture<QJsonObject> > requests);
 
     void navigationToggle(Scintilla::Position position = -1) const;
 
@@ -175,6 +177,7 @@ private:
     std::optional<PositionRange> m_hover;
 
     int m_version = 1;
+    QJsonArray m_changes{};
     QJsonArray m_diagnostic{};
     QList<Utf16IndexRange> m_typos{};
 };
