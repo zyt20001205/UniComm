@@ -608,7 +608,6 @@ void CodeWidget::didChangeNotification() {
 
 void CodeWidget::didSaveNotification() {
     // did save notification to lsp service
-    didChangeNotification();
     const QJsonObject didSaveParams{
         {
             "textDocument", QJsonObject{
