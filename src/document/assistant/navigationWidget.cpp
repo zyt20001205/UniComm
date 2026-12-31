@@ -88,12 +88,10 @@ void NavigationWidget::previewRequest(const int index) {
     const auto item = m_model[index].toHash();
     const auto range = item["range"].value<Utf16IndexRange>();
     const int firstLine = qMax(0, range.start.line - 2);
-    auto text = g_globalManager->documentModuleGet()->textGet(item["documentUrl"].toUrl(), {{firstLine, 0}, {range.start.line + 2, -1}});
+    const auto text = g_globalManager->documentModuleGet()->linesGet(item["documentUrl"].toUrl(), firstLine, 5);
     QString hintText{};
     if (!text.isNull()) {
         const auto general = g_globalManager->themeGet()["general"].toObject();
-        text.replace("\r\n", "\n");
-        text.replace('\r', '\n');
         auto lines = text.split('\n', Qt::KeepEmptyParts);
         const auto numberWidth = QString::number(firstLine + lines.size()).size();
         for (qsizetype i = 0; i < lines.size(); ++i) {
