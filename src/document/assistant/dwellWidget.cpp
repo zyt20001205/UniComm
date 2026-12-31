@@ -14,6 +14,13 @@
 // public
 DwellWidget::DwellWidget(QObject *parent)
     : QObject(parent) {
+    m_hideTimer.setSingleShot(true);
+    m_hideTimer.setInterval(200);
+    connect(&m_hideTimer, &QTimer::timeout, this, [this] {
+        if (m_preview->isMenuActive()) return;
+        if (m_preview->frameGeometry().contains(QCursor::pos())) return;
+        _hide();
+    });
 }
 
 void DwellWidget::frontendInit() {
@@ -28,14 +35,13 @@ void DwellWidget::frontendInit() {
     m_preview = new PreviewWidget(qobject_cast<QWidget *>(parent()));
     m_preview->frontendInit();
     connect(m_preview, &PreviewWidget::handleLink, this, &DwellWidget::linkHandle);
-    connect(m_preview, &PreviewWidget::hideRequested, this, &DwellWidget::hide);
+    connect(m_preview, &PreviewWidget::hideRequested, this, &DwellWidget::_hide);
     qApp->installEventFilter(this);
 }
 
 void DwellWidget::diagnosticSet(const QUrl &documentUrl, const QPoint &position, const QString &message) {
     if (m_preview->isMenuActive()) return;
-    if (m_preview->isVisible() && m_preview->frameGeometry().contains(position)) return;
-    if (documentUrl != m_documentUrl || position != m_position) hide();
+    if (documentUrl != m_documentUrl || position != m_position) _hide();
     m_documentUrl = documentUrl;
     m_position = position;
     m_diagnosticHtml = message;
@@ -43,7 +49,7 @@ void DwellWidget::diagnosticSet(const QUrl &documentUrl, const QPoint &position,
 }
 
 void DwellWidget::hoverSet(const QUrl &documentUrl, const QJsonValue &contents) {
-    if (m_preview->isMenuActive() || m_documentUrl.isEmpty() || documentUrl != m_documentUrl || QCursor::pos() != m_position) return;
+    if (m_preview->isMenuActive() || m_hideTimer.isActive() || documentUrl != m_documentUrl) return;
     const auto text = contents.toString(contents["value"].toString());
     if (contents["kind"].toString() == "plaintext")
         m_hoverHtml = text.toHtmlEscaped().replace('\n', "<br>");
@@ -52,11 +58,8 @@ void DwellWidget::hoverSet(const QUrl &documentUrl, const QJsonValue &contents) 
     previewUpdate();
 }
 
-void DwellWidget::hide() {
-    m_preview->hide();
-    m_documentUrl.clear();
-    m_diagnosticHtml.clear();
-    m_hoverHtml.clear();
+void DwellWidget::hide(const QUrl &documentUrl) {
+    if (documentUrl == m_documentUrl && !m_preview->underMouse()) m_hideTimer.start();
 }
 
 bool DwellWidget::codeActionEnabled(const QJsonObject &action) const {
@@ -86,16 +89,28 @@ void DwellWidget::suggestionAccept(const QString &text) {
 
 bool DwellWidget::eventFilter(QObject *watched, QEvent *event) {
     if (g_terminating || m_preview->isMenuActive()) return QObject::eventFilter(watched, event);
+    if (watched == m_preview && m_preview->isVisible()) {
+        if (event->type() == QEvent::Enter) m_hideTimer.stop();
+        else if (event->type() == QEvent::Leave) m_hideTimer.start();
+    }
     if (event->type() == QEvent::MouseButtonPress) {
         const auto position = static_cast<QMouseEvent *>(event)->globalPosition().toPoint();
-        if (!m_preview->isVisible() || !m_preview->frameGeometry().contains(position)) hide();
+        if (!m_preview->isVisible() || !m_preview->frameGeometry().contains(position)) _hide();
     } else if (event->type() == QEvent::KeyPress && static_cast<QKeyEvent *>(event)->key() == Qt::Key_Escape) {
-        hide();
+        _hide();
     }
     return QObject::eventFilter(watched, event);
 }
 
 // private
+void DwellWidget::_hide() {
+    m_hideTimer.stop();
+    m_preview->hide();
+    m_documentUrl.clear();
+    m_diagnosticHtml.clear();
+    m_hoverHtml.clear();
+}
+
 void DwellWidget::previewUpdate() const {
     QString content;
     if (!m_diagnosticHtml.isEmpty())

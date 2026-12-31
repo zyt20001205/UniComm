@@ -346,6 +346,7 @@ DocumentWidget *DocumentModule::widgetConstruct(const QUrl &documentUrl) {
         connect(codeWidget, &CodeWidget::requestSignatureHelp, this, &DocumentModule::signatureHelpRequest);
         connect(codeWidget, &CodeWidget::requestTypeDefinition, this, &DocumentModule::typeDefinitionRequest);
         connect(codeWidget, &CodeWidget::showDiagnostic, m_codeAssistant->dwellWidgetGet(), &DwellWidget::diagnosticSet);
+        connect(codeWidget, &CodeWidget::hideDwell, m_codeAssistant->dwellWidgetGet(), &DwellWidget::hide);
         connect(codeWidget, &CodeWidget::showNavigation, m_codeAssistant->navigationWidgetGet(), &NavigationWidget::show);
     }
     widget->frontendInit();
@@ -988,7 +989,19 @@ void DocumentModule::hoverRequest(const QUrl &documentUrl, const Utf16Index &ind
 }
 
 void DocumentModule::hoverResponse(const QUrl &documentUrl, const QJsonObject &response) const {
-    m_codeAssistant->dwellWidgetGet()->hoverSet(documentUrl, response["result"]["contents"]);
+    const auto result = response["result"].toObject();
+    if (result.isEmpty()) return;
+    if (result.contains("range")) {
+        const auto start = result["range"]["start"];
+        const auto end = result["range"]["end"];
+        if (auto *widget = widgetGet<CodeWidget>(documentUrl)) {
+            widget->hoverResponse({
+                {start["line"].toInt(), start["character"].toInt()},
+                {end["line"].toInt(), end["character"].toInt()}
+            });
+        }
+    }
+    m_codeAssistant->dwellWidgetGet()->hoverSet(documentUrl, result["contents"]);
 }
 
 QFuture<QJsonObject> DocumentModule::implementationRequest(const QUrl &documentUrl, const Utf16Index &index) {

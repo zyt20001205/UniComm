@@ -3,6 +3,7 @@
 
 #include <QJsonObject>
 #include <QObject>
+#include <QTimer>
 #include <QUrl>
 
 #include "types/scintillaType.h"
@@ -23,7 +24,7 @@ public:
 
     void hoverSet(const QUrl &documentUrl, const QJsonValue &contents);
 
-    void hide();
+    void hide(const QUrl &documentUrl);
 
     Q_INVOKABLE bool codeActionEnabled(const QJsonObject &action) const;
 
@@ -42,11 +43,14 @@ private:
         Utf16IndexRange range;
     };
 
+    void _hide();
+
     void previewUpdate() const;
 
     void linkHandle(const QUrl &url);
 
     PreviewWidget *m_preview{};
+    QTimer m_hideTimer;
     QObject *m_actionMenu{};
     QObject *m_spellingMenu{};
     Target m_target{};

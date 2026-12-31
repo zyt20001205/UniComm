@@ -38,6 +38,7 @@ CodeWidget::CodeWidget(const QJsonObject &documentConfig, const QUrl &documentUr
     connect(m_scintillaWidget, &ScintillaEdit::charAdded, this, &CodeWidget::charAdd);
     connect(m_scintillaWidget, &ScintillaEdit::updateUi, this, [this](const Scintilla::Update updated) {
         if (Scintilla::FlagSet(updated, Scintilla::Update::Text)) m_contentTimer->start();
+        if (Scintilla::FlagSet(updated, Scintilla::Update::Text | Scintilla::Update::VScroll | Scintilla::Update::HScroll)) hoverClear();
     });
     connect(m_scintillaWidget, &ScintillaEdit::notify, this, [this](const Scintilla::NotificationData *event) {
         if (event->nmhdr.code == Scintilla::Notification::MarginClick && event->margin == breakpointMargin)
@@ -50,7 +51,7 @@ CodeWidget::CodeWidget(const QJsonObject &documentConfig, const QUrl &documentUr
     // 1000ms debounce for dwell change
     m_dwellTimer->setSingleShot(true);
     m_dwellTimer->setInterval(1000);
-    connect(m_dwellTimer, &QTimer::timeout, this, &CodeWidget::dwellChange);
+    connect(m_dwellTimer, &QTimer::timeout, this, &CodeWidget::hoverRequest);
 }
 
 CodeWidget::~CodeWidget() {
@@ -215,6 +216,11 @@ void CodeWidget::documentSymbolResponse(const QJsonArray &result) const {
     m_symbolWidget->documentSymbolSet(result);
 }
 
+void CodeWidget::hoverResponse(const Utf16IndexRange &range) {
+    if (!m_hover || range.start >= range.end) return;
+    m_hover = m_scintillaWidget->cast<Scintilla::Position>(range);
+}
+
 void CodeWidget::textEditsApply(const QJsonArray &edits) const {
     QList<Utf16TextEdit> changes;
     changes.reserve(edits.size());
@@ -234,14 +240,14 @@ void CodeWidget::textEditsApply(const QJsonArray &edits) const {
 }
 
 bool CodeWidget::eventFilter(QObject *watched, QEvent *event) {
+    if (watched == m_scintillaWidget && event->type() == QEvent::KeyPress) m_dwellTimer->stop();
     if (watched == m_scintillaWidget->viewport()) {
-        const QPoint globalPos = QCursor::pos();
-        const QPoint localPos = m_scintillaWidget->viewport()->mapFromGlobal(globalPos);
         if (event->type() == QEvent::MouseButtonPress) {
             m_dwellTimer->stop();
             const auto *mouseEvent = static_cast<QMouseEvent *>(event);
             const auto modifiers = mouseEvent->modifiers();
             if (mouseEvent->button() == Qt::LeftButton && modifiers == Qt::ControlModifier) {
+                const auto localPos = mouseEvent->pos();
                 if (localPos.x() < m_scintillaWidget->marginWidthGet()) return false;
                 const auto position = m_scintillaWidget->charPositionFromPointClose(localPos.x(), localPos.y());
                 if (position >= 0 && m_scintillaWidget->wordEndPosition(position, true) > position) {
@@ -253,15 +259,22 @@ bool CodeWidget::eventFilter(QObject *watched, QEvent *event) {
             }
         } else if (event->type() == QEvent::MouseMove) {
             const auto *mouseEvent = static_cast<QMouseEvent *>(event);
-            const auto modifiers = mouseEvent->modifiers();
-            if (modifiers == Qt::ControlModifier) {
-                m_dwellTimer->stop();
-                navigationToggle(m_scintillaWidget->charPositionFromPointClose(localPos.x(), localPos.y()));
-                return true;
+            const bool ctrl = mouseEvent->modifiers() == Qt::ControlModifier;
+            if (m_hover || ctrl) {
+                const auto localPos = mouseEvent->pos();
+                const auto position = m_scintillaWidget->charPositionFromPointClose(localPos.x(), localPos.y());
+                if (m_hover && (position < m_hover->start || position >= m_hover->end)) hoverClear();
+                if (ctrl) {
+                    m_dwellTimer->stop();
+                    navigationToggle(position);
+                    return true;
+                }
             }
-            m_dwellTimer->start();
+            if (!m_hover) m_dwellTimer->start();
             navigationToggle();
             return false;
+        } else if (event->type() == QEvent::Leave || event->type() == QEvent::Hide) {
+            hoverClear();
         }
     }
     return EditorWidget::eventFilter(watched, event);
@@ -508,8 +521,11 @@ void CodeWidget::contentChange() {
     spellCheck();
 }
 
-void CodeWidget::dwellChange() {
-    hoverRequest();
+void CodeWidget::hoverClear() {
+    m_dwellTimer->stop();
+    if (!m_hover) return;
+    m_hover.reset();
+    emit hideDwell(m_documentUrl);
 }
 
 // private: file
@@ -705,12 +721,14 @@ void CodeWidget::formattingRequest() {
 }
 
 void CodeWidget::hoverRequest() {
-    const auto point = m_scintillaWidget->cast<ViewportPoint>(GlobalPoint{QCursor::pos()});
-    if (!m_scintillaWidget->viewport()->rect().contains(point.value)) return;
-    const auto closePosition = m_scintillaWidget->closePositionGet(point);
-    if (closePosition == -1) return;
-    const auto index = m_scintillaWidget->cast<Utf16Index>(closePosition);
-    if (index == Utf16Index{}) return;
+    const auto *viewport = m_scintillaWidget->viewport();
+    if (!viewport->underMouse()) return;
+    const auto point = viewport->mapFromGlobal(QCursor::pos());
+    if (point.x() < m_scintillaWidget->marginWidthGet()) return;
+    const auto position = m_scintillaWidget->charPositionFromPointClose(point.x(), point.y());
+    if (position < 0) return;
+    const auto index = m_scintillaWidget->cast<Utf16Index>(position);
+    m_hover = PositionRange{position, m_scintillaWidget->positionAfter(position)};
     // show diagnostic if exists
     QString diagnosticText = "<table width='100%'>";
     for (const auto &value: m_diagnostic) {
@@ -721,7 +739,8 @@ void CodeWidget::hoverRequest() {
             {start["line"].toInt(), start["character"].toInt()},
             {end["line"].toInt(), end["character"].toInt()}
         };
-        if (!range.contains(index)) continue;
+        if (index < range.start || index >= range.end) continue;
+        m_hover = m_scintillaWidget->cast<Scintilla::Position>(range);
         const int severity = diagnostic["severity"].toInt();
         QString severityString{};
         switch (severity) {
@@ -755,7 +774,8 @@ void CodeWidget::hoverRequest() {
     }
     // show typo if exists
     for (const auto &range: std::as_const(m_typos)) {
-        if (!range.contains(index)) continue;
+        if (index < range.start || index >= range.end) continue;
+        m_hover = m_scintillaWidget->cast<Scintilla::Position>(range);
         const QString word = m_scintillaWidget->textGet(range);
         const QString customUrl = QString("unicomm://spell.suggestion/%1/%2/%3/%4").arg(
             QString::number(range.start.line), QString::number(range.start.character), QString::number(range.end.line), QString::number(range.end.character));

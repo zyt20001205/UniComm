@@ -3,6 +3,7 @@
 
 #include <QFuture>
 #include <QJsonArray>
+#include <optional>
 
 #include "editorWidget.h"
 #include "ScintillaTypes.h"
@@ -30,6 +31,8 @@ public:
     void diagnosticsNotification(const QJsonArray &diagnostics);
 
     void documentSymbolResponse(const QJsonArray &result) const;
+
+    void hoverResponse(const Utf16IndexRange &range);
 
     void textEditsApply(const QJsonArray &edits) const;
 
@@ -78,6 +81,8 @@ signals:
 
     void showDiagnostic(const QUrl &documentUrl, const QPoint &position, const QString &message);
 
+    void hideDwell(const QUrl &documentUrl);
+
     void showNavigation(const QPoint &position, const QJsonArray &navigations);
 
 protected:
@@ -100,7 +105,7 @@ private:
 
     void contentChange();
 
-    void dwellChange();
+    void hoverClear();
 
     // private: file
     void breakpointLoad() const;
@@ -167,6 +172,7 @@ private:
     SymbolWidget *m_symbolWidget{};
     QTimer *m_contentTimer{};
     QTimer *m_dwellTimer{};
+    std::optional<PositionRange> m_hover;
 
     int m_version = 1;
     QJsonArray m_diagnostic{};
