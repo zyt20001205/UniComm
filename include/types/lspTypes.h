@@ -103,6 +103,20 @@ namespace LspSymbolKind {
     Q_ENUM_NS(Value)
 }
 
+namespace LspTextDocumentSyncKind {
+    Q_NAMESPACE
+
+    QML_ELEMENT
+
+    enum Value {
+        None = 0,
+        Full = 1,
+        Incremental = 2
+    };
+
+    Q_ENUM_NS(Value)
+}
+
 namespace LspTokenModifiers {
     Q_NAMESPACE
 

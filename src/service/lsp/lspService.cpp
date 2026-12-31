@@ -6,7 +6,6 @@
 #include <utility>
 
 #include "globals.h"
-#include "types/lspTypes.h"
 #include "util/uniCast.h"
 
 // public
@@ -348,6 +347,10 @@ void LspService::parser() {
 }
 
 void LspService::capabilitiesSet(const QJsonObject &capabilities) {
+    // document synchronization
+    const auto sync = capabilities["textDocumentSync"];
+    const auto change = sync.isObject() ? sync.toObject()["change"].toInt() : sync.toInt();
+    m_session.syncKind = static_cast<LspTextDocumentSyncKind::Value>(change);
     // supported requests
     // https://microsoft.github.io/language-server-protocol/specifications/lsp/3.18/specification/
     static constexpr std::pair<const char *, const char *> documentRequests[] = {

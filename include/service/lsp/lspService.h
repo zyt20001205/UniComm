@@ -9,6 +9,7 @@
 #include <unordered_map>
 
 #include "service/baseService.h"
+#include "types/lspTypes.h"
 
 class QProcess;
 
@@ -36,12 +37,15 @@ public:
         };
         QHash<QChar, QChar> surroundingPairs{closingPairs};
 
+        LspTextDocumentSyncKind::Value syncKind{};
         QSet<QString> supportedRequests{};
-        QList<int> tokenTypes{};
-        QList<int> tokenModifiers{};
+
         QSet<QChar> completionTrigger{};
         QSet<QChar> signatureHelpTrigger{};
         QSet<QChar> formattingTrigger{};
+
+        QList<int> tokenTypes{};
+        QList<int> tokenModifiers{};
 
         [[nodiscard]] QJsonArray semanticTokensMap(QJsonArray data) const;
     };
