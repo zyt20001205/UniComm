@@ -81,7 +81,10 @@ Item {
             }
 
             ProgressBar {
-                indeterminate: true
+                readonly property int percentage: root.tasks.length === 1 ? root.tasks[0].percentage : -1
+                from: 0; to: 100
+                indeterminate: percentage < 0
+                value: Math.max(0, percentage)
                 Layout.preferredWidth: 160
             }
 
@@ -280,7 +283,9 @@ Item {
                     }
 
                     ProgressBar {
-                        indeterminate: true
+                        from: 0; to: 100
+                        indeterminate: task.modelData.percentage < 0
+                        value: Math.max(0, task.modelData.percentage)
                         Layout.fillWidth: true; Layout.preferredHeight: 12
                     }
                 }

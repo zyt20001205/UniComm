@@ -2,6 +2,7 @@
 #define UNICOMM_LSPSERVICE_H
 
 #include <QFuture>
+#include <QHash>
 #include <QJsonObject>
 #include <QJsonValue>
 #include <QPromise>
@@ -73,6 +74,13 @@ private:
         QPromise<QJsonObject> promise{};
     };
 
+    struct LspProgress {
+        int taskId{-1};
+        QString title{};
+        QString message{};
+        int percentage{-1};
+    };
+
     [[nodiscard]] static QJsonValue paramsNormalize(const QJsonValue &params);
 
     void initializeResponse(const QJsonObject &response);
@@ -83,6 +91,8 @@ private:
 
     void parser();
 
+    void progressNotification(const QJsonObject &params);
+
     void capabilitiesSet(const QJsonObject &capabilities);
 
     [[nodiscard]] static QList<int> semanticTokensMap(const QJsonArray &names, const QMetaEnum &meta, int fallback);
@@ -92,6 +102,7 @@ private:
     QByteArray m_buffer{};
     int m_id{0};
     std::unordered_map<int, LspRequest> m_requests{};
+    QHash<QJsonValue, LspProgress> m_progress{};
 };
 
 #endif //UNICOMM_LSPSERVICE_H

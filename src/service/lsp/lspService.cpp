@@ -6,6 +6,8 @@
 #include <utility>
 
 #include "globals.h"
+#include "core/globalManager.h"
+#include "mainWindow/statusModule.h"
 #include "util/uniCast.h"
 
 // public
@@ -15,6 +17,12 @@ LspService::LspService(const Session &session, QObject *parent)
       m_process(new QProcess(this)) {
     m_process->setProgram(m_session.program);
     m_process->setArguments(m_session.arguments);
+    connect(this, &BaseService::changeStatus, this, [this] {
+        if (statusGet() == Status::Running) return;
+        auto *statusModule = g_globalManager->statusModuleGet();
+        for (const auto &progress: std::as_const(m_progress)) statusModule->backgroundRemove(progress.taskId);
+        m_progress.clear();
+    });
     connect(m_process, &QProcess::readyRead, this, &LspService::parser);
     connect(m_process, &QProcess::errorOccurred, this, [this](const QProcess::ProcessError error) {
         if (statusGet() == Status::Error || error == QProcess::Crashed) return;
@@ -46,33 +54,48 @@ void LspService::initialize() {
         return names;
     };
     static const QJsonObject clientCapabilities{
-        {"textDocument", QJsonObject{
-            {"completion", QJsonObject{
-                {"completionItem", QJsonObject{
-                    {"snippetSupport", true},
-                    {"documentationFormat", QJsonArray{"markdown", "plaintext"}},
-                    {"resolveSupport", QJsonObject{
-                        {"properties", QJsonArray{"documentation", "detail", "additionalTextEdits"}}
-                    }}
-                }}
-            }},
-            {"diagnostic", QJsonObject{}},
-            {"documentSymbol", QJsonObject{{"hierarchicalDocumentSymbolSupport", true}}},
-            {"hover", QJsonObject{{"contentFormat", QJsonArray{"markdown", "plaintext"}}}},
-            {"semanticTokens", QJsonObject{
-                {"requests", QJsonObject{{"full", true}}},
-                {"tokenTypes", tokenNames(QMetaEnum::fromType<LspTokenType::Value>())},
-                {"tokenModifiers", tokenNames(QMetaEnum::fromType<LspTokenModifiers::Value>())},
-                {"formats", QJsonArray{"relative"}}
-            }},
-            {"signatureHelp", QJsonObject{
-                {"signatureInformation", QJsonObject{
-                    {"activeParameterSupport", true},
-                    {"documentationFormat", QJsonArray{"markdown", "plaintext"}},
-                    {"parameterInformation", QJsonObject{{"labelOffsetSupport", true}}}
-                }}
-            }}
-        }}
+        {"window", QJsonObject{{"workDoneProgress", true}}},
+        {
+            "textDocument", QJsonObject{
+                {
+                    "completion", QJsonObject{
+                        {
+                            "completionItem", QJsonObject{
+                                {"snippetSupport", true},
+                                {"documentationFormat", QJsonArray{"markdown", "plaintext"}},
+                                {
+                                    "resolveSupport", QJsonObject{
+                                        {"properties", QJsonArray{"documentation", "detail", "additionalTextEdits"}}
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                {"diagnostic", QJsonObject{}},
+                {"documentSymbol", QJsonObject{{"hierarchicalDocumentSymbolSupport", true}}},
+                {"hover", QJsonObject{{"contentFormat", QJsonArray{"markdown", "plaintext"}}}},
+                {
+                    "semanticTokens", QJsonObject{
+                        {"requests", QJsonObject{{"full", true}}},
+                        {"tokenTypes", tokenNames(QMetaEnum::fromType<LspTokenType::Value>())},
+                        {"tokenModifiers", tokenNames(QMetaEnum::fromType<LspTokenModifiers::Value>())},
+                        {"formats", QJsonArray{"relative"}}
+                    }
+                },
+                {
+                    "signatureHelp", QJsonObject{
+                        {
+                            "signatureInformation", QJsonObject{
+                                {"activeParameterSupport", true},
+                                {"documentationFormat", QJsonArray{"markdown", "plaintext"}},
+                                {"parameterInformation", QJsonObject{{"labelOffsetSupport", true}}}
+                            }
+                        }
+                    }
+                }
+            }
+        }
     };
 
     statusSet(Status::Stopped);
@@ -180,9 +203,9 @@ QJsonValue LspService::paramsNormalize(const QJsonValue &params) {
         object["textDocument"] = document;
     } else if (params["files"].isArray()) {
         auto files = params["files"].toArray();
-        for (auto entry : files) {
+        for (auto entry: files) {
             auto file = entry.toObject();
-            for (const auto key : {"uri", "oldUri", "newUri"}) {
+            for (const auto key: {"uri", "oldUri", "newUri"}) {
                 if (file.contains(key)) file[key] = uni_cast<LspUri>(QUrl(file.value(key).toString())).value;
             }
             entry = file;
@@ -212,7 +235,7 @@ void LspService::initializeResponse(const QJsonObject &response) {
     const auto capabilities = result["capabilities"].toObject();
     capabilitiesSet(capabilities);
     QStringList providers{};
-    for (const auto &[keyView, provider] : capabilities.asKeyValueRange()) {
+    for (const auto &[keyView, provider]: capabilities.asKeyValueRange()) {
         const auto key = keyView.toString();
         if (!key.endsWith("Provider") || key == "workspaceSymbolProvider" || key == "executeCommandProvider") continue;
         if (!provider.isObject() && !provider.toBool()) continue;
@@ -310,18 +333,7 @@ void LspService::parser() {
                     // hello notification
                     // qDebug() << json;
                 } else if (method == "$/progress") {
-                    // progress notification
-                    // qDebug() << json;
-                    // const auto params = json["params"].toObject();
-                    // const auto token = params["token"].toInt();
-                    // const auto value = params["value"].toObject();
-                    // if (token == 2) {
-                    //     const int percentage = value["percentage"].toInt(100);
-                    //     m_progressDialog->setProperty("create2", percentage / 100.0);
-                    // } else if (token == 3) {
-                    //     const int percentage = value["percentage"].toInt(100);
-                    //     m_progressDialog->setProperty("create3", percentage / 100.0);
-                    // }
+                    progressNotification(params);
                 } else if (method == "window/logMessage") {
                     // log message notification
                     // qDebug() << json;
@@ -343,6 +355,37 @@ void LspService::parser() {
             qDebug() << json;
         }
         if (m_buffer.size() == 0) break;
+    }
+}
+
+void LspService::progressNotification(const QJsonObject &params) {
+    if (statusGet() == Status::Error) return;
+    const auto token = params.value("token");
+    const auto value = params.value("value").toObject();
+    const auto kind = value.value("kind").toString();
+    const auto update = [&value](LspProgress &progress) {
+        progress.message = value.value("message").toString(progress.message);
+        progress.percentage = value.value("percentage").toInt(progress.percentage);
+        return progress.message.isEmpty() ? progress.title : progress.title + " - " + progress.message;
+    };
+
+    auto *statusModule = g_globalManager->statusModuleGet();
+    const auto it = m_progress.find(token);
+    if (kind == "begin") {
+        if (it != m_progress.end()) return;
+        auto &progress = m_progress[token];
+        progress.title = m_session.name + ": " + value.value("title").toString();
+        const auto text = update(progress);
+        progress.taskId = statusModule->backgroundAppend({.message = text, .percentage = progress.percentage});
+    } else if (kind == "report") {
+        if (it == m_progress.end()) return;
+        const auto text = update(it.value());
+        statusModule->backgroundRefresh(it->taskId, text, it->percentage);
+    } else if (kind == "end") {
+        if (it == m_progress.end()) return;
+        const int taskId = it->taskId;
+        m_progress.erase(it);
+        statusModule->backgroundRemove(taskId);
     }
 }
 
@@ -430,7 +473,8 @@ QList<int> LspService::semanticTokensMap(const QJsonArray &names, const QMetaEnu
             mapped = meta.value(i);
             break;
         }
-        if (mapped == fallback) qDebug() << "unmapped semantic token:" << meta.scope() << name;
+        if (mapped == fallback)
+            qDebug() << "unmapped semantic token:" << meta.scope() << name;
         values.append(mapped);
     }
     return values;

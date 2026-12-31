@@ -271,6 +271,8 @@ void MainWindow::serviceInit() {
     m_configManager = new ConfigManager(this);
     m_mainConfig = g_workspaceConfig["mainConfig"].toObject();
     g_globalManager->mainWindowSet(this);
+    m_statusModule = new StatusModule(this);
+    g_globalManager->statusModuleSet(m_statusModule);
     m_serviceModule = new ServiceModule();
     g_globalManager->serviceModuleSet(m_serviceModule);
     g_globalManager->networkAccessManagerSet(m_serviceModule->networkServiceGet()->managerGet());
@@ -307,8 +309,6 @@ void MainWindow::moduleInit() {
     g_globalManager->settingModuleSet(m_settingModule);
     m_shortcutModule = new ShortcutModule(this);
     g_globalManager->shortcutModuleSet(m_shortcutModule);
-    m_statusModule = new StatusModule(this);
-    g_globalManager->statusModuleSet(m_statusModule);
     m_structureModule = new StructureModule();
     g_globalManager->structureModuleSet(m_structureModule);
     m_terminalModule = new TerminalModule(this);

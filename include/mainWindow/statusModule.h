@@ -7,6 +7,7 @@
 
 struct BackgroundTask {
     QString message{};
+    int percentage{-1};
     std::function<void()> abort{};
     std::function<void()> trigger{};
     int taskId{};
@@ -33,7 +34,7 @@ public:
 
     void backgroundRemove(int taskId);
 
-    void backgroundRefresh(int taskId, const QString &message);
+    void backgroundRefresh(int taskId, const QString &message, int percentage = -1);
 
     Q_INVOKABLE void backgroundAbort(int taskId) const;
 

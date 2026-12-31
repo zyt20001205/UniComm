@@ -29,6 +29,7 @@ QVariantList StatusModule::tasksGet() const {
         tasks.append(QVariantHash{
             {"taskId", task.taskId},
             {"message", task.message},
+            {"percentage", task.percentage},
             {"abortable", static_cast<bool>(task.abort)},
             {"triggerable", static_cast<bool>(task.trigger)}
         });
@@ -56,12 +57,13 @@ void StatusModule::backgroundRemove(const int taskId) {
     emit tasksChanged();
 }
 
-void StatusModule::backgroundRefresh(const int taskId, const QString &message) {
+void StatusModule::backgroundRefresh(const int taskId, const QString &message, const int percentage) {
     const auto index = taskIndexGet(taskId);
     if (index < 0) return;
     auto &task = m_tasks[index];
-    if (task.message == message) return;
+    if (task.message == message && task.percentage == percentage) return;
     task.message = message;
+    task.percentage = percentage;
     emit tasksChanged();
 }
 
