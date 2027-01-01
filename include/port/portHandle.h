@@ -70,7 +70,7 @@ public:
     [[nodiscard]] QByteArray peekUntil(const QByteArray &text, int timeout, const QStringList &source = {}) const;
 
     template<typename... Args>
-    QMetaObject::Connection connect(Args &&...args) const {
+    QMetaObject::Connection connect(Args &&... args) const {
         return QObject::connect(portGet(), std::forward<Args>(args)...);
     }
 
@@ -81,7 +81,7 @@ public:
         using Result = std::invoke_result_t<F &, BasePort *>;
         std::conditional_t<std::is_void_v<Result>, std::monostate, Result> result{};
         std::exception_ptr error;
-        const bool invoked = QMetaObject::invokeMethod(port, [&] {
+        QMetaObject::invokeMethod(port, [&] {
             try {
                 if constexpr (std::is_void_v<Result>) std::invoke(fn, port);
                 else result = std::invoke(fn, port);
@@ -90,7 +90,6 @@ public:
             }
         }, Qt::BlockingQueuedConnection);
         if (error) std::rethrow_exception(error);
-        if (!invoked || !m_port) throw std::runtime_error(m_name + ": port is no longer available");
         if constexpr (!std::is_void_v<Result>) return result;
     }
 

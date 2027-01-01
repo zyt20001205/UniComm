@@ -1,11 +1,10 @@
 #ifndef UNICOMM_MODBUSTCP_H
 #define UNICOMM_MODBUSTCP_H
 
-#include <QObject>
-#include <QPointer>
 #include <sol/table.hpp>
 
-class BasePort;
+#include "port/portHandle.h"
+
 class LuaInterpreter;
 
 class ModbusTcp final : public QObject {
@@ -77,15 +76,14 @@ private:
 
     [[nodiscard]] std::string readRegisters(int funcCode, int startAddr, int quantity) const;
 
-    [[nodiscard]] Result response(int funcCode) const;
+    [[nodiscard]] Result request(int funcCode, const QByteArray &txData) const;
 
     [[nodiscard]] Result parser(int funcCode, const QByteArray &rxData) const;
 
-    std::string m_portName{};
+    PortHandle m_port{};
     int m_transactionId{};
     int m_unitId{};
     int m_timeout{};
-    QPointer<BasePort> m_port{};
 };
 
 #endif //UNICOMM_MODBUSTCP_H
