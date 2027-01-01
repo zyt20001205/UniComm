@@ -111,8 +111,8 @@ void PortManageWindow::typeSelect(const PortType::Value type) {
     m_config = {{"portType", type}};
     if (type != PortType::Vision) {
         m_config.insert("logFormat", "utf-8");
-        m_config.insert("txSuffix", "null");
         m_config.insert("bufferSize", 65536);
+        m_config.insert("overflowPolicy", OverflowPolicy::Close);
     }
     switch (type) {
         case PortType::SerialPort: {

@@ -1579,26 +1579,6 @@ Item {
                     }
 
                     Label {
-                        text: qsTr("Tx Suffix")
-                        font.pointSize: 12
-                        Layout.fillWidth: true
-                    }
-
-                    ComboBox {
-                        currentValue: root.portManageWindow.config.txSuffix
-                        onActivated: root.portManageWindow.config.txSuffix = currentValue
-                        model: [
-                            { text: qsTr("null"), value: "null" },
-                            { text: qsTr("crlf"), value: "crlf" },
-                            { text: qsTr("modbus crc"), value: "modbus crc" },
-                            { text: qsTr("modbus lrc"), value: "modbus lrc" }
-                        ]
-                        textRole: "text"
-                        valueRole: "value"
-                        Layout.fillWidth: true
-                    }
-
-                    Label {
                         text: qsTr("Buffer Size")
                         font.pointSize: 12
                         Layout.fillWidth: true
@@ -1611,6 +1591,24 @@ Item {
                         editable: true
                         from: 1
                         to: 67108864 // 64MB
+                        Layout.fillWidth: true
+                    }
+
+                    Label {
+                        text: qsTr("Overflow Policy")
+                        font.pointSize: 12
+                        Layout.fillWidth: true
+                    }
+
+                    ComboBox {
+                        currentValue: root.portManageWindow.config.overflowPolicy
+                        onActivated: root.portManageWindow.config.overflowPolicy = currentValue
+                        model: [OverflowPolicy.Close, OverflowPolicy.DropNewest, OverflowPolicy.DropOldest].map(value => ({
+                            text: Qt.enumValueToString(OverflowPolicy.Value, value),
+                            value: value
+                        }))
+                        textRole: "text"
+                        valueRole: "value"
                         Layout.fillWidth: true
                     }
                 }

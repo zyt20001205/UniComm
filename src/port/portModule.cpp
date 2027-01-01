@@ -99,10 +99,7 @@ QJsonObject PortModule::portConfigGet(const PortType::Value portType) {
                         {"baudRate", 115200},
                         {"dataBits", 8},
                         {"parity", 0},
-                        {"stopBits", 1},
-                        {"logFormat", "utf-8"},
-                        {"txSuffix", "null"},
-                        {"bufferSize", 65536}
+                        {"stopBits", 1}
                     }
                 },
                 {
@@ -112,10 +109,7 @@ QJsonObject PortModule::portConfigGet(const PortType::Value portType) {
                         {"baudRate", QJsonObject{{"type", "integer"}, {"minimum", 1}, {"maximum", 5000000}}},
                         {"dataBits", QJsonObject{{"enum", QJsonArray{5, 6, 7, 8}}}},
                         {"parity", QJsonObject{{"enum", QJsonArray{0, 2, 3, 4, 5}}, {"description", "0=no, 2=even, 3=odd, 4=space, 5=mark"}}},
-                        {"stopBits", QJsonObject{{"enum", QJsonArray{1, 2, 3}}, {"description", "1=one, 2=two, 3=one and a half"}}},
-                        {"logFormat", QJsonObject{{"enum", QJsonArray{"raw", "hex", "ascii", "utf-8"}}}},
-                        {"txSuffix", QJsonObject{{"enum", QJsonArray{"null", "crlf", "modbus crc", "modbus lrc"}}}},
-                        {"bufferSize", QJsonObject{{"type", "integer"}, {"minimum", 1}, {"maximum", 67108864}}}
+                        {"stopBits", QJsonObject{{"enum", QJsonArray{1, 2, 3}}, {"description", "1=one, 2=two, 3=one and a half"}}}
                     }
                 }
             };
@@ -157,20 +151,10 @@ QJsonObject PortModule::portConfigGet(const PortType::Value portType) {
                     }
                 },
                 {
-                    "defaults", QJsonObject{
-                        {"logFormat", "utf-8"},
-                        {"txSuffix", "null"},
-                        {"bufferSize", 65536}
-                    }
-                },
-                {
                     "properties", QJsonObject{
                         {"portName", QJsonObject{{"type", "string"}}},
                         {"remoteHost", QJsonObject{{"type", "string"}}},
-                        {"remotePort", QJsonObject{{"type", "integer"}, {"minimum", 1}, {"maximum", 65535}}},
-                        {"logFormat", QJsonObject{{"enum", QJsonArray{"raw", "hex", "ascii", "utf-8"}}}},
-                        {"txSuffix", QJsonObject{{"enum", QJsonArray{"null", "crlf", "modbus crc", "modbus lrc"}}}},
-                        {"bufferSize", QJsonObject{{"type", "integer"}, {"minimum", 1}, {"maximum", 67108864}}}
+                        {"remotePort", QJsonObject{{"type", "integer"}, {"minimum", 1}, {"maximum", 65535}}}
                     }
                 }
             };
@@ -187,20 +171,10 @@ QJsonObject PortModule::portConfigGet(const PortType::Value portType) {
                     }
                 },
                 {
-                    "defaults", QJsonObject{
-                        {"logFormat", "utf-8"},
-                        {"txSuffix", "null"},
-                        {"bufferSize", 65536}
-                    }
-                },
-                {
                     "properties", QJsonObject{
                         {"portName", QJsonObject{{"type", "string"}}},
                         {"localHost", QJsonObject{{"type", "string"}}},
-                        {"localPort", QJsonObject{{"type", "integer"}, {"minimum", 1}, {"maximum", 65535}}},
-                        {"logFormat", QJsonObject{{"enum", QJsonArray{"raw", "hex", "ascii", "utf-8"}}}},
-                        {"txSuffix", QJsonObject{{"enum", QJsonArray{"null", "crlf", "modbus crc", "modbus lrc"}}}},
-                        {"bufferSize", QJsonObject{{"type", "integer"}, {"minimum", 1}, {"maximum", 67108864}}}
+                        {"localPort", QJsonObject{{"type", "integer"}, {"minimum", 1}, {"maximum", 65535}}}
                     }
                 }
             };
@@ -222,10 +196,7 @@ QJsonObject PortModule::portConfigGet(const PortType::Value portType) {
                         {"caCertificate", ""},
                         {"certificate", ""},
                         {"privateKey", ""},
-                        {"privateKeyPassword", ""},
-                        {"logFormat", "utf-8"},
-                        {"txSuffix", "null"},
-                        {"bufferSize", 65536}
+                        {"privateKeyPassword", ""}
                     }
                 },
                 {
@@ -260,10 +231,7 @@ QJsonObject PortModule::portConfigGet(const PortType::Value portType) {
                         {
                             "privateKeyPassword",
                             QJsonObject{{"type", "string"}, {"description", "Optional private key passphrase, saved in plaintext. Used only when secure is true."}}
-                        },
-                        {"logFormat", QJsonObject{{"enum", QJsonArray{"raw", "hex", "ascii", "utf-8"}}}},
-                        {"txSuffix", QJsonObject{{"enum", QJsonArray{"null", "crlf", "modbus crc", "modbus lrc"}}}},
-                        {"bufferSize", QJsonObject{{"type", "integer"}, {"minimum", 1}, {"maximum", 67108864}}}
+                        }
                     }
                 }
             };
@@ -284,10 +252,7 @@ QJsonObject PortModule::portConfigGet(const PortType::Value portType) {
                 {
                     "defaults", QJsonObject{
                         {"caCertificate", ""},
-                        {"privateKeyPassword", ""},
-                        {"logFormat", "utf-8"},
-                        {"txSuffix", "null"},
-                        {"bufferSize", 65536}
+                        {"privateKeyPassword", ""}
                     }
                 },
                 {
@@ -310,10 +275,7 @@ QJsonObject PortModule::portConfigGet(const PortType::Value portType) {
                                     "Optional file:// URL of a PEM CA bundle. Empty does not request client certificates; nonempty requires valid client certificates trusted by this bundle only, without the default trust store."
                                 }
                             }
-                        },
-                        {"logFormat", QJsonObject{{"enum", QJsonArray{"raw", "hex", "ascii", "utf-8"}}}},
-                        {"txSuffix", QJsonObject{{"enum", QJsonArray{"null", "crlf", "modbus crc", "modbus lrc"}}}},
-                        {"bufferSize", QJsonObject{{"type", "integer"}, {"minimum", 1}, {"maximum", 67108864}}}
+                        }
                     }
                 }
             };
@@ -329,10 +291,7 @@ QJsonObject PortModule::portConfigGet(const PortType::Value portType) {
                         {"caCertificate", ""},
                         {"certificate", ""},
                         {"privateKey", ""},
-                        {"privateKeyPassword", ""},
-                        {"logFormat", "utf-8"},
-                        {"txSuffix", "null"},
-                        {"bufferSize", 65536}
+                        {"privateKeyPassword", ""}
                     }
                 },
                 {
@@ -369,10 +328,7 @@ QJsonObject PortModule::portConfigGet(const PortType::Value portType) {
                         {
                             "privateKeyPassword",
                             QJsonObject{{"type", "string"}, {"description", "Optional private key passphrase, saved in plaintext. Used only when secure is true."}}
-                        },
-                        {"logFormat", QJsonObject{{"enum", QJsonArray{"raw", "hex", "ascii", "utf-8"}}}},
-                        {"txSuffix", QJsonObject{{"enum", QJsonArray{"null", "crlf", "modbus crc", "modbus lrc"}}}},
-                        {"bufferSize", QJsonObject{{"type", "integer"}, {"minimum", 1}, {"maximum", 67108864}}}
+                        }
                     }
                 }
             };
@@ -388,10 +344,7 @@ QJsonObject PortModule::portConfigGet(const PortType::Value portType) {
                         {"certificate", ""},
                         {"privateKey", ""},
                         {"caCertificate", ""},
-                        {"privateKeyPassword", ""},
-                        {"logFormat", "utf-8"},
-                        {"txSuffix", "null"},
-                        {"bufferSize", 65536}
+                        {"privateKeyPassword", ""}
                     }
                 },
                 {
@@ -420,10 +373,7 @@ QJsonObject PortModule::portConfigGet(const PortType::Value portType) {
                                     "Optional file:// URL of a PEM CA bundle. Empty does not request client certificates; nonempty requires valid client certificates trusted by this bundle only, without the default trust store. Used only when secure is true."
                                 }
                             }
-                        },
-                        {"logFormat", QJsonObject{{"enum", QJsonArray{"raw", "hex", "ascii", "utf-8"}}}},
-                        {"txSuffix", QJsonObject{{"enum", QJsonArray{"null", "crlf", "modbus crc", "modbus lrc"}}}},
-                        {"bufferSize", QJsonObject{{"type", "integer"}, {"minimum", 1}, {"maximum", 67108864}}}
+                        }
                     }
                 }
             };
@@ -434,22 +384,12 @@ QJsonObject PortModule::portConfigGet(const PortType::Value portType) {
                 {"type", "object"},
                 {"required", QJsonArray{"portName", "localHost", "localPort", "remoteHost", "remotePort"}},
                 {
-                    "defaults", QJsonObject{
-                        {"logFormat", "utf-8"},
-                        {"txSuffix", "null"},
-                        {"bufferSize", 65536}
-                    }
-                },
-                {
                     "properties", QJsonObject{
                         {"portName", QJsonObject{{"type", "string"}}},
                         {"localHost", QJsonObject{{"type", "string"}}},
                         {"localPort", QJsonObject{{"type", "integer"}, {"minimum", 0}, {"maximum", 65535}}},
                         {"remoteHost", QJsonObject{{"type", "string"}}},
-                        {"remotePort", QJsonObject{{"type", "integer"}, {"minimum", 1}, {"maximum", 65535}}},
-                        {"logFormat", QJsonObject{{"enum", QJsonArray{"raw", "hex", "ascii", "utf-8"}}}},
-                        {"txSuffix", QJsonObject{{"enum", QJsonArray{"null", "crlf", "modbus crc", "modbus lrc"}}}},
-                        {"bufferSize", QJsonObject{{"type", "integer"}, {"minimum", 1}, {"maximum", 67108864}}}
+                        {"remotePort", QJsonObject{{"type", "integer"}, {"minimum", 1}, {"maximum", 65535}}}
                     }
                 }
             };
@@ -460,20 +400,10 @@ QJsonObject PortModule::portConfigGet(const PortType::Value portType) {
                 {"type", "object"},
                 {"required", QJsonArray{"portName", "adapterAddress", "peripheralAddress"}},
                 {
-                    "defaults", QJsonObject{
-                        {"logFormat", "utf-8"},
-                        {"txSuffix", "null"},
-                        {"bufferSize", 65536}
-                    }
-                },
-                {
                     "properties", QJsonObject{
                         {"portName", QJsonObject{{"type", "string"}}},
                         {"adapterAddress", QJsonObject{{"type", "string"}}},
-                        {"peripheralAddress", QJsonObject{{"type", "string"}}},
-                        {"logFormat", QJsonObject{{"enum", QJsonArray{"raw", "hex", "ascii", "utf-8"}}}},
-                        {"txSuffix", QJsonObject{{"enum", QJsonArray{"null", "crlf", "modbus crc", "modbus lrc"}}}},
-                        {"bufferSize", QJsonObject{{"type", "integer"}, {"minimum", 1}, {"maximum", 67108864}}}
+                        {"peripheralAddress", QJsonObject{{"type", "string"}}}
                     }
                 }
             };
@@ -484,25 +414,31 @@ QJsonObject PortModule::portConfigGet(const PortType::Value portType) {
                 {"type", "object"},
                 {"required", QJsonArray{"portName", "path"}},
                 {
-                    "defaults", QJsonObject{
-                        {"logFormat", "utf-8"},
-                        {"txSuffix", "null"},
-                        {"bufferSize", 65536}
-                    }
-                },
-                {
                     "properties", QJsonObject{
                         {"portName", QJsonObject{{"type", "string"}}},
-                        {"path", QJsonObject{{"type", "string"}}},
-                        {"logFormat", QJsonObject{{"enum", QJsonArray{"raw", "hex", "ascii", "utf-8"}}}},
-                        {"txSuffix", QJsonObject{{"enum", QJsonArray{"null", "crlf", "modbus crc", "modbus lrc"}}}},
-                        {"bufferSize", QJsonObject{{"type", "integer"}, {"minimum", 1}, {"maximum", 67108864}}}
+                        {"path", QJsonObject{{"type", "string"}}}
                     }
                 }
             };
             break;
         }
         default: break;
+    }
+    if (!portConfig.isEmpty() && portType != PortType::Vision) {
+        auto defaults = portConfig.value("defaults").toObject();
+        defaults.insert("logFormat", "utf-8");
+        defaults.insert("bufferSize", 65536);
+        defaults.insert("overflowPolicy", OverflowPolicy::Close);
+        portConfig.insert("defaults", defaults);
+
+        auto properties = portConfig.value("properties").toObject();
+        properties.insert("logFormat", QJsonObject{{"enum", QJsonArray{"raw", "hex", "ascii", "utf-8"}}});
+        properties.insert("bufferSize", QJsonObject{{"type", "integer"}, {"minimum", 1}, {"maximum", 67108864}});
+        properties.insert("overflowPolicy", QJsonObject{
+                              {"enum", QJsonArray{OverflowPolicy::Close, OverflowPolicy::DropNewest, OverflowPolicy::DropOldest}},
+                              {"description", "0=close the port, peer or subscription; 1=drop the incoming chunk; 2=keep the latest bytes"}
+                          });
+        portConfig.insert("properties", properties);
     }
     return portConfig;
 }
@@ -607,11 +543,11 @@ QString PortModule::portCheck(const QJsonObject &portConfig, const QString &oldP
     const QJsonArray logFormats{"raw", "hex", "ascii", "utf-8"};
     if (!logFormats.contains(portConfig.value("logFormat"))) return "Port check failed: invalid logFormat.";
 
-    const QJsonArray suffixes{"null", "crlf", "modbus crc", "modbus lrc"};
-    if (!suffixes.contains(portConfig.value("txSuffix"))) return "Port check failed: invalid txSuffix.";
-
     const auto bufferSize = portConfig.value("bufferSize").toInt();
     if (bufferSize < 1 || bufferSize > 67108864) return "Port check failed: bufferSize must be between 1 and 67108864.";
+
+    const QJsonArray policies{OverflowPolicy::Close, OverflowPolicy::DropNewest, OverflowPolicy::DropOldest};
+    if (!policies.contains(portConfig.value("overflowPolicy"))) return "Port check failed: invalid overflowPolicy.";
     return {};
 }
 
@@ -787,7 +723,15 @@ QVariantList PortModule::localHosts() {
 }
 
 void PortModule::portDefaults(QJsonObject &portConfig) {
-    const auto defaults = portConfigGet(static_cast<PortType::Value>(portConfig.value("portType").toInt(-1))).value("defaults").toObject();
+    const auto type = static_cast<PortType::Value>(portConfig.value("portType").toInt(-1));
+    const auto schema = portConfigGet(type);
+    if (type != PortType::Vision) {
+        const auto properties = schema.value("properties").toObject();
+        for (const auto &key: portConfig.keys()) {
+            if (key != "portType" && !properties.contains(key)) portConfig.remove(key);
+        }
+    }
+    const auto defaults = schema.value("defaults").toObject();
     for (auto iterator = defaults.constBegin(); iterator != defaults.constEnd(); ++iterator) {
         if (!portConfig.contains(iterator.key())) portConfig.insert(iterator.key(), iterator.value());
     }

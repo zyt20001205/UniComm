@@ -1,11 +1,11 @@
 -- Configure an echo-capable serial, UDP, TCP/SSL client or WebSocket client
--- named "Echo" before running. Use txSuffix = "null" for this example.
+-- named "Echo" before running.
 print("Configured ports:", Port.list())
 local port = Port.get("Echo")
 port:open()
 print(port:info())
 
--- Discard old data, send a line, then inspect it without consuming it.
+-- Supply the line ending explicitly, then inspect the echo without consuming it.
 port:clear()
 port:write("Hello from UniComm\r\n")
 local preview = port:peekUntil("\r\n", 1000)

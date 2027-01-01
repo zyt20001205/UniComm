@@ -11,7 +11,7 @@ This **illustrative firmware** defines its own text commands. ESP32 boards have 
 
 The example firmware is ready when the port opens, sends no unsolicited lines and supports immediate readback. If opening resets the board, follow its documented startup sequence instead.
 
-1. Read `api_get` for `port` and `demo_get` for `port/common`. Match a dedicated, closed serial port named `Board` to the confirmed device. The example uses 115200 baud, 8N1 and `txSuffix = "null"` because Lua supplies CRLF. Confirm the suffix in the port settings.
+1. Read `api_get` for `port` and `demo_get` for `port/common`. Match a dedicated, closed serial port named `Board` to the confirmed device. The example uses 115200 baud and 8N1. The Lua script supplies CRLF.
 2. For a status check, get approval to open the selected port and send one query. Leave `allowSet` false. To fulfill an approved request to turn it on, set it true only if authorization covers the initial query, at most one set command and a follow-up query. The LED may stay on.
 3. Run the adapted Lua once. The one-second deadline applies to each line.
 

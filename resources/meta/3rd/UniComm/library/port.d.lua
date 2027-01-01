@@ -29,14 +29,13 @@ Port.Type = {
 ---| "ascii"
 ---| "utf-8"
 
----@alias PortSuffix
----| "null"
----| "crlf"
----| "modbus crc"
----| "modbus lrc"
+---@alias OverflowPolicy
+---| 0 # Close: reject the incoming chunk and close the port, affected server peer or BLE subscription.
+---| 1 # Drop Newest: discard the entire incoming chunk and keep the buffered bytes.
+---| 2 # Drop Oldest: keep the latest bufferSize bytes, even if this splits a message.
 
 ---@alias WebSocketMessageType
----| 1 # Text message. Data must be valid UTF-8 after applying the configured suffix.
+---| 1 # Text message. Data must be valid UTF-8.
 ---| 2 # Binary message. All byte values are preserved.
 
 ---@alias BluetoothLeMode
@@ -104,8 +103,8 @@ Port.Type = {
 ---@field parity? 0|2|3|4|5 (default: 0) 0=none, 2=even, 3=odd, 4=space, 5=mark.
 ---@field stopBits? 1|2|3 (default: 1) 1=one, 2=two, 3=one and a half.
 ---@field logFormat? PortLogFormat (default: "utf-8") Format used to render both transmitted and received data in the port log.
----@field txSuffix? PortSuffix (default: "null")
 ---@field bufferSize? integer (default: 65536) Receive buffer capacity in bytes, from 1 to 67108864.
+---@field overflowPolicy? OverflowPolicy (default: 0) Receive buffer overflow policy.
 
 ---[Vision demo](../demo/port/vision.lua)
 ---@class VisionPortConfig : PortConfig
@@ -116,16 +115,16 @@ Port.Type = {
 ---@field remoteHost string Remote hostname or IP address.
 ---@field remotePort integer Remote port from 1 to 65535.
 ---@field logFormat? PortLogFormat (default: "utf-8") Format used to render both transmitted and received data in the port log.
----@field txSuffix? PortSuffix (default: "null")
 ---@field bufferSize? integer (default: 65536) Receive buffer capacity in bytes, from 1 to 67108864.
+---@field overflowPolicy? OverflowPolicy (default: 0) Receive buffer overflow policy.
 
 ---[TCP server demo](../demo/port/tcpServer.lua)
 ---@class TcpServerPortConfig : PortConfig
 ---@field localHost string Local address on which the server listens.
 ---@field localPort integer Local listening port from 1 to 65535.
 ---@field logFormat? PortLogFormat (default: "utf-8") Format used to render both transmitted and received data in the port log.
----@field txSuffix? PortSuffix (default: "null")
 ---@field bufferSize? integer (default: 65536) Receive buffer capacity in bytes, from 1 to 67108864.
+---@field overflowPolicy? OverflowPolicy (default: 0) Receive buffer overflow policy.
 
 ---[SSL client demo](../demo/port/sslClient.lua)
 ---@class SslClientPortConfig : PortConfig
@@ -137,8 +136,8 @@ Port.Type = {
 ---@field privateKey? string (default: "") File URL of the matching PEM private key. Requires certificate and secure=true.
 ---@field privateKeyPassword? string (default: "") Private key passphrase, saved in plaintext. Used only when secure is true.
 ---@field logFormat? PortLogFormat (default: "utf-8") Format used to render both transmitted and received data in the port log.
----@field txSuffix? PortSuffix (default: "null")
 ---@field bufferSize? integer (default: 65536) Receive buffer capacity in bytes, from 1 to 67108864.
+---@field overflowPolicy? OverflowPolicy (default: 0) Receive buffer overflow policy.
 
 ---[SSL server demo](../demo/port/sslServer.lua)
 ---@class SslServerPortConfig : PortConfig
@@ -149,8 +148,8 @@ Port.Type = {
 ---@field privateKeyPassword? string (default: "") Private key passphrase, saved in plaintext.
 ---@field caCertificate? string (default: "") File URL of a PEM CA bundle. Empty does not request client certificates; nonempty requires valid client certificates trusted by this bundle only, without the default trust store.
 ---@field logFormat? PortLogFormat (default: "utf-8") Format used to render both transmitted and received data in the port log.
----@field txSuffix? PortSuffix (default: "null")
 ---@field bufferSize? integer (default: 65536) Receive buffer capacity in bytes, from 1 to 67108864.
+---@field overflowPolicy? OverflowPolicy (default: 0) Receive buffer overflow policy.
 
 ---[WebSocket client demo](../demo/port/websocketClient.lua)
 ---@class WebSocketClientPortConfig : PortConfig
@@ -162,8 +161,8 @@ Port.Type = {
 ---@field privateKey? string (default: "") File URL of the matching PEM private key. Requires certificate and secure=true.
 ---@field privateKeyPassword? string (default: "") Private key passphrase, saved in plaintext. Used only when secure is true.
 ---@field logFormat? PortLogFormat (default: "utf-8") Format used to render both transmitted and received data in the port log.
----@field txSuffix? PortSuffix (default: "null")
 ---@field bufferSize? integer (default: 65536) Receive buffer capacity in bytes, from 1 to 67108864.
+---@field overflowPolicy? OverflowPolicy (default: 0) Receive buffer overflow policy.
 
 ---[WebSocket server demo](../demo/port/websocketServer.lua)
 ---@class WebSocketServerPortConfig : PortConfig
@@ -175,8 +174,8 @@ Port.Type = {
 ---@field privateKeyPassword? string (default: "") Private key passphrase, saved in plaintext. Used only when secure is true.
 ---@field caCertificate? string (default: "") File URL of a PEM CA bundle. Empty does not request client certificates; nonempty requires valid client certificates trusted by this bundle only, without the default trust store. Used only when secure is true.
 ---@field logFormat? PortLogFormat (default: "utf-8") Format used to render both transmitted and received data in the port log.
----@field txSuffix? PortSuffix (default: "null")
 ---@field bufferSize? integer (default: 65536) Receive buffer capacity in bytes, from 1 to 67108864.
+---@field overflowPolicy? OverflowPolicy (default: 0) Receive buffer overflow policy.
 
 ---[UDP socket demo](../demo/port/udpSocket.lua)
 ---@class UdpSocketPortConfig : PortConfig
@@ -185,22 +184,22 @@ Port.Type = {
 ---@field remoteHost string Remote hostname or IP address.
 ---@field remotePort integer Remote port from 1 to 65535.
 ---@field logFormat? PortLogFormat (default: "utf-8") Format used to render both transmitted and received data in the port log.
----@field txSuffix? PortSuffix (default: "null")
 ---@field bufferSize? integer (default: 65536) Receive buffer capacity in bytes, from 1 to 67108864.
+---@field overflowPolicy? OverflowPolicy (default: 0) Receive buffer overflow policy.
 
 ---[Bluetooth LE demo](../demo/port/bluetoothLe.lua)
 ---@class BluetoothLePortConfig : PortConfig
 ---@field adapterAddress string Local Bluetooth adapter address recorded by discovery.
 ---@field peripheralAddress string Device address shown by Bluetooth discovery. No Service or Characteristic UUID is required to open a connection.
 ---@field logFormat? PortLogFormat (default: "utf-8")
----@field txSuffix? PortSuffix (default: "null")
 ---@field bufferSize? integer (default: 65536) Capacity of each subscribed characteristic's receive buffer, from 1 to 67108864 bytes.
+---@field overflowPolicy? OverflowPolicy (default: 0) Receive buffer overflow policy.
 
 ---@class HidPortConfig : PortConfig
 ---@field path string System path of one HID collection from `Port.enumerate(Port.Type.Hid)`.
 ---@field logFormat? PortLogFormat (default: "utf-8")
----@field txSuffix? PortSuffix (default: "null")
 ---@field bufferSize? integer (default: 65536) From 1 to 67108864 bytes.
+---@field overflowPolicy? OverflowPolicy (default: 0) Receive buffer overflow policy.
 
 ---@alias PortCreateConfig
 ---| SerialPortConfig
@@ -272,7 +271,7 @@ port = {}
 ---Returns a current information snapshot for this port.
 ---
 ---Available fields depend on the port type and may include status, addresses,
----buffer usage, and connected server peers.
+---buffer usage, and connected server peers. All non-Vision ports return the numeric `overflowPolicy`.
 ---SSL and WebSocket clients also return secure, caCertificate, certificate, privateKey,
 ---hasPrivateKeyPassword, protocol, and cipher.
 ---Certificate fields describe configuration, not proof of mutual authentication.
@@ -357,7 +356,7 @@ function port:clear() end
 function port:listen(callback) end
 
 ---
----Writes binary-safe data to this port.
+---Writes binary-safe data as supplied. Include any line endings or checksums in the data.
 ---
 ---TCP and SSL servers use `write(data, peerIp?)`. Omitting `peerIp` broadcasts
 ---to all connected peers. Other byte-stream port types ignore `peerIp`.
@@ -365,8 +364,7 @@ function port:listen(callback) end
 ---WebSocket writes default to binary. Use the messageType overload to send text.
 ---Bluetooth LE requires the characteristic or descriptor write overload instead.
 ---HID sends one Output Report per call. Include the Report ID as the first byte
----(zero for unnumbered reports). The total length including any configured suffix
----must not exceed `info().outputReportByteLength`. Use `txSuffix = "null"` for raw reports.
+---(zero for unnumbered reports). The total length must not exceed `info().outputReportByteLength`.
 ---A successful write does not confirm that the receiving application processed it.
 ---
 ---Vision ports are read-only. Use `read()` to obtain JPEG bytes.
@@ -381,8 +379,7 @@ function port:write(data, peerIp) end
 ---
 ---Sends one WebSocket message with an explicit type.
 ---
----Use 1 for UTF-8 text or 2 for binary. Text must remain valid UTF-8 after the
----configured suffix is applied; binary preserves arbitrary byte values.
+---Use 1 for valid UTF-8 text or 2 for binary. Binary preserves arbitrary byte values.
 ---For servers, omitting peerIp broadcasts to all peers; clients ignore it.
 ---Received text and binary share a byte buffer: message types and boundaries are discarded.
 ---
@@ -399,7 +396,7 @@ function port:write(data, messageType, peerIp) end
 ---
 ---Use mode 1 for Write Request or 2 for Write Command. The connected device must
 ---expose the characteristic under that service and support the selected capability.
----Data is sent unchanged, without a suffix or automatic splitting.
+---Data is sent unchanged, without automatic splitting.
 ---Write Request waits for a GATT acknowledgement, not an application reply.
 ---Write Command does not confirm receipt. UUIDs follow the explicit read overload's rules.
 ---Invalid arguments and device errors raise a Lua error.
@@ -418,7 +415,7 @@ function port:write(data, mode, serviceUuid, characteristicUuid) end
 ---
 ---The descriptor must belong to the selected characteristic. Its write permission
 ---is checked by the device, independently of the characteristic's capabilities.
----Data is sent unchanged, without a suffix. Read-only descriptors reject writes.
+---Data is sent unchanged. Read-only descriptors reject writes.
 ---Use subscribe/unsubscribe rather than writing CCCD (2902) to manage subscriptions.
 ---Invalid UUIDs, disconnected or non-BLE ports, and device errors raise a Lua error.
 ---
@@ -441,8 +438,8 @@ function port:write(data, serviceUuid, characteristicUuid, descriptorUuid) end
 ---The subscription call does not wait for the first update. Some devices require a documented write command before reporting data.
 ---Repeating the same subscription preserves its buffer. To change modes, unsubscribe first.
 ---Indicate confirmations are handled below Lua and do not wait for `read`.
----A failed subscription discards its new buffer. Buffer overflow logs an error, discards the affected buffer,
----and attempts to unsubscribe that characteristic only; other subscriptions and the BLE connection remain active.
+---A failed subscription discards its new buffer. Each subscription uses the port's `overflowPolicy`.
+---Close (0) unsubscribes only the affected characteristic. Both drop policies keep the subscription active.
 ---Invalid modes, UUIDs, unsupported capabilities, and device errors raise a Lua error.
 ---
 ---@param mode BluetoothLeMode Subscription mode: 3 for Notify or 4 for Indicate.

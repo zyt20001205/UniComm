@@ -85,4 +85,18 @@ namespace WebSocketMessageType {
     Q_ENUM_NS(Value)
 }
 
+namespace OverflowPolicy {
+    Q_NAMESPACE
+
+    QML_ELEMENT
+
+    enum Value : int {
+        Close,
+        DropNewest,
+        DropOldest
+    };
+
+    Q_ENUM_NS(Value)
+}
+
 #endif //UNICOMM_PORTTYPES_H
