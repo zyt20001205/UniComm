@@ -260,6 +260,6 @@ void SslServer::handleSocketErrors(const QSslSocket *sslServerPeer, const QList<
 
 void SslServer::handleLog(const LogType::Value type, const QByteArray &data, const QString &peerIp, const QString &logFormat) {
     const auto prefix = QString("[%1:%2 %3 %4]").arg(m_portConfig["localHost"].toString(), QString::number(m_portConfig["localPort"].toInt()),
-                                                     type == LogType::Transmit ? "-&gt;" : "&lt;-", peerIp);
+                                                     type == LogType::Transmit ? "->" : "<-", peerIp);
     emit appendData(type, prefix, data, logFormat.isEmpty() ? m_portConfig["logFormat"].toString() : logFormat);
 }

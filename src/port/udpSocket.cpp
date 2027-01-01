@@ -143,7 +143,7 @@ void UdpSocket::handleError() {
 
 void UdpSocket::handleLog(const LogType::Value type, const QByteArray &data, const QString &logFormat) {
     const auto prefix = QString("[%1:%2 %3 %4:%5]").arg(
-        m_portConfig["localHost"].toString(), QString::number(m_udpSocket->localPort()), type == LogType::Transmit ? "-&gt;" : "&lt;-",
+        m_portConfig["localHost"].toString(), QString::number(m_udpSocket->localPort()), type == LogType::Transmit ? "->" : "<-",
         m_portConfig["remoteHost"].toString(), QString::number(m_portConfig["remotePort"].toInt()));
     emit appendData(type, prefix, data, logFormat.isEmpty() ? m_portConfig["logFormat"].toString() : logFormat);
 }

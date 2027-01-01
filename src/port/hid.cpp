@@ -198,6 +198,6 @@ bool Hid::handleReadyRead() {
 }
 
 void Hid::handleLog(const LogType::Value type, const QByteArray &data, const QString &logFormat) {
-    const auto prefix = QString("[%1] %2").arg(m_portConfig["portName"].toString(), type == LogType::Transmit ? "-&gt;" : "&lt;-");
+    const auto prefix = QString("[%1] %2").arg(m_portConfig["portName"].toString(), type == LogType::Transmit ? "->" : "<-");
     emit appendData(type, prefix, data, logFormat.isEmpty() ? m_portConfig["logFormat"].toString() : logFormat);
 }

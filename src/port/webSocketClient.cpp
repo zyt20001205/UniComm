@@ -261,7 +261,7 @@ void WebSocketClient::handleErrors(const QList<QSslError> &errors) {
 }
 
 void WebSocketClient::handleLog(const LogType::Value type, const QByteArray &data, const QString &logFormat) {
-    const auto prefix = QString("[%1:%2 %3 %4]").arg(m_localHost, QString::number(m_localPort), type == LogType::Transmit ? "-&gt;" : "&lt;-", m_url.toString());
+    const auto prefix = QString("[%1:%2 %3 %4]").arg(m_localHost, QString::number(m_localPort), type == LogType::Transmit ? "->" : "<-", m_url.toString());
     emit appendData(type, prefix, data, logFormat.isEmpty() ? m_portConfig["logFormat"].toString() : logFormat);
 }
 

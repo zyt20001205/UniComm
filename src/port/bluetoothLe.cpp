@@ -494,6 +494,6 @@ void BluetoothLe::handleLog(const LogType::Value type, const QByteArray &data, c
     auto endpoint = QString("%1/%2/%3").arg(m_portConfig["peripheralAddress"].toString(), uni_cast<QBluetoothUuidShort>(serviceUuid).value,
                                             uni_cast<QBluetoothUuidShort>(characteristicUuid).value);
     if (descriptorUuid) endpoint += '/' + uni_cast<QBluetoothUuidShort>(*descriptorUuid).value;
-    const auto prefix = QString("[%1 %2 %3]").arg(m_portConfig["adapterAddress"].toString(), type == LogType::Transmit ? "-&gt;" : "&lt;-", endpoint);
+    const auto prefix = QString("[%1 %2 %3]").arg(m_portConfig["adapterAddress"].toString(), type == LogType::Transmit ? "->" : "<-", endpoint);
     emit appendData(type, prefix, data, m_portConfig["logFormat"].toString());
 }

@@ -9,6 +9,7 @@
 #include "core/fileModule.h"
 #include "core/globalManager.h"
 #include "mainWindow/toastModule.h"
+#include "util/cast/textCast.h"
 
 struct LogModule::LogBlockData final : QTextBlockUserData {
     explicit LogBlockData(const QString &text) : message(text) {}
@@ -17,19 +18,10 @@ struct LogModule::LogBlockData final : QTextBlockUserData {
 
     [[nodiscard]] QString text() const {
         if (!isData) return message;
-        if (format == "hex") return QString::fromLatin1(data.toHex(' ').toUpper());
-        if (format == "ascii") return QString::fromLatin1(data);
-        if (format != "raw") return QString::fromUtf8(data);
-        static constexpr char16_t hex[] = u"0123456789abcdef";
-        QString result(data.size() * 4, Qt::Uninitialized);
-        auto *out = result.data();
-        for (const quint8 byte: data) {
-            *out++ = u'\\';
-            *out++ = u'x';
-            *out++ = hex[byte >> 4];
-            *out++ = hex[byte & 0x0F];
-        }
-        return result;
+        if (format == "raw") return uni_cast<QRawText>(data);
+        if (format == "hex") return uni_cast<QHexText>(data);
+        if (format == "ascii") return uni_cast<QCtrlText>(QString::fromLatin1(data));
+        return uni_cast<QCtrlText>(QString::fromUtf8(data));
     }
 
     QString message;
@@ -128,8 +120,9 @@ void LogModule::logRender(const LogType::Value type, const QString &prefix, cons
     if (m_pause || !m_textDocument) return;
     const auto size = entry.isData ? entry.data.size() : entry.message.size();
     const bool collapsed = size >= m_collapseThreshold;
-    const auto message = collapsed ? QString("<a href='#expand'>[%1 %2 collapsed]</a>").arg(size).arg(entry.isData ? "bytes" : "chars") : entry.text();
-    auto line = QString("%1 %2").arg(prefix, message);
+    auto message = collapsed ? QString("<a href='#expand'>[%1 %2 collapsed]</a>").arg(size).arg(entry.isData ? "bytes" : "chars") : entry.text();
+    if (!collapsed && entry.isData) message = message.toHtmlEscaped();
+    auto line = QString("%1 %2").arg(prefix.toHtmlEscaped(), message);
     switch (type) {
         case LogType::Error: line = QString("<span style='color:%1'>%2</span>").arg(m_errorFore, line); break;
         case LogType::Warning: line = QString("<span style='color:%1'>%2</span>").arg(m_warningFore, line); break;
