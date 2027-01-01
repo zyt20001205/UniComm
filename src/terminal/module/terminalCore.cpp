@@ -1,5 +1,7 @@
 #include "terminal/module/terminalCore.h"
 
+#include <QMimeData>
+
 // public
 TerminalCore::TerminalCore() {
     if (ghostty_terminal_new(nullptr, &m_terminal, m_size.columns, m_size.rows) != GHOSTTY_SUCCESS ||
