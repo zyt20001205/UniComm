@@ -1,7 +1,5 @@
 #include "port/basePort.h"
 
-#include <QThread>
-
 #include "port/module/ringBuffer.h"
 
 // public

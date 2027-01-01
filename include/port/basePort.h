@@ -1,9 +1,11 @@
 #ifndef UNICOMM_BASEPORT_H
 #define UNICOMM_BASEPORT_H
 
-#include <QObject>
-#include <QStringList>
+#include <QMutex>
+#include <QScopeGuard>
+#include <QThread>
 #include <memory>
+#include <stdexcept>
 
 #include "types/logTypes.h"
 #include "types/portTypes.h"
@@ -29,6 +31,17 @@ public:
     virtual void close() = 0;
 
     virtual void clear() = 0;
+
+    [[nodiscard]] auto transaction() const {
+        const auto mutex = m_mutex;
+        const auto *thread = QThread::currentThread();
+        while (!mutex->tryLock(50)) {
+            if (thread->isInterruptionRequested()) throw std::runtime_error("terminated");
+        }
+        auto guard = qScopeGuard([mutex] { mutex->unlock(); });
+        if (thread->isInterruptionRequested()) throw std::runtime_error("terminated");
+        return guard;
+    }
 
     [[nodiscard]] virtual bool write(const QByteArray &txData, const QString &logFormat) {
         return false;
@@ -59,6 +72,7 @@ protected:
 private:
     [[nodiscard]] std::shared_ptr<RingBuffer> _bufferGet(const QStringList &source);
 
+    std::shared_ptr<QMutex> m_mutex{std::make_shared<QMutex>()};
     QThread *m_thread{};
 };
 
