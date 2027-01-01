@@ -32,9 +32,9 @@ public:
 
     void clear() override;
 
+protected:
     [[nodiscard]] bool write(const QByteArray &txData, const QString &logFormat) override;
 
-protected:
     [[nodiscard]] std::shared_ptr<RingBuffer> bufferGet(const QStringList &source) override;
 
 private:

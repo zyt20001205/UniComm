@@ -98,6 +98,7 @@ void SerialPort::clear() {
     if (m_buffer) m_buffer->clear();
 }
 
+// protected
 bool SerialPort::write(const QByteArray &txData, const QString &logFormat) {
     // check port status
     if (m_serialPort == nullptr || !m_serialPort->isOpen()) {
@@ -109,7 +110,6 @@ bool SerialPort::write(const QByteArray &txData, const QString &logFormat) {
     return true;
 }
 
-// protected
 std::shared_ptr<RingBuffer> SerialPort::bufferGet(const QStringList &) {
     return m_buffer;
 }

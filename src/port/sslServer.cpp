@@ -104,10 +104,6 @@ void SslServer::clear() {
     for (const auto &buffer: m_bufferHash) buffer->clear();
 }
 
-bool SslServer::write(const QByteArray &txData, const QString &logFormat) {
-    return write(txData, "", logFormat);
-}
-
 bool SslServer::write(const QByteArray &txData, const QString &peerIp, const QString &logFormat) {
     if (m_sslServer == nullptr || !m_sslServer->isListening()) {
         emit appendLog(LogType::Error, QString("[%1]").arg(m_portConfig["portName"].toString()), "not opened");
@@ -131,6 +127,10 @@ bool SslServer::write(const QByteArray &txData, const QString &peerIp, const QSt
 }
 
 // protected
+bool SslServer::write(const QByteArray &txData, const QString &logFormat) {
+    return write(txData, "", logFormat);
+}
+
 std::shared_ptr<RingBuffer> SslServer::bufferGet(const QStringList &source) {
     if (source.isEmpty() && m_peerHash.isEmpty()) return {};
     if (!m_sslServer || !m_sslServer->isListening()) {

@@ -115,6 +115,7 @@ void SslClient::clear() {
     if (m_buffer) m_buffer->clear();
 }
 
+// protected
 bool SslClient::write(const QByteArray &txData, const QString &logFormat) {
     // check port status
     if (m_sslClient == nullptr || m_sslClient->state() != QAbstractSocket::ConnectedState || !m_sslClient->isEncrypted()) {
@@ -126,7 +127,6 @@ bool SslClient::write(const QByteArray &txData, const QString &logFormat) {
     return true;
 }
 
-// protected
 std::shared_ptr<RingBuffer> SslClient::bufferGet(const QStringList &) {
     return m_buffer;
 }

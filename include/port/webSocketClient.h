@@ -31,11 +31,11 @@ public:
 
     void clear() override;
 
-    [[nodiscard]] bool write(const QByteArray &txData, const QString &logFormat) override;
-
     [[nodiscard]] bool write(const QByteArray &txData, WebSocketMessageType::Value messageType, const QString &logFormat);
 
 protected:
+    [[nodiscard]] bool write(const QByteArray &txData, const QString &logFormat) override;
+
     [[nodiscard]] std::shared_ptr<RingBuffer> bufferGet(const QStringList &source) override;
 
 private:

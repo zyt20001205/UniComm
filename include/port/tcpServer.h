@@ -30,11 +30,11 @@ public:
 
     [[nodiscard]] QVariantHash info() override;
 
-    [[nodiscard]] bool write(const QByteArray &txData, const QString &logFormat) override;
-
     [[nodiscard]] bool write(const QByteArray &txData, const QString &peerIp, const QString &logFormat);
 
 protected:
+    [[nodiscard]] bool write(const QByteArray &txData, const QString &logFormat) override;
+
     [[nodiscard]] std::shared_ptr<RingBuffer> bufferGet(const QStringList &source) override;
 
 private:

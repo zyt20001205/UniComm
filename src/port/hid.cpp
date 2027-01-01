@@ -97,6 +97,7 @@ void Hid::clear() {
     if (m_buffer) m_buffer->clear();
 }
 
+// protected
 bool Hid::write(const QByteArray &txData, const QString &logFormat) {
     const auto prefix = QString("[%1]").arg(m_portConfig["portName"].toString());
     if (!m_device) {
@@ -117,7 +118,6 @@ bool Hid::write(const QByteArray &txData, const QString &logFormat) {
     return true;
 }
 
-// protected
 std::shared_ptr<RingBuffer> Hid::bufferGet(const QStringList &) {
     return m_buffer;
 }

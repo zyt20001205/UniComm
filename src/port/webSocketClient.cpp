@@ -132,10 +132,6 @@ void WebSocketClient::clear() {
     if (m_buffer) m_buffer->clear();
 }
 
-bool WebSocketClient::write(const QByteArray &txData, const QString &logFormat) {
-    return write(txData, WebSocketMessageType::Binary, logFormat);
-}
-
 bool WebSocketClient::write(const QByteArray &txData, const WebSocketMessageType::Value messageType, const QString &logFormat) {
     if (messageType != WebSocketMessageType::Text && messageType != WebSocketMessageType::Binary) {
         emit appendLog(LogType::Error, QString("[%1]").arg(m_portConfig["portName"].toString()), "invalid message type");
@@ -161,6 +157,10 @@ bool WebSocketClient::write(const QByteArray &txData, const WebSocketMessageType
 }
 
 // protected
+bool WebSocketClient::write(const QByteArray &txData, const QString &logFormat) {
+    return write(txData, WebSocketMessageType::Binary, logFormat);
+}
+
 std::shared_ptr<RingBuffer> WebSocketClient::bufferGet(const QStringList &) {
     return m_buffer;
 }

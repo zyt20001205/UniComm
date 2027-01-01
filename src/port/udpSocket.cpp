@@ -74,6 +74,7 @@ void UdpSocket::clear() {
     if (m_buffer) m_buffer->clear();
 }
 
+// protected
 bool UdpSocket::write(const QByteArray &txData, const QString &logFormat) {
     // check port status
     if (m_udpSocket == nullptr || m_udpSocket->state() != QAbstractSocket::ConnectedState) {
@@ -85,7 +86,6 @@ bool UdpSocket::write(const QByteArray &txData, const QString &logFormat) {
     return true;
 }
 
-// protected
 std::shared_ptr<RingBuffer> UdpSocket::bufferGet(const QStringList &) {
     return m_buffer;
 }

@@ -1,0 +1,67 @@
+#include "port/portHandle.h"
+
+#include "port/module/ringBuffer.h"
+
+// public
+PortHandle::PortHandle(BasePort *port)
+    : m_port(port) {
+}
+
+PortType::Value PortHandle::type() const {
+    return portGet()->type();
+}
+
+QJsonObject PortHandle::config() const {
+    return dispatch(&BasePort::config);
+}
+
+QVariantHash PortHandle::info() const {
+    return dispatch(&BasePort::info);
+}
+
+bool PortHandle::open() const {
+    return dispatch(&BasePort::open);
+}
+
+void PortHandle::close() const {
+    dispatch(&BasePort::close);
+}
+
+void PortHandle::clear() const {
+    dispatch(&BasePort::clear);
+}
+
+bool PortHandle::write(const QByteArray &txData, const QString &logFormat) const {
+    return dispatch([&](BasePort *port) { return port->write(txData, logFormat); });
+}
+
+QByteArray PortHandle::read(const int length, const int timeout, const QStringList &source) const {
+    const auto buffer = bufferGet(source);
+    return buffer ? buffer->read(length, timeout) : QByteArray{};
+}
+
+QByteArray PortHandle::peek(const int length, const int timeout, const QStringList &source) const {
+    const auto buffer = bufferGet(source);
+    return buffer ? buffer->peek(length, timeout) : QByteArray{};
+}
+
+QByteArray PortHandle::readUntil(const QByteArray &text, const int timeout, const QStringList &source) const {
+    const auto buffer = bufferGet(source);
+    return buffer ? buffer->readUntil(text, timeout) : QByteArray{};
+}
+
+QByteArray PortHandle::peekUntil(const QByteArray &text, const int timeout, const QStringList &source) const {
+    const auto buffer = bufferGet(source);
+    return buffer ? buffer->peekUntil(text, timeout) : QByteArray{};
+}
+
+// private
+BasePort *PortHandle::portGet() const {
+    auto *port = m_port.data();
+    if (!port) throw std::runtime_error("port is no longer available");
+    return port;
+}
+
+std::shared_ptr<RingBuffer> PortHandle::bufferGet(const QStringList &source) const {
+    return dispatch([&](BasePort *port) { return port->bufferGet(source); });
+}

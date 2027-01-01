@@ -15,6 +15,7 @@ class RingBuffer;
 
 class BasePort : public QObject {
     Q_OBJECT
+    friend class PortHandle;
 
 public:
     explicit BasePort(QObject *parent = nullptr);
@@ -57,18 +58,6 @@ public:
         return guard;
     }
 
-    [[nodiscard]] virtual bool write(const QByteArray &txData, const QString &logFormat) {
-        return false;
-    }
-
-    [[nodiscard]] QByteArray read(int length, int timeout, const QStringList &source = {});
-
-    [[nodiscard]] QByteArray peek(int length, int timeout, const QStringList &source = {});
-
-    [[nodiscard]] QByteArray readUntil(const QByteArray &text, int timeout, const QStringList &source = {});
-
-    [[nodiscard]] QByteArray peekUntil(const QByteArray &text, int timeout, const QStringList &source = {});
-
 signals:
     void readyRead(const QStringList &source = {});
 
@@ -79,13 +68,15 @@ signals:
     void refreshPort(const QString &portName, bool active);
 
 protected:
+    [[nodiscard]] virtual bool write(const QByteArray &txData, const QString &logFormat) {
+        return false;
+    }
+
     [[nodiscard]] virtual std::shared_ptr<RingBuffer> bufferGet(const QStringList &) {
         return {};
     }
 
 private:
-    [[nodiscard]] std::shared_ptr<RingBuffer> _bufferGet(const QStringList &source);
-
     std::shared_ptr<QMutex> m_mutex{std::make_shared<QMutex>()};
     QThread *m_thread{};
 };

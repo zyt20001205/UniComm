@@ -95,6 +95,7 @@ void TcpClient::clear() {
     if (m_buffer) m_buffer->clear();
 }
 
+// protected
 bool TcpClient::write(const QByteArray &txData, const QString &logFormat) {
     // check port status
     if (m_tcpClient == nullptr || m_tcpClient->state() != QAbstractSocket::ConnectedState) {
@@ -106,7 +107,6 @@ bool TcpClient::write(const QByteArray &txData, const QString &logFormat) {
     return true;
 }
 
-// protected
 std::shared_ptr<RingBuffer> TcpClient::bufferGet(const QStringList &) {
     return m_buffer;
 }

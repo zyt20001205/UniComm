@@ -92,10 +92,6 @@ void TcpServer::clear() {
     for (const auto &buffer: m_bufferHash) buffer->clear();
 }
 
-bool TcpServer::write(const QByteArray &txData, const QString &logFormat) {
-    return write(txData, "", logFormat);
-}
-
 bool TcpServer::write(const QByteArray &txData, const QString &peerIp, const QString &logFormat) {
     // check port status
     if (m_tcpServer == nullptr || !m_tcpServer->isListening()) {
@@ -121,6 +117,10 @@ bool TcpServer::write(const QByteArray &txData, const QString &peerIp, const QSt
 }
 
 // protected
+bool TcpServer::write(const QByteArray &txData, const QString &logFormat) {
+    return write(txData, "", logFormat);
+}
+
 std::shared_ptr<RingBuffer> TcpServer::bufferGet(const QStringList &source) {
     if (source.isEmpty() && m_peerHash.isEmpty()) return {};
     if (!m_tcpServer || !m_tcpServer->isListening()) {
