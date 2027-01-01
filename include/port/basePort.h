@@ -2,6 +2,7 @@
 #define UNICOMM_BASEPORT_H
 
 #include <QMutex>
+#include <QPointer>
 #include <QScopeGuard>
 #include <QThread>
 #include <memory>
@@ -33,12 +34,25 @@ public:
     virtual void clear() = 0;
 
     [[nodiscard]] auto transaction() const {
+        thread_local int depth{};
         const auto mutex = m_mutex;
+        const QPointer port(this);
         const auto *thread = QThread::currentThread();
-        while (!mutex->tryLock(50)) {
-            if (thread->isInterruptionRequested()) throw std::runtime_error("terminated");
+        // Never wait for another port while holding a transaction.
+        if (depth > 0) {
+            if (!mutex->tryLock()) throw std::runtime_error("port is busy");
+        } else {
+            while (!mutex->tryLock(50)) {
+                if (thread->isInterruptionRequested()) throw std::runtime_error("terminated");
+            }
         }
-        auto guard = qScopeGuard([mutex] { mutex->unlock(); });
+
+        ++depth;
+        auto guard = qScopeGuard([mutex] {
+            --depth;
+            mutex->unlock();
+        });
+        if (!port) throw std::runtime_error("port is no longer available");
         if (thread->isInterruptionRequested()) throw std::runtime_error("terminated");
         return guard;
     }
