@@ -1,4 +1,4 @@
-#include "terminal/module/terminalCast.h"
+#include "util/cast/terminalCast.h"
 
 // color
 template<>
@@ -58,12 +58,15 @@ QImage uni_cast<QImage, GhosttyKittyGraphicsImage>(const GhosttyKittyGraphicsIma
         ghostty_kitty_graphics_image_get(from, GHOSTTY_KITTY_GRAPHICS_IMAGE_DATA_WIDTH, &width) != GHOSTTY_SUCCESS ||
         ghostty_kitty_graphics_image_get(from, GHOSTTY_KITTY_GRAPHICS_IMAGE_DATA_HEIGHT, &height) != GHOSTTY_SUCCESS ||
         ghostty_kitty_graphics_image_get(from, GHOSTTY_KITTY_GRAPHICS_IMAGE_DATA_FORMAT, &format) != GHOSTTY_SUCCESS ||
-        ghostty_kitty_graphics_image_get(from, GHOSTTY_KITTY_GRAPHICS_IMAGE_DATA_PIXELS, &pixels) != GHOSTTY_SUCCESS) return {};
+        ghostty_kitty_graphics_image_get(from, GHOSTTY_KITTY_GRAPHICS_IMAGE_DATA_PIXELS, &pixels) != GHOSTTY_SUCCESS)
+        return {};
 
     QImage::Format imageFormat;
     switch (format) {
-        case GHOSTTY_KITTY_IMAGE_FORMAT_RGB: imageFormat = QImage::Format_RGB888; break;
-        case GHOSTTY_KITTY_IMAGE_FORMAT_RGBA: imageFormat = QImage::Format_RGBA8888; break;
+        case GHOSTTY_KITTY_IMAGE_FORMAT_RGB: imageFormat = QImage::Format_RGB888;
+            break;
+        case GHOSTTY_KITTY_IMAGE_FORMAT_RGBA: imageFormat = QImage::Format_RGBA8888;
+            break;
         default: return {};
     }
     // Ghostty owns tightly packed pixels only until the next terminal mutation.

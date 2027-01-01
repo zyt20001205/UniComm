@@ -4,7 +4,7 @@
 #include <QFont>
 #include <QPalette>
 
-#include "terminal/module/terminalCast.h"
+#include "util/cast/terminalCast.h"
 
 class TerminalRenderer {
     Q_DISABLE_COPY_MOVE(TerminalRenderer)

@@ -5,7 +5,7 @@
 #include <QSinglePointEvent>
 #include <ghostty/vt.h>
 
-#include "util/uniCastBase.h"
+#include "util/cast/uniCastBase.h"
 
 // color
 template<>

@@ -1,9 +1,7 @@
 #ifndef UNICOMM_TERMINALCORE_H
 #define UNICOMM_TERMINALCORE_H
 
-#include <QMimeData>
-
-#include "terminal/module/terminalCast.h"
+#include "util/cast/terminalCast.h"
 
 class TerminalCore : public QObject {
     Q_OBJECT
