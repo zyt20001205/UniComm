@@ -1,11 +1,9 @@
 #include "port/tcpServer.h"
 
-#include <QScopedValueRollback>
 #include <QTcpServer>
 #include <QTcpSocket>
 
 #include "port/module/ringBuffer.h"
-#include "util/uniCast.h"
 
 TcpServer::TcpServer(const QJsonObject &portConfig, QObject *parent)
     : BasePort(parent),
@@ -28,19 +26,20 @@ QVariantHash TcpServer::info() {
     QVariantHash infoHash = {
         {"status", m_tcpServer && m_tcpServer->isListening() ? "opened" : "closed"},
         {"localHost", m_portConfig["localHost"].toString()},
-        {"localPort", QString::number(m_portConfig["localPort"].toInt())}
+        {"localPort", m_portConfig["localPort"].toInt()},
+        {"overflowPolicy", m_portConfig["overflowPolicy"].toInt()}
     };
     int index = 1;
     for (const auto &peerIp: m_peerHash.keys()) {
         const auto *peer = m_peerHash.value(peerIp);
-        auto *buffer = m_bufferHash.value(peerIp);
+        const auto buffer = m_bufferHash.value(peerIp);
         infoHash.insert("peer" + QString::number(index++), QVariantHash{
-            {"peerIp", peerIp},
-            {"peerAddress", peer->peerAddress().toString()},
-            {"peerPort", peer->peerPort()},
-            {"used", QString::number(buffer->used())},
-            {"capacity", QString::number(m_portConfig["bufferSize"].toInt())}
-        });
+                            {"peerIp", peerIp},
+                            {"peerAddress", peer->peerAddress().toString()},
+                            {"peerPort", peer->peerPort()},
+                            {"used", buffer->used()},
+                            {"capacity", m_portConfig["bufferSize"].toInt()}
+                        });
     }
     return infoHash;
 }
@@ -72,6 +71,7 @@ void TcpServer::close() {
     if (m_tcpServer == nullptr) return;
     // port close
     m_tcpServer->close();
+    for (const auto &buffer: m_bufferHash) buffer->close();
     const auto peers = m_peerHash.values();
     for (QTcpSocket *tcpServerPeer: peers) {
         if (tcpServerPeer) {
@@ -83,67 +83,54 @@ void TcpServer::close() {
         }
     }
     m_peerHash.clear();
-    qDeleteAll(m_bufferHash);
     m_bufferHash.clear();
-    clear();
     emit refreshPort(m_portConfig["portName"].toString(), false);
     emit appendLog(LogType::Info, QString("[%1]").arg(m_portConfig["portName"].toString()), "closed");
 }
 
 void TcpServer::clear() {
-    for (RingBuffer *buffer: m_bufferHash) {
-        buffer->clear();
+    for (const auto &buffer: m_bufferHash) buffer->clear();
+}
+
+bool TcpServer::write(const QByteArray &txData, const QString &logFormat) {
+    return write(txData, "", logFormat);
+}
+
+bool TcpServer::write(const QByteArray &txData, const QString &peerIp, const QString &logFormat) {
+    // check port status
+    if (m_tcpServer == nullptr || !m_tcpServer->isListening()) {
+        emit appendLog(LogType::Error, QString("[%1]").arg(m_portConfig["portName"].toString()), "not opened");
+        return false;
     }
+    if (peerIp.isEmpty()) {
+        for (QTcpSocket *tcpServerPeer: m_peerHash) {
+            tcpServerPeer->write(txData);
+            handleLog(LogType::Transmit, txData, tcpServerPeer->property("peerIp").toString(), logFormat);
+        }
+    } else {
+        const auto peer = m_peerHash.constFind(peerIp);
+        if (peer == m_peerHash.constEnd()) {
+            emit appendLog(LogType::Error, QString("[%1]").arg(m_portConfig["portName"].toString()), "peer not found");
+            return false;
+        }
+        QTcpSocket *tcpServerPeer = peer.value();
+        tcpServerPeer->write(txData);
+        handleLog(LogType::Transmit, txData, peerIp, logFormat);
+    }
+    return true;
 }
 
-bool TcpServer::write(const QByteArray &txData, const QString &logFormat, const QString &txSuffix) {
-    QScopedValueRollback configRollback(m_portConfig);
-    if (!logFormat.isEmpty()) m_portConfig["logFormat"] = logFormat;
-    if (!txSuffix.isEmpty()) m_portConfig["txSuffix"] = txSuffix;
-    QByteArray f_txData = txData;
-    if (m_portConfig["txSuffix"].toString() == "crlf") f_txData += "\r\n";
-    else if (m_portConfig["txSuffix"].toString() == "modbus crc") f_txData += uni_cast<ModbusCRC>(f_txData).value;
-    else if (m_portConfig["txSuffix"].toString() == "modbus lrc") f_txData += uni_cast<ModbusLRC>(f_txData).value;
-    // call handle write
-    return handleWrite(f_txData);
-}
-
-bool TcpServer::write(const QByteArray &txData, const QString &peerIp, const QString &logFormat, const QString &txSuffix) {
-    QScopedValueRollback configRollback(m_portConfig);
-    if (!logFormat.isEmpty()) m_portConfig["logFormat"] = logFormat;
-    if (!txSuffix.isEmpty()) m_portConfig["txSuffix"] = txSuffix;
-    QByteArray f_txData = txData;
-    if (m_portConfig["txSuffix"].toString() == "crlf") f_txData += "\r\n";
-    else if (m_portConfig["txSuffix"].toString() == "modbus crc") f_txData += uni_cast<ModbusCRC>(f_txData).value;
-    else if (m_portConfig["txSuffix"].toString() == "modbus lrc") f_txData += uni_cast<ModbusLRC>(f_txData).value;
-    // call handle write
-    return handleWrite(f_txData, peerIp);
-}
-
-QByteArray TcpServer::read(const int length, const int timeout, const QString &logFormat, const bool peek) {
-    QScopedValueRollback configRollback(m_portConfig);
-    if (!logFormat.isEmpty()) m_portConfig["logFormat"] = logFormat;
-    if (m_peerHash.isEmpty()) return {};
-    return handleRead(length, timeout, m_peerHash.keys().first(), peek);
-}
-
-QByteArray TcpServer::read(const int length, const int timeout, const QString &peerIp, const QString &logFormat, const bool peek) {
-    QScopedValueRollback configRollback(m_portConfig);
-    if (!logFormat.isEmpty()) m_portConfig["logFormat"] = logFormat;
-    return handleRead(length, timeout, peerIp, peek);
-}
-
-QByteArray TcpServer::readUntil(const QByteArray &text, const int timeout, const QString &logFormat, const bool peek) {
-    QScopedValueRollback configRollback(m_portConfig);
-    if (!logFormat.isEmpty()) m_portConfig["logFormat"] = logFormat;
-    if (m_peerHash.isEmpty()) return {};
-    return handleReadUntil(text, timeout, m_peerHash.keys().first(), peek);
-}
-
-QByteArray TcpServer::readUntil(const QByteArray &text, const int timeout, const QString &peerIp, const QString &logFormat, const bool peek) {
-    QScopedValueRollback configRollback(m_portConfig);
-    if (!logFormat.isEmpty()) m_portConfig["logFormat"] = logFormat;
-    return handleReadUntil(text, timeout, peerIp, peek);
+// protected
+std::shared_ptr<RingBuffer> TcpServer::bufferGet(const QStringList &source) {
+    if (source.isEmpty() && m_peerHash.isEmpty()) return {};
+    if (!m_tcpServer || !m_tcpServer->isListening()) {
+        emit appendLog(LogType::Error, QString("[%1]").arg(m_portConfig["portName"].toString()), "not opened");
+        return {};
+    }
+    const auto peerIp = source.isEmpty() ? m_peerHash.constBegin().key() : source.first();
+    const auto buffer = m_bufferHash.value(peerIp);
+    if (!buffer) emit appendLog(LogType::Error, QString("[%1]").arg(m_portConfig["portName"].toString()), "peer not found");
+    return buffer;
 }
 
 // private
@@ -158,14 +145,15 @@ void TcpServer::handleStateChanged(QTcpSocket *tcpServerPeer, const QAbstractSoc
                 return;
             }
             m_peerHash.remove(peerIp);
-            delete m_bufferHash.take(peerIp);
+            m_bufferHash.take(peerIp)->close();
             tcpServerPeer->deleteLater();
             message = QString("lost connection from %1").arg(peerIp);
         }
         break;
         case QAbstractSocket::ConnectedState:
+            if (const auto previous = m_bufferHash.value(peerIp)) previous->close();
             m_peerHash.insert(peerIp, tcpServerPeer);
-            m_bufferHash.insert(peerIp, new RingBuffer(m_portConfig["bufferSize"].toInt()));
+            m_bufferHash.insert(peerIp, std::make_shared<RingBuffer>(m_portConfig["bufferSize"].toInt(), m_portConfig["overflowPolicy"].toInt() == OverflowPolicy::DropOldest));
             message = QString("accepts connection from %1").arg(peerIp);
             break;
         case QAbstractSocket::ClosingState:
@@ -193,11 +181,12 @@ void TcpServer::handleReadyRead(QTcpSocket *tcpServerPeer) {
     const QString peerIp = tcpServerPeer->property("peerIp").toString();
     const auto rxData = tcpServerPeer->readAll();
     if (rxData.isEmpty()) return;
-    auto *buffer = m_bufferHash.value(peerIp, nullptr);
-    if (buffer == nullptr) return;
+    const auto buffer = m_bufferHash.value(peerIp);
+    if (!buffer || m_peerHash.value(peerIp) != tcpServerPeer) return;
     if (buffer->write(rxData) != rxData.size()) {
+        if (buffer->isClosed()) return;
         emit appendLog(LogType::Error, QString("[%1]").arg(peerIp), "buffer overflow");
-        tcpServerPeer->disconnectFromHost();
+        if (m_portConfig["overflowPolicy"].toInt() == OverflowPolicy::Close) tcpServerPeer->disconnectFromHost();
         return;
     }
     handleLog(LogType::Receive, rxData, peerIp);
@@ -219,82 +208,8 @@ void TcpServer::handleSocketError(const QTcpSocket *tcpServerPeer, const QAbstra
     emit appendLog(LogType::Error, QString("[%1]").arg(peerIp), QString("error: %1").arg(tcpServerPeer->errorString()));
 }
 
-bool TcpServer::handleWrite(const QByteArray &f_txData, const QString &peerIp) {
-    // check port status
-    if (m_tcpServer == nullptr || !m_tcpServer->isListening()) {
-        emit appendLog(LogType::Error, QString("[%1]").arg(m_portConfig["portName"].toString()), "not opened");
-        return false;
-    }
-    if (peerIp.isEmpty()) {
-        for (QTcpSocket *tcpServerPeer: m_peerHash) {
-            tcpServerPeer->write(f_txData);
-            handleLog(LogType::Transmit, f_txData, tcpServerPeer->property("peerIp").toString());
-        }
-    } else {
-        const auto peer = m_peerHash.constFind(peerIp);
-        if (peer == m_peerHash.constEnd()) {
-            emit appendLog(LogType::Error, QString("[%1]").arg(m_portConfig["portName"].toString()), "peer not found");
-            return false;
-        }
-        QTcpSocket *tcpServerPeer = peer.value();
-        tcpServerPeer->write(f_txData);
-        handleLog(LogType::Transmit, f_txData, peerIp);
-    }
-    return true;
-}
-
-QByteArray TcpServer::handleRead(const int length, const int timeout, const QString &peerIp, const bool peek) {
-    // check port status
-    if (m_tcpServer == nullptr || !m_tcpServer->isListening()) {
-        emit appendLog(LogType::Error, QString("[%1]").arg(m_portConfig["portName"].toString()), "not opened");
-        return {};
-    }
-    auto *buffer = m_bufferHash.value(peerIp, nullptr);
-    auto *peer = m_peerHash.value(peerIp, nullptr);
-    if (buffer == nullptr || peer == nullptr) {
-        emit appendLog(LogType::Error, QString("[%1]").arg(m_portConfig["portName"].toString()), "peer not found");
-        return {};
-    }
-    const int minimum = length == 0 ? 1 : length;
-    const QDeadlineTimer deadline(timeout);
-    while (buffer->used() < minimum) {
-        if (deadline.hasExpired()) break;
-        peer->waitForReadyRead(10);
-        buffer = m_bufferHash.value(peerIp, nullptr);
-        peer = m_peerHash.value(peerIp, nullptr);
-        if (buffer == nullptr || peer == nullptr) return {};
-    }
-    return buffer->read(length, peek);
-}
-
-QByteArray TcpServer::handleReadUntil(const QByteArray &text, const int timeout, const QString &peerIp, const bool peek) {
-    // check port status
-    if (m_tcpServer == nullptr || !m_tcpServer->isListening()) {
-        emit appendLog(LogType::Error, QString("[%1]").arg(m_portConfig["portName"].toString()), "not opened");
-        return {};
-    }
-    if (text.isEmpty()) return {};
-    auto *buffer = m_bufferHash.value(peerIp, nullptr);
-    auto *peer = m_peerHash.value(peerIp, nullptr);
-    if (buffer == nullptr || peer == nullptr) {
-        emit appendLog(LogType::Error, QString("[%1]").arg(m_portConfig["portName"].toString()), "peer not found");
-        return {};
-    }
-    const QDeadlineTimer deadline(timeout);
-    QByteArray data = buffer->readUntil(text, peek);
-    while (data.isEmpty()) {
-        if (deadline.hasExpired()) break;
-        peer->waitForReadyRead(10);
-        buffer = m_bufferHash.value(peerIp, nullptr);
-        peer = m_peerHash.value(peerIp, nullptr);
-        if (buffer == nullptr || peer == nullptr) return {};
-        data = buffer->readUntil(text, peek);
-    }
-    return data;
-}
-
-void TcpServer::handleLog(const LogType::Value type, const QByteArray &data, const QString &peerIp) {
+void TcpServer::handleLog(const LogType::Value type, const QByteArray &data, const QString &peerIp, const QString &logFormat) {
     const auto prefix = QString("[%1:%2 %3 %4]").arg(m_portConfig["localHost"].toString(), QString::number(m_portConfig["localPort"].toInt()),
                                                      type == LogType::Transmit ? "-&gt;" : "&lt;-", peerIp);
-    emit appendData(type, prefix, data, m_portConfig["logFormat"].toString());
+    emit appendData(type, prefix, data, logFormat.isEmpty() ? m_portConfig["logFormat"].toString() : logFormat);
 }

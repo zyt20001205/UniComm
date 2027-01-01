@@ -271,7 +271,9 @@ port = {}
 ---Returns a current information snapshot for this port.
 ---
 ---Available fields depend on the port type and may include status, addresses,
----buffer usage, and connected server peers. All non-Vision ports return the numeric `overflowPolicy`.
+---buffer usage, and connected server peers. All non-Vision ports return an integer `overflowPolicy`.
+---Port numbers, `mtu`, `bufferSize`, `bufferUsed`, and peer `used` and `capacity` are integers.
+---Serial ports report integer `baudRate` and `dataBits`. `stopBits` is the actual count (1, 1.5 or 2), not the configuration code.
 ---SSL and WebSocket clients also return secure, caCertificate, certificate, privateKey,
 ---hasPrivateKeyPassword, protocol, and cipher.
 ---Certificate fields describe configuration, not proof of mutual authentication.
@@ -287,7 +289,7 @@ port = {}
 ---`descriptors` is an array of lowercase, full Descriptor UUID strings, empty when none are discovered.
 ---Descriptor values and access permissions are not read or inferred during discovery.
 ---Active subscriptions appear in `subscriptions[serviceUuid][characteristicUuid]`,
----with integer `mode`, string `bufferSize`, and string `bufferUsed` fields.
+---with integer `mode`, `bufferSize`, and `bufferUsed` fields.
 ---Top-level `bufferUsed` is the sum across subscriptions; `bufferSize` is the capacity per characteristic.
 ---The UUID keys are lowercase; both tables are empty after disconnecting.
 ---HID ports return `status`, `portName`, `path`, `bufferSize` and `bufferUsed`. While open, device information

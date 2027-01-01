@@ -1,6 +1,5 @@
 #include "port/bluetoothLe.h"
 
-#include <QDeadlineTimer>
 #include <QPointer>
 #include <QScopeGuard>
 #include <QTimer>
@@ -162,8 +161,8 @@ QVariantHash BluetoothLe::info() {
                 bufferUsed += used;
                 subscribed.insert(characteristic.key(), QVariantHash{
                                       {"mode", subscription->mode},
-                                      {"bufferSize", QString::number(m_portConfig["bufferSize"].toInt())},
-                                      {"bufferUsed", QString::number(used)}
+                                      {"bufferSize", m_portConfig["bufferSize"].toInt()},
+                                      {"bufferUsed", used}
                                   });
             }
         }
@@ -188,9 +187,10 @@ QVariantHash BluetoothLe::info() {
         {"peripheralAddress", m_portConfig["peripheralAddress"].toString()},
         {"services", services},
         {"subscriptions", subscriptions},
-        {"mtu", QString::number(m_mtu)},
-        {"bufferSize", QString::number(m_portConfig["bufferSize"].toInt())},
-        {"bufferUsed", QString::number(bufferUsed)}
+        {"mtu", m_mtu},
+        {"bufferSize", m_portConfig["bufferSize"].toInt()},
+        {"bufferUsed", bufferUsed},
+        {"overflowPolicy", m_portConfig["overflowPolicy"].toInt()}
     };
 }
 
@@ -384,43 +384,10 @@ QByteArray BluetoothLe::read(const QString &serviceUuid, const QString &characte
     return rxData;
 }
 
-QByteArray BluetoothLe::read(const int length, const int timeout, const QString &serviceUuid, const QString &characteristicUuid, const bool peek) {
-    const auto subscription = m_services.value(serviceUuid).value(characteristicUuid).subscription;
-    if (!subscription || length < 0) return {};
-    const int minimum = length == 0 ? 1 : length;
-    const QDeadlineTimer deadline(timeout);
-    QEventLoop loop;
-    while (subscription->buffer.used() < minimum) {
-        if (!subscription->active || m_state != State::Connected || deadline.hasExpired()) break;
-        const auto interval = deadline.isForever() ? 10 : static_cast<int>(qMin<qint64>(10, deadline.remainingTime()));
-        QTimer::singleShot(interval, &loop, &QEventLoop::quit);
-        loop.exec();
-    }
-    if (!subscription->active || m_state != State::Connected) return {};
-    return subscription->buffer.read(length, peek);
-}
-
-QByteArray BluetoothLe::readUntil(const QByteArray &text, const int timeout, const QString &serviceUuid, const QString &characteristicUuid, const bool peek) {
-    const auto subscription = m_services.value(serviceUuid).value(characteristicUuid).subscription;
-    if (!subscription || text.isEmpty()) return {};
-    const QDeadlineTimer deadline(timeout);
-    QEventLoop loop;
-    QByteArray data = subscription->buffer.readUntil(text, peek);
-    while (data.isEmpty()) {
-        if (!subscription->active || m_state != State::Connected || deadline.hasExpired()) break;
-        const auto interval = deadline.isForever() ? 10 : static_cast<int>(qMin<qint64>(10, deadline.remainingTime()));
-        QTimer::singleShot(interval, &loop, &QEventLoop::quit);
-        loop.exec();
-        if (!subscription->active || m_state != State::Connected) return {};
-        data = subscription->buffer.readUntil(text, peek);
-    }
-    return data;
-}
-
 void BluetoothLe::subscribe(const int mode, const QString &serviceUuid, const QString &characteristicUuid) {
     auto &characteristic = m_services[serviceUuid][characteristicUuid];
     if (characteristic.subscription) return;
-    const auto subscription = std::make_shared<Subscription>(mode, m_portConfig["bufferSize"].toInt());
+    const auto subscription = std::make_shared<Subscription>(mode, m_portConfig["bufferSize"].toInt(), m_portConfig["overflowPolicy"].toInt() == OverflowPolicy::DropOldest);
     characteristic.subscription = subscription;
     const auto callback = [port = QPointer(this), weak = std::weak_ptr(subscription), serviceUuid, characteristicUuid](SimpleBLE::ByteArray data) {
         if (!port) return;
@@ -433,7 +400,7 @@ void BluetoothLe::subscribe(const int mode, const QString &serviceUuid, const QS
         if (mode == Capability::Notify) m_peripheral.notify(serviceUuid.toStdString(), characteristicUuid.toStdString(), callback);
         else m_peripheral.indicate(serviceUuid.toStdString(), characteristicUuid.toStdString(), callback);
     } catch (...) {
-        subscription->active = false;
+        subscription->buffer.close();
         characteristic.subscription.reset();
         try {
             m_peripheral.unsubscribe(serviceUuid.toStdString(), characteristicUuid.toStdString());
@@ -447,8 +414,16 @@ void BluetoothLe::unsubscribe(const QString &serviceUuid, const QString &charact
     auto &characteristic = m_services.find(serviceUuid).value().find(characteristicUuid).value();
     const auto subscription = std::exchange(characteristic.subscription, {});
     if (!subscription) return;
-    subscription->active = false;
+    subscription->buffer.close();
     m_peripheral.unsubscribe(serviceUuid.toStdString(), characteristicUuid.toStdString());
+}
+
+// protected
+std::shared_ptr<RingBuffer> BluetoothLe::bufferGet(const QStringList &source) {
+    if (source.size() != 2) return {};
+    const auto subscription = m_services.value(source[0]).value(source[1]).subscription;
+    if (!subscription) return {};
+    return {subscription, &subscription->buffer};
 }
 
 // private
@@ -472,7 +447,7 @@ void BluetoothLe::handleStateChanged(const int state) {
             m_mtu = 0;
             for (auto &service: m_services) {
                 for (auto &characteristic: service) {
-                    if (characteristic.subscription) characteristic.subscription->active = false;
+                    if (characteristic.subscription) characteristic.subscription->buffer.close();
                 }
             }
             m_services.clear();
@@ -494,11 +469,13 @@ void BluetoothLe::handleStateChanged(const int state) {
 }
 
 void BluetoothLe::handleReadyRead(Subscription *subscription, const QByteArray &rxData, const QString &serviceUuid, const QString &characteristicUuid) {
-    if (m_state != State::Connected || !subscription->active || rxData.isEmpty()) return;
+    if (m_state != State::Connected || rxData.isEmpty()) return;
     if (subscription->buffer.write(rxData) != rxData.size()) {
+        if (subscription->buffer.isClosed()) return;
         const auto source = QString("[%1/%2/%3]").arg(m_portConfig["portName"].toString(), uni_cast<QBluetoothUuidShort>(serviceUuid).value,
                                                       uni_cast<QBluetoothUuidShort>(characteristicUuid).value);
         emit appendLog(LogType::Error, source, "buffer overflow");
+        if (m_portConfig["overflowPolicy"].toInt() != OverflowPolicy::Close) return;
         try {
             unsubscribe(serviceUuid, characteristicUuid);
         } catch (const std::exception &exception) {
@@ -512,7 +489,8 @@ void BluetoothLe::handleReadyRead(Subscription *subscription, const QByteArray &
     emit readyRead({serviceUuid, characteristicUuid});
 }
 
-void BluetoothLe::handleLog(const LogType::Value type, const QByteArray &data, const QString &serviceUuid, const QString &characteristicUuid, const std::optional<QString> &descriptorUuid) {
+void BluetoothLe::handleLog(const LogType::Value type, const QByteArray &data, const QString &serviceUuid, const QString &characteristicUuid,
+                            const std::optional<QString> &descriptorUuid) {
     auto endpoint = QString("%1/%2/%3").arg(m_portConfig["peripheralAddress"].toString(), uni_cast<QBluetoothUuidShort>(serviceUuid).value,
                                             uni_cast<QBluetoothUuidShort>(characteristicUuid).value);
     if (descriptorUuid) endpoint += '/' + uni_cast<QBluetoothUuidShort>(*descriptorUuid).value;

@@ -3,10 +3,10 @@
 
 #include <QAbstractSocket>
 #include <QJsonObject>
+#include <memory>
 
 #include "basePort.h"
 
-class RingBuffer;
 class QTcpServer;
 class QTcpSocket;
 
@@ -30,17 +30,12 @@ public:
 
     [[nodiscard]] QVariantHash info() override;
 
-    [[nodiscard]] bool write(const QByteArray &txData, const QString &logFormat, const QString &txSuffix) override;
+    [[nodiscard]] bool write(const QByteArray &txData, const QString &logFormat) override;
 
-    [[nodiscard]] bool write(const QByteArray &txData, const QString &peerIp, const QString &logFormat, const QString &txSuffix);
+    [[nodiscard]] bool write(const QByteArray &txData, const QString &peerIp, const QString &logFormat);
 
-    [[nodiscard]] QByteArray read(int length, int timeout, const QString &logFormat, bool peek) override;
-
-    [[nodiscard]] QByteArray read(int length, int timeout, const QString &peerIp, const QString &logFormat, bool peek = false);
-
-    [[nodiscard]] QByteArray readUntil(const QByteArray &text, int timeout, const QString &logFormat, bool peek) override;
-
-    [[nodiscard]] QByteArray readUntil(const QByteArray &text, int timeout, const QString &peerIp, const QString &logFormat, bool peek = false);
+protected:
+    [[nodiscard]] std::shared_ptr<RingBuffer> bufferGet(const QStringList &source) override;
 
 private:
     void handleStateChanged(QTcpSocket *tcpServerPeer, QAbstractSocket::SocketState state);
@@ -53,18 +48,12 @@ private:
 
     void handleSocketError(const QTcpSocket *tcpServerPeer, QAbstractSocket::SocketError error);
 
-    [[nodiscard]] bool handleWrite(const QByteArray &f_txData, const QString &peerIp = QString());
-
-    [[nodiscard]] QByteArray handleRead(int length, int timeout, const QString &peerIp, bool peek);
-
-    [[nodiscard]] QByteArray handleReadUntil(const QByteArray &text, int timeout, const QString &peerIp, bool peek);
-
-    void handleLog(LogType::Value type, const QByteArray &data, const QString &peerIp);
+    void handleLog(LogType::Value type, const QByteArray &data, const QString &peerIp, const QString &logFormat = {});
 
     QTcpServer *m_tcpServer{};
     QJsonObject m_portConfig{};
     QHash<QString, QTcpSocket *> m_peerHash{};
-    QHash<QString, RingBuffer *> m_bufferHash{};
+    QHash<QString, std::shared_ptr<RingBuffer> > m_bufferHash{};
 };
 
 #endif //UNICOMM_TCPSERVER_H

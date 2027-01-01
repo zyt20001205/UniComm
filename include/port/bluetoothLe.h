@@ -54,13 +54,12 @@ public:
 
     [[nodiscard]] QByteArray read(const QString &serviceUuid, const QString &characteristicUuid, const std::optional<QString> &descriptorUuid = std::nullopt);
 
-    [[nodiscard]] QByteArray read(int length, int timeout, const QString &serviceUuid, const QString &characteristicUuid, bool peek = false);
-
-    [[nodiscard]] QByteArray readUntil(const QByteArray &text, int timeout, const QString &serviceUuid, const QString &characteristicUuid, bool peek = false);
-
     void subscribe(int mode, const QString &serviceUuid, const QString &characteristicUuid);
 
     void unsubscribe(const QString &serviceUuid, const QString &characteristicUuid);
+
+protected:
+    [[nodiscard]] std::shared_ptr<RingBuffer> bufferGet(const QStringList &source) override;
 
 private:
     bool peripheralGet(const QString &peripheralAddress, std::vector<SimpleBLE::Peripheral> peripherals);
@@ -68,17 +67,17 @@ private:
     void handleStateChanged(int state);
 
     struct Subscription {
-        Subscription(const int mode, const int capacity) : mode(mode), buffer(capacity) {
+        Subscription(const int mode, const int capacity, const bool overwrite) : mode(mode), buffer(capacity, overwrite) {
         }
 
         int mode{};
-        bool active{true};
         RingBuffer buffer;
     };
 
     void handleReadyRead(Subscription *subscription, const QByteArray &rxData, const QString &serviceUuid, const QString &characteristicUuid);
 
-    void handleLog(LogType::Value type, const QByteArray &data, const QString &serviceUuid, const QString &characteristicUuid, const std::optional<QString> &descriptorUuid = std::nullopt);
+    void handleLog(LogType::Value type, const QByteArray &data, const QString &serviceUuid, const QString &characteristicUuid,
+                   const std::optional<QString> &descriptorUuid = std::nullopt);
 
     struct Characteristic {
         int capabilities{};

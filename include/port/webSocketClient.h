@@ -4,6 +4,7 @@
 #include <QJsonObject>
 #include <QUrl>
 #include <QWebSocket>
+#include <memory>
 
 #include "basePort.h"
 #include "port/module/ringBuffer.h"
@@ -30,13 +31,12 @@ public:
 
     void clear() override;
 
-    [[nodiscard]] bool write(const QByteArray &txData, const QString &logFormat, const QString &txSuffix) override;
+    [[nodiscard]] bool write(const QByteArray &txData, const QString &logFormat) override;
 
-    [[nodiscard]] bool write(const QByteArray &txData, WebSocketMessageType::Value messageType, const QString &logFormat, const QString &txSuffix);
+    [[nodiscard]] bool write(const QByteArray &txData, WebSocketMessageType::Value messageType, const QString &logFormat);
 
-    [[nodiscard]] QByteArray read(int length, int timeout, const QString &logFormat, bool peek) override;
-
-    [[nodiscard]] QByteArray readUntil(const QByteArray &text, int timeout, const QString &logFormat, bool peek) override;
+protected:
+    [[nodiscard]] std::shared_ptr<RingBuffer> bufferGet(const QStringList &source) override;
 
 private:
     [[nodiscard]] QString configure();
@@ -49,13 +49,7 @@ private:
 
     void handleErrors(const QList<QSslError> &errors);
 
-    [[nodiscard]] bool handleWrite(const QByteArray &f_txData, WebSocketMessageType::Value messageType);
-
-    [[nodiscard]] QByteArray handleRead(int length, int timeout, bool peek);
-
-    [[nodiscard]] QByteArray handleReadUntil(const QByteArray &text, int timeout, bool peek);
-
-    void handleLog(LogType::Value type, const QByteArray &data);
+    void handleLog(LogType::Value type, const QByteArray &data, const QString &logFormat = {});
 
     UWebSocket *m_webSocketClient{};
     QJsonObject m_portConfig{};
@@ -63,7 +57,7 @@ private:
     QString m_localHost{};
     int m_localPort{};
     bool m_sslErrorsHandled{};
-    RingBuffer m_buffer;
+    std::shared_ptr<RingBuffer> m_buffer{};
 };
 
 class UWebSocket final : public QWebSocket {
@@ -73,10 +67,6 @@ public:
     using QWebSocket::QWebSocket;
 
     [[nodiscard]] bool waitForConnected(int msecs = 30000);
-
-    bool waitForReadyRead(int msecs = 30000);
-
-    static bool waitForReadyRead(QWebSocket *socket, int msecs);
 };
 
 #endif //UNICOMM_WEBSOCKETCLIENT_H

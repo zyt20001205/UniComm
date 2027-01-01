@@ -1,7 +1,6 @@
 #include "port/sslServer.h"
 
 #include <QFile>
-#include <QScopedValueRollback>
 #include <QSslCipher>
 #include <QSslKey>
 #include <QSslServer>
@@ -10,7 +9,6 @@
 #include <QUrl>
 
 #include "port/module/ringBuffer.h"
-#include "util/uniCast.h"
 
 // public
 SslServer::SslServer(const QJsonObject &portConfig, QObject *parent)
@@ -34,25 +32,26 @@ QVariantHash SslServer::info() {
     QVariantHash infoHash = {
         {"status", m_sslServer && m_sslServer->isListening() ? "opened" : "closed"},
         {"localHost", m_portConfig["localHost"].toString()},
-        {"localPort", QString::number(m_portConfig["localPort"].toInt())},
+        {"localPort", m_portConfig["localPort"].toInt()},
         {"caCertificate", m_portConfig["caCertificate"].toString()},
         {"certificate", m_portConfig["certificate"].toString()},
         {"privateKey", m_portConfig["privateKey"].toString()},
-        {"hasPrivateKeyPassword", !m_portConfig["privateKeyPassword"].toString().isEmpty()}
+        {"hasPrivateKeyPassword", !m_portConfig["privateKeyPassword"].toString().isEmpty()},
+        {"overflowPolicy", m_portConfig["overflowPolicy"].toInt()}
     };
     int index = 1;
     for (const auto &peerIp: m_peerHash.keys()) {
         const auto *peer = m_peerHash.value(peerIp);
-        auto *buffer = m_bufferHash.value(peerIp);
+        const auto buffer = m_bufferHash.value(peerIp);
         infoHash.insert("peer" + QString::number(index++), QVariantHash{
-            {"peerIp", peerIp},
-            {"peerAddress", peer->peerAddress().toString()},
-            {"peerPort", peer->peerPort()},
-            {"protocol", peer->isEncrypted() ? peer->sessionCipher().protocolString() : QString{}},
-            {"cipher", peer->isEncrypted() ? peer->sessionCipher().name() : QString{}},
-            {"used", QString::number(buffer->used())},
-            {"capacity", QString::number(m_portConfig["bufferSize"].toInt())}
-        });
+                            {"peerIp", peerIp},
+                            {"peerAddress", peer->peerAddress().toString()},
+                            {"peerPort", peer->peerPort()},
+                            {"protocol", peer->isEncrypted() ? peer->sessionCipher().protocolString() : QString{}},
+                            {"cipher", peer->isEncrypted() ? peer->sessionCipher().name() : QString{}},
+                            {"used", buffer->used()},
+                            {"capacity", m_portConfig["bufferSize"].toInt()}
+                        });
     }
     return infoHash;
 }
@@ -74,7 +73,8 @@ bool SslServer::open() {
 
     if (m_sslServer->listen(QHostAddress(m_portConfig["localHost"].toString()), m_portConfig["localPort"].toInt())) {
         emit refreshPort(m_portConfig["portName"].toString(), true);
-        emit appendLog(LogType::Info, QString("[%1]").arg(m_portConfig["portName"].toString()), QString("started on %1:%2").arg(m_portConfig["localHost"].toString(), QString::number(m_portConfig["localPort"].toInt())));
+        emit appendLog(LogType::Info, QString("[%1]").arg(m_portConfig["portName"].toString()),
+                       QString("started on %1:%2").arg(m_portConfig["localHost"].toString(), QString::number(m_portConfig["localPort"].toInt())));
         return true;
     }
     emit appendLog(LogType::Error, QString("[%1]").arg(m_portConfig["portName"].toString()), QString("open failed: %1").arg(m_sslServer->errorString()));
@@ -86,6 +86,7 @@ void SslServer::close() {
     if (m_sslServer == nullptr) return;
 
     m_sslServer->close();
+    for (const auto &buffer: m_bufferHash) buffer->close();
     const auto peers = m_peerHash.values();
     for (auto *peer: peers) {
         if (peer == nullptr) continue;
@@ -94,62 +95,52 @@ void SslServer::close() {
         peer->deleteLater();
     }
     m_peerHash.clear();
-    qDeleteAll(m_bufferHash);
     m_bufferHash.clear();
     emit refreshPort(m_portConfig["portName"].toString(), false);
     emit appendLog(LogType::Info, QString("[%1]").arg(m_portConfig["portName"].toString()), "closed");
 }
 
 void SslServer::clear() {
-    for (auto *buffer: m_bufferHash) buffer->clear();
+    for (const auto &buffer: m_bufferHash) buffer->clear();
 }
 
-bool SslServer::write(const QByteArray &txData, const QString &logFormat, const QString &txSuffix) {
-    QScopedValueRollback configRollback(m_portConfig);
-    if (!logFormat.isEmpty()) m_portConfig["logFormat"] = logFormat;
-    if (!txSuffix.isEmpty()) m_portConfig["txSuffix"] = txSuffix;
-    QByteArray f_txData = txData;
-    if (m_portConfig["txSuffix"].toString() == "crlf") f_txData += "\r\n";
-    else if (m_portConfig["txSuffix"].toString() == "modbus crc") f_txData += uni_cast<ModbusCRC>(f_txData).value;
-    else if (m_portConfig["txSuffix"].toString() == "modbus lrc") f_txData += uni_cast<ModbusLRC>(f_txData).value;
-    return handleWrite(f_txData);
+bool SslServer::write(const QByteArray &txData, const QString &logFormat) {
+    return write(txData, "", logFormat);
 }
 
-bool SslServer::write(const QByteArray &txData, const QString &peerIp, const QString &logFormat, const QString &txSuffix) {
-    QScopedValueRollback configRollback(m_portConfig);
-    if (!logFormat.isEmpty()) m_portConfig["logFormat"] = logFormat;
-    if (!txSuffix.isEmpty()) m_portConfig["txSuffix"] = txSuffix;
-    QByteArray f_txData = txData;
-    if (m_portConfig["txSuffix"].toString() == "crlf") f_txData += "\r\n";
-    else if (m_portConfig["txSuffix"].toString() == "modbus crc") f_txData += uni_cast<ModbusCRC>(f_txData).value;
-    else if (m_portConfig["txSuffix"].toString() == "modbus lrc") f_txData += uni_cast<ModbusLRC>(f_txData).value;
-    return handleWrite(f_txData, peerIp);
+bool SslServer::write(const QByteArray &txData, const QString &peerIp, const QString &logFormat) {
+    if (m_sslServer == nullptr || !m_sslServer->isListening()) {
+        emit appendLog(LogType::Error, QString("[%1]").arg(m_portConfig["portName"].toString()), "not opened");
+        return false;
+    }
+    if (peerIp.isEmpty()) {
+        for (auto *peer: m_peerHash) {
+            peer->write(txData);
+            handleLog(LogType::Transmit, txData, peer->property("peerIp").toString(), logFormat);
+        }
+    } else {
+        const auto peer = m_peerHash.constFind(peerIp);
+        if (peer == m_peerHash.constEnd()) {
+            emit appendLog(LogType::Error, QString("[%1]").arg(m_portConfig["portName"].toString()), "peer not found");
+            return false;
+        }
+        peer.value()->write(txData);
+        handleLog(LogType::Transmit, txData, peerIp, logFormat);
+    }
+    return true;
 }
 
-QByteArray SslServer::read(const int length, const int timeout, const QString &logFormat, const bool peek) {
-    QScopedValueRollback configRollback(m_portConfig);
-    if (!logFormat.isEmpty()) m_portConfig["logFormat"] = logFormat;
-    if (m_peerHash.isEmpty()) return {};
-    return handleRead(length, timeout, m_peerHash.keys().first(), peek);
-}
-
-QByteArray SslServer::read(const int length, const int timeout, const QString &peerIp, const QString &logFormat, const bool peek) {
-    QScopedValueRollback configRollback(m_portConfig);
-    if (!logFormat.isEmpty()) m_portConfig["logFormat"] = logFormat;
-    return handleRead(length, timeout, peerIp, peek);
-}
-
-QByteArray SslServer::readUntil(const QByteArray &text, const int timeout, const QString &logFormat, const bool peek) {
-    QScopedValueRollback configRollback(m_portConfig);
-    if (!logFormat.isEmpty()) m_portConfig["logFormat"] = logFormat;
-    if (m_peerHash.isEmpty()) return {};
-    return handleReadUntil(text, timeout, m_peerHash.keys().first(), peek);
-}
-
-QByteArray SslServer::readUntil(const QByteArray &text, const int timeout, const QString &peerIp, const QString &logFormat, const bool peek) {
-    QScopedValueRollback configRollback(m_portConfig);
-    if (!logFormat.isEmpty()) m_portConfig["logFormat"] = logFormat;
-    return handleReadUntil(text, timeout, peerIp, peek);
+// protected
+std::shared_ptr<RingBuffer> SslServer::bufferGet(const QStringList &source) {
+    if (source.isEmpty() && m_peerHash.isEmpty()) return {};
+    if (!m_sslServer || !m_sslServer->isListening()) {
+        emit appendLog(LogType::Error, QString("[%1]").arg(m_portConfig["portName"].toString()), "not opened");
+        return {};
+    }
+    const auto peerIp = source.isEmpty() ? m_peerHash.constBegin().key() : source.first();
+    const auto buffer = m_bufferHash.value(peerIp);
+    if (!buffer) emit appendLog(LogType::Error, QString("[%1]").arg(m_portConfig["portName"].toString()), "peer not found");
+    return buffer;
 }
 
 // private
@@ -199,14 +190,15 @@ void SslServer::handleStateChanged(QSslSocket *sslServerPeer, const QAbstractSoc
                 return;
             }
             m_peerHash.remove(peerIp);
-            delete m_bufferHash.take(peerIp);
+            m_bufferHash.take(peerIp)->close();
             sslServerPeer->deleteLater();
             message = QString("lost connection from %1").arg(peerIp);
         }
         break;
         case QAbstractSocket::ConnectedState:
+            if (const auto previous = m_bufferHash.value(peerIp)) previous->close();
             m_peerHash.insert(peerIp, sslServerPeer);
-            m_bufferHash.insert(peerIp, new RingBuffer(m_portConfig["bufferSize"].toInt()));
+            m_bufferHash.insert(peerIp, std::make_shared<RingBuffer>(m_portConfig["bufferSize"].toInt(), m_portConfig["overflowPolicy"].toInt() == OverflowPolicy::DropOldest));
             message = QString("accepts encrypted connection from %1").arg(peerIp);
             break;
         case QAbstractSocket::ClosingState:
@@ -234,11 +226,12 @@ void SslServer::handleReadyRead(QSslSocket *sslServerPeer) {
     const QString peerIp = sslServerPeer->property("peerIp").toString();
     const auto rxData = sslServerPeer->readAll();
     if (rxData.isEmpty()) return;
-    auto *buffer = m_bufferHash.value(peerIp, nullptr);
-    if (buffer == nullptr) return;
+    const auto buffer = m_bufferHash.value(peerIp);
+    if (!buffer || m_peerHash.value(peerIp) != sslServerPeer) return;
     if (buffer->write(rxData) != rxData.size()) {
+        if (buffer->isClosed()) return;
         emit appendLog(LogType::Error, QString("[%1]").arg(peerIp), "buffer overflow");
-        sslServerPeer->disconnectFromHost();
+        if (m_portConfig["overflowPolicy"].toInt() == OverflowPolicy::Close) sslServerPeer->disconnectFromHost();
         return;
     }
     handleLog(LogType::Receive, rxData, peerIp);
@@ -265,78 +258,8 @@ void SslServer::handleSocketErrors(const QSslSocket *sslServerPeer, const QList<
     for (const auto &error: errors) emit appendLog(LogType::Error, QString("[%1]").arg(peerIp), error.errorString());
 }
 
-bool SslServer::handleWrite(const QByteArray &f_txData, const QString &peerIp) {
-    if (m_sslServer == nullptr || !m_sslServer->isListening()) {
-        emit appendLog(LogType::Error, QString("[%1]").arg(m_portConfig["portName"].toString()), "not opened");
-        return false;
-    }
-    if (peerIp.isEmpty()) {
-        for (auto *peer: m_peerHash) {
-            peer->write(f_txData);
-            handleLog(LogType::Transmit, f_txData, peer->property("peerIp").toString());
-        }
-    } else {
-        const auto peer = m_peerHash.constFind(peerIp);
-        if (peer == m_peerHash.constEnd()) {
-            emit appendLog(LogType::Error, QString("[%1]").arg(m_portConfig["portName"].toString()), "peer not found");
-            return false;
-        }
-        peer.value()->write(f_txData);
-        handleLog(LogType::Transmit, f_txData, peerIp);
-    }
-    return true;
-}
-
-QByteArray SslServer::handleRead(const int length, const int timeout, const QString &peerIp, const bool peek) {
-    if (m_sslServer == nullptr || !m_sslServer->isListening()) {
-        emit appendLog(LogType::Error, QString("[%1]").arg(m_portConfig["portName"].toString()), "not opened");
-        return {};
-    }
-    auto *buffer = m_bufferHash.value(peerIp, nullptr);
-    auto *peer = m_peerHash.value(peerIp, nullptr);
-    if (buffer == nullptr || peer == nullptr) {
-        emit appendLog(LogType::Error, QString("[%1]").arg(m_portConfig["portName"].toString()), "peer not found");
-        return {};
-    }
-    const int minimum = length == 0 ? 1 : length;
-    const QDeadlineTimer deadline(timeout);
-    while (buffer->used() < minimum) {
-        if (deadline.hasExpired()) break;
-        peer->waitForReadyRead(10);
-        buffer = m_bufferHash.value(peerIp, nullptr);
-        peer = m_peerHash.value(peerIp, nullptr);
-        if (buffer == nullptr || peer == nullptr) return {};
-    }
-    return buffer->read(length, peek);
-}
-
-QByteArray SslServer::handleReadUntil(const QByteArray &text, const int timeout, const QString &peerIp, const bool peek) {
-    if (m_sslServer == nullptr || !m_sslServer->isListening()) {
-        emit appendLog(LogType::Error, QString("[%1]").arg(m_portConfig["portName"].toString()), "not opened");
-        return {};
-    }
-    if (text.isEmpty()) return {};
-    auto *buffer = m_bufferHash.value(peerIp, nullptr);
-    auto *peer = m_peerHash.value(peerIp, nullptr);
-    if (buffer == nullptr || peer == nullptr) {
-        emit appendLog(LogType::Error, QString("[%1]").arg(m_portConfig["portName"].toString()), "peer not found");
-        return {};
-    }
-    const QDeadlineTimer deadline(timeout);
-    QByteArray data = buffer->readUntil(text, peek);
-    while (data.isEmpty()) {
-        if (deadline.hasExpired()) break;
-        peer->waitForReadyRead(10);
-        buffer = m_bufferHash.value(peerIp, nullptr);
-        peer = m_peerHash.value(peerIp, nullptr);
-        if (buffer == nullptr || peer == nullptr) return {};
-        data = buffer->readUntil(text, peek);
-    }
-    return data;
-}
-
-void SslServer::handleLog(const LogType::Value type, const QByteArray &data, const QString &peerIp) {
+void SslServer::handleLog(const LogType::Value type, const QByteArray &data, const QString &peerIp, const QString &logFormat) {
     const auto prefix = QString("[%1:%2 %3 %4]").arg(m_portConfig["localHost"].toString(), QString::number(m_portConfig["localPort"].toInt()),
                                                      type == LogType::Transmit ? "-&gt;" : "&lt;-", peerIp);
-    emit appendData(type, prefix, data, m_portConfig["logFormat"].toString());
+    emit appendData(type, prefix, data, logFormat.isEmpty() ? m_portConfig["logFormat"].toString() : logFormat);
 }

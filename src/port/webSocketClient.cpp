@@ -1,8 +1,6 @@
 #include "port/webSocketClient.h"
 
-#include <QDeadlineTimer>
 #include <QFile>
-#include <QScopedValueRollback>
 #include <QSslCipher>
 #include <QSslConfiguration>
 #include <QSslKey>
@@ -11,13 +9,10 @@
 #include <QUrl>
 #include <QWebSocket>
 
-#include "util/uniCast.h"
-
 // public
 WebSocketClient::WebSocketClient(const QJsonObject &portConfig, QObject *parent)
     : BasePort(parent),
-      m_portConfig(portConfig),
-      m_buffer(portConfig["bufferSize"].toInt()) {
+      m_portConfig(portConfig) {
     m_url = QUrl((portConfig["secure"].toBool() ? "wss://" : "ws://") + portConfig["remoteHost"].toString());
     m_url.setPort(portConfig["remotePort"].toInt());
 }
@@ -58,20 +53,31 @@ QVariantHash WebSocketClient::info() {
     return {
         {"status", status},
         {"localHost", m_localHost},
-        {"localPort", QString::number(m_localPort)},
+        {"localPort", m_localPort},
         {"remoteHost", m_url.host()},
-        {"remotePort", QString::number(m_url.port())},
+        {"remotePort", m_url.port()},
         {"secure", m_portConfig["secure"].toBool()},
         {"caCertificate", m_portConfig["caCertificate"].toString()},
         {"certificate", m_portConfig["certificate"].toString()},
         {"privateKey", m_portConfig["privateKey"].toString()},
         {"hasPrivateKeyPassword", !m_portConfig["privateKeyPassword"].toString().isEmpty()},
-        {"protocol", m_webSocketClient && m_portConfig["secure"].toBool() && m_webSocketClient->state() == QAbstractSocket::ConnectedState ? m_webSocketClient->sslConfiguration().sessionCipher().protocolString() : QString{}},
-        {"cipher", m_webSocketClient && m_portConfig["secure"].toBool() && m_webSocketClient->state() == QAbstractSocket::ConnectedState ? m_webSocketClient->sslConfiguration().sessionCipher().name() : QString{}},
+        {
+            "protocol",
+            m_webSocketClient && m_portConfig["secure"].toBool() && m_webSocketClient->state() == QAbstractSocket::ConnectedState
+                ? m_webSocketClient->sslConfiguration().sessionCipher().protocolString()
+                : QString{}
+        },
+        {
+            "cipher",
+            m_webSocketClient && m_portConfig["secure"].toBool() && m_webSocketClient->state() == QAbstractSocket::ConnectedState
+                ? m_webSocketClient->sslConfiguration().sessionCipher().name()
+                : QString{}
+        },
         {"closeCode", m_webSocketClient ? static_cast<int>(m_webSocketClient->closeCode()) : 0},
         {"closeReason", m_webSocketClient ? m_webSocketClient->closeReason() : QString()},
-        {"bufferSize", QString::number(m_portConfig["bufferSize"].toInt())},
-        {"bufferUsed", QString::number(m_buffer.used())}
+        {"bufferSize", m_portConfig["bufferSize"].toInt()},
+        {"bufferUsed", m_buffer ? m_buffer->used() : 0},
+        {"overflowPolicy", m_portConfig["overflowPolicy"].toInt()}
     };
 }
 
@@ -93,10 +99,11 @@ bool WebSocketClient::open() {
             emit refreshPort(m_portConfig["portName"].toString(), false);
             return false;
         }
-        m_buffer.clear();
+        m_buffer = std::make_shared<RingBuffer>(m_portConfig["bufferSize"].toInt(), m_portConfig["overflowPolicy"].toInt() == OverflowPolicy::DropOldest);
         m_webSocketClient->open(m_url);
     }
     if (!m_webSocketClient->waitForConnected()) {
+        m_buffer->close();
         emit appendLog(LogType::Error, QString("[%1]").arg(m_portConfig["portName"].toString()), "open failed");
         return false;
     }
@@ -105,6 +112,7 @@ bool WebSocketClient::open() {
 }
 
 void WebSocketClient::close() {
+    if (m_buffer) m_buffer->close();
     if (m_webSocketClient == nullptr) return;
 
     switch (m_webSocketClient->state()) {
@@ -121,34 +129,40 @@ void WebSocketClient::close() {
 }
 
 void WebSocketClient::clear() {
-    m_buffer.clear();
+    if (m_buffer) m_buffer->clear();
 }
 
-bool WebSocketClient::write(const QByteArray &txData, const QString &logFormat, const QString &txSuffix) {
-    return write(txData, WebSocketMessageType::Binary, logFormat, txSuffix);
+bool WebSocketClient::write(const QByteArray &txData, const QString &logFormat) {
+    return write(txData, WebSocketMessageType::Binary, logFormat);
 }
 
-bool WebSocketClient::write(const QByteArray &txData, const WebSocketMessageType::Value messageType, const QString &logFormat, const QString &txSuffix) {
-    QScopedValueRollback configRollback(m_portConfig);
-    if (!logFormat.isEmpty()) m_portConfig["logFormat"] = logFormat;
-    if (!txSuffix.isEmpty()) m_portConfig["txSuffix"] = txSuffix;
-    QByteArray f_txData = txData;
-    if (m_portConfig["txSuffix"].toString() == "crlf") f_txData += "\r\n";
-    else if (m_portConfig["txSuffix"].toString() == "modbus crc") f_txData += uni_cast<ModbusCRC>(f_txData).value;
-    else if (m_portConfig["txSuffix"].toString() == "modbus lrc") f_txData += uni_cast<ModbusLRC>(f_txData).value;
-    return handleWrite(f_txData, messageType);
+bool WebSocketClient::write(const QByteArray &txData, const WebSocketMessageType::Value messageType, const QString &logFormat) {
+    if (messageType != WebSocketMessageType::Text && messageType != WebSocketMessageType::Binary) {
+        emit appendLog(LogType::Error, QString("[%1]").arg(m_portConfig["portName"].toString()), "invalid message type");
+        return false;
+    }
+    if (messageType == WebSocketMessageType::Text && !txData.isValidUtf8()) {
+        emit appendLog(LogType::Error, QString("[%1]").arg(m_portConfig["portName"].toString()), "invalid UTF-8 text");
+        return false;
+    }
+    if (m_webSocketClient == nullptr || m_webSocketClient->state() != QAbstractSocket::ConnectedState) {
+        emit appendLog(LogType::Error, QString("[%1]").arg(m_portConfig["portName"].toString()), "not opened");
+        return false;
+    }
+    const auto written = messageType == WebSocketMessageType::Text
+                             ? m_webSocketClient->sendTextMessage(QString::fromUtf8(txData))
+                             : m_webSocketClient->sendBinaryMessage(txData);
+    if (written != txData.size()) {
+        emit appendLog(LogType::Error, QString("[%1]").arg(m_portConfig["portName"].toString()), "write failed");
+        return false;
+    }
+    handleLog(LogType::Transmit, txData, logFormat);
+    return true;
 }
 
-QByteArray WebSocketClient::read(const int length, const int timeout, const QString &logFormat, const bool peek) {
-    QScopedValueRollback configRollback(m_portConfig);
-    if (!logFormat.isEmpty()) m_portConfig["logFormat"] = logFormat;
-    return handleRead(length, timeout, peek);
-}
-
-QByteArray WebSocketClient::readUntil(const QByteArray &text, const int timeout, const QString &logFormat, const bool peek) {
-    QScopedValueRollback configRollback(m_portConfig);
-    if (!logFormat.isEmpty()) m_portConfig["logFormat"] = logFormat;
-    return handleReadUntil(text, timeout, peek);
+// protected
+std::shared_ptr<RingBuffer> WebSocketClient::bufferGet(const QStringList &) {
+    return m_buffer;
 }
 
 // private
@@ -197,6 +211,7 @@ void WebSocketClient::handleStateChanged(const QAbstractSocket::SocketState stat
     QString message{};
     switch (state) {
         case QAbstractSocket::UnconnectedState: {
+            if (m_buffer) m_buffer->close();
             message = QString("unconnected: %1 (close code %2)").arg(url).arg(static_cast<int>(m_webSocketClient->closeCode()));
             const auto reason = m_webSocketClient->closeReason();
             if (!reason.isEmpty()) message += ": " + reason;
@@ -224,9 +239,10 @@ void WebSocketClient::handleStateChanged(const QAbstractSocket::SocketState stat
 
 void WebSocketClient::handleReadyRead(const QByteArray &rxData) {
     if (rxData.isEmpty()) return;
-    if (m_buffer.write(rxData) != rxData.size()) {
+    if (m_buffer->write(rxData) != rxData.size()) {
+        if (m_buffer->isClosed()) return;
         emit appendLog(LogType::Error, QString("[%1]").arg(m_portConfig["portName"].toString()), "buffer overflow");
-        close();
+        if (m_portConfig["overflowPolicy"].toInt() == OverflowPolicy::Close) close();
         return;
     }
     handleLog(LogType::Receive, rxData);
@@ -244,55 +260,9 @@ void WebSocketClient::handleErrors(const QList<QSslError> &errors) {
     for (const auto &error: errors) emit appendLog(LogType::Error, QString("[%1]").arg(m_portConfig["portName"].toString()), error.errorString());
 }
 
-bool WebSocketClient::handleWrite(const QByteArray &f_txData, const WebSocketMessageType::Value messageType) {
-    if (messageType != WebSocketMessageType::Text && messageType != WebSocketMessageType::Binary) {
-        emit appendLog(LogType::Error, QString("[%1]").arg(m_portConfig["portName"].toString()), "invalid message type");
-        return false;
-    }
-    if (messageType == WebSocketMessageType::Text && !f_txData.isValidUtf8()) {
-        emit appendLog(LogType::Error, QString("[%1]").arg(m_portConfig["portName"].toString()), "invalid UTF-8 text");
-        return false;
-    }
-    if (m_webSocketClient == nullptr || m_webSocketClient->state() != QAbstractSocket::ConnectedState) {
-        emit appendLog(LogType::Error, QString("[%1]").arg(m_portConfig["portName"].toString()), "not opened");
-        return false;
-    }
-    const auto written = messageType == WebSocketMessageType::Text
-                             ? m_webSocketClient->sendTextMessage(QString::fromUtf8(f_txData))
-                             : m_webSocketClient->sendBinaryMessage(f_txData);
-    if (written != f_txData.size()) {
-        emit appendLog(LogType::Error, QString("[%1]").arg(m_portConfig["portName"].toString()), "write failed");
-        return false;
-    }
-    handleLog(LogType::Transmit, f_txData);
-    return true;
-}
-
-QByteArray WebSocketClient::handleRead(const int length, const int timeout, const bool peek) {
-    const int minimum = length == 0 ? 1 : length;
-    const QDeadlineTimer deadline(timeout);
-    while (m_buffer.used() < minimum) {
-        if (m_webSocketClient == nullptr || m_webSocketClient->state() != QAbstractSocket::ConnectedState || deadline.hasExpired()) break;
-        m_webSocketClient->waitForReadyRead(10);
-    }
-    return m_buffer.read(length, peek);
-}
-
-QByteArray WebSocketClient::handleReadUntil(const QByteArray &text, const int timeout, const bool peek) {
-    if (text.isEmpty()) return {};
-    const QDeadlineTimer deadline(timeout);
-    QByteArray data = m_buffer.readUntil(text, peek);
-    while (data.isEmpty()) {
-        if (m_webSocketClient == nullptr || m_webSocketClient->state() != QAbstractSocket::ConnectedState || deadline.hasExpired()) break;
-        m_webSocketClient->waitForReadyRead(10);
-        data = m_buffer.readUntil(text, peek);
-    }
-    return data;
-}
-
-void WebSocketClient::handleLog(const LogType::Value type, const QByteArray &data) {
+void WebSocketClient::handleLog(const LogType::Value type, const QByteArray &data, const QString &logFormat) {
     const auto prefix = QString("[%1:%2 %3 %4]").arg(m_localHost, QString::number(m_localPort), type == LogType::Transmit ? "-&gt;" : "&lt;-", m_url.toString());
-    emit appendData(type, prefix, data, m_portConfig["logFormat"].toString());
+    emit appendData(type, prefix, data, logFormat.isEmpty() ? m_portConfig["logFormat"].toString() : logFormat);
 }
 
 // public
@@ -312,32 +282,4 @@ bool UWebSocket::waitForConnected(const int msecs) {
     if (state() == QAbstractSocket::ConnectedState) return true;
     abort();
     return false;
-}
-
-bool UWebSocket::waitForReadyRead(const int msecs) {
-    return waitForReadyRead(this, msecs);
-}
-
-bool UWebSocket::waitForReadyRead(QWebSocket *socket, const int msecs) {
-    if (socket->state() != QAbstractSocket::ConnectedState) return false;
-
-    QEventLoop loop{};
-    QTimer timer{};
-    bool ready = false;
-    timer.setSingleShot(true);
-    connect(socket, &QWebSocket::binaryMessageReceived, &loop, [&] {
-        ready = true;
-        loop.quit();
-    });
-    connect(socket, &QWebSocket::textMessageReceived, &loop, [&] {
-        ready = true;
-        loop.quit();
-    });
-    connect(socket, &QWebSocket::disconnected, &loop, &QEventLoop::quit);
-    connect(socket, &QWebSocket::errorOccurred, &loop, &QEventLoop::quit);
-    connect(&timer, &QTimer::timeout, &loop, &QEventLoop::quit);
-
-    if (msecs >= 0) timer.start(msecs);
-    loop.exec();
-    return ready;
 }

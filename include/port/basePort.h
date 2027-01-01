@@ -3,9 +3,12 @@
 
 #include <QObject>
 #include <QStringList>
+#include <memory>
 
 #include "types/logTypes.h"
 #include "types/portTypes.h"
+
+class RingBuffer;
 
 class BasePort : public QObject {
     Q_OBJECT
@@ -27,17 +30,17 @@ public:
 
     virtual void clear() = 0;
 
-    [[nodiscard]] virtual bool write(const QByteArray &txData, const QString &logFormat, const QString &txSuffix) {
+    [[nodiscard]] virtual bool write(const QByteArray &txData, const QString &logFormat) {
         return false;
     }
 
-    [[nodiscard]] virtual QByteArray read(int length, int timeout, const QString &logFormat, bool peek) {
-        return {};
-    }
+    [[nodiscard]] QByteArray read(int length, int timeout, const QStringList &source = {});
 
-    [[nodiscard]] virtual QByteArray readUntil(const QByteArray &text, int timeout, const QString &logFormat, bool peek) {
-        return {};
-    }
+    [[nodiscard]] QByteArray peek(int length, int timeout, const QStringList &source = {});
+
+    [[nodiscard]] QByteArray readUntil(const QByteArray &text, int timeout, const QStringList &source = {});
+
+    [[nodiscard]] QByteArray peekUntil(const QByteArray &text, int timeout, const QStringList &source = {});
 
 signals:
     void readyRead(const QStringList &source = {});
@@ -48,7 +51,14 @@ signals:
 
     void refreshPort(const QString &portName, bool active);
 
+protected:
+    [[nodiscard]] virtual std::shared_ptr<RingBuffer> bufferGet(const QStringList &) {
+        return {};
+    }
+
 private:
+    [[nodiscard]] std::shared_ptr<RingBuffer> _bufferGet(const QStringList &source);
+
     QThread *m_thread{};
 };
 

@@ -3,6 +3,7 @@
 
 #include <QJsonObject>
 #include <hidapi.h>
+#include <memory>
 
 #include "basePort.h"
 #include "port/module/ringBuffer.h"
@@ -31,27 +32,26 @@ public:
 
     void clear() override;
 
-    [[nodiscard]] bool write(const QByteArray &txData, const QString &logFormat, const QString &txSuffix) override;
+    [[nodiscard]] bool write(const QByteArray &txData, const QString &logFormat) override;
 
-    [[nodiscard]] QByteArray read(int length, int timeout, const QString &logFormat, bool peek) override;
-
-    [[nodiscard]] QByteArray readUntil(const QByteArray &text, int timeout, const QString &logFormat, bool peek) override;
+protected:
+    [[nodiscard]] std::shared_ptr<RingBuffer> bufferGet(const QStringList &source) override;
 
 private:
     [[nodiscard]] static QVariant containerId(const QString &path);
 
     [[nodiscard]] static QVariantHash deviceInfo(const hid_device_info &device);
 
-    bool handleReadyRead(int timeout, const QString &logFormat);
+    bool handleReadyRead();
 
-    void handleLog(LogType::Value type, const QByteArray &data, const QString &logFormat);
+    void handleLog(LogType::Value type, const QByteArray &data, const QString &logFormat = {});
 
     hid_device *m_device{};
     QTimer *m_timer{};
     QJsonObject m_portConfig{};
     QVariantHash m_deviceInfo{};
     QByteArray m_inputReport{};
-    RingBuffer m_buffer;
+    std::shared_ptr<RingBuffer> m_buffer{};
 };
 
 #endif //UNICOMM_HID_H

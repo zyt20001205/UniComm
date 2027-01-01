@@ -1,21 +1,16 @@
 #include "port/sslClient.h"
 
-#include <QDeadlineTimer>
 #include <QFile>
-#include <QScopedValueRollback>
 #include <QSslCipher>
 #include <QSslConfiguration>
 #include <QSslKey>
 #include <QSslSocket>
 #include <QUrl>
 
-#include "util/uniCast.h"
-
 // public
 SslClient::SslClient(const QJsonObject &portConfig, QObject *parent)
     : BasePort(parent),
-      m_portConfig(portConfig),
-      m_buffer(portConfig["bufferSize"].toInt()) {
+      m_portConfig(portConfig) {
 }
 
 SslClient::~SslClient() {
@@ -54,9 +49,9 @@ QVariantHash SslClient::info() {
     return {
         {"status", status},
         {"localHost", m_sslClientLocalHost},
-        {"localPort", QString::number(m_sslClientLocalPort)},
+        {"localPort", m_sslClientLocalPort},
         {"remoteHost", m_portConfig["remoteHost"].toString()},
-        {"remotePort", QString::number(m_portConfig["remotePort"].toInt())},
+        {"remotePort", m_portConfig["remotePort"].toInt()},
         {"secure", m_portConfig["secure"].toBool()},
         {"caCertificate", m_portConfig["caCertificate"].toString()},
         {"certificate", m_portConfig["certificate"].toString()},
@@ -64,8 +59,9 @@ QVariantHash SslClient::info() {
         {"hasPrivateKeyPassword", !m_portConfig["privateKeyPassword"].toString().isEmpty()},
         {"protocol", m_sslClient && m_sslClient->isEncrypted() ? m_sslClient->sessionCipher().protocolString() : QString{}},
         {"cipher", m_sslClient && m_sslClient->isEncrypted() ? m_sslClient->sessionCipher().name() : QString{}},
-        {"bufferSize", QString::number(m_portConfig["bufferSize"].toInt())},
-        {"bufferUsed", QString::number(m_buffer.used())}
+        {"bufferSize", m_portConfig["bufferSize"].toInt()},
+        {"bufferUsed", m_buffer ? m_buffer->used() : 0},
+        {"overflowPolicy", m_portConfig["overflowPolicy"].toInt()}
     };
 }
 
@@ -86,12 +82,13 @@ bool SslClient::open() {
             emit refreshPort(m_portConfig["portName"].toString(), false);
             return false;
         }
-        m_buffer.clear();
+        m_buffer = std::make_shared<RingBuffer>(m_portConfig["bufferSize"].toInt(), m_portConfig["overflowPolicy"].toInt() == OverflowPolicy::DropOldest);
         m_sslClient->setSocketOption(QAbstractSocket::LowDelayOption, 1);
         m_sslClient->setSocketOption(QAbstractSocket::KeepAliveOption, 1);
         m_sslClient->connectToHostEncrypted(m_portConfig["remoteHost"].toString(), m_portConfig["remotePort"].toInt());
     }
     if (!m_sslClient->isEncrypted() && !m_sslClient->waitForEncrypted()) {
+        m_buffer->close();
         m_sslClient->abort();
         emit appendLog(LogType::Error, QString("[%1]").arg(m_portConfig["portName"].toString()), "open failed");
         return false;
@@ -100,6 +97,7 @@ bool SslClient::open() {
 }
 
 void SslClient::close() {
+    if (m_buffer) m_buffer->close();
     if (m_sslClient == nullptr) return;
     switch (m_sslClient->state()) {
         case QAbstractSocket::ConnectedState:
@@ -114,31 +112,23 @@ void SslClient::close() {
 }
 
 void SslClient::clear() {
-    m_buffer.clear();
+    if (m_buffer) m_buffer->clear();
 }
 
-bool SslClient::write(const QByteArray &txData, const QString &logFormat, const QString &txSuffix) {
-    QScopedValueRollback configRollback(m_portConfig);
-    if (!logFormat.isEmpty()) m_portConfig["logFormat"] = logFormat;
-    if (!txSuffix.isEmpty()) m_portConfig["txSuffix"] = txSuffix;
-    QByteArray f_txData = txData;
-    if (m_portConfig["txSuffix"].toString() == "crlf") f_txData += "\r\n";
-    else if (m_portConfig["txSuffix"].toString() == "modbus crc") f_txData += uni_cast<ModbusCRC>(f_txData).value;
-    else if (m_portConfig["txSuffix"].toString() == "modbus lrc") f_txData += uni_cast<ModbusLRC>(f_txData).value;
-    // call handle write
-    return handleWrite(f_txData);
+bool SslClient::write(const QByteArray &txData, const QString &logFormat) {
+    // check port status
+    if (m_sslClient == nullptr || m_sslClient->state() != QAbstractSocket::ConnectedState || !m_sslClient->isEncrypted()) {
+        emit appendLog(LogType::Error, QString("[%1]").arg(m_portConfig["portName"].toString()), "not opened");
+        return false;
+    }
+    m_sslClient->write(txData);
+    handleLog(LogType::Transmit, txData, logFormat);
+    return true;
 }
 
-QByteArray SslClient::read(const int length, const int timeout, const QString &logFormat, const bool peek) {
-    QScopedValueRollback configRollback(m_portConfig);
-    if (!logFormat.isEmpty()) m_portConfig["logFormat"] = logFormat;
-    return handleRead(length, timeout, peek);
-}
-
-QByteArray SslClient::readUntil(const QByteArray &text, const int timeout, const QString &logFormat, const bool peek) {
-    QScopedValueRollback configRollback(m_portConfig);
-    if (!logFormat.isEmpty()) m_portConfig["logFormat"] = logFormat;
-    return handleReadUntil(text, timeout, peek);
+// protected
+std::shared_ptr<RingBuffer> SslClient::bufferGet(const QStringList &) {
+    return m_buffer;
 }
 
 // private
@@ -187,6 +177,7 @@ void SslClient::handleStateChanged(const QAbstractSocket::SocketState state) {
     QString message{};
     switch (state) {
         case QAbstractSocket::UnconnectedState:
+            if (m_buffer) m_buffer->close();
             message = QString("unconnected: %1").arg(remote);
             break;
         case QAbstractSocket::HostLookupState:
@@ -214,9 +205,10 @@ void SslClient::handleStateChanged(const QAbstractSocket::SocketState state) {
 void SslClient::handleReadyRead() {
     const auto rxData = m_sslClient->readAll();
     if (rxData.isEmpty()) return;
-    if (m_buffer.write(rxData) != rxData.size()) {
+    if (m_buffer->write(rxData) != rxData.size()) {
+        if (m_buffer->isClosed()) return;
         emit appendLog(LogType::Error, QString("[%1]").arg(m_portConfig["portName"].toString()), "buffer overflow");
-        close();
+        if (m_portConfig["overflowPolicy"].toInt() == OverflowPolicy::Close) close();
         return;
     }
     handleLog(LogType::Receive, rxData);
@@ -233,42 +225,9 @@ void SslClient::handleErrors(const QList<QSslError> &errors) {
     for (const auto &error: errors) emit appendLog(LogType::Error, QString("[%1]").arg(m_portConfig["portName"].toString()), error.errorString());
 }
 
-bool SslClient::handleWrite(const QByteArray &f_txData) {
-    // check port status
-    if (m_sslClient == nullptr || m_sslClient->state() != QAbstractSocket::ConnectedState || !m_sslClient->isEncrypted()) {
-        emit appendLog(LogType::Error, QString("[%1]").arg(m_portConfig["portName"].toString()), "not opened");
-        return false;
-    }
-    m_sslClient->write(f_txData);
-    handleLog(LogType::Transmit, f_txData);
-    return true;
-}
-
-QByteArray SslClient::handleRead(const int length, const int timeout, const bool peek) {
-    const int minimum = length == 0 ? 1 : length;
-    const QDeadlineTimer deadline(timeout);
-    while (m_buffer.used() < minimum) {
-        if (m_sslClient == nullptr || m_sslClient->state() != QAbstractSocket::ConnectedState || deadline.hasExpired()) break;
-        m_sslClient->waitForReadyRead(10);
-    }
-    return m_buffer.read(length, peek);
-}
-
-QByteArray SslClient::handleReadUntil(const QByteArray &text, const int timeout, const bool peek) {
-    if (text.isEmpty()) return {};
-    const QDeadlineTimer deadline(timeout);
-    QByteArray data = m_buffer.readUntil(text, peek);
-    while (data.isEmpty()) {
-        if (m_sslClient == nullptr || m_sslClient->state() != QAbstractSocket::ConnectedState || deadline.hasExpired()) break;
-        m_sslClient->waitForReadyRead(10);
-        data = m_buffer.readUntil(text, peek);
-    }
-    return data;
-}
-
-void SslClient::handleLog(const LogType::Value type, const QByteArray &data) {
+void SslClient::handleLog(const LogType::Value type, const QByteArray &data, const QString &logFormat) {
     const auto prefix = QString("[%1:%2 %3 %4:%5]").arg(
         m_sslClientLocalHost, QString::number(m_sslClientLocalPort), type == LogType::Transmit ? "-&gt;" : "&lt;-",
         m_portConfig["remoteHost"].toString(), QString::number(m_portConfig["remotePort"].toInt()));
-    emit appendData(type, prefix, data, m_portConfig["logFormat"].toString());
+    emit appendData(type, prefix, data, logFormat.isEmpty() ? m_portConfig["logFormat"].toString() : logFormat);
 }

@@ -1,7 +1,7 @@
 #ifndef UNICOMM_RINGBUFFER_H
 #define UNICOMM_RINGBUFFER_H
 
-#include <QMutex>
+#include <QMutexLocker>
 #include <QWaitCondition>
 #include <variant>
 
@@ -19,13 +19,27 @@ public:
 
     [[nodiscard]] QByteArray peekUntil(const QByteArray &text, int timeout);
 
-    [[nodiscard]] qsizetype used();
+    [[nodiscard]] qsizetype used() const {
+        QMutexLocker locker(&m_mutex);
+        return m_used;
+    }
 
-    [[nodiscard]] quint64 readCount();
+    [[nodiscard]] quint64 readCount() const {
+        QMutexLocker locker(&m_mutex);
+        return m_readCount;
+    }
 
-    [[nodiscard]] quint64 writeCount();
+    [[nodiscard]] quint64 writeCount() const {
+        QMutexLocker locker(&m_mutex);
+        return m_writeCount;
+    }
 
-    [[nodiscard]] qsizetype distance(const QByteArray &text);
+    [[nodiscard]] bool isClosed() const {
+        QMutexLocker locker(&m_mutex);
+        return m_closed;
+    }
+
+    [[nodiscard]] qsizetype distance(const QByteArray &text) const;
 
     void clear();
 
@@ -51,7 +65,7 @@ private:
     quint64 m_readCount{};
     quint64 m_writeCount{};
 
-    QMutex m_mutex{};
+    mutable QMutex m_mutex{};
     QWaitCondition m_readyRead{};
     bool m_closed{};
 };

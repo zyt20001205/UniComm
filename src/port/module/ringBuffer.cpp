@@ -48,22 +48,7 @@ QByteArray RingBuffer::peekUntil(const QByteArray &text, const int timeout) {
     return _read(QByteArrayView{text}, timeout, true);
 }
 
-qsizetype RingBuffer::used() {
-    QMutexLocker locker(&m_mutex);
-    return m_used;
-}
-
-quint64 RingBuffer::readCount() {
-    QMutexLocker locker(&m_mutex);
-    return m_readCount;
-}
-
-quint64 RingBuffer::writeCount() {
-    QMutexLocker locker(&m_mutex);
-    return m_writeCount;
-}
-
-qsizetype RingBuffer::distance(const QByteArray &text) {
+qsizetype RingBuffer::distance(const QByteArray &text) const {
     QMutexLocker locker(&m_mutex);
     return _distance(text);
 }

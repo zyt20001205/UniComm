@@ -3,10 +3,10 @@
 
 #include <QAbstractSocket>
 #include <QJsonObject>
+#include <memory>
 
 #include "basePort.h"
 
-class RingBuffer;
 class QSslSocket;
 class QSslError;
 class QWebSocket;
@@ -32,17 +32,12 @@ public:
 
     void clear() override;
 
-    [[nodiscard]] bool write(const QByteArray &txData, const QString &logFormat, const QString &txSuffix) override;
+    [[nodiscard]] bool write(const QByteArray &txData, const QString &logFormat) override;
 
-    [[nodiscard]] bool write(const QByteArray &txData, WebSocketMessageType::Value messageType, const QString &peerIp, const QString &logFormat, const QString &txSuffix);
+    [[nodiscard]] bool write(const QByteArray &txData, WebSocketMessageType::Value messageType, const QString &peerIp, const QString &logFormat);
 
-    [[nodiscard]] QByteArray read(int length, int timeout, const QString &logFormat, bool peek) override;
-
-    [[nodiscard]] QByteArray read(int length, int timeout, const QString &peerIp, const QString &logFormat, bool peek = false);
-
-    [[nodiscard]] QByteArray readUntil(const QByteArray &text, int timeout, const QString &logFormat, bool peek) override;
-
-    [[nodiscard]] QByteArray readUntil(const QByteArray &text, int timeout, const QString &peerIp, const QString &logFormat, bool peek = false);
+protected:
+    [[nodiscard]] std::shared_ptr<RingBuffer> bufferGet(const QStringList &source) override;
 
 private:
     [[nodiscard]] QString configure();
@@ -59,18 +54,12 @@ private:
 
     void handleSocketErrors(const QSslSocket *webSocketServerPeer, const QList<QSslError> &errors);
 
-    [[nodiscard]] bool handleWrite(const QByteArray &f_txData, WebSocketMessageType::Value messageType, const QString &peerIp);
-
-    [[nodiscard]] QByteArray handleRead(int length, int timeout, const QString &peerIp, bool peek);
-
-    [[nodiscard]] QByteArray handleReadUntil(const QByteArray &text, int timeout, const QString &peerIp, bool peek);
-
-    void handleLog(LogType::Value type, const QByteArray &data, const QString &peerIp);
+    void handleLog(LogType::Value type, const QByteArray &data, const QString &peerIp, const QString &logFormat = {});
 
     QWebSocketServer *m_webSocketServer{};
     QJsonObject m_portConfig{};
     QHash<QString, QWebSocket *> m_peerHash{};
-    QHash<QString, RingBuffer *> m_bufferHash{};
+    QHash<QString, std::shared_ptr<RingBuffer> > m_bufferHash{};
 };
 
 #endif //UNICOMM_WEBSOCKETSERVER_H

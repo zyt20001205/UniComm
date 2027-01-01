@@ -11,8 +11,6 @@
 #include <initguid.h>
 #include <devpkey.h>
 
-#include "util/uniCast.h"
-
 // public
 QVariantList Hid::enumerate() {
     QVariantList devices{};
@@ -28,8 +26,7 @@ QVariantList Hid::enumerate() {
 
 Hid::Hid(const QJsonObject &portConfig, QObject *parent)
     : BasePort(parent),
-      m_portConfig(portConfig),
-      m_buffer(portConfig["bufferSize"].toInt()) {
+      m_portConfig(portConfig) {
 }
 
 Hid::~Hid() {
@@ -49,17 +46,19 @@ QVariantHash Hid::info() {
     result.insert("status", m_device ? "opened" : "closed");
     result.insert("portName", m_portConfig["portName"].toString());
     result.insert("path", m_portConfig["path"].toString());
-    result.insert("bufferSize", QString::number(m_portConfig["bufferSize"].toInt()));
-    result.insert("bufferUsed", QString::number(m_buffer.used()));
+    result.insert("bufferSize", m_portConfig["bufferSize"].toInt());
+    result.insert("bufferUsed", m_buffer ? m_buffer->used() : 0);
+    result.insert("overflowPolicy", m_portConfig["overflowPolicy"].toInt());
     return result;
 }
 
 bool Hid::open() {
     if (m_device) return true;
-    m_buffer.clear();
+    m_buffer = std::make_shared<RingBuffer>(m_portConfig["bufferSize"].toInt(), m_portConfig["overflowPolicy"].toInt() == OverflowPolicy::DropOldest);
     const auto portName = m_portConfig["portName"].toString();
     m_device = hid_open_path(m_portConfig["path"].toString().toUtf8().constData());
     if (!m_device) {
+        m_buffer->close();
         const auto error = QString::fromWCharArray(hid_error(nullptr));
         emit refreshPort(portName, false);
         emit appendLog(LogType::Error, QString("[%1]").arg(portName), QString("open failed: %1").arg(error));
@@ -72,7 +71,7 @@ bool Hid::open() {
         connect(m_timer, &QTimer::timeout, this, [this] {
             const QDeadlineTimer deadline(m_timer->interval());
             while (m_device && !deadline.hasExpired()) {
-                if (!handleReadyRead(0, {})) break;
+                if (!handleReadyRead()) break;
             }
         });
     }
@@ -83,6 +82,7 @@ bool Hid::open() {
 }
 
 void Hid::close() {
+    if (m_buffer) m_buffer->close();
     if (!m_device) return;
     m_timer->stop();
     hid_close(m_device);
@@ -94,53 +94,32 @@ void Hid::close() {
 }
 
 void Hid::clear() {
-    m_buffer.clear();
+    if (m_buffer) m_buffer->clear();
 }
 
-bool Hid::write(const QByteArray &txData, const QString &logFormat, const QString &txSuffix) {
+bool Hid::write(const QByteArray &txData, const QString &logFormat) {
     const auto prefix = QString("[%1]").arg(m_portConfig["portName"].toString());
     if (!m_device) {
         emit appendLog(LogType::Error, prefix, "not opened");
         return false;
     }
-    const auto suffix = txSuffix.isEmpty() ? m_portConfig["txSuffix"].toString() : txSuffix;
-    QByteArray data = txData;
-    if (suffix == "crlf") data += "\r\n";
-    else if (suffix == "modbus crc") data += uni_cast<ModbusCRC>(data).value;
-    else if (suffix == "modbus lrc") data += uni_cast<ModbusLRC>(data).value;
-
     const int maximum = m_deviceInfo.value("outputReportByteLength").toInt();
-    if (data.isEmpty() || data.size() > maximum) {
-        emit appendLog(LogType::Error, prefix, QString("invalid output report length: %1 (maximum %2)").arg(data.size()).arg(maximum));
+    if (txData.isEmpty() || txData.size() > maximum) {
+        emit appendLog(LogType::Error, prefix, QString("invalid output report length: %1 (maximum %2)").arg(txData.size()).arg(maximum));
         return false;
     }
-    const int written = hid_write(m_device, reinterpret_cast<const unsigned char *>(data.constData()), data.size());
-    if (written < data.size()) {
+    const int written = hid_write(m_device, reinterpret_cast<const unsigned char *>(txData.constData()), txData.size());
+    if (written < txData.size()) {
         emit appendLog(LogType::Error, prefix, written < 0 ? QString::fromWCharArray(hid_error(m_device)) : QStringLiteral("incomplete output report"));
         return false;
     }
-    handleLog(LogType::Transmit, data, logFormat);
+    handleLog(LogType::Transmit, txData, logFormat);
     return true;
 }
 
-QByteArray Hid::read(const int length, const int timeout, const QString &logFormat, const bool peek) {
-    const int minimum = length == 0 ? 1 : length;
-    const QDeadlineTimer deadline(timeout);
-    while (m_buffer.used() < minimum && m_device && m_timer->isActive() && !deadline.hasExpired()) {
-        handleReadyRead(deadline.isForever() ? 10 : qMin<qint64>(10, deadline.remainingTime()), logFormat);
-    }
-    return m_buffer.read(length, peek);
-}
-
-QByteArray Hid::readUntil(const QByteArray &text, const int timeout, const QString &logFormat, const bool peek) {
-    if (text.isEmpty()) return {};
-    const QDeadlineTimer deadline(timeout);
-    auto data = m_buffer.readUntil(text, peek);
-    while (data.isEmpty() && m_device && m_timer->isActive() && !deadline.hasExpired()) {
-        handleReadyRead(deadline.isForever() ? 10 : qMin<qint64>(10, deadline.remainingTime()), logFormat);
-        data = m_buffer.readUntil(text, peek);
-    }
-    return data;
+// protected
+std::shared_ptr<RingBuffer> Hid::bufferGet(const QStringList &) {
+    return m_buffer;
 }
 
 // private
@@ -148,17 +127,17 @@ QVariant Hid::containerId(const QString &path) {
     wchar_t instanceId[MAX_DEVICE_ID_LEN]{};
     DEVPROPTYPE type{};
     ULONG size = sizeof(instanceId);
-    if (CM_Get_Device_Interface_PropertyW(path.toStdWString().c_str(), &DEVPKEY_Device_InstanceId, &type,
-                                          reinterpret_cast<PBYTE>(instanceId), &size, 0) != CR_SUCCESS
-        || type != DEVPROP_TYPE_STRING) return {};
+    if (CM_Get_Device_Interface_PropertyW(path.toStdWString().c_str(), &DEVPKEY_Device_InstanceId, &type, reinterpret_cast<PBYTE>(instanceId), &size, 0) != CR_SUCCESS
+        || type != DEVPROP_TYPE_STRING)
+        return {};
 
     DEVINST node{};
     if (CM_Locate_DevNodeW(&node, instanceId, CM_LOCATE_DEVNODE_NORMAL) != CR_SUCCESS) return {};
 
     GUID id{};
     size = sizeof(id);
-    if (CM_Get_DevNode_PropertyW(node, &DEVPKEY_Device_ContainerId, &type, reinterpret_cast<PBYTE>(&id), &size, 0) != CR_SUCCESS
-        || type != DEVPROP_TYPE_GUID) return {};
+    if (CM_Get_DevNode_PropertyW(node, &DEVPKEY_Device_ContainerId, &type, reinterpret_cast<PBYTE>(&id), &size, 0) != CR_SUCCESS || type != DEVPROP_TYPE_GUID)
+        return {};
     return QUuid(id).toString(QUuid::WithoutBraces);
 }
 
@@ -198,8 +177,8 @@ QVariantHash Hid::deviceInfo(const hid_device_info &device) {
     };
 }
 
-bool Hid::handleReadyRead(const int timeout, const QString &logFormat) {
-    const int size = hid_read_timeout(m_device, reinterpret_cast<unsigned char *>(m_inputReport.data()), m_inputReport.size(), timeout);
+bool Hid::handleReadyRead() {
+    const int size = hid_read_timeout(m_device, reinterpret_cast<unsigned char *>(m_inputReport.data()), m_inputReport.size(), 0);
     if (size == 0) return false;
     if (size < 0) {
         emit appendLog(LogType::Error, QString("[%1]").arg(m_portConfig["portName"].toString()), QString::fromWCharArray(hid_read_error(m_device)));
@@ -207,12 +186,13 @@ bool Hid::handleReadyRead(const int timeout, const QString &logFormat) {
         return false;
     }
     const QByteArray rxData(m_inputReport.constData(), size);
-    if (m_buffer.write(rxData) != size) {
+    if (m_buffer->write(rxData) != size) {
+        if (m_buffer->isClosed()) return false;
         emit appendLog(LogType::Error, QString("[%1]").arg(m_portConfig["portName"].toString()), "buffer overflow");
-        close();
+        if (m_portConfig["overflowPolicy"].toInt() == OverflowPolicy::Close) close();
         return false;
     }
-    handleLog(LogType::Receive, rxData, logFormat);
+    handleLog(LogType::Receive, rxData);
     emit readyRead();
     return true;
 }
