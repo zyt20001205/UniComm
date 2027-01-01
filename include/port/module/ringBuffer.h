@@ -11,13 +11,13 @@ public:
 
     [[nodiscard]] qsizetype write(const QByteArray &data);
 
-    [[nodiscard]] QByteArray read(qsizetype length, int timeout);
+    [[nodiscard]] QByteArray read(qsizetype length, const QDeadlineTimer &deadline);
 
-    [[nodiscard]] QByteArray peek(qsizetype length, int timeout);
+    [[nodiscard]] QByteArray peek(qsizetype length, const QDeadlineTimer &deadline);
 
-    [[nodiscard]] QByteArray readUntil(const QByteArray &text, int timeout);
+    [[nodiscard]] QByteArray readUntil(const QByteArray &text, const QDeadlineTimer &deadline);
 
-    [[nodiscard]] QByteArray peekUntil(const QByteArray &text, int timeout);
+    [[nodiscard]] QByteArray peekUntil(const QByteArray &text, const QDeadlineTimer &deadline);
 
     [[nodiscard]] qsizetype used() const {
         QMutexLocker locker(&m_mutex);
@@ -46,11 +46,7 @@ public:
     void close();
 
 private:
-    QByteArray read(qsizetype, bool) = delete;
-
-    QByteArray readUntil(const QByteArray &, bool) = delete;
-
-    [[nodiscard]] QByteArray _read(const std::variant<qsizetype, QByteArrayView> &target, int timeout, bool peek);
+    [[nodiscard]] QByteArray _read(const std::variant<qsizetype, QByteArrayView> &target, const QDeadlineTimer &deadline, bool peek);
 
     [[nodiscard]] qsizetype _distance(QByteArrayView text) const;
 

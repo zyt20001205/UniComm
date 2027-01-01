@@ -227,7 +227,7 @@ Mqtt::Result Mqtt::response(const std::optional<int> type) {
         int size{};
         int headerSize{};
         for (int index = 1; index <= 4; ++index) {
-            const auto header = m_port.peek(index + 1, static_cast<int>(deadline.remainingTime()));
+            const auto header = m_port.peek(index + 1, deadline);
             if (header.isEmpty()) return {.exception = "read timeout"};
 
             const auto byte = static_cast<quint8>(header.at(index));
@@ -239,7 +239,7 @@ Mqtt::Result Mqtt::response(const std::optional<int> type) {
             if (index == 4) return {.exception = "invalid mqtt remaining length; reconnect required"};
         }
 
-        const auto rxData = m_port.read(headerSize + size, static_cast<int>(deadline.remainingTime()));
+        const auto rxData = m_port.read(headerSize + size, deadline);
         if (rxData.isEmpty()) return {.exception = "read timeout"};
         auto result = parser(rxData);
         if (!result.exception.isEmpty()) return result;

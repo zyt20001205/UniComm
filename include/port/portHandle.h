@@ -63,11 +63,19 @@ public:
 
     [[nodiscard]] QByteArray read(int length, int timeout, const QStringList &source = {}) const;
 
+    [[nodiscard]] QByteArray read(int length, const QDeadlineTimer &deadline, const QStringList &source = {}) const;
+
     [[nodiscard]] QByteArray peek(int length, int timeout, const QStringList &source = {}) const;
+
+    [[nodiscard]] QByteArray peek(int length, const QDeadlineTimer &deadline, const QStringList &source = {}) const;
 
     [[nodiscard]] QByteArray readUntil(const QByteArray &text, int timeout, const QStringList &source = {}) const;
 
+    [[nodiscard]] QByteArray readUntil(const QByteArray &text, const QDeadlineTimer &deadline, const QStringList &source = {}) const;
+
     [[nodiscard]] QByteArray peekUntil(const QByteArray &text, int timeout, const QStringList &source = {}) const;
+
+    [[nodiscard]] QByteArray peekUntil(const QByteArray &text, const QDeadlineTimer &deadline, const QStringList &source = {}) const;
 
     template<typename... Args>
     QMetaObject::Connection connect(Args &&... args) const {

@@ -44,23 +44,43 @@ bool PortHandle::write(const QByteArray &txData, const QString &logFormat) const
 }
 
 QByteArray PortHandle::read(const int length, const int timeout, const QStringList &source) const {
+    if (timeout < -1) return {};
+    return read(length, QDeadlineTimer(timeout), source);
+}
+
+QByteArray PortHandle::read(const int length, const QDeadlineTimer &deadline, const QStringList &source) const {
     const auto buffer = bufferGet(source);
-    return buffer ? buffer->read(length, timeout) : QByteArray{};
+    return buffer ? buffer->read(length, deadline) : QByteArray{};
 }
 
 QByteArray PortHandle::peek(const int length, const int timeout, const QStringList &source) const {
+    if (timeout < -1) return {};
+    return peek(length, QDeadlineTimer(timeout), source);
+}
+
+QByteArray PortHandle::peek(const int length, const QDeadlineTimer &deadline, const QStringList &source) const {
     const auto buffer = bufferGet(source);
-    return buffer ? buffer->peek(length, timeout) : QByteArray{};
+    return buffer ? buffer->peek(length, deadline) : QByteArray{};
 }
 
 QByteArray PortHandle::readUntil(const QByteArray &text, const int timeout, const QStringList &source) const {
+    if (timeout < -1) return {};
+    return readUntil(text, QDeadlineTimer(timeout), source);
+}
+
+QByteArray PortHandle::readUntil(const QByteArray &text, const QDeadlineTimer &deadline, const QStringList &source) const {
     const auto buffer = bufferGet(source);
-    return buffer ? buffer->readUntil(text, timeout) : QByteArray{};
+    return buffer ? buffer->readUntil(text, deadline) : QByteArray{};
 }
 
 QByteArray PortHandle::peekUntil(const QByteArray &text, const int timeout, const QStringList &source) const {
+    if (timeout < -1) return {};
+    return peekUntil(text, QDeadlineTimer(timeout), source);
+}
+
+QByteArray PortHandle::peekUntil(const QByteArray &text, const QDeadlineTimer &deadline, const QStringList &source) const {
     const auto buffer = bufferGet(source);
-    return buffer ? buffer->peekUntil(text, timeout) : QByteArray{};
+    return buffer ? buffer->peekUntil(text, deadline) : QByteArray{};
 }
 
 // private

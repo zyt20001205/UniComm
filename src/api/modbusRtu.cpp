@@ -209,7 +209,7 @@ ModbusRtu::Result ModbusRtu::request(const int funcCode, const QByteArray &txDat
     if (!m_port.write(frame, "hex")) return {.exception = "write failed"};
 
     const QDeadlineTimer deadline(m_timeout);
-    const auto header = m_port.peek(2, static_cast<int>(deadline.remainingTime()));
+    const auto header = m_port.peek(2, deadline);
     if (header.isEmpty()) return {.data = {}, .exception = "read timeout"};
 
     const auto rxFuncCode = static_cast<quint8>(header.at(1));
@@ -221,7 +221,7 @@ ModbusRtu::Result ModbusRtu::request(const int funcCode, const QByteArray &txDat
             case FuncCode::ReadDiscreteInputs:
             case FuncCode::ReadHoldingRegisters:
             case FuncCode::ReadInputRegisters: {
-                const auto data = m_port.peek(3, static_cast<int>(deadline.remainingTime()));
+                const auto data = m_port.peek(3, deadline);
                 if (data.isEmpty()) return {.data = {}, .exception = "read timeout"};
                 length = static_cast<quint8>(data.at(2)) + 5;
                 break;
@@ -238,7 +238,7 @@ ModbusRtu::Result ModbusRtu::request(const int funcCode, const QByteArray &txDat
     }
 
     if (length > 256) return {.data = {}, .exception = "invalid modbus rtu length"};
-    return parser(funcCode, m_port.read(length, static_cast<int>(deadline.remainingTime())));
+    return parser(funcCode, m_port.read(length, deadline));
 }
 
 ModbusRtu::Result ModbusRtu::parser(const int funcCode, const QByteArray &rxData) const {

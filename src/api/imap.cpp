@@ -145,7 +145,7 @@ sol::object Imap::receive(const sol::this_state ts, const std::optional<std::str
                 break;
             }
 
-            const auto result = parser(m_port.readUntil("\r\n", static_cast<int>(deadline.remainingTime())));
+            const auto result = parser(m_port.readUntil("\r\n", deadline));
             if (!result.exception.isEmpty()) {
                 waitException = result.exception;
                 break;
@@ -192,7 +192,7 @@ sol::object Imap::receive(const sol::this_state ts, const std::optional<std::str
         QByteArray rxData{};
         const QDeadlineTimer fetchDeadline(m_timeout);
         while (true) {
-            const auto header = m_port.peekUntil("\r\n", static_cast<int>(fetchDeadline.remainingTime()));
+            const auto header = m_port.peekUntil("\r\n", fetchDeadline);
             const auto result = parser(header);
             if (!result.exception.isEmpty()) throw sol::error(m_port.name() + ": " + result.exception.toStdString());
 
@@ -219,7 +219,7 @@ sol::object Imap::receive(const sol::this_state ts, const std::optional<std::str
 
             const auto length = header.size() + qMax(0, size);
             if (!std::in_range<int>(length)) throw sol::error(m_port.name() + ": imap fetch response too large");
-            rxData = m_port.read(static_cast<int>(length), static_cast<int>(fetchDeadline.remainingTime()));
+            rxData = m_port.read(static_cast<int>(length), fetchDeadline);
             if (rxData.isEmpty()) throw sol::error(m_port.name() + ": read timeout");
             if (size >= 0) {
                 rxData.remove(0, header.size());

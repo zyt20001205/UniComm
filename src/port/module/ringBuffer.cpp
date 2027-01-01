@@ -1,6 +1,5 @@
 #include "port/module/ringBuffer.h"
 
-#include <QDeadlineTimer>
 #include <QThread>
 #include <QVarLengthArray>
 
@@ -32,20 +31,20 @@ qsizetype RingBuffer::write(const QByteArray &data) {
     return data.size();
 }
 
-QByteArray RingBuffer::read(const qsizetype length, const int timeout) {
-    return _read(length, timeout, false);
+QByteArray RingBuffer::read(const qsizetype length, const QDeadlineTimer &deadline) {
+    return _read(length, deadline, false);
 }
 
-QByteArray RingBuffer::peek(const qsizetype length, const int timeout) {
-    return _read(length, timeout, true);
+QByteArray RingBuffer::peek(const qsizetype length, const QDeadlineTimer &deadline) {
+    return _read(length, deadline, true);
 }
 
-QByteArray RingBuffer::readUntil(const QByteArray &text, const int timeout) {
-    return _read(QByteArrayView{text}, timeout, false);
+QByteArray RingBuffer::readUntil(const QByteArray &text, const QDeadlineTimer &deadline) {
+    return _read(QByteArrayView{text}, deadline, false);
 }
 
-QByteArray RingBuffer::peekUntil(const QByteArray &text, const int timeout) {
-    return _read(QByteArrayView{text}, timeout, true);
+QByteArray RingBuffer::peekUntil(const QByteArray &text, const QDeadlineTimer &deadline) {
+    return _read(QByteArrayView{text}, deadline, true);
 }
 
 qsizetype RingBuffer::distance(const QByteArray &text) const {
@@ -67,15 +66,14 @@ void RingBuffer::close() {
 }
 
 // private
-QByteArray RingBuffer::_read(const std::variant<qsizetype, QByteArrayView> &target, const int timeout, const bool peek) {
-    if (timeout < -1 || m_capacity == 0) return {};
+QByteArray RingBuffer::_read(const std::variant<qsizetype, QByteArrayView> &target, const QDeadlineTimer &deadline, const bool peek) {
+    if (m_capacity == 0) return {};
     const bool until = std::holds_alternative<QByteArrayView>(target);
     const auto text = until ? std::get<QByteArrayView>(target) : QByteArrayView{};
     const auto requested = until ? 0 : std::get<qsizetype>(target);
     if (until && (text.isEmpty() || text.size() > m_capacity)) return {};
     if (requested < 0 || requested > m_capacity) return {};
 
-    const QDeadlineTimer deadline(timeout);
     QMutexLocker locker(&m_mutex);
     qsizetype length;
     const auto *thread = QThread::currentThread();
