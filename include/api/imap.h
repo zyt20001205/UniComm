@@ -1,12 +1,12 @@
 #ifndef UNICOMM_IMAP_H
 #define UNICOMM_IMAP_H
 
-#include <QPointer>
 #include <QVariantHash>
 #include <sol/object.hpp>
 #include <variant>
 
-class BasePort;
+#include "port/portHandle.h"
+
 class LuaInterpreter;
 
 class Imap final : public QObject {
@@ -72,9 +72,8 @@ private:
 
     [[nodiscard]] static QByteArray rfc2047Parser(const QByteArray &text);
 
-    std::string m_portName{};
+    PortHandle m_port{};
     int m_timeout{};
-    QPointer<BasePort> m_port{};
     int m_count{};
 };
 

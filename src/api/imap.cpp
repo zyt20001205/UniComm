@@ -1,12 +1,9 @@
 #include "api/imap.h"
 
+#include <QThread>
 #include <sol/error.hpp>
 #include <utility>
 
-#include "globals.h"
-#include "core/globalManager.h"
-#include "port/basePort.h"
-#include "port/portModule.h"
 #include "runtime/luaInterpreter.h"
 #include "util/uniCast.h"
 
@@ -37,234 +34,224 @@ Imap::Imap(QObject *parent)
 
 void Imap::init(const std::string &portName, const std::optional<int> timeout) {
     m_count = 1;
-    const auto _portName = QString::fromStdString(portName);
-    const auto port = g_globalManager->portModuleGet()->m_portHash.constFind(_portName);
-    if (port == g_globalManager->portModuleGet()->m_portHash.constEnd()) throw sol::error(portName + " does not exist");
-    m_portName = portName;
+    m_port = PortHandle(portName);
     m_timeout = timeout.value_or(1000);
-    m_port = port.value();
 
-    QString exception{};
+    const auto transaction = m_port.transaction();
+    if (!m_port.open()) throw sol::error(m_port.name() + ": open failed");
 
-    QMetaObject::invokeMethod(m_port, [this]() -> QString {
-        if (!m_port->open()) return "open failed";
+    const auto rxData = m_port.readUntil("\r\n", m_timeout);
+    const auto result = parser(rxData);
+    if (!result.exception.isEmpty()) throw sol::error(m_port.name() + ": " + result.exception.toStdString());
+    const auto untagged = std::get_if<Untagged>(&result.value);
+    if (!untagged) throw sol::error(m_port.name() + ": invalid imap greeting");
 
-        const auto rxData = m_port->readUntil("\r\n", m_timeout, "utf-8", false);
-        const auto result = parser(rxData);
-        if (!result.exception.isEmpty()) return result.exception;
-        const auto untagged = std::get_if<Untagged>(&result.value);
-        if (!untagged) return "invalid imap greeting";
+    const auto space = untagged->value.indexOf(' ');
+    if (space == -1) throw sol::error(m_port.name() + ": invalid imap greeting");
+    const auto code = untagged->value.first(space);
+    if (code == "OK" || code == "PREAUTH") return;
 
-        const auto space = untagged->value.indexOf(' ');
-        if (space == -1) return "invalid imap greeting";
-        const auto code = untagged->value.first(space);
-        if (code == "OK" || code == "PREAUTH") return {};
-
-        const auto text = QString::fromUtf8(untagged->value.sliced(space + 1));
-        if (!text.isEmpty()) return text;
-        return "unexpected imap response(" + QString::fromUtf8(code) + ")";
-    }, Qt::BlockingQueuedConnection, &exception);
-    if (!exception.isEmpty()) throw sol::error(m_portName + ": " + exception.toStdString());
+    const auto text = QString::fromUtf8(untagged->value.sliced(space + 1));
+    if (!text.isEmpty()) throw sol::error(m_port.name() + ": " + text.toStdString());
+    throw sol::error(m_port.name() + ": unexpected imap response(" + code.toStdString() + ")");
 }
 
 void Imap::login(const std::string &username, const std::string &password) {
-    if (m_port.isNull()) throw sol::error(m_portName + ": port is no longer available");
-    QString exception{};
     const auto _username = QByteArray::fromStdString(username);
     const auto _password = QByteArray::fromStdString(password);
 
-    QMetaObject::invokeMethod(m_port, [this, &_username, &_password]() -> QString {
-        const auto tag = nextTag();
-        const auto txData = tag + " LOGIN " + _username + ' ' + _password;
-        if (!m_port->write(txData, "utf-8", "crlf")) return "write failed";
+    const auto transaction = m_port.transaction();
+    const auto tag = nextTag();
+    const auto txData = tag + " LOGIN " + _username + ' ' + _password;
+    if (!m_port.write(txData + "\r\n", "utf-8")) throw sol::error(m_port.name() + ": write failed");
 
-        while (true) {
-            const auto rxData = m_port->readUntil("\r\n", m_timeout, "utf-8", false);
-            const auto result = parser(rxData);
-            if (!result.exception.isEmpty()) return result.exception;
+    while (true) {
+        const auto rxData = m_port.readUntil("\r\n", m_timeout);
+        const auto result = parser(rxData);
+        if (!result.exception.isEmpty()) throw sol::error(m_port.name() + ": " + result.exception.toStdString());
 
-            if (const auto untagged = std::get_if<Untagged>(&result.value)) {
-                const auto space = untagged->value.indexOf(' ');
-                const auto code = space == -1 ? untagged->value : untagged->value.first(space);
-                if (code != "BYE") continue;
-                if (space != -1) return QString::fromUtf8(untagged->value.sliced(space + 1));
-                return "server closed connection";
-            }
-
-            if (std::get_if<Continuation>(&result.value)) return "unexpected imap continuation";
-
-            const auto tagged = std::get_if<Tagged>(&result.value);
-            if (!tagged) return "invalid imap response";
-            if (tagged->tag != tag) return "tag mismatch";
-            if (tagged->code == "OK") return {};
-            if (!tagged->text.isEmpty()) return QString::fromUtf8(tagged->text);
-            return "unexpected imap response(" + QString::fromUtf8(tagged->code) + ")";
+        if (const auto untagged = std::get_if<Untagged>(&result.value)) {
+            const auto space = untagged->value.indexOf(' ');
+            const auto code = space == -1 ? untagged->value : untagged->value.first(space);
+            if (code != "BYE") continue;
+            if (space != -1) throw sol::error(m_port.name() + ": " + untagged->value.sliced(space + 1).toStdString());
+            throw sol::error(m_port.name() + ": server closed connection");
         }
-    }, Qt::BlockingQueuedConnection, &exception);
-    if (!exception.isEmpty()) throw sol::error(m_portName + ": " + exception.toStdString());
+
+        if (std::get_if<Continuation>(&result.value)) throw sol::error(m_port.name() + ": unexpected imap continuation");
+
+        const auto tagged = std::get_if<Tagged>(&result.value);
+        if (!tagged) throw sol::error(m_port.name() + ": invalid imap response");
+        if (tagged->tag != tag) throw sol::error(m_port.name() + ": tag mismatch");
+        if (tagged->code == "OK") return;
+        if (!tagged->text.isEmpty()) throw sol::error(m_port.name() + ": " + tagged->text.toStdString());
+        throw sol::error(m_port.name() + ": unexpected imap response(" + tagged->code.toStdString() + ")");
+    }
 }
 
 sol::object Imap::receive(const sol::this_state ts, const std::optional<std::string> &from, const std::optional<int> timeout) {
-    if (m_port.isNull()) throw sol::error(m_portName + ": port is no longer available");
-    QString exception{};
     Mail mail{};
     const auto _from = QString::fromStdString(from.value_or(""));
     const auto _timeout = timeout.value_or(600000);
 
-    QMetaObject::invokeMethod(m_port, [this, &mail, &_from, _timeout]() -> QString {
-        const auto selectTag = nextTag();
-        if (!m_port->write(selectTag + " SELECT INBOX", "utf-8", "crlf")) return "write failed";
+    const auto transaction = m_port.transaction();
+    const auto selectTag = nextTag();
+    if (!m_port.write(selectTag + " SELECT INBOX\r\n", "utf-8")) throw sol::error(m_port.name() + ": write failed");
+
+    while (true) {
+        const auto result = parser(m_port.readUntil("\r\n", m_timeout));
+        if (!result.exception.isEmpty()) throw sol::error(m_port.name() + ": " + result.exception.toStdString());
+
+        const auto tagged = std::get_if<Tagged>(&result.value);
+        if (!tagged) continue;
+        if (tagged->tag != selectTag) throw sol::error(m_port.name() + ": tag mismatch");
+        if (tagged->code == "OK") break;
+        if (!tagged->text.isEmpty()) throw sol::error(m_port.name() + ": " + tagged->text.toStdString());
+        throw sol::error(m_port.name() + ": unexpected imap response(" + tagged->code.toStdString() + ")");
+    }
+
+    const QDeadlineTimer deadline(_timeout);
+    const auto checkInterruption = [this] {
+        if (!QThread::currentThread()->isInterruptionRequested()) return;
+        m_port.close();
+        throw sol::error("terminated");
+    };
+
+    while (true) {
+        const auto idleTag = nextTag();
+        if (!m_port.write(idleTag + " IDLE\r\n", "utf-8")) throw sol::error(m_port.name() + ": write failed");
 
         while (true) {
-            const auto result = parser(m_port->readUntil("\r\n", m_timeout, "utf-8", false));
-            if (!result.exception.isEmpty()) return result.exception;
+            const auto result = parser(m_port.readUntil("\r\n", m_timeout));
+            checkInterruption();
+            if (!result.exception.isEmpty()) throw sol::error(m_port.name() + ": " + result.exception.toStdString());
+            if (std::get_if<Continuation>(&result.value)) break;
+
+            if (std::get_if<Untagged>(&result.value)) continue;
+
+            if (const auto tagged = std::get_if<Tagged>(&result.value)) {
+                if (tagged->tag != idleTag) throw sol::error(m_port.name() + ": tag mismatch");
+                if (!tagged->text.isEmpty()) throw sol::error(m_port.name() + ": " + tagged->text.toStdString());
+                throw sol::error(m_port.name() + ": unexpected imap response(" + tagged->code.toStdString() + ")");
+            }
+        }
+
+        int sequenceNumber{};
+        QString waitException{};
+
+        while (sequenceNumber == 0) {
+            if (deadline.hasExpired()) {
+                waitException = "read timeout";
+                break;
+            }
+
+            const auto result = parser(m_port.readUntil("\r\n", static_cast<int>(deadline.remainingTime())));
+            if (!result.exception.isEmpty()) {
+                waitException = result.exception;
+                break;
+            }
+
+            if (const auto untagged = std::get_if<Untagged>(&result.value)) {
+                const auto space = untagged->value.indexOf(' ');
+                if (space == -1) continue;
+                bool numeric{};
+                const auto number = untagged->value.first(space).toInt(&numeric);
+                const auto tail = untagged->value.sliced(space + 1);
+                const auto nextSpace = tail.indexOf(' ');
+                const auto name = nextSpace == -1 ? tail : tail.first(nextSpace);
+                if (numeric && name == "EXISTS") sequenceNumber = number;
+                continue;
+            }
+
+            if (const auto tagged = std::get_if<Tagged>(&result.value)) {
+                if (tagged->tag != idleTag) throw sol::error(m_port.name() + ": tag mismatch");
+                if (!tagged->text.isEmpty()) throw sol::error(m_port.name() + ": " + tagged->text.toStdString());
+                throw sol::error(m_port.name() + ": unexpected imap response(" + tagged->code.toStdString() + ")");
+            }
+        }
+
+        checkInterruption();
+        if (!m_port.write("DONE\r\n", "utf-8")) throw sol::error(m_port.name() + ": write failed");
+
+        while (true) {
+            const auto result = parser(m_port.readUntil("\r\n", m_timeout));
+            checkInterruption();
+            if (!result.exception.isEmpty()) throw sol::error(m_port.name() + ": " + result.exception.toStdString());
 
             const auto tagged = std::get_if<Tagged>(&result.value);
             if (!tagged) continue;
-            if (tagged->tag != selectTag) return "tag mismatch";
+            if (tagged->tag != idleTag) throw sol::error(m_port.name() + ": tag mismatch");
             if (tagged->code == "OK") break;
-            if (!tagged->text.isEmpty()) return QString::fromUtf8(tagged->text);
-            return "unexpected imap response(" + QString::fromUtf8(tagged->code) + ")";
+            if (!tagged->text.isEmpty()) throw sol::error(m_port.name() + ": " + tagged->text.toStdString());
+            throw sol::error(m_port.name() + ": unexpected imap response(" + tagged->code.toStdString() + ")");
         }
+        if (!waitException.isEmpty()) throw sol::error(m_port.name() + ": " + waitException.toStdString());
 
-        const QDeadlineTimer deadline(_timeout);
-
+        const auto fetchTag = nextTag();
+        if (!m_port.write(fetchTag + " FETCH " + QByteArray::number(sequenceNumber) + " BODY.PEEK[]\r\n", "utf-8")) throw sol::error(m_port.name() + ": write failed");
+        QByteArray rxData{};
+        const QDeadlineTimer fetchDeadline(m_timeout);
         while (true) {
-            const auto idleTag = nextTag();
-            if (!m_port->write(idleTag + " IDLE", "utf-8", "crlf")) return "write failed";
+            const auto header = m_port.peekUntil("\r\n", static_cast<int>(fetchDeadline.remainingTime()));
+            const auto result = parser(header);
+            if (!result.exception.isEmpty()) throw sol::error(m_port.name() + ": " + result.exception.toStdString());
 
-            while (true) {
-                const auto result = parser(m_port->readUntil("\r\n", m_timeout, "utf-8", false));
-                if (!result.exception.isEmpty()) return result.exception;
-                if (std::get_if<Continuation>(&result.value)) break;
-
-                if (std::get_if<Untagged>(&result.value)) continue;
-
-                if (const auto tagged = std::get_if<Tagged>(&result.value)) {
-                    if (tagged->tag != idleTag) return "tag mismatch";
-                    if (!tagged->text.isEmpty()) return QString::fromUtf8(tagged->text);
-                    return "unexpected imap response(" + QString::fromUtf8(tagged->code) + ")";
-                }
-            }
-
-            int sequenceNumber{};
-            QString waitException{};
-
-            while (sequenceNumber == 0) {
-                if (deadline.hasExpired()) {
-                    waitException = "read timeout";
-                    break;
-                }
-
-                const auto result = parser(m_port->readUntil("\r\n", static_cast<int>(deadline.remainingTime()), "utf-8", false));
-                if (!result.exception.isEmpty()) {
-                    waitException = result.exception;
-                    break;
-                }
-
-                if (const auto untagged = std::get_if<Untagged>(&result.value)) {
-                    const auto space = untagged->value.indexOf(' ');
-                    if (space == -1) continue;
+            int size{-1};
+            if (const auto untagged = std::get_if<Untagged>(&result.value)) {
+                const auto space = untagged->value.indexOf(' ');
+                if (space != -1) {
                     bool numeric{};
-                    const auto number = untagged->value.first(space).toInt(&numeric);
+                    untagged->value.first(space).toInt(&numeric);
                     const auto tail = untagged->value.sliced(space + 1);
                     const auto nextSpace = tail.indexOf(' ');
                     const auto name = nextSpace == -1 ? tail : tail.first(nextSpace);
-                    if (numeric && name == "EXISTS") sequenceNumber = number;
-                    continue;
-                }
+                    if (numeric && name == "FETCH") {
+                        const auto openingBrace = untagged->value.lastIndexOf('{');
+                        const auto closingBrace = untagged->value.indexOf('}', openingBrace + 1);
+                        if (openingBrace == -1 || closingBrace == -1) throw sol::error(m_port.name() + ": invalid imap fetch response");
 
-                if (const auto tagged = std::get_if<Tagged>(&result.value)) {
-                    if (tagged->tag != idleTag) return "tag mismatch";
-                    if (!tagged->text.isEmpty()) return QString::fromUtf8(tagged->text);
-                    return "unexpected imap response(" + QString::fromUtf8(tagged->code) + ")";
-                }
-            }
-
-            if (!m_port->write("DONE", "utf-8", "crlf")) return "write failed";
-
-            while (true) {
-                const auto result = parser(m_port->readUntil("\r\n", m_timeout, "utf-8", false));
-                if (!result.exception.isEmpty()) return result.exception;
-
-                const auto tagged = std::get_if<Tagged>(&result.value);
-                if (!tagged) continue;
-                if (tagged->tag != idleTag) return "tag mismatch";
-                if (tagged->code == "OK") break;
-                if (!tagged->text.isEmpty()) return QString::fromUtf8(tagged->text);
-                return "unexpected imap response(" + QString::fromUtf8(tagged->code) + ")";
-            }
-            if (!waitException.isEmpty()) return waitException;
-
-            const auto fetchTag = nextTag();
-            if (!m_port->write(fetchTag + " FETCH " + QByteArray::number(sequenceNumber) + " BODY.PEEK[]", "utf-8", "crlf")) return "write failed";
-            QByteArray rxData{};
-            const QDeadlineTimer fetchDeadline(m_timeout);
-            while (true) {
-                const auto header = m_port->readUntil("\r\n", static_cast<int>(fetchDeadline.remainingTime()), "utf-8", true);
-                const auto result = parser(header);
-                if (!result.exception.isEmpty()) return result.exception;
-
-                int size{-1};
-                if (const auto untagged = std::get_if<Untagged>(&result.value)) {
-                    const auto space = untagged->value.indexOf(' ');
-                    if (space != -1) {
-                        bool numeric{};
-                        untagged->value.first(space).toInt(&numeric);
-                        const auto tail = untagged->value.sliced(space + 1);
-                        const auto nextSpace = tail.indexOf(' ');
-                        const auto name = nextSpace == -1 ? tail : tail.first(nextSpace);
-                        if (numeric && name == "FETCH") {
-                            const auto openingBrace = untagged->value.lastIndexOf('{');
-                            const auto closingBrace = untagged->value.indexOf('}', openingBrace + 1);
-                            if (openingBrace == -1 || closingBrace == -1) return "invalid imap fetch response";
-
-                            bool validSize{};
-                            size = untagged->value.sliced(openingBrace + 1, closingBrace - openingBrace - 1).toInt(&validSize);
-                            if (!validSize || size < 0) return "invalid imap fetch response";
-                        }
+                        bool validSize{};
+                        size = untagged->value.sliced(openingBrace + 1, closingBrace - openingBrace - 1).toInt(&validSize);
+                        if (!validSize || size < 0) throw sol::error(m_port.name() + ": invalid imap fetch response");
                     }
                 }
-
-                const auto length = header.size() + qMax(0, size);
-                if (!std::in_range<int>(length)) return "imap fetch response too large";
-                rxData = m_port->read(static_cast<int>(length), static_cast<int>(fetchDeadline.remainingTime()), "utf-8", false);
-                if (rxData.isEmpty()) return "read timeout";
-                if (size >= 0) {
-                    rxData.remove(0, header.size());
-                    break;
-                }
-
-                if (const auto tagged = std::get_if<Tagged>(&result.value)) {
-                    if (tagged->tag != fetchTag) return "tag mismatch";
-                    if (tagged->code != "OK" && !tagged->text.isEmpty()) return QString::fromUtf8(tagged->text);
-                    return "invalid imap fetch response";
-                }
-                if (fetchDeadline.hasExpired()) return "read timeout";
             }
 
-            if (m_port->readUntil("\r\n", m_timeout, "utf-8", false).isEmpty()) return "read timeout";
-
-            while (true) {
-                const auto result = parser(m_port->readUntil("\r\n", m_timeout, "utf-8", false));
-                if (!result.exception.isEmpty()) return result.exception;
-
-                const auto tagged = std::get_if<Tagged>(&result.value);
-                if (!tagged) continue;
-                if (tagged->tag != fetchTag) return "tag mismatch";
-                if (tagged->code == "OK") break;
-                if (!tagged->text.isEmpty()) return QString::fromUtf8(tagged->text);
-                return "unexpected imap response(" + QString::fromUtf8(tagged->code) + ")";
+            const auto length = header.size() + qMax(0, size);
+            if (!std::in_range<int>(length)) throw sol::error(m_port.name() + ": imap fetch response too large");
+            rxData = m_port.read(static_cast<int>(length), static_cast<int>(fetchDeadline.remainingTime()));
+            if (rxData.isEmpty()) throw sol::error(m_port.name() + ": read timeout");
+            if (size >= 0) {
+                rxData.remove(0, header.size());
+                break;
             }
 
-            mail = mailParser(rxData);
-            if (_from.isEmpty()) break;
-            if (mail.header.value("From").toString().contains(_from)) break;
+            if (const auto tagged = std::get_if<Tagged>(&result.value)) {
+                if (tagged->tag != fetchTag) throw sol::error(m_port.name() + ": tag mismatch");
+                if (tagged->code != "OK" && !tagged->text.isEmpty()) throw sol::error(m_port.name() + ": " + tagged->text.toStdString());
+                throw sol::error(m_port.name() + ": invalid imap fetch response");
+            }
+            if (fetchDeadline.hasExpired()) throw sol::error(m_port.name() + ": read timeout");
         }
 
-        return {};
-    }, Qt::BlockingQueuedConnection, &exception);
-    if (!exception.isEmpty()) throw sol::error(m_portName + ": " + exception.toStdString());
+        if (m_port.readUntil("\r\n", m_timeout).isEmpty()) throw sol::error(m_port.name() + ": read timeout");
+
+        while (true) {
+            const auto result = parser(m_port.readUntil("\r\n", m_timeout));
+            if (!result.exception.isEmpty()) throw sol::error(m_port.name() + ": " + result.exception.toStdString());
+
+            const auto tagged = std::get_if<Tagged>(&result.value);
+            if (!tagged) continue;
+            if (tagged->tag != fetchTag) throw sol::error(m_port.name() + ": tag mismatch");
+            if (tagged->code == "OK") break;
+            if (!tagged->text.isEmpty()) throw sol::error(m_port.name() + ": " + tagged->text.toStdString());
+            throw sol::error(m_port.name() + ": unexpected imap response(" + tagged->code.toStdString() + ")");
+        }
+
+        mail = mailParser(rxData);
+        if (_from.isEmpty()) break;
+        if (mail.header.value("From").toString().contains(_from)) break;
+    }
 
     QVariantList body{};
     body.reserve(mail.body.size());
@@ -293,16 +280,9 @@ sol::object Imap::receive(const sol::this_state ts, const std::optional<std::str
 }
 
 void Imap::logout() {
-    if (m_port.isNull()) throw sol::error(m_portName + ": port is no longer available");
-    QString exception{};
-
-    QMetaObject::invokeMethod(m_port, [this]() -> QString {
-        const auto tag = nextTag();
-        if (!m_port->write(tag + " LOGOUT", "utf-8", "crlf")) return "write failed";
-
-        return {};
-    }, Qt::BlockingQueuedConnection, &exception);
-    if (!exception.isEmpty()) throw sol::error(m_portName + ": " + exception.toStdString());
+    const auto transaction = m_port.transaction();
+    const auto tag = nextTag();
+    if (!m_port.write(tag + " LOGOUT\r\n", "utf-8")) throw sol::error(m_port.name() + ": write failed");
 }
 
 // private

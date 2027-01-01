@@ -1,15 +1,13 @@
 #ifndef UNICOMM_MQTT_H
 #define UNICOMM_MQTT_H
 
-#include <QObject>
-#include <QPointer>
 #include <QQueue>
 #include <sol/object.hpp>
-
 #include <optional>
 #include <string>
 
-class BasePort;
+#include "port/portHandle.h"
+
 class LuaInterpreter;
 
 class Mqtt final : public QObject {
@@ -94,9 +92,8 @@ private:
 
     [[nodiscard]] static Result parser(const QByteArray &rxData);
 
-    std::string m_portName{};
+    PortHandle m_port{};
     int m_timeout{};
-    QPointer<BasePort> m_port{};
     quint16 m_packetId{};
     QQueue<Result> m_messages{};
 };

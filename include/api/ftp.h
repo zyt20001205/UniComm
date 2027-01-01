@@ -1,16 +1,13 @@
 #ifndef UNICOMM_FTP_H
 #define UNICOMM_FTP_H
 
-#include <QObject>
-#include <QPointer>
-#include <QString>
-
 #include <sol/object.hpp>
 #include <sol/table.hpp>
 
 #include <string>
 
-class BasePort;
+#include "port/portHandle.h"
+
 class LuaInterpreter;
 
 class Ftp final : public QObject {
@@ -130,9 +127,8 @@ private:
 
     [[nodiscard]] DataResult dataTransfer(const QByteArray &command, const QByteArray *data) const;
 
-    std::string m_portName{};
+    PortHandle m_port{};
     int m_timeout{};
-    QPointer<BasePort> m_port{};
 };
 
 #endif //UNICOMM_FTP_H

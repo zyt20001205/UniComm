@@ -3,10 +3,6 @@
 #include <sol/error.hpp>
 #include <sol/state_view.hpp>
 
-#include "globals.h"
-#include "core/globalManager.h"
-#include "port/basePort.h"
-#include "port/portModule.h"
 #include "runtime/luaInterpreter.h"
 
 // public
@@ -37,30 +33,20 @@ Mqtt::Mqtt(QObject *parent)
 }
 
 void Mqtt::init(const std::string &portName, const std::optional<int> timeout) {
-    const auto port = g_globalManager->portModuleGet()->m_portHash.constFind(QString::fromStdString(portName));
-    if (port == g_globalManager->portModuleGet()->m_portHash.constEnd()) throw sol::error(portName + " does not exist");
-    m_portName = portName;
+    m_port = PortHandle(portName);
     m_timeout = timeout.value_or(30000);
-    m_port = port.value();
 
-    QString exception{};
-
-    QMetaObject::invokeMethod(m_port, [this]() -> QString {
-        if (!m_port->open()) return "open failed";
-
-        return {};
-    }, Qt::BlockingQueuedConnection, &exception);
-    if (!exception.isEmpty()) throw sol::error(m_portName + ": " + exception.toStdString());
+    const auto transaction = m_port.transaction();
+    if (!m_port.open()) throw sol::error(m_port.name() + ": open failed");
 }
 
 void Mqtt::connect(const std::string &clientId, const std::optional<std::string> &username, const std::optional<std::string> &password, const std::optional<int> keepAlive,
                    const std::optional<bool> cleanSession) {
-    if (m_port.isNull()) throw sol::error(m_portName + ": port is no longer available");
     const auto _keepAlive = keepAlive.value_or(60);
     const auto _cleanSession = cleanSession.value_or(true);
-    if (_keepAlive < 0 || _keepAlive > 65535) throw sol::error(m_portName + ": keepAlive must be between 0 and 65535");
-    if (clientId.empty() && !_cleanSession) throw sol::error(m_portName + ": clientId must not be empty when cleanSession is false");
-    if (password.has_value() && !username.has_value()) throw sol::error(m_portName + ": password requires a username");
+    if (_keepAlive < 0 || _keepAlive > 65535) throw sol::error(m_port.name() + ": keepAlive must be between 0 and 65535");
+    if (clientId.empty() && !_cleanSession) throw sol::error(m_port.name() + ": clientId must not be empty when cleanSession is false");
+    if (password.has_value() && !username.has_value()) throw sol::error(m_port.name() + ": password requires a username");
 
     quint8 connectFlags = _cleanSession ? 0x02 : 0x00;
     if (username.has_value()) connectFlags |= 0x80;
@@ -72,16 +58,16 @@ void Mqtt::connect(const std::string &clientId, const std::optional<std::string>
     data.append(static_cast<char>(_keepAlive & 0xFF));
 
     const auto _clientId = QByteArray::fromStdString(clientId);
-    if (_clientId.size() > 65535) throw sol::error(m_portName + ": clientId exceeds 65535 bytes");
-    if (_clientId.contains('\0') || !_clientId.isValidUtf8()) throw sol::error(m_portName + ": clientId must be valid UTF-8 without null bytes");
+    if (_clientId.size() > 65535) throw sol::error(m_port.name() + ": clientId exceeds 65535 bytes");
+    if (_clientId.contains('\0') || !_clientId.isValidUtf8()) throw sol::error(m_port.name() + ": clientId must be valid UTF-8 without null bytes");
     data.append(static_cast<char>(_clientId.size() >> 8 & 0xFF));
     data.append(static_cast<char>(_clientId.size() & 0xFF));
     data += _clientId;
 
     if (username.has_value()) {
         const auto _username = QByteArray::fromStdString(username.value());
-        if (_username.size() > 65535) throw sol::error(m_portName + ": username exceeds 65535 bytes");
-        if (_username.contains('\0') || !_username.isValidUtf8()) throw sol::error(m_portName + ": username must be valid UTF-8 without null bytes");
+        if (_username.size() > 65535) throw sol::error(m_port.name() + ": username exceeds 65535 bytes");
+        if (_username.contains('\0') || !_username.isValidUtf8()) throw sol::error(m_port.name() + ": username must be valid UTF-8 without null bytes");
         data.append(static_cast<char>(_username.size() >> 8 & 0xFF));
         data.append(static_cast<char>(_username.size() & 0xFF));
         data += _username;
@@ -89,101 +75,87 @@ void Mqtt::connect(const std::string &clientId, const std::optional<std::string>
 
     if (password.has_value()) {
         const auto _password = QByteArray::fromStdString(password.value());
-        if (_password.size() > 65535) throw sol::error(m_portName + ": password exceeds 65535 bytes");
+        if (_password.size() > 65535) throw sol::error(m_port.name() + ": password exceeds 65535 bytes");
         data.append(static_cast<char>(_password.size() >> 8 & 0xFF));
         data.append(static_cast<char>(_password.size() & 0xFF));
         data += _password;
     }
 
-    QString exception{};
+    const auto transaction = m_port.transaction();
+    m_messages.clear();
+    const auto exception = request(ControlPacketType::Connect, 0, data);
+    if (!exception.isEmpty()) throw sol::error(m_port.name() + ": " + exception.toStdString());
 
-    QMetaObject::invokeMethod(m_port, [this, &data, _cleanSession]() -> QString {
-        m_messages.clear();
-        auto exception = request(ControlPacketType::Connect, 0, data);
-        if (!exception.isEmpty()) return exception;
+    const auto result = response(ControlPacketType::Connect);
+    if (!result.exception.isEmpty()) throw sol::error(m_port.name() + ": " + result.exception.toStdString());
+    if (result.type != ControlPacketType::Connack) throw sol::error(m_port.name() + ": unexpected mqtt response(" + std::to_string(result.type) + ")");
+    if (result.data.size() != 2) throw sol::error(m_port.name() + ": invalid mqtt connack length");
 
-        const auto result = response(ControlPacketType::Connect);
-        if (!result.exception.isEmpty()) return result.exception;
-        if (result.type != ControlPacketType::Connack) return "unexpected mqtt response(" + QString::number(result.type) + ")";
-        if (result.data.size() != 2) return "invalid mqtt connack length";
+    const auto connackFlags = static_cast<quint8>(result.data.at(0));
+    const auto code = static_cast<quint8>(result.data.at(1));
+    if (connackFlags > 1) throw sol::error(m_port.name() + ": invalid mqtt connack flags");
+    if (connackFlags != 0 && (_cleanSession || code != ConnectReturnCode::ConnectionAccepted)) throw sol::error(m_port.name() + ": invalid mqtt session present flag");
 
-        const auto connackFlags = static_cast<quint8>(result.data.at(0));
-        const auto code = static_cast<quint8>(result.data.at(1));
-        if (connackFlags > 1) return "invalid mqtt connack flags";
-        if (connackFlags != 0 && (_cleanSession || code != ConnectReturnCode::ConnectionAccepted)) return "invalid mqtt session present flag";
-
-        switch (code) {
-            case ConnectReturnCode::ConnectionAccepted: return {};
-            case ConnectReturnCode::UnacceptableProtocolVersion: return "connect rejected(1): unacceptable protocol version";
-            case ConnectReturnCode::IdentifierRejected: return "connect rejected(2): identifier rejected";
-            case ConnectReturnCode::ServerUnavailable: return "connect rejected(3): server unavailable";
-            case ConnectReturnCode::BadUsernameOrPassword: return "connect rejected(4): bad user name or password";
-            case ConnectReturnCode::NotAuthorized: return "connect rejected(5): not authorized";
-            default: return "invalid mqtt connect return code(" + QString::number(code) + ")";
-        }
-    }, Qt::BlockingQueuedConnection, &exception);
-    if (!exception.isEmpty()) throw sol::error(m_portName + ": " + exception.toStdString());
+    switch (code) {
+        case ConnectReturnCode::ConnectionAccepted: return;
+        case ConnectReturnCode::UnacceptableProtocolVersion: throw sol::error(m_port.name() + ": connect rejected(1): unacceptable protocol version");
+        case ConnectReturnCode::IdentifierRejected: throw sol::error(m_port.name() + ": connect rejected(2): identifier rejected");
+        case ConnectReturnCode::ServerUnavailable: throw sol::error(m_port.name() + ": connect rejected(3): server unavailable");
+        case ConnectReturnCode::BadUsernameOrPassword: throw sol::error(m_port.name() + ": connect rejected(4): bad user name or password");
+        case ConnectReturnCode::NotAuthorized: throw sol::error(m_port.name() + ": connect rejected(5): not authorized");
+        default: throw sol::error(m_port.name() + ": invalid mqtt connect return code(" + std::to_string(code) + ")");
+    }
 }
 
 int Mqtt::subscribe(const std::string &topicFilter, const std::optional<int> qos) {
-    if (m_port.isNull()) throw sol::error(m_portName + ": port is no longer available");
     const auto _qos = qos.value_or(QoS::AtMostOnce);
-    if (_qos < QoS::AtMostOnce || _qos > QoS::ExactlyOnce) throw sol::error(m_portName + ": qos must be between 0 and 2");
+    if (_qos < QoS::AtMostOnce || _qos > QoS::ExactlyOnce) throw sol::error(m_port.name() + ": qos must be between 0 and 2");
 
     const auto _topicFilter = QByteArray::fromStdString(topicFilter);
-    if (_topicFilter.isEmpty()) throw sol::error(m_portName + ": topicFilter must not be empty");
-    if (_topicFilter.size() > 65535) throw sol::error(m_portName + ": topicFilter exceeds 65535 bytes");
-    if (_topicFilter.contains('\0') || !_topicFilter.isValidUtf8()) throw sol::error(m_portName + ": topicFilter must be valid UTF-8 without null bytes");
+    if (_topicFilter.isEmpty()) throw sol::error(m_port.name() + ": topicFilter must not be empty");
+    if (_topicFilter.size() > 65535) throw sol::error(m_port.name() + ": topicFilter exceeds 65535 bytes");
+    if (_topicFilter.contains('\0') || !_topicFilter.isValidUtf8()) throw sol::error(m_port.name() + ": topicFilter must be valid UTF-8 without null bytes");
 
-    QString exception{};
-    int grantedQos{-1};
+    const auto transaction = m_port.transaction();
+    if (++m_packetId == 0) ++m_packetId;
+    const auto packetId = m_packetId;
 
-    QMetaObject::invokeMethod(m_port, [&grantedQos, this, &_topicFilter, _qos]() -> QString {
-        if (++m_packetId == 0) ++m_packetId;
-        const auto packetId = m_packetId;
+    QByteArray data{};
+    data.append(static_cast<char>(packetId >> 8 & 0xFF));
+    data.append(static_cast<char>(packetId & 0xFF));
+    data.append(static_cast<char>(_topicFilter.size() >> 8 & 0xFF));
+    data.append(static_cast<char>(_topicFilter.size() & 0xFF));
+    data += _topicFilter;
+    data.append(static_cast<char>(_qos));
 
-        QByteArray data{};
-        data.append(static_cast<char>(packetId >> 8 & 0xFF));
-        data.append(static_cast<char>(packetId & 0xFF));
-        data.append(static_cast<char>(_topicFilter.size() >> 8 & 0xFF));
-        data.append(static_cast<char>(_topicFilter.size() & 0xFF));
-        data += _topicFilter;
-        data.append(static_cast<char>(_qos));
+    const auto exception = request(ControlPacketType::Subscribe, 0x02, data);
+    if (!exception.isEmpty()) throw sol::error(m_port.name() + ": " + exception.toStdString());
 
-        auto exception = request(ControlPacketType::Subscribe, 0x02, data);
-        if (!exception.isEmpty()) return exception;
+    const auto result = response(ControlPacketType::Subscribe);
+    if (!result.exception.isEmpty()) throw sol::error(m_port.name() + ": " + result.exception.toStdString());
+    if (result.type != ControlPacketType::Suback) throw sol::error(m_port.name() + ": unexpected mqtt response(" + std::to_string(result.type) + ")");
+    if (result.data.size() != 3) throw sol::error(m_port.name() + ": invalid mqtt suback length");
 
-        const auto result = response(ControlPacketType::Subscribe);
-        if (!result.exception.isEmpty()) return result.exception;
-        if (result.type != ControlPacketType::Suback) return "unexpected mqtt response(" + QString::number(result.type) + ")";
-        if (result.data.size() != 3) return "invalid mqtt suback length";
+    const auto responsePacketId = static_cast<quint8>(result.data.at(0)) << 8 | static_cast<quint8>(result.data.at(1));
+    if (responsePacketId != packetId) throw sol::error(m_port.name() + ": packet identifier mismatch");
 
-        const auto responsePacketId = static_cast<quint8>(result.data.at(0)) << 8 | static_cast<quint8>(result.data.at(1));
-        if (responsePacketId != packetId) return "packet identifier mismatch";
+    const auto code = static_cast<quint8>(result.data.at(2));
+    if (code == SubscribeReturnCode::Failure) throw sol::error(m_port.name() + ": subscribe rejected(128)");
+    if (code > QoS::ExactlyOnce) throw sol::error(m_port.name() + ": invalid mqtt suback return code(" + std::to_string(code) + ")");
+    if (code > _qos) throw sol::error(m_port.name() + ": granted qos exceeds requested qos");
 
-        const auto code = static_cast<quint8>(result.data.at(2));
-        if (code == SubscribeReturnCode::Failure) return "subscribe rejected(128)";
-        if (code > QoS::ExactlyOnce) return "invalid mqtt suback return code(" + QString::number(code) + ")";
-        if (code > _qos) return "granted qos exceeds requested qos";
-
-        grantedQos = code;
-        return {};
-    }, Qt::BlockingQueuedConnection, &exception);
-    if (!exception.isEmpty()) throw sol::error(m_portName + ": " + exception.toStdString());
-
-    return grantedQos;
+    return code;
 }
 
 void Mqtt::publish(const std::string &topic, const std::string &payload, const std::optional<int> qos, const std::optional<bool> retain) const {
-    if (m_port.isNull()) throw sol::error(m_portName + ": port is no longer available");
     const auto _qos = qos.value_or(QoS::AtMostOnce);
     const auto _retain = retain.value_or(false);
-    if (_qos != QoS::AtMostOnce) throw sol::error(m_portName + ": publish only supports qos 0");
+    if (_qos != QoS::AtMostOnce) throw sol::error(m_port.name() + ": publish only supports qos 0");
 
     const auto _topic = QByteArray::fromStdString(topic);
-    if (_topic.isEmpty()) throw sol::error(m_portName + ": topic must not be empty");
-    if (_topic.size() > 65535) throw sol::error(m_portName + ": topic exceeds 65535 bytes");
-    if (_topic.contains('\0') || !_topic.isValidUtf8()) throw sol::error(m_portName + ": topic must be valid UTF-8 without null bytes");
+    if (_topic.isEmpty()) throw sol::error(m_port.name() + ": topic must not be empty");
+    if (_topic.size() > 65535) throw sol::error(m_port.name() + ": topic exceeds 65535 bytes");
+    if (_topic.contains('\0') || !_topic.isValidUtf8()) throw sol::error(m_port.name() + ": topic must be valid UTF-8 without null bytes");
 
     QByteArray data{};
     data.append(static_cast<char>(_topic.size() >> 8 & 0xFF));
@@ -191,47 +163,34 @@ void Mqtt::publish(const std::string &topic, const std::string &payload, const s
     data += _topic;
     data += QByteArray::fromStdString(payload);
 
-    QString exception{};
-
-    QMetaObject::invokeMethod(m_port, [this, &data, _retain]() -> QString {
-        return request(ControlPacketType::Publish, _retain ? 0x01 : 0, data);
-    }, Qt::BlockingQueuedConnection, &exception);
-    if (!exception.isEmpty()) throw sol::error(m_portName + ": " + exception.toStdString());
+    const auto transaction = m_port.transaction();
+    const auto exception = request(ControlPacketType::Publish, _retain ? 0x01 : 0, data);
+    if (!exception.isEmpty()) throw sol::error(m_port.name() + ": " + exception.toStdString());
 }
 
 void Mqtt::disconnect() const {
-    if (m_port.isNull()) throw sol::error(m_portName + ": port is no longer available");
-    QString exception{};
-
-    QMetaObject::invokeMethod(m_port, [this]() -> QString {
-        const auto exception = request(ControlPacketType::Disconnect, 0, {});
-        m_port->close();
-        return exception;
-    }, Qt::BlockingQueuedConnection, &exception);
-    if (!exception.isEmpty()) throw sol::error(m_portName + ": " + exception.toStdString());
+    const auto transaction = m_port.transaction();
+    const auto exception = request(ControlPacketType::Disconnect, 0, {});
+    m_port.close();
+    if (!exception.isEmpty()) throw sol::error(m_port.name() + ": " + exception.toStdString());
 }
 
 sol::object Mqtt::consume(const sol::this_state ts) {
-    if (m_port.isNull()) throw sol::error(m_portName + ": port is no longer available");
-
-    Result result{};
-    QMetaObject::invokeMethod(m_port, [&result, this] {
-        if (!m_messages.isEmpty()) result = m_messages.dequeue();
-        else result = response();
-    }, Qt::BlockingQueuedConnection);
+    const auto transaction = m_port.transaction();
+    const auto result = m_messages.isEmpty() ? response() : m_messages.dequeue();
 
     sol::state_view lua(ts);
     if (result.exception == "read timeout") return sol::make_object(lua, sol::nil);
-    if (!result.exception.isEmpty()) throw sol::error(m_portName + ": " + result.exception.toStdString());
-    if (result.type != ControlPacketType::Publish) throw sol::error(m_portName + ": unexpected mqtt message type(" + std::to_string(result.type) + ")");
-    if ((result.flags >> 1 & 0x03) != QoS::AtMostOnce) throw sol::error(m_portName + ": consume only supports qos 0");
-    if (result.data.size() < 2) throw sol::error(m_portName + ": invalid mqtt publish topic length");
+    if (!result.exception.isEmpty()) throw sol::error(m_port.name() + ": " + result.exception.toStdString());
+    if (result.type != ControlPacketType::Publish) throw sol::error(m_port.name() + ": unexpected mqtt message type(" + std::to_string(result.type) + ")");
+    if ((result.flags >> 1 & 0x03) != QoS::AtMostOnce) throw sol::error(m_port.name() + ": consume only supports qos 0");
+    if (result.data.size() < 2) throw sol::error(m_port.name() + ": invalid mqtt publish topic length");
 
     const int topicLength = static_cast<quint8>(result.data.at(0)) << 8 | static_cast<quint8>(result.data.at(1));
-    if (topicLength == 0 || topicLength > result.data.size() - 2) throw sol::error(m_portName + ": invalid mqtt publish topic length");
+    if (topicLength == 0 || topicLength > result.data.size() - 2) throw sol::error(m_port.name() + ": invalid mqtt publish topic length");
     const auto topic = result.data.sliced(2, topicLength);
-    if (topic.contains('\0') || !topic.isValidUtf8()) throw sol::error(m_portName + ": topic must be valid UTF-8 without null bytes");
-    if (topic.contains('+') || topic.contains('#')) throw sol::error(m_portName + ": mqtt publish topic must not contain wildcards");
+    if (topic.contains('\0') || !topic.isValidUtf8()) throw sol::error(m_port.name() + ": topic must be valid UTF-8 without null bytes");
+    if (topic.contains('+') || topic.contains('#')) throw sol::error(m_port.name() + ": mqtt publish topic must not contain wildcards");
 
     const auto payloadOffset = topicLength + 2;
     auto message = lua.create_table();
@@ -256,20 +215,19 @@ QString Mqtt::request(const int type, const quint8 flags, const QByteArray &data
     } while (size > 0);
     txData += data;
 
-    if (!m_port->write(txData, "hex", "null")) return "write failed";
+    if (!m_port.write(txData, "hex")) return "write failed";
 
     return {};
 }
 
 Mqtt::Result Mqtt::response(const std::optional<int> type) {
-    if (m_port.isNull()) return {.exception = "port is no longer available"};
     const QDeadlineTimer deadline(m_timeout);
 
     while (true) {
         int size{};
         int headerSize{};
         for (int index = 1; index <= 4; ++index) {
-            const auto header = m_port->read(index + 1, static_cast<int>(deadline.remainingTime()), "hex", true);
+            const auto header = m_port.peek(index + 1, static_cast<int>(deadline.remainingTime()));
             if (header.isEmpty()) return {.exception = "read timeout"};
 
             const auto byte = static_cast<quint8>(header.at(index));
@@ -281,7 +239,7 @@ Mqtt::Result Mqtt::response(const std::optional<int> type) {
             if (index == 4) return {.exception = "invalid mqtt remaining length; reconnect required"};
         }
 
-        const auto rxData = m_port->read(headerSize + size, static_cast<int>(deadline.remainingTime()), "hex", false);
+        const auto rxData = m_port.read(headerSize + size, static_cast<int>(deadline.remainingTime()));
         if (rxData.isEmpty()) return {.exception = "read timeout"};
         auto result = parser(rxData);
         if (!result.exception.isEmpty()) return result;

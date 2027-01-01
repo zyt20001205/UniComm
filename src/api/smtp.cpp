@@ -6,10 +6,6 @@
 #include <sol/error.hpp>
 #include <sol/table_core.hpp>
 
-#include "globals.h"
-#include "core/globalManager.h"
-#include "port/basePort.h"
-#include "port/portModule.h"
 #include "runtime/luaInterpreter.h"
 #include "util/uniCast.h"
 
@@ -40,76 +36,51 @@ Smtp::Smtp(QObject *parent)
 }
 
 void Smtp::init(const std::string &portName, const std::optional<int> timeout) {
-    const auto _portName = QString::fromStdString(portName);
-    const auto port = g_globalManager->portModuleGet()->m_portHash.constFind(_portName);
-    if (port == g_globalManager->portModuleGet()->m_portHash.constEnd()) throw sol::error(portName + " does not exist");
-    m_portName = portName;
+    m_port = PortHandle(portName);
     m_timeout = timeout.value_or(1000);
-    m_port = port.value();
 
-    QString exception{};
+    const auto transaction = m_port.transaction();
+    if (!m_port.open()) throw sol::error(m_port.name() + ": open failed");
 
-    QMetaObject::invokeMethod(m_port, [this]() -> QString {
-        if (!m_port->open()) return "open failed";
-
-        const auto result = response();
-        if (!result.exception.isEmpty()) return result.exception;
-        if (result.code != StatusCode::ServiceReady) return "unexpected smtp response(" + QString::number(result.code) + ")";
-
-        return {};
-    }, Qt::BlockingQueuedConnection, &exception);
-    if (!exception.isEmpty()) throw sol::error(m_portName + ": " + exception.toStdString());
+    const auto result = response();
+    if (!result.exception.isEmpty()) throw sol::error(m_port.name() + ": " + result.exception.toStdString());
+    if (result.code != StatusCode::ServiceReady) throw sol::error(m_port.name() + ": unexpected smtp response(" + std::to_string(result.code) + ")");
 }
 
 void Smtp::authLogin(const std::string &username, const std::string &password) const {
-    if (m_port.isNull()) throw sol::error(m_portName + ": port is no longer available");
-    QString exception{};
     const auto _username = QByteArray::fromStdString(username).toBase64();
     const auto _password = QByteArray::fromStdString(password).toBase64();
 
-    QMetaObject::invokeMethod(m_port, [this, &_username, &_password]() -> QString {
-        if (!m_port->write("AUTH LOGIN", "utf-8", "crlf")) return "write failed";
+    const auto transaction = m_port.transaction();
+    if (!m_port.write("AUTH LOGIN\r\n", "utf-8")) throw sol::error(m_port.name() + ": write failed");
 
-        auto result = response();
-        if (!result.exception.isEmpty()) return result.exception;
-        if (result.code != StatusCode::AuthenticationChallenge) return "unexpected smtp response(" + QString::number(result.code) + ")";
+    auto result = response();
+    if (!result.exception.isEmpty()) throw sol::error(m_port.name() + ": " + result.exception.toStdString());
+    if (result.code != StatusCode::AuthenticationChallenge) throw sol::error(m_port.name() + ": unexpected smtp response(" + std::to_string(result.code) + ")");
 
-        if (!m_port->write(_username, "utf-8", "crlf")) return "write failed";
+    if (!m_port.write(_username + "\r\n", "utf-8")) throw sol::error(m_port.name() + ": write failed");
 
-        result = response();
-        if (!result.exception.isEmpty()) return result.exception;
-        if (result.code != StatusCode::AuthenticationChallenge) return "unexpected smtp response(" + QString::number(result.code) + ")";
+    result = response();
+    if (!result.exception.isEmpty()) throw sol::error(m_port.name() + ": " + result.exception.toStdString());
+    if (result.code != StatusCode::AuthenticationChallenge) throw sol::error(m_port.name() + ": unexpected smtp response(" + std::to_string(result.code) + ")");
 
-        if (!m_port->write(_password, "utf-8", "crlf")) return "write failed";
+    if (!m_port.write(_password + "\r\n", "utf-8")) throw sol::error(m_port.name() + ": write failed");
 
-        result = response();
-        if (!result.exception.isEmpty()) return result.exception;
-        if (result.code != StatusCode::AuthenticationSucceeded) return "unexpected smtp response(" + QString::number(result.code) + ")";
-
-        return {};
-    }, Qt::BlockingQueuedConnection, &exception);
-    if (!exception.isEmpty()) throw sol::error(m_portName + ": " + exception.toStdString());
+    result = response();
+    if (!result.exception.isEmpty()) throw sol::error(m_port.name() + ": " + result.exception.toStdString());
+    if (result.code != StatusCode::AuthenticationSucceeded) throw sol::error(m_port.name() + ": unexpected smtp response(" + std::to_string(result.code) + ")");
 }
 
 void Smtp::ehlo() const {
-    if (m_port.isNull()) throw sol::error(m_portName + ": port is no longer available");
-    QString exception{};
+    const auto transaction = m_port.transaction();
+    if (!m_port.write("EHLO localhost\r\n", "utf-8")) throw sol::error(m_port.name() + ": write failed");
 
-    QMetaObject::invokeMethod(m_port, [this]() -> QString {
-        if (!m_port->write("EHLO localhost", "utf-8", "crlf")) return "write failed";
-
-        const auto result = response();
-        if (!result.exception.isEmpty()) return result.exception;
-        if (result.code != StatusCode::RequestedMailActionOkay) return "unexpected smtp response(" + QString::number(result.code) + ")";
-
-        return {};
-    }, Qt::BlockingQueuedConnection, &exception);
-    if (!exception.isEmpty()) throw sol::error(m_portName + ": " + exception.toStdString());
+    const auto result = response();
+    if (!result.exception.isEmpty()) throw sol::error(m_port.name() + ": " + result.exception.toStdString());
+    if (result.code != StatusCode::RequestedMailActionOkay) throw sol::error(m_port.name() + ": unexpected smtp response(" + std::to_string(result.code) + ")");
 }
 
 void Smtp::send(const sol::table &mail) const {
-    if (m_port.isNull()) throw sol::error(m_portName + ": port is no longer available");
-    QString exception{};
 
     const auto _from = QByteArray::fromStdString(mail.get<std::string>("from"));
     const auto _to = mail.get<sol::object>("to");
@@ -189,7 +160,7 @@ void Smtp::send(const sol::table &mail) const {
 
             QFile attachmentFile(documentPath);
             if (!attachmentFile.open(QIODevice::ReadOnly))
-                throw sol::error(m_portName + ": attachment invalid");
+                throw sol::error(m_port.name() + ": attachment invalid");
 
             const QMimeDatabase mimeDb{};
             const auto mimeType = mimeDb.mimeTypeForFile(documentPath).name();
@@ -222,58 +193,47 @@ void Smtp::send(const sol::table &mail) const {
     data += attachmentHelper(mail.get<sol::object>("attachment"));
     data += "--" + boundary + "--\r\n.";
 
-    QMetaObject::invokeMethod(m_port, [this, &from, &to, &data]() -> QString {
-        // from
-        if (!m_port->write(from, "utf-8", "crlf")) return "write failed";
+    const auto transaction = m_port.transaction();
+    // from
+    if (!m_port.write(from + "\r\n", "utf-8")) throw sol::error(m_port.name() + ": write failed");
 
-        auto result = response();
-        if (!result.exception.isEmpty()) return result.exception;
-        if (result.code != StatusCode::RequestedMailActionOkay) return "unexpected smtp response(" + QString::number(result.code) + ")";
+    auto result = response();
+    if (!result.exception.isEmpty()) throw sol::error(m_port.name() + ": " + result.exception.toStdString());
+    if (result.code != StatusCode::RequestedMailActionOkay) throw sol::error(m_port.name() + ": unexpected smtp response(" + std::to_string(result.code) + ")");
 
-        // to
-        for (const auto &value: to) {
-            if (!m_port->write(value, "utf-8", "crlf")) return "write failed";
-
-            result = response();
-            if (!result.exception.isEmpty()) return result.exception;
-            if (result.code != StatusCode::RequestedMailActionOkay && result.code != StatusCode::UserNotLocalWillForward)
-                return "unexpected smtp response(" + QString::number(result.code) + ")";
-        }
-
-        // data
-        if (!m_port->write("DATA", "utf-8", "crlf")) return "write failed";
+    // to
+    for (const auto &value: to) {
+        if (!m_port.write(value + "\r\n", "utf-8")) throw sol::error(m_port.name() + ": write failed");
 
         result = response();
-        if (!result.exception.isEmpty()) return result.exception;
-        if (result.code != StatusCode::StartMailInput) return "unexpected smtp response(" + QString::number(result.code) + ")";
+        if (!result.exception.isEmpty()) throw sol::error(m_port.name() + ": " + result.exception.toStdString());
+        if (result.code != StatusCode::RequestedMailActionOkay && result.code != StatusCode::UserNotLocalWillForward)
+            throw sol::error(m_port.name() + ": unexpected smtp response(" + std::to_string(result.code) + ")");
+    }
 
-        if (!m_port->write(data, "utf-8", "crlf")) return "write failed";
+    // data
+    if (!m_port.write("DATA\r\n", "utf-8")) throw sol::error(m_port.name() + ": write failed");
 
-        result = response();
-        if (!result.exception.isEmpty()) return result.exception;
-        if (result.code != StatusCode::RequestedMailActionOkay) return "unexpected smtp response(" + QString::number(result.code) + ")";
+    result = response();
+    if (!result.exception.isEmpty()) throw sol::error(m_port.name() + ": " + result.exception.toStdString());
+    if (result.code != StatusCode::StartMailInput) throw sol::error(m_port.name() + ": unexpected smtp response(" + std::to_string(result.code) + ")");
 
-        return {};
-    }, Qt::BlockingQueuedConnection, &exception);
-    if (!exception.isEmpty()) throw sol::error(m_portName + ": " + exception.toStdString());
+    if (!m_port.write(data + "\r\n", "utf-8")) throw sol::error(m_port.name() + ": write failed");
+
+    result = response();
+    if (!result.exception.isEmpty()) throw sol::error(m_port.name() + ": " + result.exception.toStdString());
+    if (result.code != StatusCode::RequestedMailActionOkay) throw sol::error(m_port.name() + ": unexpected smtp response(" + std::to_string(result.code) + ")");
 }
 
 void Smtp::quit() const {
-    if (m_port.isNull()) throw sol::error(m_portName + ": port is no longer available");
-    QString exception{};
-
-    QMetaObject::invokeMethod(m_port, [this]() -> QString {
-        if (!m_port->write("QUIT", "utf-8", "crlf")) return "write failed";
-
-        return {};
-    }, Qt::BlockingQueuedConnection, &exception);
-    if (!exception.isEmpty()) throw sol::error(m_portName + ": " + exception.toStdString());
+    const auto transaction = m_port.transaction();
+    if (!m_port.write("QUIT\r\n", "utf-8")) throw sol::error(m_port.name() + ": write failed");
 }
 
 // private
 Smtp::Result Smtp::response() const {
     while (true) {
-        const auto result = parser(m_port->readUntil("\r\n", m_timeout, "utf-8", false));
+        const auto result = parser(m_port.readUntil("\r\n", m_timeout));
         if (!result.exception.isEmpty() || result.code != 0) return result;
     }
 }

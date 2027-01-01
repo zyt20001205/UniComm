@@ -1,14 +1,12 @@
 #ifndef UNICOMM_HTTP_H
 #define UNICOMM_HTTP_H
 
-#include <QPointer>
-#include <QVariant>
 #include <sol/object.hpp>
 #include <sol/table.hpp>
-
 #include <string>
 
-class BasePort;
+#include "port/portHandle.h"
+
 class LuaInterpreter;
 
 class Http final : public QObject {
@@ -119,10 +117,9 @@ private:
 
     [[nodiscard]] static Result parser(const QByteArray &rxData);
 
-    std::string m_portName{};
+    PortHandle m_port{};
     int m_timeout{};
     QByteArray m_remoteHost{};
-    QPointer<BasePort> m_port{};
 };
 
 #endif //UNICOMM_HTTP_H

@@ -1,11 +1,10 @@
 #ifndef UNICOMM_SMTP_H
 #define UNICOMM_SMTP_H
 
-#include <QObject>
-#include <QPointer>
 #include <sol/table.hpp>
 
-class BasePort;
+#include "port/portHandle.h"
+
 class LuaInterpreter;
 
 class Smtp final : public QObject {
@@ -94,9 +93,8 @@ private:
 
     [[nodiscard]] static Result parser(const QByteArray &rxData);
 
-    std::string m_portName{};
+    PortHandle m_port{};
     int m_timeout{};
-    QPointer<BasePort> m_port{};
 };
 
 #endif //UNICOMM_SMTP_H

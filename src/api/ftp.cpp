@@ -4,13 +4,8 @@
 #include <QSslSocket>
 #include <QTcpSocket>
 #include <sol/error.hpp>
-
 #include <memory>
 
-#include "globals.h"
-#include "core/globalManager.h"
-#include "port/basePort.h"
-#include "port/portModule.h"
 #include "runtime/luaInterpreter.h"
 #include "util/uniCast.h"
 
@@ -50,145 +45,117 @@ Ftp::Ftp(QObject *parent)
 }
 
 void Ftp::init(const std::string &portName, const std::optional<int> timeout) {
-    const auto name = QString::fromStdString(portName);
-    const auto port = g_globalManager->portModuleGet()->m_portHash.constFind(name);
-    if (port == g_globalManager->portModuleGet()->m_portHash.constEnd()) throw sol::error(portName + " does not exist");
-    if (port.value()->type() != PortType::TcpClient && port.value()->type() != PortType::SslClient) throw sol::error(portName + " is not a TCP or SSL client");
-
-    m_portName = portName;
+    m_port = PortHandle(portName);
     m_timeout = timeout.value_or(30000);
-    m_port = port.value();
+    if (m_port.type() != PortType::TcpClient && m_port.type() != PortType::SslClient) throw sol::error(portName + " is not a TCP or SSL client");
 
-    QString exception{};
+    const auto transaction = m_port.transaction();
+    if (!m_port.open()) throw sol::error(m_port.name() + ": open failed");
 
-    QMetaObject::invokeMethod(m_port, [this]() -> QString {
-        if (!m_port->open()) return "open failed";
-
-        while (true) {
-            const auto result = ctrlResponse();
-            if (!result.exception.isEmpty()) return result.exception;
-            if (result.code == StatusCode::ServiceReadyInMinutes) continue;
-            if (result.code == StatusCode::ServiceReady) return {};
-            return "unexpected ftp response(" + QString::number(result.code) + ")";
-        }
-    }, Qt::BlockingQueuedConnection, &exception);
-    if (!exception.isEmpty()) throw sol::error(m_portName + ": " + exception.toStdString());
+    while (true) {
+        const auto result = ctrlResponse();
+        if (!result.exception.isEmpty()) throw sol::error(m_port.name() + ": " + result.exception.toStdString());
+        if (result.code == StatusCode::ServiceReadyInMinutes) continue;
+        if (result.code == StatusCode::ServiceReady) return;
+        throw sol::error(m_port.name() + ": unexpected ftp response(" + std::to_string(result.code) + ")");
+    }
 }
 
 void Ftp::login(const std::string &username, const std::string &password) const {
-    if (m_port.isNull()) throw sol::error(m_portName + ": port is no longer available");
-    QString exception{};
     const auto _username = QByteArray::fromStdString(username);
     const auto _password = QByteArray::fromStdString(password);
 
-    QMetaObject::invokeMethod(m_port, [this, &_username, &_password]() -> QString {
-        if (!m_port->write("USER " + _username, "utf-8", "crlf")) return "write failed";
+    const auto transaction = m_port.transaction();
+    if (!m_port.write("USER " + _username + "\r\n", "utf-8")) throw sol::error(m_port.name() + ": write failed");
 
-        auto result = ctrlResponse();
-        if (!result.exception.isEmpty()) return result.exception;
+    auto result = ctrlResponse();
+    if (!result.exception.isEmpty()) throw sol::error(m_port.name() + ": " + result.exception.toStdString());
 
-        if (result.code == StatusCode::UserNameOkay) {
-            if (!m_port->write("PASS " + _password, "utf-8", "crlf")) return "write failed";
+    if (result.code == StatusCode::UserNameOkay) {
+        if (!m_port.write("PASS " + _password + "\r\n", "utf-8")) throw sol::error(m_port.name() + ": write failed");
 
-            result = ctrlResponse();
-            if (!result.exception.isEmpty()) return result.exception;
-        }
-        if (result.code != StatusCode::UserLoggedIn) return "unexpected ftp response(" + QString::number(result.code) + ")";
+        result = ctrlResponse();
+        if (!result.exception.isEmpty()) throw sol::error(m_port.name() + ": " + result.exception.toStdString());
+    }
+    if (result.code != StatusCode::UserLoggedIn) throw sol::error(m_port.name() + ": unexpected ftp response(" + std::to_string(result.code) + ")");
 
-        if (m_port->type() == PortType::SslClient) {
-            if (!m_port->write("PBSZ 0", "utf-8", "crlf")) return "write failed";
+    if (m_port.type() == PortType::SslClient) {
+        if (!m_port.write("PBSZ 0\r\n", "utf-8")) throw sol::error(m_port.name() + ": write failed");
 
-            result = ctrlResponse();
-            if (!result.exception.isEmpty()) return result.exception;
-            if (result.code != StatusCode::CommandOkay) return "unexpected ftp response(" + QString::number(result.code) + ")";
+        result = ctrlResponse();
+        if (!result.exception.isEmpty()) throw sol::error(m_port.name() + ": " + result.exception.toStdString());
+        if (result.code != StatusCode::CommandOkay) throw sol::error(m_port.name() + ": unexpected ftp response(" + std::to_string(result.code) + ")");
 
-            if (!m_port->write("PROT P", "utf-8", "crlf")) return "write failed";
+        if (!m_port.write("PROT P\r\n", "utf-8")) throw sol::error(m_port.name() + ": write failed");
 
-            result = ctrlResponse();
-            if (!result.exception.isEmpty()) return result.exception;
-            if (result.code != StatusCode::CommandOkay) return "unexpected ftp response(" + QString::number(result.code) + ")";
-        }
-
-        return {};
-    }, Qt::BlockingQueuedConnection, &exception);
-    if (!exception.isEmpty()) throw sol::error(m_portName + ": " + exception.toStdString());
+        result = ctrlResponse();
+        if (!result.exception.isEmpty()) throw sol::error(m_port.name() + ": " + result.exception.toStdString());
+        if (result.code != StatusCode::CommandOkay) throw sol::error(m_port.name() + ": unexpected ftp response(" + std::to_string(result.code) + ")");
+    }
 }
 
 std::string Ftp::pwd() const {
-    if (m_port.isNull()) throw sol::error(m_portName + ": port is no longer available");
     QString path{};
-    QString exception{};
 
-    QMetaObject::invokeMethod(m_port, [&path, this]() -> QString {
-        if (!m_port->write("PWD", "utf-8", "crlf")) return "write failed";
+    const auto transaction = m_port.transaction();
+    if (!m_port.write("PWD\r\n", "utf-8")) throw sol::error(m_port.name() + ": write failed");
 
-        const auto result = ctrlResponse();
-        if (!result.exception.isEmpty()) return result.exception;
-        if (result.code != StatusCode::PathnameCreated) return "unexpected ftp response(" + QString::number(result.code) + ")";
-        if (!result.text.startsWith('"')) {
-            if (result.text.isEmpty()) return "invalid PWD response";
-            path = result.text;
-            return {};
+    const auto result = ctrlResponse();
+    if (!result.exception.isEmpty()) throw sol::error(m_port.name() + ": " + result.exception.toStdString());
+    if (result.code != StatusCode::PathnameCreated) throw sol::error(m_port.name() + ": unexpected ftp response(" + std::to_string(result.code) + ")");
+    if (!result.text.startsWith('"')) {
+        if (result.text.isEmpty()) throw sol::error(m_port.name() + ": invalid PWD response");
+        return result.text.toStdString();
+    }
+
+    bool terminated{};
+    for (qsizetype i = 1; i < result.text.size(); ++i) {
+        if (result.text.at(i) != '"') {
+            path += result.text.at(i);
+            continue;
         }
-
-        bool terminated{};
-        for (qsizetype i = 1; i < result.text.size(); ++i) {
-            if (result.text.at(i) != '"') {
-                path += result.text.at(i);
-                continue;
-            }
-            if (i + 1 < result.text.size() && result.text.at(i + 1) == '"') {
-                path += '"';
-                ++i;
-                continue;
-            }
-            terminated = true;
-            break;
+        if (i + 1 < result.text.size() && result.text.at(i + 1) == '"') {
+            path += '"';
+            ++i;
+            continue;
         }
-        if (!terminated) return "invalid PWD response";
-
-        return {};
-    }, Qt::BlockingQueuedConnection, &exception);
-    if (!exception.isEmpty()) throw sol::error(m_portName + ": " + exception.toStdString());
+        terminated = true;
+        break;
+    }
+    if (!terminated) throw sol::error(m_port.name() + ": invalid PWD response");
 
     return path.toStdString();
 }
 
 void Ftp::cd(const std::string &path) const {
-    if (m_port.isNull()) throw sol::error(m_portName + ": port is no longer available");
-    QString exception{};
     const auto _path = QByteArray::fromStdString(path);
 
-    QMetaObject::invokeMethod(m_port, [this, &_path]() -> QString {
-        if (!m_port->write("CWD " + _path, "utf-8", "crlf")) return "write failed";
+    const auto transaction = m_port.transaction();
+    if (!m_port.write("CWD " + _path + "\r\n", "utf-8")) throw sol::error(m_port.name() + ": write failed");
 
-        const auto result = ctrlResponse();
-        if (!result.exception.isEmpty()) return result.exception;
-        if (result.code != StatusCode::RequestedFileActionOkay) return "unexpected ftp response(" + QString::number(result.code) + ")";
-
-        return {};
-    }, Qt::BlockingQueuedConnection, &exception);
-    if (!exception.isEmpty()) throw sol::error(m_portName + ": " + exception.toStdString());
+    const auto result = ctrlResponse();
+    if (!result.exception.isEmpty()) throw sol::error(m_port.name() + ": " + result.exception.toStdString());
+    if (result.code != StatusCode::RequestedFileActionOkay) throw sol::error(m_port.name() + ": unexpected ftp response(" + std::to_string(result.code) + ")");
 }
 
 sol::table Ftp::list(const sol::this_state ts, const std::optional<std::string> &path) const {
-    if (m_port.isNull()) throw sol::error(m_portName + ": port is no longer available");
     DataResult result{};
     bool raw{};
     const auto _path = QByteArray::fromStdString(path.value_or(""));
 
-    QMetaObject::invokeMethod(m_port, [&result, &raw, this, &_path]() {
+    {
+        const auto transaction = m_port.transaction();
         QByteArray command{"MLSD"};
         if (!_path.isEmpty()) command += ' ' + _path;
         result = dataResponse(command);
-        if (result.code != StatusCode::SyntaxError && result.code != StatusCode::CommandNotImplemented) return;
-
-        raw = true;
-        command = "LIST";
-        if (!_path.isEmpty()) command += ' ' + _path;
-        result = dataResponse(command);
-    }, Qt::BlockingQueuedConnection);
-    if (!result.exception.isEmpty()) throw sol::error(m_portName + ": " + result.exception.toStdString());
+        if (result.code == StatusCode::SyntaxError || result.code == StatusCode::CommandNotImplemented) {
+            raw = true;
+            command = "LIST";
+            if (!_path.isEmpty()) command += ' ' + _path;
+            result = dataResponse(command);
+        }
+    }
+    if (!result.exception.isEmpty()) throw sol::error(m_port.name() + ": " + result.exception.toStdString());
 
     QVariantList entries{};
     for (auto line: result.data.split('\n')) {
@@ -201,7 +168,7 @@ sol::table Ftp::list(const sol::this_state ts, const std::optional<std::string> 
 
         const auto space = line.indexOf(' ');
         if (space <= 0 || space == line.size() - 1)
-            throw sol::error(m_portName + ": invalid MLSD response");
+            throw sol::error(m_port.name() + ": invalid MLSD response");
 
         QByteArray type{};
         QByteArray size{};
@@ -210,7 +177,7 @@ sol::table Ftp::list(const sol::this_state ts, const std::optional<std::string> 
         for (const auto &fact: line.first(space).split(';')) {
             if (fact.isEmpty()) continue;
             const auto equal = fact.indexOf('=');
-            if (equal <= 0) throw sol::error(m_portName + ": invalid MLSD response");
+            if (equal <= 0) throw sol::error(m_port.name() + ": invalid MLSD response");
 
             const auto key = fact.first(equal).toLower();
             const auto value = fact.sliced(equal + 1);
@@ -234,7 +201,7 @@ sol::table Ftp::list(const sol::this_state ts, const std::optional<std::string> 
         if (!size.isEmpty()) {
             bool validSize{};
             const auto value = size.toLongLong(&validSize);
-            if (!validSize || value < 0) throw sol::error(m_portName + ": invalid MLSD response");
+            if (!validSize || value < 0) throw sol::error(m_port.name() + ": invalid MLSD response");
             entry["size"] = value;
         }
         if (!modified.isEmpty()) entry["modified"] = QString::fromLatin1(modified);
@@ -246,21 +213,14 @@ sol::table Ftp::list(const sol::this_state ts, const std::optional<std::string> 
 }
 
 sol::object Ftp::stat(const sol::this_state ts, const std::string &path) const {
-    if (m_port.isNull()) throw sol::error(m_portName + ": port is no longer available");
-    CtrlResult result{};
-    QString exception{};
     const auto _path = QByteArray::fromStdString(path);
 
-    QMetaObject::invokeMethod(m_port, [&result, this, &_path]() -> QString {
-        if (!m_port->write("MLST " + _path, "utf-8", "crlf")) return "write failed";
+    const auto transaction = m_port.transaction();
+    if (!m_port.write("MLST " + _path + "\r\n", "utf-8")) throw sol::error(m_port.name() + ": write failed");
 
-        result = ctrlResponse();
-        if (!result.exception.isEmpty()) return result.exception;
-        if (result.code != StatusCode::RequestedFileActionOkay) return "unexpected ftp response(" + QString::number(result.code) + ")";
-
-        return {};
-    }, Qt::BlockingQueuedConnection, &exception);
-    if (!exception.isEmpty()) throw sol::error(m_portName + ": " + exception.toStdString());
+    const auto result = ctrlResponse();
+    if (!result.exception.isEmpty()) throw sol::error(m_port.name() + ": " + result.exception.toStdString());
+    if (result.code != StatusCode::RequestedFileActionOkay) throw sol::error(m_port.name() + ": unexpected ftp response(" + std::to_string(result.code) + ")");
 
     QVariantHash entry{};
     bool found{};
@@ -277,7 +237,7 @@ sol::object Ftp::stat(const sol::this_state ts, const std::string &path) const {
         for (const auto &fact: line.first(space).split(';')) {
             if (fact.isEmpty()) continue;
             const auto equal = fact.indexOf('=');
-            if (equal <= 0) throw sol::error(m_portName + ": invalid MLST response");
+            if (equal <= 0) throw sol::error(m_port.name() + ": invalid MLST response");
 
             const auto key = fact.first(equal).toLower();
             const auto value = fact.sliced(equal + 1);
@@ -299,7 +259,7 @@ sol::object Ftp::stat(const sol::this_state ts, const std::string &path) const {
         if (!size.isEmpty()) {
             bool validSize{};
             const auto value = size.toLongLong(&validSize);
-            if (!validSize || value < 0) throw sol::error(m_portName + ": invalid MLST response");
+            if (!validSize || value < 0) throw sol::error(m_port.name() + ": invalid MLST response");
             entry["size"] = value;
         }
         if (!modified.isEmpty()) entry["modified"] = QString::fromLatin1(modified);
@@ -307,181 +267,131 @@ sol::object Ftp::stat(const sol::this_state ts, const std::string &path) const {
         found = true;
         break;
     }
-    if (!found) throw sol::error(m_portName + ": invalid MLST response");
+    if (!found) throw sol::error(m_port.name() + ": invalid MLST response");
 
     return uni_cast<sol::object>(ts, entry);
 }
 
 bool Ftp::exists(const std::string &path) const {
-    if (m_port.isNull()) throw sol::error(m_portName + ": port is no longer available");
-    bool exists{};
-    QString exception{};
     const auto _path = QByteArray::fromStdString(path);
 
-    QMetaObject::invokeMethod(m_port, [&exists, this, &_path]() -> QString {
-        if (!m_port->write("MLST " + _path, "utf-8", "crlf")) return "write failed";
+    const auto transaction = m_port.transaction();
+    if (!m_port.write("MLST " + _path + "\r\n", "utf-8")) throw sol::error(m_port.name() + ": write failed");
 
-        auto result = ctrlResponse();
-        if (result.code == StatusCode::RequestedFileActionOkay) {
-            exists = true;
-            return {};
-        }
-        if (result.code == StatusCode::FileUnavailable) return {};
-        if (result.code != StatusCode::SyntaxError && result.code != StatusCode::CommandNotImplemented) {
-            if (!result.exception.isEmpty()) return result.exception;
-            return "unexpected ftp response(" + QString::number(result.code) + ")";
-        }
+    auto result = ctrlResponse();
+    if (result.code == StatusCode::RequestedFileActionOkay) return true;
+    if (result.code == StatusCode::FileUnavailable) return false;
+    if (result.code != StatusCode::SyntaxError && result.code != StatusCode::CommandNotImplemented) {
+        if (!result.exception.isEmpty()) throw sol::error(m_port.name() + ": " + result.exception.toStdString());
+        throw sol::error(m_port.name() + ": unexpected ftp response(" + std::to_string(result.code) + ")");
+    }
 
-        if (!m_port->write("SIZE " + _path, "utf-8", "crlf")) return "write failed";
+    if (!m_port.write("SIZE " + _path + "\r\n", "utf-8")) throw sol::error(m_port.name() + ": write failed");
 
-        result = ctrlResponse();
-        if (result.code == StatusCode::FileUnavailable) return {};
-        if (!result.exception.isEmpty()) return result.exception;
-        if (result.code != StatusCode::FileStatus) return "unexpected ftp response(" + QString::number(result.code) + ")";
+    result = ctrlResponse();
+    if (result.code == StatusCode::FileUnavailable) return false;
+    if (!result.exception.isEmpty()) throw sol::error(m_port.name() + ": " + result.exception.toStdString());
+    if (result.code != StatusCode::FileStatus) throw sol::error(m_port.name() + ": unexpected ftp response(" + std::to_string(result.code) + ")");
 
-        exists = true;
-        return {};
-    }, Qt::BlockingQueuedConnection, &exception);
-    if (!exception.isEmpty()) throw sol::error(m_portName + ": " + exception.toStdString());
-
-    return exists;
+    return true;
 }
 
 void Ftp::mkdir(const std::string &path) const {
-    if (m_port.isNull()) throw sol::error(m_portName + ": port is no longer available");
-    QString exception{};
     const auto _path = QByteArray::fromStdString(path);
 
-    QMetaObject::invokeMethod(m_port, [this, &_path]() -> QString {
-        if (!m_port->write("MKD " + _path, "utf-8", "crlf")) return "write failed";
+    const auto transaction = m_port.transaction();
+    if (!m_port.write("MKD " + _path + "\r\n", "utf-8")) throw sol::error(m_port.name() + ": write failed");
 
-        const auto result = ctrlResponse();
-        if (!result.exception.isEmpty()) return result.exception;
-        if (result.code != StatusCode::PathnameCreated) return "unexpected ftp response(" + QString::number(result.code) + ")";
-
-        return {};
-    }, Qt::BlockingQueuedConnection, &exception);
-    if (!exception.isEmpty()) throw sol::error(m_portName + ": " + exception.toStdString());
+    const auto result = ctrlResponse();
+    if (!result.exception.isEmpty()) throw sol::error(m_port.name() + ": " + result.exception.toStdString());
+    if (result.code != StatusCode::PathnameCreated) throw sol::error(m_port.name() + ": unexpected ftp response(" + std::to_string(result.code) + ")");
 }
 
 void Ftp::rmdir(const std::string &path) const {
-    if (m_port.isNull()) throw sol::error(m_portName + ": port is no longer available");
-    QString exception{};
     const auto _path = QByteArray::fromStdString(path);
 
-    QMetaObject::invokeMethod(m_port, [this, &_path]() -> QString {
-        if (!m_port->write("RMD " + _path, "utf-8", "crlf")) return "write failed";
+    const auto transaction = m_port.transaction();
+    if (!m_port.write("RMD " + _path + "\r\n", "utf-8")) throw sol::error(m_port.name() + ": write failed");
 
-        const auto result = ctrlResponse();
-        if (!result.exception.isEmpty()) return result.exception;
-        if (result.code != StatusCode::RequestedFileActionOkay) return "unexpected ftp response(" + QString::number(result.code) + ")";
-
-        return {};
-    }, Qt::BlockingQueuedConnection, &exception);
-    if (!exception.isEmpty()) throw sol::error(m_portName + ": " + exception.toStdString());
+    const auto result = ctrlResponse();
+    if (!result.exception.isEmpty()) throw sol::error(m_port.name() + ": " + result.exception.toStdString());
+    if (result.code != StatusCode::RequestedFileActionOkay) throw sol::error(m_port.name() + ": unexpected ftp response(" + std::to_string(result.code) + ")");
 }
 
 void Ftp::remove(const std::string &path) const {
-    if (m_port.isNull()) throw sol::error(m_portName + ": port is no longer available");
-    QString exception{};
     const auto _path = QByteArray::fromStdString(path);
 
-    QMetaObject::invokeMethod(m_port, [this, &_path]() -> QString {
-        if (!m_port->write("DELE " + _path, "utf-8", "crlf")) return "write failed";
+    const auto transaction = m_port.transaction();
+    if (!m_port.write("DELE " + _path + "\r\n", "utf-8")) throw sol::error(m_port.name() + ": write failed");
 
-        const auto result = ctrlResponse();
-        if (!result.exception.isEmpty()) return result.exception;
-        if (result.code != StatusCode::RequestedFileActionOkay) return "unexpected ftp response(" + QString::number(result.code) + ")";
-
-        return {};
-    }, Qt::BlockingQueuedConnection, &exception);
-    if (!exception.isEmpty()) throw sol::error(m_portName + ": " + exception.toStdString());
+    const auto result = ctrlResponse();
+    if (!result.exception.isEmpty()) throw sol::error(m_port.name() + ": " + result.exception.toStdString());
+    if (result.code != StatusCode::RequestedFileActionOkay) throw sol::error(m_port.name() + ": unexpected ftp response(" + std::to_string(result.code) + ")");
 }
 
 void Ftp::rename(const std::string &from, const std::string &to) const {
-    if (m_port.isNull()) throw sol::error(m_portName + ": port is no longer available");
-    QString exception{};
     const auto _from = QByteArray::fromStdString(from);
     const auto _to = QByteArray::fromStdString(to);
 
-    QMetaObject::invokeMethod(m_port, [this, &_from, &_to]() -> QString {
-        if (!m_port->write("RNFR " + _from, "utf-8", "crlf")) return "write failed";
+    const auto transaction = m_port.transaction();
+    if (!m_port.write("RNFR " + _from + "\r\n", "utf-8")) throw sol::error(m_port.name() + ": write failed");
 
-        auto result = ctrlResponse();
-        if (!result.exception.isEmpty()) return result.exception;
-        if (result.code != StatusCode::RequestedFileActionPending) return "unexpected ftp response(" + QString::number(result.code) + ")";
+    auto result = ctrlResponse();
+    if (!result.exception.isEmpty()) throw sol::error(m_port.name() + ": " + result.exception.toStdString());
+    if (result.code != StatusCode::RequestedFileActionPending) throw sol::error(m_port.name() + ": unexpected ftp response(" + std::to_string(result.code) + ")");
 
-        if (!m_port->write("RNTO " + _to, "utf-8", "crlf")) return "write failed";
+    if (!m_port.write("RNTO " + _to + "\r\n", "utf-8")) throw sol::error(m_port.name() + ": write failed");
 
-        result = ctrlResponse();
-        if (!result.exception.isEmpty()) return result.exception;
-        if (result.code != StatusCode::RequestedFileActionOkay) return "unexpected ftp response(" + QString::number(result.code) + ")";
-
-        return {};
-    }, Qt::BlockingQueuedConnection, &exception);
-    if (!exception.isEmpty()) throw sol::error(m_portName + ": " + exception.toStdString());
+    result = ctrlResponse();
+    if (!result.exception.isEmpty()) throw sol::error(m_port.name() + ": " + result.exception.toStdString());
+    if (result.code != StatusCode::RequestedFileActionOkay) throw sol::error(m_port.name() + ": unexpected ftp response(" + std::to_string(result.code) + ")");
 }
 
 std::string Ftp::download(const std::string &path) const {
-    if (m_port.isNull()) throw sol::error(m_portName + ": port is no longer available");
-    DataResult dataResult{};
-    QString exception{};
     const auto _path = QByteArray::fromStdString(path);
 
-    QMetaObject::invokeMethod(m_port, [&dataResult, this, &_path]() -> QString {
-        if (!m_port->write("TYPE I", "utf-8", "crlf")) return "write failed";
+    const auto transaction = m_port.transaction();
+    if (!m_port.write("TYPE I\r\n", "utf-8")) throw sol::error(m_port.name() + ": write failed");
 
-        const auto result = ctrlResponse();
-        if (!result.exception.isEmpty()) return result.exception;
-        if (result.code != StatusCode::CommandOkay) return "unexpected ftp response(" + QString::number(result.code) + ")";
+    const auto result = ctrlResponse();
+    if (!result.exception.isEmpty()) throw sol::error(m_port.name() + ": " + result.exception.toStdString());
+    if (result.code != StatusCode::CommandOkay) throw sol::error(m_port.name() + ": unexpected ftp response(" + std::to_string(result.code) + ")");
 
-        dataResult = dataResponse("RETR " + _path);
-        return dataResult.exception;
-    }, Qt::BlockingQueuedConnection, &exception);
-    if (!exception.isEmpty()) throw sol::error(m_portName + ": " + exception.toStdString());
+    const auto dataResult = dataResponse("RETR " + _path);
+    if (!dataResult.exception.isEmpty()) throw sol::error(m_port.name() + ": " + dataResult.exception.toStdString());
 
     return {dataResult.data.constData(), static_cast<std::size_t>(dataResult.data.size())};
 }
 
 void Ftp::upload(const std::string &path, const std::string &data) const {
-    if (m_port.isNull()) throw sol::error(m_portName + ": port is no longer available");
-    QString exception{};
     const auto _path = QByteArray::fromStdString(path);
     const QByteArray _data(data.data(), static_cast<qsizetype>(data.size()));
 
-    QMetaObject::invokeMethod(m_port, [this, &_path, &_data]() -> QString {
-        if (!m_port->write("TYPE I", "utf-8", "crlf")) return "write failed";
+    const auto transaction = m_port.transaction();
+    if (!m_port.write("TYPE I\r\n", "utf-8")) throw sol::error(m_port.name() + ": write failed");
 
-        const auto result = ctrlResponse();
-        if (!result.exception.isEmpty()) return result.exception;
-        if (result.code != StatusCode::CommandOkay) return "unexpected ftp response(" + QString::number(result.code) + ")";
+    const auto result = ctrlResponse();
+    if (!result.exception.isEmpty()) throw sol::error(m_port.name() + ": " + result.exception.toStdString());
+    if (result.code != StatusCode::CommandOkay) throw sol::error(m_port.name() + ": unexpected ftp response(" + std::to_string(result.code) + ")");
 
-        return dataRequest("STOR " + _path, _data);
-    }, Qt::BlockingQueuedConnection, &exception);
-    if (!exception.isEmpty()) throw sol::error(m_portName + ": " + exception.toStdString());
+    const auto exception = dataRequest("STOR " + _path, _data);
+    if (!exception.isEmpty()) throw sol::error(m_port.name() + ": " + exception.toStdString());
 }
 
 void Ftp::quit() const {
-    if (m_port.isNull()) throw sol::error(m_portName + ": port is no longer available");
-    QString exception{};
-
-    QMetaObject::invokeMethod(m_port, [this]() -> QString {
-        if (!m_port->write("QUIT", "utf-8", "crlf")) return "write failed";
-
-        return {};
-    }, Qt::BlockingQueuedConnection, &exception);
-    if (!exception.isEmpty()) throw sol::error(m_portName + ": " + exception.toStdString());
+    const auto transaction = m_port.transaction();
+    if (!m_port.write("QUIT\r\n", "utf-8")) throw sol::error(m_port.name() + ": write failed");
 }
 
 // private
 Ftp::CtrlResult Ftp::ctrlResponse() const {
-    QByteArray rxData = m_port->readUntil("\r\n", m_timeout, "utf-8", false);
+    QByteArray rxData = m_port.readUntil("\r\n", m_timeout);
     if (rxData.isEmpty()) return {.exception = "read timeout"};
 
     if (rxData.size() >= 6 && rxData.at(3) == '-') {
         const auto terminator = rxData.first(3) + ' ';
         while (true) {
-            const auto line = m_port->readUntil("\r\n", m_timeout, "utf-8", false);
+            const auto line = m_port.readUntil("\r\n", m_timeout);
             if (line.isEmpty()) return {.exception = "read timeout"};
             rxData += line;
             if (line.startsWith(terminator)) break;
@@ -549,10 +459,10 @@ Ftp::DataResult Ftp::dataTransfer(const QByteArray &command, const QByteArray *d
     QByteArray rxData{};
 
     // try EPSV first
-    if (!m_port->write("EPSV", "utf-8", "crlf")) return {.exception = "write failed"};
+    if (!m_port.write("EPSV\r\n", "utf-8")) return {.exception = "write failed"};
 
     auto result = ctrlResponse();
-    const auto host = m_port->config().value("remoteHost").toString();
+    const auto host = m_port.config().value("remoteHost").toString();
     quint16 port{};
 
     if (result.code == StatusCode::EnteringExtendedPassiveMode) {
@@ -574,7 +484,7 @@ Ftp::DataResult Ftp::dataTransfer(const QByteArray &command, const QByteArray *d
     else {
         if (result.code == 0) return {.exception = result.exception};
 
-        if (!m_port->write("PASV", "utf-8", "crlf")) return {.exception = "write failed"};
+        if (!m_port.write("PASV\r\n", "utf-8")) return {.exception = "write failed"};
 
         result = ctrlResponse();
         if (!result.exception.isEmpty()) return {.exception = result.exception};
@@ -597,12 +507,12 @@ Ftp::DataResult Ftp::dataTransfer(const QByteArray &command, const QByteArray *d
 
     QString exception{};
     std::unique_ptr<QTcpSocket> socket;
-    if (m_port->type() == PortType::SslClient) socket = std::make_unique<QSslSocket>();
+    if (m_port.type() == PortType::SslClient) socket = std::make_unique<QSslSocket>();
     else socket = std::make_unique<QTcpSocket>();
     socket->connectToHost(host, port);
     if (!socket->waitForConnected(m_timeout)) return {.exception = "data connection failed: " + socket->errorString()};
 
-    if (!m_port->write(command, "utf-8", "crlf")) return {.exception = "write failed"};
+    if (!m_port.write(command + "\r\n", "utf-8")) return {.exception = "write failed"};
 
     result = ctrlResponse();
     if (!result.exception.isEmpty()) return {.code = result.code, .exception = result.exception};
@@ -660,7 +570,7 @@ Ftp::DataResult Ftp::dataTransfer(const QByteArray &command, const QByteArray *d
         if (result.code != StatusCode::ClosingDataConnection && result.code != StatusCode::RequestedFileActionOkay) result.exception = "unexpected ftp completion(" + QString::number(result.code) + ")";
     }
     if (!result.exception.isEmpty()) {
-        m_port->close();
+        m_port.close();
         if (exception.isEmpty()) exception = result.exception;
         else exception += "; " + result.exception;
         return {.exception = exception + "; control connection closed; reconnect required"};
