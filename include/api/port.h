@@ -1,18 +1,15 @@
 #ifndef UNICOMM_PORT_H
 #define UNICOMM_PORT_H
 
-#include <QObject>
-#include <QPointer>
-#include <QString>
 #include <optional>
 #include <sol/object.hpp>
 #include <sol/protected_function.hpp>
 #include <sol/table.hpp>
 #include <sol/variadic_results.hpp>
 
+#include "port/portHandle.h"
 #include "types/portTypes.h"
 
-class BasePort;
 class LuaInterpreter;
 
 class Port final : public QObject {
@@ -21,7 +18,7 @@ class Port final : public QObject {
 public:
     static void bind(LuaInterpreter *interpreter);
 
-    explicit Port(QString portName, LuaInterpreter *interpreter);
+    explicit Port(const std::string &portName, LuaInterpreter *interpreter);
 
     ~Port() override = default;
 
@@ -73,10 +70,11 @@ signals:
     void stdErr(const QByteArray &data) const;
 
 private:
+    [[nodiscard]] QStringList subscriptionSource(const std::string &serviceUuid, const std::string &characteristicUuid) const;
+
     void unlisten();
 
-    QString m_portName{};
-    QPointer<BasePort> m_port{};
+    PortHandle m_port{};
     sol::main_protected_function m_listener{};
     QMetaObject::Connection m_connection{};
 };

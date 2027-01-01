@@ -17,6 +17,7 @@ class PortModule : public KDDockWidgets::QtWidgets::DockWidget {
     QML_ELEMENT
     QML_UNCREATABLE("PortModule is created by C++.")
     Q_PROPERTY(QVariantList ports READ portsGet NOTIFY portsChanged)
+    friend class PortHandle;
 
 public:
     explicit PortModule();
@@ -53,8 +54,6 @@ public:
 
     void portRefresh(const QString &portName, bool active);
 
-    QHash<QString, BasePort *> m_portHash{};
-
 signals:
     void portsChanged();
 
@@ -84,6 +83,7 @@ private:
     QQuickWidget *m_widget{};
     std::unique_ptr<PortManageWindow> m_portManageWindow{};
     QVariantList m_ports{};
+    QHash<QString, BasePort *> m_portHash{};
 };
 
 #endif //UNICOMM_PORTMODULE_H

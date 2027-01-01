@@ -1,10 +1,18 @@
 #include "port/portHandle.h"
 
+#include "globals.h"
+#include "core/globalManager.h"
+#include "port/portModule.h"
 #include "port/module/ringBuffer.h"
 
 // public
-PortHandle::PortHandle(BasePort *port)
-    : m_port(port) {
+PortHandle::PortHandle(const std::string &name)
+    : m_name(name) {
+    auto *module = g_globalManager->portModuleGet();
+    QMetaObject::invokeMethod(module, [&] {
+        m_port = module->m_portHash.value(QString::fromStdString(name));
+    }, Qt::BlockingQueuedConnection);
+    if (!m_port) throw std::runtime_error(name + " does not exist");
 }
 
 PortType::Value PortHandle::type() const {
@@ -58,7 +66,7 @@ QByteArray PortHandle::peekUntil(const QByteArray &text, const int timeout, cons
 // private
 BasePort *PortHandle::portGet() const {
     auto *port = m_port.data();
-    if (!port) throw std::runtime_error("port is no longer available");
+    if (!port) throw std::runtime_error(m_name + ": port is no longer available");
     return port;
 }
 

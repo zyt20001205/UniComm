@@ -2,8 +2,12 @@
 #define UNICOMM_PORTHANDLE_H
 
 #include <QJsonObject>
+#include <QPointer>
+#include <QScopeGuard>
 #include <exception>
 #include <functional>
+#include <stdexcept>
+#include <string>
 #include <type_traits>
 #include <utility>
 #include <variant>
@@ -14,7 +18,9 @@ class PortHandle {
 public:
     PortHandle() = default;
 
-    explicit PortHandle(BasePort *port);
+    explicit PortHandle(const std::string &name);
+
+    [[nodiscard]] const std::string &name() const { return m_name; }
 
     [[nodiscard]] bool isNull() const { return m_port.isNull(); }
 
@@ -30,7 +36,28 @@ public:
 
     void clear() const;
 
-    [[nodiscard]] auto transaction() const { return portGet()->transaction(); }
+    [[nodiscard]] auto transaction() const {
+        thread_local int depth{};
+        const auto mutex = portGet()->m_mutex;
+        const auto *thread = QThread::currentThread();
+        // Never wait for another port while holding a transaction.
+        if (depth > 0) {
+            if (!mutex->tryLock()) throw std::runtime_error("port is busy");
+        } else {
+            while (!mutex->tryLock(50)) {
+                if (thread->isInterruptionRequested()) throw std::runtime_error("terminated");
+            }
+        }
+
+        ++depth;
+        auto guard = qScopeGuard([mutex] {
+            --depth;
+            mutex->unlock();
+        });
+        if (!m_port) throw std::runtime_error(m_name + ": port is no longer available");
+        if (thread->isInterruptionRequested()) throw std::runtime_error("terminated");
+        return guard;
+    }
 
     [[nodiscard]] bool write(const QByteArray &txData, const QString &logFormat) const;
 
@@ -50,7 +77,6 @@ public:
     template<typename F>
     auto dispatch(F &&fn) const {
         auto *port = portGet();
-        if (port->thread() == QThread::currentThread()) return std::invoke(fn, port);
 
         using Result = std::invoke_result_t<F &, BasePort *>;
         std::conditional_t<std::is_void_v<Result>, std::monostate, Result> result{};
@@ -64,7 +90,7 @@ public:
             }
         }, Qt::BlockingQueuedConnection);
         if (error) std::rethrow_exception(error);
-        if (!invoked || !m_port) throw std::runtime_error("port is no longer available");
+        if (!invoked || !m_port) throw std::runtime_error(m_name + ": port is no longer available");
         if constexpr (!std::is_void_v<Result>) return result;
     }
 
@@ -73,6 +99,7 @@ private:
 
     [[nodiscard]] std::shared_ptr<RingBuffer> bufferGet(const QStringList &source) const;
 
+    std::string m_name{};
     QPointer<BasePort> m_port{};
 };
 
