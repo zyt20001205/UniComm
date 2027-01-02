@@ -370,7 +370,6 @@ void MainWindow::moduleConnect() {
     connect(m_threadpoolModule, &ThreadpoolModule::setCallStack, m_debugModule, &DebugModule::callStackSet);
     connect(m_threadpoolModule, &ThreadpoolModule::openTerminal, m_terminalModule, &TerminalModule::terminalOpen);
     connect(m_threadpoolModule, &ThreadpoolModule::recycleTerminal, m_terminalModule, &TerminalModule::terminalRecycle);
-    connect(m_threadpoolModule, &ThreadpoolModule::closeTerminal, m_terminalModule, &TerminalModule::terminalClose);
     connect(m_threadpoolModule, &ThreadpoolModule::writeTerminal, m_terminalModule, &TerminalModule::terminalWrite);
 
     connect(m_undoModule, &UndoModule::updateChange, m_agentModule, &AgentModule::changeUpdate);

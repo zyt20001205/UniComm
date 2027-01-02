@@ -76,8 +76,6 @@ signals:
 
     void recycleTerminal();
 
-    void closeTerminal(const QString &id);
-
     void writeTerminal(const QString &id, const QByteArray &data);
 
     void finishThread(const QString &threadId, const QJsonObject &output);

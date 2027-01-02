@@ -44,8 +44,6 @@ public:
 
     void terminalRecycle() const;
 
-    void terminalClose(const QString &id) const;
-
     void terminalWrite(const QString &id, const QByteArray &data) const;
 
 signals:
