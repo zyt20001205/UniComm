@@ -99,7 +99,7 @@ TerminalPage *TerminalModule::terminalConstruct(const QUrl &terminalUrl, const T
     return terminalPage;
 }
 
-TerminalPage *TerminalModule::terminalOpen(const QString &id, const TerminalBackend::Value backend) {
+TerminalPage *TerminalModule::terminalOpen(const QString &id, const TerminalBackend::Value backend, const bool preserveCurrentTab) {
     QUrl terminalUrl{};
     terminalUrl.setScheme("terminal");
     switch (backend) {
@@ -113,7 +113,9 @@ TerminalPage *TerminalModule::terminalOpen(const QString &id, const TerminalBack
     auto *terminalPage = terminalConstruct(terminalUrl, backend);
     if (!terminalPage) return nullptr;
     QJSEngine::setObjectOwnership(terminalPage, QJSEngine::CppOwnership);
-    g_globalManager->diagnosticsModuleGet()->addDockWidgetAsTab(terminalPage);
+    const auto visibility = preserveCurrentTab ? KDDockWidgets::InitialVisibilityOption::PreserveCurrentTab
+                                               : KDDockWidgets::InitialVisibilityOption::StartVisible;
+    g_globalManager->diagnosticsModuleGet()->addDockWidgetAsTab(terminalPage, visibility);
     return terminalPage;
 }
 

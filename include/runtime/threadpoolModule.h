@@ -72,7 +72,7 @@ public:
 signals:
     void threadsChanged();
 
-    TerminalPage *openTerminal(const QString &id, TerminalBackend::Value backend);
+    TerminalPage *openTerminal(const QString &id, TerminalBackend::Value backend, bool preserveCurrentTab);
 
     void recycleTerminal();
 

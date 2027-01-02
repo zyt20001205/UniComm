@@ -12,6 +12,7 @@
 #include "core/globalManager.h"
 #include "document/documentModule.h"
 #include "debug/watchModule.h"
+#include "mainWindow/statusModule.h"
 #include "runtime/luaDebugger.h"
 #include "runtime/luaInterpreter.h"
 #include "terminal/terminalPage.h"
@@ -78,7 +79,16 @@ void ThreadpoolModule::threadStatusSet(const QString &threadId, const ThreadStat
     thread.insert("status", QVariant::fromValue(status));
     emit threadsChanged();
     if (status != ThreadStatus::Terminating) return;
-    if (auto *interpreter = interpreterGet(threadId)) interpreter->stop();
+    if (auto *interpreter = interpreterGet(threadId)) {
+        if (!g_terminating) {
+            auto *statusModule = g_globalManager->statusModuleGet();
+            const int taskId = statusModule->backgroundAppend({
+                .message = tr("Terminating %1...").arg(threadId.left(8))
+            });
+            connect(interpreter->thread(), &QThread::finished, statusModule, [statusModule, taskId] { statusModule->backgroundRemove(taskId); });
+        }
+        interpreter->stop();
+    }
 }
 
 LuaInterpreter *ThreadpoolModule::interpreterGet(const QString &threadId) const {
@@ -115,6 +125,7 @@ LuaDebugger *ThreadpoolModule::debuggerGet(const QString &threadId) const {
 
 ThreadHandle ThreadpoolModule::threadLaunch(const RunMode::Value mode, std::optional<Job> job, const QUrl &documentUrl) {
     if (g_terminating) return {};
+    const bool mainScript = job && std::holds_alternative<QString>(job->entry);
     auto name = documentUrl.fileName();
     if (!job.has_value()) name = "Thread.start";
     else if (std::holds_alternative<Closure>(job.value().entry)) name = "Task.run";
@@ -163,9 +174,10 @@ ThreadHandle ThreadpoolModule::threadLaunch(const RunMode::Value mode, std::opti
             {"interpreter", QVariant::fromValue(QPointer(interpreter))}
         });
     emit threadsChanged();
-    emit recycleTerminal();
-    if (auto *page = emit openTerminal(threadId, TerminalBackend::Lua)) {
-        connect(worker, &QThread::finished, page, [page] { page->recyclableSet(true); });
+    if (mainScript) emit recycleTerminal();
+    if (auto *page = emit openTerminal(threadId, TerminalBackend::Lua, !mainScript)) {
+        connect(page, &TerminalPage::terminateThread, this, [this, threadId] { threadStatusSet(threadId, ThreadStatus::Terminating); });
+        connect(worker, &QThread::finished, page, &TerminalPage::threadFinished);
     }
     connect(worker, &QThread::finished, this, [this, threadId, worker, output] {
         m_threads.remove(threadId);

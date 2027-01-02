@@ -39,6 +39,7 @@ TerminalPage::~TerminalPage() {
 }
 
 void TerminalPage::frontendInit() {
+    m_widget->setInitialProperties({{"terminalPage", QVariant::fromValue(this)}});
     m_widget->setResizeMode(QQuickWidget::SizeRootObjectToView);
     m_widget->setSource(QUrl("qrc:/qml/terminal/terminalPage.qml"));
     m_terminalItem = qobject_cast<TerminalItem *>(m_widget->rootObject());
@@ -84,6 +85,17 @@ void TerminalPage::write(const QByteArray &data) const {
     if (m_terminalItem) m_terminalItem->inputWrite(data);
 }
 
+void TerminalPage::threadFinished() {
+    m_recyclable = true;
+    if (m_closeApproved) close();
+    else QMetaObject::invokeMethod(m_terminalItem, "dialogClose");
+}
+
+void TerminalPage::closeApprove() {
+    m_closeApproved = true;
+    emit terminateThread();
+}
+
 bool TerminalPage::eventFilter(QObject *watched, QEvent *event) {
     if (watched == m_widget) {
         if (event->type() == QEvent::Show) {
@@ -104,6 +116,11 @@ bool TerminalPage::eventFilter(QObject *watched, QEvent *event) {
 
 // protected
 void TerminalPage::closeEvent(QCloseEvent *event) {
+    if (!g_terminating && !m_conptyWidget && !m_recyclable) {
+        event->ignore();
+        if (!m_closeApproved) QMetaObject::invokeMethod(m_terminalItem, "dialogOpen", title());
+        return;
+    }
     stop();
     deleteLater();
     event->accept();

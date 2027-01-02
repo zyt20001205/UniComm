@@ -8,6 +8,7 @@ import "../quick"
 
 Terminal {
     id: root
+    required property TerminalPage terminalPage
 
     colors {
         base: global.theme.general.back
@@ -21,6 +22,41 @@ Terminal {
         contextMenu.link = link
         contextMenu.pastable = pastable
         contextMenu.popup()
+    }
+
+    function dialogOpen(title: string): void {
+        terminateDialog.terminalTitle = title
+        terminateDialog.open()
+    }
+
+    function dialogClose(): void {
+        terminateDialog.close()
+    }
+
+    Dialog {
+        id: terminateDialog
+        parent: mainScreen
+        anchors.centerIn: parent
+        popupType: Popup.Item
+        width: 480
+        modal: true
+        title: qsTr("Close Terminal")
+        standardButtons: Dialog.Ok | Dialog.Cancel
+        property string terminalTitle
+
+        onAboutToShow: {
+            global.mainWindow.overlayFlagSet(false, true)
+            mainOverlay.widgetCount += 1
+        }
+        onAboutToHide: mainOverlay.widgetCount -= 1
+        onAccepted: root.terminalPage.closeApprove()
+        Component.onCompleted: standardButton(Dialog.Ok).text = qsTr("Terminate")
+
+        Label {
+            text: qsTr("The thread in %1 is still running. Terminate it and close the terminal?").arg(terminateDialog.terminalTitle)
+            textFormat: Text.PlainText
+            wrapMode: Text.Wrap
+        }
     }
 
     Menu {

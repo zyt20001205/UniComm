@@ -40,7 +40,7 @@ public:
 
     [[nodiscard]] TerminalPage *terminalConstruct(const QUrl &terminalUrl, TerminalBackend::Value backend = TerminalBackend::Process);
 
-    Q_INVOKABLE TerminalPage *terminalOpen(const QString &id, TerminalBackend::Value backend = TerminalBackend::Process);
+    Q_INVOKABLE TerminalPage *terminalOpen(const QString &id, TerminalBackend::Value backend = TerminalBackend::Process, bool preserveCurrentTab = false);
 
     void terminalRecycle() const;
 

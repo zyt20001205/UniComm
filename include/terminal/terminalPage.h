@@ -28,11 +28,15 @@ public:
 
     [[nodiscard]] bool recyclableGet() const { return m_recyclable; }
 
-    void recyclableSet(const bool recyclable) { m_recyclable = recyclable; }
+    void threadFinished();
+
+    Q_INVOKABLE void closeApprove();
 
     bool eventFilter(QObject *watched, QEvent *event) override;
 
 signals:
+    void terminateThread();
+
     void readTerminal(const QByteArray &data);
 
 protected:
@@ -51,6 +55,7 @@ private:
     ConptyWidget *m_conptyWidget{};
     TerminalItem *m_terminalItem{};
     bool m_recyclable{};
+    bool m_closeApproved{};
 };
 
 #endif //UNICOMM_TERMINALPAGE_H
