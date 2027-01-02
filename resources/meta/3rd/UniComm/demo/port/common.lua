@@ -5,15 +5,16 @@ local port = Port.get("Echo")
 port:open()
 print(port:info())
 
--- Supply the line ending explicitly, then inspect the echo without consuming it.
-port:clear()
-port:write("Hello from UniComm\r\n")
-local preview = port:peekUntil("\r\n", 1000)
-print("Preview:", preview)
+-- Keep the request and its echo together while sharing the port with other threads.
+do
+    local _ <close> = port:transaction()
+    port:clear()
+    port:write("Hello from UniComm\r\n")
 
--- readUntil consumes the line and includes its delimiter.
-local line = port:readUntil("\r\n", 1000)
-print("Received:", line)
+    -- Peek leaves the line in the buffer. Read consumes it, including the delimiter.
+    print("Preview:", port:peekUntil("\r\n", 1000))
+    print("Received:", port:readUntil("\r\n", 1000))
+end
 
 -- A positive length waits for that many bytes; zero reads whatever is available.
 -- An unsatisfied read returns an empty string after the timeout.

@@ -1,7 +1,7 @@
 #ifndef UNICOMM_BASEPORT_H
 #define UNICOMM_BASEPORT_H
 
-#include <QMutex>
+#include <QRecursiveMutex>
 #include <QThread>
 #include <memory>
 
@@ -50,7 +50,7 @@ protected:
     }
 
 private:
-    std::shared_ptr<QMutex> m_mutex{std::make_shared<QMutex>()};
+    std::shared_ptr<QRecursiveMutex> m_mutex{std::make_shared<QRecursiveMutex>()};
     QThread *m_thread{};
 };
 

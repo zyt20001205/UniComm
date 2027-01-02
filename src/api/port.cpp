@@ -4,6 +4,7 @@
 #include <sol/state_view.hpp>
 #include <sol/table_core.hpp>
 #include <exception>
+#include <utility>
 #include <vector>
 
 #include "globals.h"
@@ -22,6 +23,15 @@
 
 void Port::bind(LuaInterpreter *interpreter) {
     auto &lua = interpreter->luaGet();
+    using Transaction = decltype(PortHandle{}.transaction());
+    lua.new_usertype<Transaction>(
+        "PortTransaction",
+        sol::no_constructor,
+        "__close", [](Transaction &transaction, const sol::object &) {
+            // Multiple <close> locals can refer to the same guard.
+            const auto guard = std::move(transaction);
+        }
+    );
     lua.new_usertype<Port>(
         "Port",
         sol::no_constructor,
@@ -31,6 +41,7 @@ void Port::bind(LuaInterpreter *interpreter) {
         "open", &Port::open,
         "close", &Port::close,
         "clear", &Port::clear,
+        "transaction", [](const Port &port) { return port.m_port.transaction(); },
         "listen", &Port::listen,
         "write", sol::overload(
             [](const Port &port, const std::string &data, const std::string &serviceUuid, const std::string &characteristicUuid, const std::string &descriptorUuid) {

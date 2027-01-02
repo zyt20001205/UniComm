@@ -264,6 +264,9 @@ function Port.get(name) end
 ---@return nil
 function Port.remove(name) end
 
+---@class PortTransaction
+---@field private __close fun(self: PortTransaction, error: any)
+
 ---@class port
 port = {}
 
@@ -340,6 +343,17 @@ function port:close() end
 ---
 ---@return nil
 function port:clear() end
+
+---
+---Keep other threads from interleaving I/O on this port across multiple calls.
+---Use `local tx <close> = port:transaction()` to release the lock on scope exit,
+---including an early return or error. This does not undo writes or prevent closing the port.
+---Do not yield or wait for another thread that needs the same port while holding the lock.
+---
+---[Common I/O demo](../demo/port/common.lua)
+---
+---@return PortTransaction
+function port:transaction() end
 
 ---
 ---Register one receive callback on this handle. Pass another function to replace it
