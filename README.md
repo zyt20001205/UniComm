@@ -152,8 +152,9 @@ open the Agent management window and add an OpenAI-compatible provider.
 
 ## Project Status
 
-**v1.0.1** is a portable Windows x64 release.
-See the [changelog](CHANGELOG.md) for new features and Web API migration notes.
+**v1.0.2** is a portable Windows x64 release.
+Upgrading from v1.0.1? Check the [port migration notes](CHANGELOG.md#upgrading-from-v101)
+before running scripts that rely on automatic line endings or checksums.
 
 Some features are experimental. Review scripts before running them on real
 hardware. UniComm is not a safety-certified control system.

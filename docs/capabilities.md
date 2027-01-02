@@ -45,7 +45,9 @@ Additional or experimental transports:
 
 - [`Port.enumerate()`](../resources/meta/3rd/UniComm/library/port.d.lua) discovers serial devices, HID collections, Bluetooth LE peripherals, local cameras, screens, and local network addresses. Agent and MCP clients use `port_enumerate` for the same discovery.
 - For HID, match the collection by vendor ID, product ID, usage page, and usage. Pass its exact `path` and a separate `portName` when creating the port. One device can expose several collections.
-- Raw port read, write, open, close, monitoring, and configuration.
+- Raw writes send exactly the supplied bytes. Include any required terminator or checksum yourself. Built-in protocol clients handle their own framing.
+- Use [`local tx <close> = port:transaction()`](../resources/meta/3rd/UniComm/demo/port/common.lua) to keep other threads from interleaving I/O during a request and reply. Keep the scope short and do not wait for a worker that needs the same port.
+- Non-Vision ports support three receive-buffer overflow policies: Close (default), Drop Newest, and Drop Oldest. See the [port API](../resources/meta/3rd/UniComm/library/port.d.lua) for the exact behavior.
 - [`port:listen(fn)`](../resources/meta/3rd/UniComm/demo/port/tcpServer.lua) notifies the current Lua interpreter when data arrives. Use `Thread.exec()` to process events and `port:listen(nil)` to unregister.
 - Modbus RTU, Modbus ASCII, and Modbus TCP helpers.
 - HTTP and MQTT.

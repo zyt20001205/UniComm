@@ -75,7 +75,10 @@ script is executed.
 
 `PortModule` manages named transport endpoints. Lua workflows refer to a port by
 name, which separates transport configuration from protocol logic. Port objects
-run on dedicated threads and use ring buffers for communication-oriented reads.
+run on dedicated threads. `PortHandle` dispatches operations to the owning
+thread and lets callers wait on shared receive buffers without blocking the
+port's event loop. A transaction keeps other threads from interleaving I/O
+on the same port across a sequence of calls.
 
 Available port families include serial and network transports, HID, WebSocket,
 Bluetooth LE, and Vision ports. Lua's `Port.enumerate()` and the Agent and MCP

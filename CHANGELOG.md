@@ -1,3 +1,31 @@
+# v1.0.2
+
+## Upgrading from v1.0.1
+
+- **Raw writes no longer append a suffix.** UniComm ignores the old `txSuffix` setting. If a script relied on it, include the line ending or checksum in the bytes passed to `port:write()`. For example, send `port:write("STATUS\r\n")` for a CRLF-terminated command. The built-in Modbus RTU and ASCII APIs still add their own CRC and LRC, respectively.
+- **Check comparisons against `port:info()`.** Port numbers, buffer sizes and usage, BLE MTU, serial baud rate, and data bits are now numbers rather than strings. Serial `stopBits` reports the actual count (`1`, `1.5`, or `2`).
+- Existing non-Vision ports default to `overflowPolicy = 0` (Close) when no policy is set. On servers this closes only the affected peer; on BLE it ends only the affected subscription.
+
+## Ports and Protocols
+
+- Added [`port:transaction()`](resources/meta/3rd/UniComm/demo/port/common.lua) to keep a request and its reply together when multiple Lua threads share a port. A `<close>` guard releases the lock on scope exit, including early returns and errors. It does not undo writes.
+- Added three receive-buffer policies: **Close** (0), **Drop Newest** (1) to reject the entire incoming chunk, and **Drop Oldest** (2) to keep the latest bytes even if a message is split.
+- Reworked buffered reads so closing a port wakes waiting readers and overwriting a full buffer prompts another delimiter check even when the byte count stays the same.
+- Moved raw Lua I/O and the Modbus, HTTP, MQTT, FTP, SMTP, and IMAP clients onto a shared port handle. Modbus TCP, Modbus RTU, and MQTT now pass the original read deadline directly to the receive buffer.
+
+## Terminal and Editor
+
+- Closing a terminal with an active Lua thread now asks whether to terminate it. The tab closes after the thread finishes. Terminals for background jobs no longer take focus from the current tab.
+- Fixed redraw artifacts around the terminal cursor.
+- Added incremental document updates for language servers that support them and improved hover and navigation behavior.
+- The status bar now tracks concurrent background work, including language server progress and Lua thread termination.
+
+## Regression Tests
+
+Added local loopback tests for [port I/O and transactions](tests/manual/port.lua),
+[Modbus TCP, RTU, and ASCII](tests/manual/modbus.lua), and [HTTP](tests/manual/http.lua).
+Run them in UniComm without external hardware.
+
 # v1.0.1
 
 ## Devices and MCP
