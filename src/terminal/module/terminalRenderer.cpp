@@ -54,8 +54,8 @@ QRect TerminalRenderer::renderStateUpdate(const GhosttyTerminal terminal) {
     if (oldRect != newRect || previous.visible != cursor.visible ||
         previous.visual_style != cursor.visual_style || previous.blinking != cursor.blinking) {
         // A block cursor can cover a double-width glyph.
-        if (previous.visible && !oldRect.isEmpty()) damage |= oldRect.adjusted(0, 0, m_cellSize.width(), 0);
-        if (cursor.visible && !newRect.isEmpty()) damage |= newRect.adjusted(0, 0, m_cellSize.width(), 0);
+        if (previous.visible && !oldRect.isEmpty()) damage |= oldRect.adjusted(-1, -1, m_cellSize.width() + 1, 1);
+        if (cursor.visible && !newRect.isEmpty()) damage |= newRect.adjusted(-1, -1, m_cellSize.width() + 1, 1);
     }
     return damage;
 }

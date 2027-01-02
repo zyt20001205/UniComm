@@ -53,6 +53,7 @@ Terminal {
         Component.onCompleted: standardButton(Dialog.Ok).text = qsTr("Terminate")
 
         Label {
+            width: terminateDialog.availableWidth
             text: qsTr("The thread in %1 is still running. Terminate it and close the terminal?").arg(terminateDialog.terminalTitle)
             textFormat: Text.PlainText
             wrapMode: Text.Wrap

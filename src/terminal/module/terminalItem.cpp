@@ -297,7 +297,7 @@ void TerminalItem::capture() {
 
 void TerminalItem::cursorUpdate() {
     const auto rect = cursorRect();
-    if (!rect.isEmpty()) update(rect.adjusted(0, 0, rect.width(), 0));
+    if (!rect.isEmpty()) update(rect.adjusted(-1, -1, rect.width() + 1, 1));
 }
 
 // private: input
